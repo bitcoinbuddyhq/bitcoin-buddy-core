@@ -1,0 +1,4 @@
+{
+  "install": "./scripts/apply-git-identity.sh && python3 -m pip install -e \".[dev]\"",
+  "start": "./scripts/apply-git-identity.sh"
+}

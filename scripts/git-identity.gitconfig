@@ -1,0 +1,8 @@
+[user]
+	name = bitcoinbuddyhq
+	email = bitcoinbuddyhq@proton.me
+	signingkey =
+[commit]
+	gpgSign = false
+[tag]
+	gpgSign = false

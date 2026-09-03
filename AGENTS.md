@@ -31,9 +31,9 @@ A feature branch may carry red commits. The PR merges only when the last slice i
 Default execution environment after the first push. Origin (`bitcoinbuddyhq/bitcoin-buddy-core`) is the remote — not a runtime. The bot still runs on the operator's phone.
 
 - Branch, implement, and open an Origin PR. Do not push `main` unless asked.
+- Commits are `bitcoinbuddyhq <bitcoinbuddyhq@proton.me>`. Never the Cursor display name. Cloud `install`/`start` run `scripts/apply-git-identity.sh`.
 - Secrets live in Cloud Agent Secrets or committed templates. Never commit `.env`, tokens, phone numbers, or live paths.
 - Device / Termux verification is local-only. Hand off Cloud → Local for that; Local → Cloud (`/in-cloud`) for unattended work.
-- Do not invent `.cursor/environment.json` until a stack ADR exists and `install` can run tests.
 
 Repo: https://cursor.com/codebase/bitcoinbuddyhq/bitcoin-buddy-core
 
