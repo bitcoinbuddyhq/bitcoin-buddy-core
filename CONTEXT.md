@@ -19,7 +19,9 @@ Treat [`docs/inputs/idea.md`](docs/inputs/idea.md) as raw material, not settled 
 - **Custodial total** — The sum of a P1's completed purchases in custody mode. BB derives this total from those purchases rather than storing a separate balance.
 - **Custody backing** — P2's obligation to hold all custodial sats 1:1 across the inventory wallet and custody reserve without reusing them. BB does not verify this obligation.
 - **Custody reserve** — The pooled bitcoin held in P2's external wallet after its source inventory lot locks. BB neither watches nor controls this wallet.
-- **Inventory wallet** — P2's spend-capable Electrum wallet for bitcoin inventory. BB does not store its seed.
+- **Inventory wallet** — P2's spend-capable external wallet for bitcoin inventory. BB does not store its seed.
+- **Electrum plugin** — Optional local Electrum daemon that can send inventory-wallet payouts. Off by default.
+- **Manual payout** — P2 sends on-chain bitcoin from the inventory wallet outside BB and then acknowledges the broadcast.
 - **On-chain** — Settlement on the Bitcoin base layer. Lightning is outside the current scope.
 
 ## Inventory
