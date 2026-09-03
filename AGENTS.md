@@ -24,6 +24,17 @@ BB is a Signal-native, friend-mediated bitcoin desk. Vocabulary: [`CONTEXT.md`](
 5. **Green.** Implement. Run the project check (command pending the stack ADR). Done when the check is green.
 6. **Commit.** Follow the convention below. Done when HEAD includes the spec, the tests, and the implementation.
 
+## Cursor Cloud
+
+Default execution environment after the first push. Origin (`bitcoinbuddyhq/bitcoin-buddy-core`) is the remote — not a runtime. The bot still runs on the operator's phone.
+
+- Branch, implement, and open an Origin PR. Do not push `main` unless asked.
+- Secrets live in Cloud Agent Secrets or committed templates. Never commit `.env`, tokens, phone numbers, or live paths.
+- Device / Termux verification is local-only. Hand off Cloud → Local for that; Local → Cloud (`/in-cloud`) for unattended work.
+- Do not invent `.cursor/environment.json` until a stack ADR exists and `install` can run tests.
+
+Repo: https://cursor.com/codebase/bitcoinbuddyhq/bitcoin-buddy-core
+
 ## Guardrails
 
 - Work from this repo. Predecessor lessons already live in [`docs/inputs/lessons-from-v1.md`](docs/inputs/lessons-from-v1.md).
