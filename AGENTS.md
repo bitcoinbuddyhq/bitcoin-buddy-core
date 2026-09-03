@@ -19,10 +19,12 @@ BB is a Signal-native, friend-mediated bitcoin desk. Vocabulary: [`CONTEXT.md`](
 
 1. **Vocabulary.** Read `CONTEXT.md`. Use its terms. Done when every name in the change matches the glossary, or the glossary is updated first.
 2. **Decisions.** If the change is hard to reverse, surprising without context, *and* a real trade-off, write `docs/adr/NNNN-slug.md` before code. Done when that file exists, or the three-part test fails (skip the ADR).
-3. **Spec.** Write or update the matching file in `docs/spec/`. Done when the intended behavior is stated there.
-4. **Red.** Write the failing test that encodes the spec. Done when it fails for the right reason.
-5. **Green.** Implement. Run the project check (command pending the stack ADR). Done when the check is green.
-6. **Commit.** Follow the convention below. Done when HEAD includes the spec, the tests, and the implementation.
+3. **Spec.** Write or update the matching file in `docs/spec/`, including `## Seams`. Done when the intended behavior and the interfaces under test are stated there.
+4. **Red.** Write the failing tests at those seams. Commit `Red: <behavior>.` Stop for review. Done when the check fails at the seam and the user has the red output. Loop: [`.cursor/rules/tdd.mdc`](.cursor/rules/tdd.mdc).
+5. **Green.** Starts only after the user approves the tests. Minimal implementation. Commit `Green: <behavior>.` Done when the full check is green.
+6. **Refactor.** Optional. Separate commit after review. Not part of red or green.
+
+A feature branch may carry red commits. The PR merges only when the last slice is green.
 
 ## Cursor Cloud
 
@@ -42,6 +44,15 @@ Repo: https://cursor.com/codebase/bitcoinbuddyhq/bitcoin-buddy-core
 - Ask before destructive git (`reset --hard`, `clean`, force-push, rebase of shared history).
 
 ## Commit messages
+
+Feature slices:
+
+```
+Red: <behavior>.
+Green: <behavior>.
+```
+
+Everything else:
 
 ```
 Short summary.
