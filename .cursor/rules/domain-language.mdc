@@ -1,0 +1,14 @@
+---
+description: Use and maintain CONTEXT.md vocabulary on every change
+alwaysApply: true
+---
+
+# Domain language
+
+Read [`CONTEXT.md`](../../CONTEXT.md) before naming anything. Use its terms.
+
+When the user or the code uses a word that conflicts with the glossary, surface the clash immediately and ask which meaning wins.
+
+When a term is resolved in conversation, update `CONTEXT.md` in the same turn. Glossary only — no implementation, no flows.
+
+Format: [`CONTEXT-FORMAT.md`](~/.agents/skills/domain-modeling/CONTEXT-FORMAT.md). Skill: `/domain-modeling`.

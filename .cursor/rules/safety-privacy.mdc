@@ -1,0 +1,12 @@
+---
+description: Seeded data only; no secrets or live user records in the repo
+alwaysApply: true
+---
+
+# Safety and privacy
+
+Use seeded and fixture data for tests and local runs.
+
+Commit config templates only. Phone numbers, tokens, API keys, and live data-dir paths stay out of git.
+
+Stay inside this repo. Predecessor lessons are already in [`docs/inputs/lessons-from-v1.md`](../../docs/inputs/lessons-from-v1.md).
