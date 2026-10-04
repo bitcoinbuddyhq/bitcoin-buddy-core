@@ -18,4 +18,4 @@ A local TCP hub on port `8765` replaces signal-cli. A client registers as an E.1
 
 `bitcoin_buddy.dev.hub` accepting a seeded register-then-send client
 
-Later slice. Given a seeded operator `+910000000000` and a fixture hub on port `8765`, a registered client can send one inbound body and receive the bot's outbound replies over the same socket protocol.
+Later slice. Given a seeded P2 `+910000000000` and a fixture hub on an ephemeral port, a registered client can send one inbound body and receive the bot's outbound replies over the same socket protocol within the fixture's reply timeout.

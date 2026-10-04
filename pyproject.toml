@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bitcoin-buddy"
-version = "0.9.0"
+dynamic = ["version"]
 description = "Signal-native friend-mediated bitcoin desk"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -23,12 +23,17 @@ dev = [
     "ruff>=0.4",
 ]
 
+[tool.hatch.version]
+path = "src/bitcoin_buddy/__init__.py"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/bitcoin_buddy"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+# A later -m on the command line wins, so `pytest -m stress` still runs them.
+addopts = "-m 'not stress'"
 markers = [
     "stress: long-running QA stress scenarios (run with pytest -m stress)",
     "e2e: black-box dev hub TCP scenarios (no in-process dispatcher wiring)",
@@ -40,3 +45,8 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP"]
+
+[tool.ruff.lint.isort]
+# Ruff only detects first-party modules that exist on disk. A red test imports
+# a module that does not exist yet, so pin the package or I001 fires before pytest runs.
+known-first-party = ["bitcoin-buddy"]

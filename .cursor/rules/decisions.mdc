@@ -13,4 +13,4 @@ Write an ADR when all three hold:
 
 Skip the ADR if any test fails.
 
-Path: `docs/adr/NNNN-slug.md` (next unused number). Title plus 1–3 sentences: context, choice, why. Format: [`ADR-FORMAT.md`](~/.agents/skills/domain-modeling/ADR-FORMAT.md).
+Path: `docs/adr/NNNN-slug.md` (next unused number). Title plus 1–3 sentences: context, choice, why. Format: [`ADR-FORMAT.md`](../../.agents/skills/domain-modeling/ADR-FORMAT.md).

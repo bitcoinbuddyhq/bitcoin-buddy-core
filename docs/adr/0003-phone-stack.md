@@ -9,9 +9,9 @@ Each P2 instance must stay on one Android phone with no BB server. We rejected a
 - tzdata
 - pytest, pytest-asyncio, Ruff
 - SQLite WAL
-- ports and adapters
+- ports and adapters: `bitcoin-buddy.domain` (pure; no I/O imports), `bitcoin-buddy.application` (use cases), `bitcoin-buddy.ports` (protocols for the boundaries: Signal transport, price oracle, clock, persistence, Electrum RPC), `bitcoin-buddy.adapters` (signal-cli, HTTP oracle, SQLite, Electrum JSON-RPC), `bitcoin-buddy.dev` (TCP dev hub)
 - TCP dev hub
 - Termux plus Debian proot, OpenJDK 21, signal-cli ≥ 0.14.5
 - Electrum plugin off by default; signed upstream 4.8.1 tarball; local JSON-RPC
 
-The project check is `ruff check src tests && pytest tests/unit/ -q` after `pip install -e ".[dev]"`.
+The project check and its setup live in [`tests/README.md`](../../tests/README.md).

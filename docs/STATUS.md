@@ -4,6 +4,6 @@ Phase 1 scaffold, the first domain-modeling slice, and the stack decision are do
 
 P2/P1/P1C, P2-held custody, exact-cost inventory-lot locking, and the phone-local Bitcoin Buddy stack are settled in [`CONTEXT.md`](../CONTEXT.md), [`ADR-0001`](adr/0001-keep-custody-with-p2.md), [`ADR-0002`](adr/0002-lock-lots-at-exact-cost-recovery.md), and [`ADR-0003`](adr/0003-phone-stack.md).
 
-Project check: `pip install -e ".[dev]"` then `ruff check src tests && pytest tests/unit/ -q`.
+Project check, setup, and layout: [`tests/README.md`](../tests/README.md).
 
 **Next:** implement from the Electrum-plugin and messaging specs when ready. Plugin-on Electrum RPC, Signal/dev-hub transport, and on-device Termux verification are later slices.

@@ -21,19 +21,20 @@ BB is a Signal-native, friend-mediated bitcoin desk. Vocabulary: [`CONTEXT.md`](
 2. **Decisions.** If the change is hard to reverse, surprising without context, *and* a real trade-off, write `docs/adr/NNNN-slug.md` before code. Done when that file exists, or the three-part test fails (skip the ADR).
 3. **Spec.** Write or update the matching file in `docs/spec/`, including `## Seams`. Done when the intended behavior and the interfaces under test are stated there.
 4. **Red.** Write the failing tests at those seams. Commit `Red: <behavior>.` Stop for review. Done when the check fails at the seam and the user has the red output. Loop: [`.cursor/rules/tdd.mdc`](.cursor/rules/tdd.mdc).
-5. **Green.** Starts only after the user approves the tests. Minimal implementation. Commit `Green: <behavior>.` Done when the full check is green.
+5. **Green.** Starts only after the user approves the tests. Minimal implementation. Commit `Green: <behavior>.` Done when the project check is green.
 6. **Refactor.** Optional. Separate commit after review. Not part of red or green.
 
 A feature branch may carry red commits. The PR merges only when the last slice is green.
 
 ## Cursor Cloud
 
-Default execution environment after the first push. Origin (`bitcoinbuddyhq/bitcoin-buddy-core`) is the remote — not a runtime. The bot still runs on the operator's phone.
+Default execution environment after the first push. Origin (`bitcoinbuddyhq/bitcoin-buddy-core`) is the remote — not a runtime. The bot still runs on P2's phone.
 
 - Branch, implement, and open an Origin PR. Do not push `main` unless asked.
 - Commits are `bitcoinbuddyhq <bitcoinbuddyhq@proton.me>`. Never the Cursor display name. Cloud `install`/`start` run `scripts/apply-git-identity.sh`.
 - Secrets live in Cloud Agent Secrets or committed templates. Never commit `.env`, tokens, phone numbers, or live paths.
 - Device / Termux verification is local-only. Hand off Cloud → Local for that; Local → Cloud (`/in-cloud`) for unattended work.
+- [`.cursor/environment.json`](.cursor/environment.json) creates `.venv` on Cloud. The project check runs from `.venv/bin/` ([`tests/README.md`](tests/README.md)).
 
 Repo: https://cursor.com/codebase/bitcoinbuddyhq/bitcoin-buddy-core
 
@@ -41,7 +42,7 @@ Repo: https://cursor.com/codebase/bitcoinbuddyhq/bitcoin-buddy-core
 
 - Work from this repo. Predecessor lessons already live in [`docs/inputs/lessons-from-v1.md`](docs/inputs/lessons-from-v1.md).
 - Use seeded and fixture data. Commit config templates only — no phone numbers, tokens, or live paths.
-- Ask before destructive git (`reset --hard`, `clean`, force-push, rebase of shared history).
+- Ask before destructive git (`reset --hard`, `clean`, force-push, rebase of shared history). One exception: `--force-with-lease` of your own unmerged `cursor/*` branch after a red-review change request ([`tdd.mdc`](.cursor/rules/tdd.mdc)).
 
 ## Commit messages
 
@@ -60,4 +61,4 @@ Short summary.
 Optional one-sentence why.
 ```
 
-Put app and schema versions in the subject once a version exists.
+End every subject with the app version, and the schema version once one exists: `Green: <behavior>. [v0.0.1]`, later `[v0.0.1 schema 1]`. The app version lives in `src/bitcoin_buddy/__init__.py` only.

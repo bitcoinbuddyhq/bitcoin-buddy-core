@@ -5,25 +5,25 @@ alwaysApply: true
 
 # TDD
 
-One observable behavior per slice. Long form: [`tdd/SKILL.md`](~/.agents/skills/tdd/SKILL.md).
+One observable behavior per slice. Long form: [`tdd/SKILL.md`](../../.agents/skills/tdd/SKILL.md).
 
 ## Red
 
 Read `CONTEXT.md`. Write the ADR if the three-part test passes. Write or update `docs/spec/<capability>.md` with a `## Seams` section. Write tests only at those seams.
 
-Run the project check (command pending the stack ADR). The failure is *at the seam* — a missing public symbol or a failed assertion — not a broken test.
+Run the project check, `.venv/bin/ruff check src tests && .venv/bin/pytest -q` ([`tests/README.md`](../../tests/README.md)). The failure is *at the seam* — a missing public symbol or a failed assertion — not a broken test.
 
-Commit `Red: <behavior>.` on the feature branch.
+Commit `Red: <behavior>. [vX.Y.Z]` on the feature branch; the suffix is the app version, per [`AGENTS.md`](../../AGENTS.md#commit-messages).
 
 Then stop. The turn's last message is: spec link, seams, test file path, verbatim failure output. Implementation waits for the user to approve the tests or ask for changes.
 
-A change request amends the red commit. Approval is the word `green`.
+A change request amends the red commit and pushes it with `--force-with-lease`; this is the one force-push permitted without asking, because the branch is your own unmerged `cursor/*` branch. Approval is the word `green`.
 
 ## Green
 
 Minimal code that makes the red tests pass. No extra tests, no speculative features, no refactoring.
 
-Run the full check. Commit `Green: <behavior>.`
+Run the project check. Commit `Green: <behavior>. [vX.Y.Z]`.
 
 ## Tests
 
@@ -31,7 +31,7 @@ Run the full check. Commit `Green: <behavior>.`
 - Arrange, act, assert: set up with fixtures or seeded data, act once through the seam, one logical assertion.
 - Assert behavior through the public interface. Expected values are literals from the spec — never recomputed the way the implementation computes them.
 - Coverage is exhaustive against the spec, not the code: every behavior in the spec's `## Seams` section gets a test. Edge cases only when the spec names them.
-- Mock only at system boundaries: Signal transport, price oracle, clock, persistence.
+- Mock only at system boundaries: Signal transport, price oracle, clock, persistence, Electrum RPC.
 
 ## Refactor
 
