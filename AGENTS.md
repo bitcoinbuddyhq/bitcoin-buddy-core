@@ -32,7 +32,7 @@ Default execution environment after the first push. Origin (`bitcoinbuddyhq/bitc
 
 - Branch, implement, and open an Origin PR. Do not push `main` unless asked.
 - Commits are `bitcoinbuddyhq <bitcoinbuddyhq@proton.me>`. Never the Cursor display name. Cloud `install`/`start` run `scripts/apply-git-identity.sh`.
-- Secrets live in Cloud Agent Secrets or committed templates. Never commit `.env`, tokens, phone numbers, or live paths.
+- Secrets live in Cloud Agent Secrets or committed templates. Never commit `.env`, tokens, live phone numbers, or live paths.
 - Device / Termux verification is local-only. Hand off Cloud → Local for that; Local → Cloud (`/in-cloud`) for unattended work.
 - [`.cursor/environment.json`](.cursor/environment.json) creates `.venv` on Cloud. The project check runs from `.venv/bin/` ([`tests/README.md`](tests/README.md)).
 
@@ -41,7 +41,7 @@ Repo: https://cursor.com/codebase/bitcoinbuddyhq/bitcoin-buddy-core
 ## Guardrails
 
 - Work from this repo. Predecessor lessons already live in [`docs/inputs/lessons-from-v1.md`](docs/inputs/lessons-from-v1.md).
-- Use seeded and fixture data. Commit config templates only — no phone numbers, tokens, or live paths.
+- Use seeded and fixture data. Commit config templates only — no live phone numbers, tokens, or live paths. Seeded fixture numbers are fine.
 - Ask before destructive git (`reset --hard`, `clean`, force-push, rebase of shared history). One exception: `--force-with-lease` of your own unmerged `cursor/*` branch after a red-review change request ([`tdd.mdc`](.cursor/rules/tdd.mdc)).
 
 ## Commit messages
@@ -61,4 +61,4 @@ Short summary.
 Optional one-sentence why.
 ```
 
-End every subject with the app version, and the schema version once one exists: `Green: <behavior>. [v0.0.1]`, later `[v0.0.1 schema 1]`. The app version lives in `src/bitcoin_buddy/__init__.py` only.
+End every subject with the app version, and the schema version once one exists: `Green: <behavior>. [v0.0.1]`, later `[v0.0.1 schema 1]`. The app version lives in `src/bitcoin_buddy/__init__.py` only. PR titles carry the same suffix, because the merge commit takes its subject from the title.

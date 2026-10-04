@@ -31,7 +31,7 @@ Test directories are packages (`__init__.py`) so `unit/` and `e2e/` may reuse a 
 ## Conventions
 
 - Fakes exist only for the boundaries named in [`tdd.mdc`](../.cursor/rules/tdd.mdc): Signal transport, price oracle, clock, persistence, Electrum RPC. Everything else runs real. Ports live in `bitcoin-buddy.ports` ([ADR-0003](../docs/adr/0003-phone-stack.md)).
-- Seeded data only. No phone numbers, tokens, or live paths ([`safety-privacy.mdc`](../.cursor/rules/safety-privacy.mdc)).
+- Seeded data only. No live phone numbers, tokens, or live paths; seeded fixture numbers only ([`safety-privacy.mdc`](../.cursor/rules/safety-privacy.mdc)).
 - Expected values are literals from the spec, never recomputed.
 - `e2e/` fixtures bind the dev hub to an ephemeral port (port `0`, then read the bound port) and wait for replies with a timeout, so the suite neither collides nor hangs. `8765` is the dev default only.
 

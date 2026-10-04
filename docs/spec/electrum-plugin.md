@@ -4,7 +4,7 @@ The Electrum plugin is off by default. When it is off, P2 completes every payout
 
 ## Plugin off
 
-After P2 confirms fiat, BB returns a manual payout for the purchase destination and sats. It does not call Electrum.
+After P2 confirms fiat for a self-custody purchase, BB returns a manual payout for the purchase destination and sats. It does not call Electrum. What it returns for a custody-mode purchase is open; the roadmap's fiat confirmation item decides it.
 
 Seeded example: destination `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, 50,000 sats.
 
@@ -12,7 +12,7 @@ Seeded example: destination `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, 50,000
 
 With the plugin on, seeded `electrum_rpc_url = "auto"`, and a fixture daemon that returns confirmed `0.001` BTC, BB reports that confirmed balance and does not read a seed. RPC stays on a Unix socket discovered from the Electrum datadir, or on an explicit loopback TCP URL.
 
-This seam is specified for a later slice. Do not test it in the plugin-off red.
+This seam is [not scheduled](../roadmap.md#not-scheduled). Do not test it until the roadmap schedules it.
 
 ## Seams
 
@@ -20,10 +20,12 @@ This seam is specified for a later slice. Do not test it in the plugin-off red.
 
 `bitcoin-buddy.application.payouts.confirm_fiat`
 
-Given the Electrum plugin is off and a recording Electrum adapter, when P2 confirms fiat for 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, the result is a manual payout for those exact sats and that destination, and the adapter was not called.
+Fiat confirmation slice, after the inventory slices before it in the [roadmap](../roadmap.md#code). That roadmap item revises this seam first; do not test it as written.
+
+Given the Electrum plugin is off and a recording Electrum adapter, when P2 confirms fiat for a self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, the result is a manual payout for those exact sats and that destination, and the adapter was not called.
 
 ### `inventory_wallet_balance` — plugin enabled
 
 `bitcoin-buddy.application.payouts.inventory_wallet_balance`
 
-Later slice. Given the Electrum plugin is on, `electrum_rpc_url = "auto"`, and a fixture daemon that returns confirmed `0.001` BTC, the result is that confirmed balance and no seed is read.
+Not scheduled. Given the Electrum plugin is on, `electrum_rpc_url = "auto"`, and a fixture daemon that returns confirmed `0.001` BTC, the result is that confirmed balance and no seed is read.

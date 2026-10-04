@@ -2,7 +2,7 @@
 
 Signal is the only P1 and P2 UI. Production uses signal-cli JSON-RPC on loopback from a Debian proot. Development and black-box tests use a TCP dev hub that speaks the same inbound and outbound message protocol.
 
-This seam is specified for a later slice. Do not test it in the plugin-off red.
+This seam belongs to the TCP dev hub slice, which follows every inventory slice in the [roadmap](../roadmap.md#code). Do not test it before then.
 
 ## Production
 
@@ -18,4 +18,4 @@ A local TCP hub on port `8765` replaces signal-cli. A client registers as an E.1
 
 `bitcoin_buddy.dev.hub` accepting a seeded register-then-send client
 
-Later slice. Given a seeded P2 `+910000000000` and a fixture hub on an ephemeral port, a registered client can send one inbound body and receive the bot's outbound replies over the same socket protocol within the fixture's reply timeout.
+TCP dev hub slice. Given a seeded P2 `+910000000000` and a fixture hub on an ephemeral port, a registered client can send one inbound body and receive the bot's outbound replies over the same socket protocol within the fixture's reply timeout.

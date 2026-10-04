@@ -32,7 +32,7 @@ The custody arrangement P2 selects when adding a P1: custody or self-custody.
 The exact sats from a P1's completed purchases in custody mode that P2 holds and owes to that P1.
 
 **Custodial total**:
-The sum of a P1's completed purchases in custody mode. BB derives this total from those purchases rather than storing a separate balance.
+The sum of a P1's completed purchases in custody mode.
 
 **Custody backing**:
 P2's obligation to hold all custodial sats 1:1 across the inventory wallet and custody reserve without reusing them. BB does not verify this obligation.
@@ -46,7 +46,7 @@ P2's spend-capable external wallet for bitcoin inventory. BB does not store its 
 _Avoid_: Electrum wallet
 
 **Electrum plugin**:
-Optional local Electrum daemon that can send inventory-wallet payouts. Off by default.
+Optional local Electrum daemon that can send inventory-wallet payouts.
 
 **Manual payout**:
 P2 sends on-chain bitcoin from the inventory wallet outside BB and then acknowledges the broadcast.

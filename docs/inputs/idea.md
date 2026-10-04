@@ -2,7 +2,7 @@
 
 > Working name. Not final.
 
-> Raw input, not authority ([`README.md`](README.md)). Already superseded: Lightning-only settlement and §8 question 1 → on-chain ([`CONTEXT.md`](../../CONTEXT.md), [ADR-0001](../adr/0001-keep-custody-with-p2.md)); "P1 keeps keys" → custody mode chosen by P2 ([ADR-0001](../adr/0001-keep-custody-with-p2.md)); sats reserved per quote → fiat capacity reserved against one lot ([ADR-0002](../adr/0002-lock-lots-at-exact-cost-recovery.md)); §8 questions 2, 4 and 6 → [ADR-0003](../adr/0003-phone-stack.md).
+> Raw input, not authority ([`README.md`](README.md)). Already superseded: Lightning-only settlement and §8 question 1 → on-chain ([ADR-0004](../adr/0004-settle-on-chain.md)); "P1 keeps keys" → custody mode chosen by P2 ([ADR-0001](../adr/0001-keep-custody-with-p2.md)); sats reserved per quote → fiat capacity reserved against one lot ([ADR-0002](../adr/0002-lock-lots-at-exact-cost-recovery.md)); §8 questions 2, 4 and 6 → [ADR-0003](../adr/0003-phone-stack.md); referral commission as 50% of premium in fiat → referral commission sats, calculation unsettled ([`CONTEXT.md`](../../CONTEXT.md)). Still open: §4 premium and trailing-volume pricing ([`roadmap.md`](../roadmap.md)).
 
 Signal-native, friend-mediated bitcoin OTC. Growth is paid for by an automated single-level referral commission. P2 runs a 24x7 bot on their Android phone — no server — so normie friends (P1) buy bitcoin through Signal chat only — no trading apps, dashboards, or exchange accounts on P1's side. There is no Bitcoin Buddy company; each P2 runs their own instance.
 
