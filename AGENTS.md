@@ -1,6 +1,6 @@
 # Agent instructions
 
-BB is a Signal-native, friend-mediated bitcoin desk. Vocabulary: [`CONTEXT.md`](CONTEXT.md). Phase: [`docs/STATUS.md`](docs/STATUS.md).
+BB is a Signal-native, friend-mediated bitcoin desk. Vocabulary: [`CONTEXT.md`](CONTEXT.md). Phase: [`docs/STATUS.md`](docs/STATUS.md). Remaining work, in order: [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Where truth lives
 
