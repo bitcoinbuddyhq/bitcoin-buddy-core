@@ -29,10 +29,8 @@ _Avoid_: non-custodial
 The custody arrangement P2 selects when adding a P1: custody or self-custody.
 
 **Custodial sats**:
-The exact sats from a P1's completed purchases in custody mode that P2 holds and owes to that P1.
-
-**Custodial total**:
-The sum of a P1's completed purchases in custody mode.
+The exact sats from a P1's completed purchases in custody mode that P2 holds and owes to that P1. It is the sum of those purchases, counted in sats.
+_Avoid_: custodial total
 
 **Custody backing**:
 P2's obligation to hold all custodial sats 1:1 across the inventory wallet and custody reserve without reusing them. BB does not verify this obligation.
@@ -53,6 +51,21 @@ P2 sends on-chain bitcoin from the inventory wallet outside BB and then acknowle
 
 **On-chain**:
 Settlement on the Bitcoin base layer. Lightning is outside the current scope.
+
+## Pricing
+
+**Spot**:
+The fiat-per-bitcoin rate from the price oracle, before premium.
+
+**Premium**:
+The fraction of spot P2 sets for every sale.
+_Avoid_: spread, markup
+
+**Price**:
+The fiat-per-bitcoin rate for a sale: spot marked up by the premium.
+
+**Price oracle**:
+The source of spot. BB does not price a trade when it has no spot.
 
 ## Inventory
 
@@ -77,10 +90,10 @@ The sale capped to recover a lot's exact remaining purchase cost. It may be smal
 Sats left after a lot's sale allocations and self-custody payout fees, before referral commission and the custody-reserve payout fee. Custodial sats are sale allocations, not profit.
 
 **Referral commission sats**:
-Sats allocated from gross profit to a P1 for purchases by their P1C. The calculation is not yet settled.
+Sats allocated from gross profit to a P1 for purchases by their P1C. The calculation is not yet settled, so a locked lot counts them as zero.
 
 **P2 profit sats**:
-Gross profit sats left after referral commission sats and the custody-reserve payout fee.
+Gross profit sats left after referral commission sats and the custody-reserve payout fee. They are not an inventory lot, and BB does not verify that they stay unspent in the inventory wallet.
 
 ## Inventory lot states
 
@@ -91,10 +104,10 @@ The lot accepts trades.
 Recovered fiat plus reserved fiat equals the purchase cost, so the lot accepts no new trades. It returns to open if cancellations leave the purchase cost uncovered.
 
 **Settlement pending**:
-P2 has confirmed fiat equal to the purchase cost, but one or more self-custody payouts or the custody-reserve payout remain unacknowledged.
+P2 has confirmed fiat equal to the purchase cost, but one or more self-custody payouts or the custody-reserve payout remain unacknowledged. The lot enters this state whenever recovered fiat reaches the purchase cost, and it locks only from here.
 
 **Locked**:
-P2 has acknowledged every required payout broadcast. The lot cannot reopen, and its P2 profit sats remain in the inventory wallet but cannot fund another inventory lot.
+P2 has acknowledged every required payout broadcast. The lot cannot reopen, its P2 profit sats remain in the inventory wallet and are not a later inventory lot, and BB does not verify that those sats stay unspent.
 
 **Closed at loss**:
 The lot has no saleable sats left before P2 recovers its purchase cost.

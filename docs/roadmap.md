@@ -14,7 +14,9 @@ These words are already used in the glossary and have no entries of their own. S
 
 - trade, including an open trade
 - sale, and sale allocation
-- purchase, and when a purchase completes. Custodial sats and custodial total count only completed purchases.
+- purchase
+- completed purchase. Custodial sats count only a completed purchase.
+- cancellation. A closing lot returns to open when cancellations leave the purchase cost uncovered.
 - default minimum buy
 - net sats: net of what, for an inventory lot
 - saleable sats: unallocated sats only, or also excluding sats assigned to open trades. Closed at loss depends on it.
@@ -29,15 +31,22 @@ One behavior per section. Name the seam. Leave the tests unwritten.
 1. P2 records an inventory lot: the net sats and one purchase cost. The lot is open.
 2. P2 adds a P1 and selects that P1's custody mode.
 3. P2 sets the default minimum buy.
-4. A trade gets its fiat amount and its sats from a price. Decide where that price comes from: the price oracle, and whether idea.md's premium and trailing-volume tiers are adopted, changed, or dropped. Record the choice in an ADR if it passes the three-part test, and add price, plus premium if it stays, to [`CONTEXT.md`](../CONTEXT.md). Name the price-oracle seam.
-5. An open trade reserves fiat against one open lot and assigns that sale to the lot. Reserved fiat stays within the unrecovered purchase cost.
-6. An oversized request is rejected. BB reports the maximum available.
-7. A final sale may be below the default minimum buy. It is capped to the lot's exact remaining purchase cost.
-8. The lot becomes closing when recovered fiat plus reserved fiat equals the purchase cost. It accepts no new trades.
-9. The lot returns to open when cancellations leave the purchase cost uncovered.
-10. P2 confirms fiat for a sale. That gross fiat becomes recovered fiat. When confirmed fiat equals the purchase cost and a required payout is still unacknowledged, the lot is settlement pending. With the Electrum plugin off, for a self-custody purchase, BB returns a manual payout for that purchase's destination and sats and does not call Electrum. A custody-mode purchase has no destination of its own; its sats leave once per lot in the custody-reserve payout. Decide what confirmation returns for a custody-mode purchase, and when BB returns the custody-reserve payout. Revise the existing [`confirm_fiat`](spec/electrum-plugin.md) seam so it is this confirmation.
-11. P2 acknowledges every required payout broadcast, including the custody-reserve payout. The lot locks and cannot reopen. P2 profit sats stay in the inventory wallet and cannot fund another inventory lot. The custody reserve stays outside BB. P2 profit sats subtract referral commission sats, which are not scheduled; decide whether lock counts that commission as zero or holds a provisional amount.
-12. The lot closes at a loss when no saleable sats remain before the purchase cost is recovered.
+4. P2 sets one premium for every sale.
+5. A trade gets its fiat amount and its sats from spot marked up by the premium. Spot comes from the price oracle. The trade keeps that fiat and those sats from when it opens. BB does not price a trade when the oracle has no spot. Name the price-oracle seam, and the age past which a spot counts as no spot. See [ADR-0005](adr/0005-price-at-spot-plus-premium.md).
+6. An open trade reserves fiat against one open lot and assigns that sale to the lot. Reserved fiat stays within the unrecovered purchase cost.
+7. An oversized request is rejected. BB reports the maximum available.
+8. A final sale may be below the default minimum buy. It is capped to the lot's exact remaining purchase cost.
+9. The lot becomes closing when recovered fiat plus reserved fiat equals the purchase cost. It accepts no new trades.
+10. The lot returns to open when cancellations leave the purchase cost uncovered.
+11. P2 confirms fiat for a sale. That gross fiat becomes recovered fiat.
+12. The lot becomes settlement pending when recovered fiat equals the purchase cost, and it locks only from settlement pending. That confirmation leaves a required payout unacknowledged.
+13. With the Electrum plugin off, for a self-custody purchase, BB returns a manual payout for that purchase's destination and sats and does not call Electrum. Revise [`confirm_fiat`](spec/electrum-plugin.md) for this purchase.
+14. A custody-mode confirmation returns no payout and no destination. Revise [`confirm_fiat`](spec/electrum-plugin.md) for this purchase.
+15. When the lot becomes settlement pending and it has custodial sats, BB returns one custody-reserve payout for those sats. A lot with no custodial sats has no custody-reserve payout.
+16. P2 acknowledges every required payout broadcast, the custody-reserve payout included when the lot has one. The lot locks and cannot reopen. The custody reserve stays outside BB.
+17. At lock, P2 profit sats stay in the inventory wallet and are not a later inventory lot. BB does not verify that they stay unspent.
+18. Lock counts referral commission sats as zero.
+19. The lot closes at a loss when no saleable sats remain before the purchase cost is recovered.
 
 ### 3. Transport specs
 
@@ -54,25 +63,33 @@ Start only after Specify is done. Same order as the specs above. One red commit,
 1. Record an inventory lot.
 2. Add a P1 and select custody mode.
 3. Set the default minimum buy.
-4. Price a trade.
-5. Reserve fiat on one lot and assign the sale.
-6. Reject an oversized request.
-7. Allow a final sale below the default minimum buy.
-8. Move the lot to closing.
-9. Return the lot to open after a cancellation.
-10. Confirm fiat, count recovered fiat, and return a plugin-off manual payout.
-11. Acknowledge the payout broadcasts and lock the lot.
-12. Close the lot at a loss.
-13. TCP dev hub.
-14. signal-cli on loopback.
-15. On-device check on P2's phone. Local only.
+4. Set the premium.
+5. Price a trade from spot marked up by the premium.
+6. Reserve fiat on one lot and assign the sale.
+7. Reject an oversized request.
+8. Allow a final sale below the default minimum buy.
+9. Move the lot to closing.
+10. Return the lot to open after a cancellation.
+11. Confirm fiat and count it as recovered fiat.
+12. Move the lot to settlement pending when the purchase cost is recovered.
+13. Return a plugin-off manual payout for a self-custody purchase.
+14. Return no payout when confirming fiat for a custody-mode purchase.
+15. Return the custody-reserve payout once, for a lot with custodial sats, when it is settlement pending.
+16. Acknowledge the payout broadcasts and lock the lot.
+17. Leave P2 profit sats out of a later inventory lot.
+18. Count referral commission sats as zero at lock.
+19. Close the lot at a loss.
+20. TCP dev hub.
+21. signal-cli on loopback.
+22. On-device check on P2's phone. Local only.
 
 ## Not scheduled
 
 Leave these until the code above is green. The missing rules are not settled:
 
-- Referral commission sats. The calculation is not settled.
+- Referral commission sats. The calculation is not settled. Until that spec exists, lock counts them as zero.
 - A custody-reserve payout whose fee the lot cannot cover.
 - Custody release, and a change of custody mode.
 - Recovery after P2 incapacity.
 - Plugin-on inventory-wallet balance. Its [`inventory_wallet_balance`](spec/electrum-plugin.md) seam stays specified but untested.
+- Per-buyer premium bases, trailing-volume tiers, and broadcast-sale pricing. A sale uses one desk-wide premium on spot ([ADR-0005](adr/0005-price-at-spot-plus-premium.md)).
