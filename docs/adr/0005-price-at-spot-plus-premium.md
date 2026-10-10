@@ -1,6 +1,6 @@
 # 0005 — Price every sale at spot plus one premium
 
-A trade cannot reserve fiat until a sale has a fiat-to-sats rate, and [`idea.md`](../inputs/idea.md) §4 left that rate open. BB prices every sale at the price oracle's spot marked up by one fraction P2 sets for the whole desk — price = spot × (1 + premium) — keeps that fiat and those sats from the moment the trade opens, and does not price a trade when the oracle has no spot. Per-buyer bases, trailing-volume tiers, and broadcast-sale pricing off the lot's purchase cost stay out: they need buyer history or a second rate, while the lot still recovers its own purchase cost and can close at a loss.
+A sale cannot reserve fiat until it has a fiat-to-sats rate, and [`idea.md`](../inputs/idea.md) §4 left that rate open. BB prices every sale at the price oracle's spot marked up by one fraction P2 sets for the whole desk — price = spot × (1 + premium) — keeps that fiat and those sats from the moment the sale opens, and does not price a sale when the oracle has no spot. Per-buyer bases, trailing-volume tiers, and broadcast-sale pricing off the lot's purchase cost stay out: they need buyer history or a second rate, while the lot still recovers its own purchase cost and can close at a loss.
 
 ## Considered options
 

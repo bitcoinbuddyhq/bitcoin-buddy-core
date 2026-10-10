@@ -5,7 +5,7 @@ Vocabulary for this project. Glossary only — no implementation, no flows.
 ## Roles
 
 **P2**:
-The person who runs one BB instance and is the bitcoin counterparty for its trusted circle. P2 chooses who may participate, sets the trade terms, confirms fiat receipts, and fulfills purchases.
+The person who runs one BB instance and is the bitcoin counterparty for its trusted circle. P2 chooses who may participate, sets the sale terms, confirms fiat receipts, and fulfills purchases.
 _Avoid_: operator, seller, admin
 
 **P1**:
@@ -33,10 +33,10 @@ The exact sats from a P1's completed purchases in custody mode that P2 holds and
 _Avoid_: custodial total
 
 **Custody backing**:
-P2's obligation to hold all custodial sats 1:1 across the inventory wallet and custody reserve without reusing them. BB does not verify this obligation.
+P2's obligation to hold all custodial sats 1:1 across the inventory wallet and custody reserve without reusing them. The withheld acquisition fee at the custody reserve is P2's, outside that count, and BB does not verify the obligation.
 
 **Custody reserve**:
-The pooled bitcoin held in P2's external wallet after its source inventory lot locks. BB neither watches nor controls this wallet.
+One fresh external address P2 maintains for one inventory lot, holding that lot's custodial sats and the withheld acquisition fee paid to P2. BB neither watches nor controls it.
 _Avoid_: cold wallet, reserve wallet
 
 **Inventory wallet**:
@@ -50,7 +50,23 @@ Optional local Electrum daemon that can send inventory-wallet payouts.
 P2 sends on-chain bitcoin from the inventory wallet outside BB and then acknowledges the broadcast.
 
 **Payout transaction**:
-The on-chain transaction for a self-custody payout or a custody-reserve payout. BB does not hold the seed that signs it.
+The on-chain transaction for a payout batch or a custody-reserve payout. BB does not hold the seed that signs it.
+
+**Self-custody payout**:
+One completed self-custody purchase's sale allocation, paid to that purchase's destination in a payout batch of its lot.
+
+**Payout batch**:
+One inventory lot's completed self-custody purchases that are not yet paid, sent together about once a week. Its on-chain fee comes out of that lot before gross profit. Another lot's purchases are never in it; a lot with nothing unpaid has no payout batch.
+_Avoid_: batch settlement
+
+**Custody-reserve payout**:
+The payout transaction that moves one inventory lot's custodial sats and its withheld acquisition fee together to one fresh external reserve address P2 maintains. Its on-chain fee comes out of that lot before gross profit; a lot with neither has no custody-reserve payout.
+
+**Payout broadcast**:
+The sending of one payout transaction from the inventory wallet.
+
+**Payout acknowledgement**:
+P2's confirmation that a payout broadcast has been sent, including that transaction's on-chain fee.
 
 **On-chain**:
 Settlement on the Bitcoin base layer. Lightning is outside the current scope.
@@ -68,15 +84,52 @@ _Avoid_: spread, markup
 The fiat-per-bitcoin rate for a sale: spot marked up by the premium.
 
 **Price oracle**:
-The source of spot. BB does not price a trade when it has no spot.
+The source of spot. BB does not price a sale when it has no spot.
+
+## Sales
+
+**Sale**:
+One P1's priced buy from P2 assigned to one inventory lot: a fiat amount and the sats that amount buys, both fixed from when it opens. An open sale is one P2 has not confirmed or cancelled.
+_Avoid_: trade, quote, order, fill
+
+**Sale allocation**:
+The sats a sale takes from its inventory lot, including while the sale is open. For a completed purchase in custody mode, that allocation is custodial sats, not profit.
+
+**Purchase**:
+A P1's acquisition of one sale's sats under that P1's custody mode.
+
+**Completed purchase**:
+A purchase whose fiat P2 has confirmed. Custodial sats include a purchase only then, and only in custody mode.
+
+**Cancellation**:
+The end of an open sale. It releases that sale's reserved fiat and sale allocation, and recovered fiat stays as it was.
+_Avoid_: refund, reversal
+
+**Default minimum buy**:
+The smallest fiat amount P2 accepts for a sale, aside from a final sale.
+_Avoid_: minimum trade, floor
 
 ## Inventory
 
 **Inventory lot**:
 The net sats P2 acquired together for one total purchase cost. Short form: lot.
 
+**Net sats**:
+The sats that arrived for one inventory lot, the acquisition fee already paid. P2 records them when the lot opens, and neither the fee entered later nor a payout fee changes them.
+_Avoid_: gross sats, lot size
+
+**Acquisition fee**:
+The sats P2 paid to assemble one inventory lot, entered as one total while the lot is closing.
+1. Up to that total is withheld from the sats left after the lot's sale allocations, payout-batch fees, and custody-reserve payout fee.
+2. The withheld sats are paid to P2 by moving with that lot's custodial sats to the custody reserve.
+3. Net sats do not change; referral commission comes from the gross profit that remains.
+_Avoid_: acquisition cost
+
+**Saleable sats**:
+An inventory lot's net sats that are not in a sale allocation. Sats in an open sale's allocation are not saleable.
+
 **Purchase cost**:
-The single fiat amount P2 enters for an inventory lot, including every acquisition cost. BB does not track its breakdown.
+The single fiat amount P2 enters for an inventory lot, including every fiat acquisition cost, with no breakdown. The acquisition fee is sats and stands outside this amount.
 _Avoid_: acquisition price, lot cost
 
 **Recovered fiat**:
@@ -84,13 +137,13 @@ Gross fiat from lot-linked sales that P2 has confirmed receiving. Referral commi
 _Avoid_: revenue, proceeds
 
 **Reserved fiat**:
-Fiat from open trades held against an inventory lot's unrecovered purchase cost. It is capacity, not recovered fiat.
+Fiat from open sales held against an inventory lot's unrecovered purchase cost. It is capacity, not recovered fiat.
 
 **Final sale**:
 The sale capped to recover a lot's exact remaining purchase cost. It may be smaller than the default minimum buy.
 
 **Gross profit sats**:
-P2 profit sats plus referral commission sats, left after a lot's sale allocations, self-custody payout fees, and the custody-reserve payout fee. Custodial sats are sale allocations, not profit.
+P2 profit sats plus referral commission sats: a lot's net sats left after sale allocations, payout-batch fees, the custody-reserve payout fee, and the withheld acquisition fee. It is zero when the withheld acquisition fee covers what those deductions leave.
 
 **Referral commission sats**:
 Sats allocated from gross profit to a P1 for purchases by their P1C. They sit in the inventory wallet until paid, lock does not pay the referring P1, and the calculation is not yet settled.
@@ -101,16 +154,21 @@ Gross profit sats left after referral commission sats. They are not an inventory
 ## Inventory lot states
 
 **Open**:
-The lot accepts trades.
+The lot accepts sales.
 
 **Closing**:
-Recovered fiat plus reserved fiat equals the purchase cost, so the lot accepts no new trades. It returns to open if cancellations leave the purchase cost uncovered.
+Recovered fiat plus reserved fiat equals the purchase cost, so the lot accepts no new sales.
+1. P2 enters the acquisition fee here.
+2. Cancellations that leave the purchase cost uncovered return the lot to open; the entered fee stays.
 
 **Settlement pending**:
-P2 has confirmed fiat equal to the purchase cost, but one or more self-custody payouts or the custody-reserve payout remain unacknowledged. The lot enters this state whenever recovered fiat reaches the purchase cost, and it locks only from here.
+P2 has confirmed fiat equal to the purchase cost. The lot locks only from here, once every payout batch and the custody-reserve payout it owes are acknowledged.
 
 **Locked**:
-P2 has acknowledged every required payout broadcast. The lot cannot reopen, its P2 profit sats and referral commission sats remain in the inventory wallet, its P2 profit sats are not a later inventory lot, and BB does not verify that those sats stay unspent.
+P2 has acknowledged every required payout broadcast. The lot cannot reopen.
+1. Custodial sats and any withheld acquisition fee, paid to P2, have moved together to the custody reserve.
+2. P2 profit sats and referral commission sats remain in the inventory wallet; BB does not verify that they stay unspent.
+3. P2 profit sats are not a later inventory lot.
 
 **Closed at loss**:
-The lot has no saleable sats left before P2 recovers its purchase cost.
+The lot has no saleable sats and no open sale before P2 recovers its purchase cost.
