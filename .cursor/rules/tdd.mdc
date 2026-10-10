@@ -9,7 +9,7 @@ One observable behavior per slice. Long form: [`tdd/SKILL.md`](../../.agents/ski
 
 ## Red
 
-Read `CONTEXT.md`. Write the ADR if the three-part test passes. Write or update `docs/spec/<capability>.md` with a `## Seams` section. Write tests only at those seams.
+Read `CONTEXT.md`. Write the ADR when the Decisions step in [`AGENTS.md`](../../AGENTS.md) says to. Write or update `docs/spec/<capability>.md` with a `## Seams` section. Write tests only at those seams.
 
 Run the project check, `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` ([`tests/README.md`](../../tests/README.md)). The failure is *at the seam* — a missing public symbol or a failed assertion — not a broken test.
 
@@ -25,6 +25,8 @@ Minimal code that makes the red tests pass. No extra tests, no speculative featu
 
 Run the project check. Commit `Green: <behavior>. [vX.Y.Z]`.
 
+Then stop. The user reviews this commit. `refactor` starts the Refactor step. A merge instruction skips it.
+
 ## Tests
 
 - One observable behavior per test, named for the behavior in `CONTEXT.md` terms — what, not how.
@@ -35,4 +37,4 @@ Run the project check. Commit `Green: <behavior>. [vX.Y.Z]`.
 
 ## Refactor
 
-A later, separate commit after review. Not part of red or green.
+Starts only when the user says `refactor`. Not part of red or green. One separate commit. Change structure only: the spec, the tests, and the observable behavior stay as they are, and the project check stays green. Done when that commit is on the branch and the project check is green. Skipped only when the user says to merge without a refactor.

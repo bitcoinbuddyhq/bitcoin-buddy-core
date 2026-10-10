@@ -22,19 +22,19 @@ A "what is X?" answer is one defining sentence, then stop. [`.cursor/rules/voice
 ## Development loop
 
 1. **Vocabulary.** Read `CONTEXT.md`. Use its terms. Done when every name in the change matches the glossary, or the glossary is updated first.
-2. **Decisions.** If the change is hard to reverse, surprising without context, *and* a real trade-off, write `docs/adr/NNNN-slug.md` before code. Done when that file exists, or the three-part test fails (skip the ADR).
+2. **Decisions.** Before the spec, write `docs/adr/NNNN-slug.md` (next unused number) only when all three hold: hard to reverse (changing your mind later costs real effort), surprising without context (a later reader will ask why), and a real trade-off (genuine alternatives, with a reason for this one). The file has a title and states the context, the choice, and why. Done when all three hold and the new ADR does that, or when any one is missing and this change adds no ADR.
 3. **Spec.** Write or update the matching file in `docs/spec/`, including `## Seams`. Done when the intended behavior and the interfaces under test are stated there.
 4. **Red.** Write the failing tests at those seams. Commit `Red: <behavior>.` Stop for review. Done when the check fails at the seam and the user has the red output. Loop: [`.cursor/rules/tdd.mdc`](.cursor/rules/tdd.mdc).
 5. **Green.** Starts only after the user approves the tests. Minimal implementation. Commit `Green: <behavior>.` Done when the project check is green.
-6. **Refactor.** Optional. Separate commit after review. Not part of red or green.
+6. **Refactor.** After the green commit, stop. The user reviews that commit. This step starts only when the user says `refactor`. One commit of its own. Change structure only: the spec, the tests, and the observable behavior stay as they are, and the project check stays green. Done when that commit is on the branch and the project check is green. This step is skipped only when the user says to merge without a refactor.
 
-A feature branch may carry red commits. The PR merges only when the last slice is green.
+A feature branch may carry red commits. The PR merges when the last slice's green commit passes the project check. A refactor commit may be the tip of that branch.
 
 ## Cursor Cloud
 
 Default execution environment after the first push. Origin (`bitcoinbuddyhq/bitcoin-buddy-core`) is the remote — not a runtime. The bot still runs on P2's phone.
 
-- Branch, implement, and open an Origin PR. Do not push `main` unless asked.
+- Branch, implement, and open an Origin PR. Never push to `main`, including a force-push, and including when asked.
 - Commits are `bitcoinbuddyhq <bitcoinbuddyhq@proton.me>`. Never the Cursor display name. Cloud `install`/`start` run `scripts/apply-git-identity.sh`.
 - Secrets live in Cloud Agent Secrets or committed templates. Never commit `.env`, tokens, live phone numbers, or live paths.
 - Device / Termux verification is local-only. Hand off Cloud → Local for that; Local → Cloud (`/in-cloud`) for unattended work.
@@ -55,6 +55,7 @@ Feature slices:
 ```
 Red: <behavior>.
 Green: <behavior>.
+Refactor: <what changed>.
 ```
 
 Everything else:

@@ -21,7 +21,7 @@ These words are already used in the glossary and have no entries of their own. S
 - net sats: net of what, for an inventory lot
 - saleable sats: unallocated sats only, or also excluding sats assigned to open trades. Closed at loss depends on it.
 - self-custody payout, and its fee
-- custody-reserve payout, and its fee. The fee is inside P2 profit sats.
+- custody-reserve payout, and its fee.
 - payout broadcast, and payout acknowledgement
 
 ### 2. Inventory and payout specs
@@ -45,7 +45,7 @@ One behavior per section. Name the seam. Leave the tests unwritten.
 15. When the lot becomes settlement pending and it has custodial sats, BB returns one custody-reserve payout for those sats. A lot with no custodial sats has no custody-reserve payout.
 16. P2 acknowledges every required payout broadcast, the custody-reserve payout included when the lot has one. The lot locks and cannot reopen. The custody reserve stays outside BB.
 17. At lock, P2 profit sats stay in the inventory wallet and are not a later inventory lot. BB does not verify that they stay unspent.
-18. Lock counts referral commission sats as zero.
+18. At lock, referral commission sats stay in the inventory wallet. Lock does not pay the referring P1.
 19. The lot closes at a loss when no saleable sats remain before the purchase cost is recovered.
 
 ### 3. Transport specs
@@ -77,7 +77,7 @@ Start only after Specify is done. Same order as the specs above. One red commit,
 15. Return the custody-reserve payout once, for a lot with custodial sats, when it is settlement pending.
 16. Acknowledge the payout broadcasts and lock the lot.
 17. Leave P2 profit sats out of a later inventory lot.
-18. Count referral commission sats as zero at lock.
+18. Leave referral commission sats in the inventory wallet at lock.
 19. Close the lot at a loss.
 20. TCP dev hub.
 21. signal-cli on loopback.
@@ -87,7 +87,7 @@ Start only after Specify is done. Same order as the specs above. One red commit,
 
 Leave these until the code above is green. The missing rules are not settled:
 
-- Referral commission sats. The calculation is not settled. Until that spec exists, lock counts them as zero.
+- Referral commission sats. The calculation is not settled, and when they are paid is not settled. Lock does not pay the referring P1.
 - A custody-reserve payout whose fee the lot cannot cover.
 - Custody release, and a change of custody mode.
 - Recovery after P2 incapacity.

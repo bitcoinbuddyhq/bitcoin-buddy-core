@@ -90,13 +90,13 @@ Fiat from open trades held against an inventory lot's unrecovered purchase cost.
 The sale capped to recover a lot's exact remaining purchase cost. It may be smaller than the default minimum buy.
 
 **Gross profit sats**:
-Sats left after a lot's sale allocations and self-custody payout fees, before referral commission and the custody-reserve payout fee. Custodial sats are sale allocations, not profit.
+P2 profit sats plus referral commission sats, left after a lot's sale allocations, self-custody payout fees, and the custody-reserve payout fee. Custodial sats are sale allocations, not profit.
 
 **Referral commission sats**:
-Sats allocated from gross profit to a P1 for purchases by their P1C. The calculation is not yet settled, so a locked lot counts them as zero.
+Sats allocated from gross profit to a P1 for purchases by their P1C. They sit in the inventory wallet until paid, lock does not pay the referring P1, and the calculation is not yet settled.
 
 **P2 profit sats**:
-Gross profit sats left after referral commission sats and the custody-reserve payout fee. They are not an inventory lot, and BB does not verify that they stay unspent in the inventory wallet.
+Gross profit sats left after referral commission sats. They are not an inventory lot, and BB does not verify that they stay unspent in the inventory wallet.
 
 ## Inventory lot states
 
@@ -110,7 +110,7 @@ Recovered fiat plus reserved fiat equals the purchase cost, so the lot accepts n
 P2 has confirmed fiat equal to the purchase cost, but one or more self-custody payouts or the custody-reserve payout remain unacknowledged. The lot enters this state whenever recovered fiat reaches the purchase cost, and it locks only from here.
 
 **Locked**:
-P2 has acknowledged every required payout broadcast. The lot cannot reopen, its P2 profit sats remain in the inventory wallet and are not a later inventory lot, and BB does not verify that those sats stay unspent.
+P2 has acknowledged every required payout broadcast. The lot cannot reopen, its P2 profit sats and referral commission sats remain in the inventory wallet, its P2 profit sats are not a later inventory lot, and BB does not verify that those sats stay unspent.
 
 **Closed at loss**:
 The lot has no saleable sats left before P2 recovers its purchase cost.
