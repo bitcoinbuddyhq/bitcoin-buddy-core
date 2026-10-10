@@ -2,6 +2,10 @@
 
 BB is a Signal-native, friend-mediated bitcoin desk. Vocabulary: [`CONTEXT.md`](CONTEXT.md). Phase: [`docs/STATUS.md`](docs/STATUS.md). Remaining work, in order: [`docs/roadmap.md`](docs/roadmap.md).
 
+## Voice
+
+Chats, specs, and code say only what is needed. [`.cursor/rules/voice.mdc`](.cursor/rules/voice.mdc).
+
 ## Where truth lives
 
 | File | Job |

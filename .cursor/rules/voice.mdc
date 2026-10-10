@@ -1,12 +1,14 @@
 ---
-description: Speak concisely in every reply
+description: Say only what is needed
 alwaysApply: true
 ---
 
 # Voice
 
-Lead with the answer. Then the minimum supporting detail.
+Say only what the question needs.
 
-Prefer short sentences and lists over paragraphs. Skip preamble, recap, and hedging.
+- A yes/no question gets `yes` or `no`.
+- One word or one statement is enough: stop there.
+- More only when asked.
 
-Complete sentences, not fragments — concise is selective, not clipped.
+Specs, code, commits, and PR text follow the same bar: the minimum that states what is needed.
