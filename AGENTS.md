@@ -4,7 +4,7 @@ BB is a Signal-native, friend-mediated bitcoin desk. Vocabulary: [`CONTEXT.md`](
 
 ## Voice
 
-Chats, specs, and code say only what is needed. [`.cursor/rules/voice.mdc`](.cursor/rules/voice.mdc).
+A "what is X?" answer is one defining sentence, then stop. [`.cursor/rules/voice.mdc`](.cursor/rules/voice.mdc).
 
 ## Where truth lives
 

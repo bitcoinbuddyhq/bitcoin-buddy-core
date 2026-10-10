@@ -5,10 +5,13 @@ alwaysApply: true
 
 # Voice
 
-Say only what the question needs.
+Answer the question that was asked. Then stop.
 
 - A yes/no question gets `yes` or `no`.
-- One word or one statement is enough: stop there.
-- More only when asked.
+- "What is X?" gets one defining sentence. Where it lives, how it is shaped, and when to write one wait until asked.
+- A second sentence, a list, or a path only when the question asks for it.
 
-Specs, code, commits, and PR text follow the same bar: the minimum that states what is needed.
+Question: "What's ADR?"
+Answer: "An ADR (Architecture Decision Record) is a short note that records one hard choice and why it was made."
+
+Specs, code, commits, and PR text stay at the minimum that states what is needed.
