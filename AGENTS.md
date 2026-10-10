@@ -17,6 +17,7 @@ A "what is X?" answer is one defining sentence, then stop. [`.cursor/rules/voice
 [`docs/inputs/`](docs/inputs/) is raw material. Where it disagrees with the three rows above, the input is out of date.
 
 - **Idea / custody / P1 P2 P1C terms** → [`docs/inputs/idea.md`](docs/inputs/idea.md)
+- **Shipped predecessor docs** → [`docs/inputs/legacy/`](docs/inputs/legacy/)
 - **Architecture / agent-doc pitfalls** → [`docs/inputs/lessons-from-v1.md`](docs/inputs/lessons-from-v1.md)
 
 ## Development loop
