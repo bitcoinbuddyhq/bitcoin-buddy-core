@@ -93,3 +93,4 @@ Leave these until the code above is green. The missing rules are not settled:
 - Recovery after P2 incapacity.
 - Plugin-on inventory-wallet balance. Its [`inventory_wallet_balance`](spec/electrum-plugin.md) seam stays specified but untested.
 - Per-buyer premium bases, trailing-volume tiers, and broadcast-sale pricing. A sale uses one desk-wide premium on spot ([ADR-0005](adr/0005-price-at-spot-plus-premium.md)).
+- In-process payout transactions. BB will build them ([ADR-0006](adr/0006-build-payout-transactions-in-rust.md)). That construction is not part of the specify or code list above.

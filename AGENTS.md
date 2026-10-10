@@ -34,7 +34,7 @@ Default execution environment after the first push. Origin (`bitcoinbuddyhq/bitc
 - Commits are `bitcoinbuddyhq <bitcoinbuddyhq@proton.me>`. Never the Cursor display name. Cloud `install`/`start` run `scripts/apply-git-identity.sh`.
 - Secrets live in Cloud Agent Secrets or committed templates. Never commit `.env`, tokens, live phone numbers, or live paths.
 - Device / Termux verification is local-only. Hand off Cloud → Local for that; Local → Cloud (`/in-cloud`) for unattended work.
-- [`.cursor/environment.json`](.cursor/environment.json) creates `.venv` on Cloud. The project check runs from `.venv/bin/` ([`tests/README.md`](tests/README.md)).
+- [`.cursor/environment.json`](.cursor/environment.json) installs the Rust toolchain on Cloud. The project check is the cargo command in [`tests/README.md`](tests/README.md).
 
 Repo: https://cursor.com/codebase/bitcoinbuddyhq/bitcoin-buddy-core
 
@@ -61,4 +61,4 @@ Short summary.
 Optional one-sentence why.
 ```
 
-End every subject with the app version, and the schema version once one exists: `Green: <behavior>. [v0.0.1]`, later `[v0.0.1 schema 1]`. The app version lives in `src/bitcoin_buddy/__init__.py` only. PR titles carry the same suffix, because the merge commit takes its subject from the title.
+End every subject with the app version, and the schema version once one exists: `Green: <behavior>. [v0.0.1]`, later `[v0.0.1 schema 1]`. The app version lives in `Cargo.toml` only. PR titles carry the same suffix, because the merge commit takes its subject from the title.

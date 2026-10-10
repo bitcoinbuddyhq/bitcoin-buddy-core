@@ -18,7 +18,7 @@ This seam is [not scheduled](../roadmap.md#not-scheduled). Do not test it until 
 
 ### `confirm_fiat` — plugin disabled
 
-`bitcoin-buddy.application.payouts.confirm_fiat`
+`bitcoin_buddy::application::payouts::confirm_fiat`
 
 **Will be revised** by the fiat-confirmation items in the [roadmap](../roadmap.md). P2 confirms fiat for a sale; the payout sats and destination come from the purchase. Do not test this seam as written.
 
@@ -26,6 +26,6 @@ Given the Electrum plugin is off and a recording Electrum adapter, when P2 confi
 
 ### `inventory_wallet_balance` — plugin enabled
 
-`bitcoin-buddy.application.payouts.inventory_wallet_balance`
+`bitcoin_buddy::application::payouts::inventory_wallet_balance`
 
 Not scheduled. Given the Electrum plugin is on, `electrum_rpc_url = "auto"`, and a fixture daemon that returns confirmed `0.001` BTC, the result is that confirmed balance and no seed is read.

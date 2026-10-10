@@ -49,6 +49,9 @@ Optional local Electrum daemon that can send inventory-wallet payouts.
 **Manual payout**:
 P2 sends on-chain bitcoin from the inventory wallet outside BB and then acknowledges the broadcast.
 
+**Payout transaction**:
+The on-chain transaction for a self-custody payout or a custody-reserve payout. BB does not hold the seed that signs it.
+
 **On-chain**:
 Settlement on the Bitcoin base layer. Lightning is outside the current scope.
 

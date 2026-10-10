@@ -1,13 +1,7 @@
 var/
+/target/
 .venv/
-venv/
 node_modules/
-__pycache__/
-*.py[cod]
-*.egg-info/
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
 
 .env
 config/secrets.toml

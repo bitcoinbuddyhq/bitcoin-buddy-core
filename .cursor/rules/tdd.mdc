@@ -11,7 +11,7 @@ One observable behavior per slice. Long form: [`tdd/SKILL.md`](../../.agents/ski
 
 Read `CONTEXT.md`. Write the ADR if the three-part test passes. Write or update `docs/spec/<capability>.md` with a `## Seams` section. Write tests only at those seams.
 
-Run the project check, `.venv/bin/ruff check src tests && .venv/bin/pytest -q` ([`tests/README.md`](../../tests/README.md)). The failure is *at the seam* — a missing public symbol or a failed assertion — not a broken test.
+Run the project check, `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` ([`tests/README.md`](../../tests/README.md)). The failure is *at the seam* — a missing public symbol or a failed assertion — not a broken test.
 
 Commit `Red: <behavior>. [vX.Y.Z]` on the feature branch; the suffix is the app version, per [`AGENTS.md`](../../AGENTS.md#commit-messages).
 

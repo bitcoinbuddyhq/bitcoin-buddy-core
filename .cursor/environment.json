@@ -1,5 +1,5 @@
 {
   "name": "bitcoin-buddy",
-  "install": "./scripts/apply-git-identity.sh && bash .cursor/install.sh",
-  "start": "./scripts/apply-git-identity.sh"
+  "install": "bash .cursor/install.sh",
+  "start": "bash scripts/apply-git-identity.sh"
 }
