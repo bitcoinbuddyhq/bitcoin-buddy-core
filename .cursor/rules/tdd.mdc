@@ -9,9 +9,13 @@ One observable behavior per slice. Long form: [`tdd/SKILL.md`](../../.agents/ski
 
 ## Red
 
-Read `CONTEXT.md`. Write the ADR when the Decisions step in [`AGENTS.md`](../../AGENTS.md) says to. Write or update `docs/spec/<capability>.md` with a `## Seams` section. Write tests only at those seams.
+Read `CONTEXT.md`. Write the ADR when the Decisions step in [`AGENTS.md`](../../AGENTS.md) says to. Write or update `docs/spec/<capability>.md` with a `## Seams` section.
 
-Run the project check, `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` ([`tests/README.md`](../../tests/README.md)). The failure is *at the seam* — a missing public symbol or a failed assertion — not a broken test.
+[`docs/roadmap.md`](../../docs/roadmap.md) is the order. No tests and no implementation until every item under Specify is written. Until then, stop after the spec. Leave the tests unwritten.
+
+The rest of this section applies only after Specify is done.
+
+Write tests only at those seams. Run the project check, `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` ([`tests/README.md`](../../tests/README.md)). The failure is *at the seam* — a missing public symbol or a failed assertion — not a broken test.
 
 Commit `Red: <behavior>. [vX.Y.Z]` on the feature branch; the suffix is the app version, per [`AGENTS.md`](../../AGENTS.md#commit-messages).
 
@@ -32,7 +36,7 @@ Then stop. The user reviews this commit. `refactor` starts the Refactor step. A 
 - One observable behavior per test, named for the behavior in `CONTEXT.md` terms — what, not how.
 - Arrange, act, assert: set up with fixtures or seeded data, act once through the seam, one logical assertion.
 - Assert behavior through the public interface. Expected values are literals from the spec — never recomputed the way the implementation computes them.
-- Coverage is exhaustive against the spec, not the code: every behavior in the spec's `## Seams` section gets a test. Edge cases only when the spec names them.
+- Coverage is exhaustive against the spec, not the code: after Specify is done, every behavior in the spec's `## Seams` section gets a test. Edge cases only when the spec names them.
 - Mock only at system boundaries: Signal transport, price oracle, clock, persistence, Electrum RPC.
 
 ## Refactor

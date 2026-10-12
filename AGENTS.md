@@ -14,18 +14,14 @@ A "what is X?" answer is one defining sentence, then stop. [`.cursor/rules/voice
 | [`docs/adr/`](docs/adr/) | Why a hard-to-reverse choice was made. |
 | [`docs/spec/`](docs/spec/) | What the product does — behavior, flows, copy. |
 
-[`docs/inputs/`](docs/inputs/) is raw material. Where it disagrees with the three rows above, the input is out of date.
-
-- **Idea / custody / P1 P2 P1C terms** → [`docs/inputs/idea.md`](docs/inputs/idea.md)
-- **Shipped predecessor docs** → [`docs/inputs/legacy/`](docs/inputs/legacy/)
-- **Architecture / agent-doc pitfalls** → [`docs/inputs/lessons-from-v1.md`](docs/inputs/lessons-from-v1.md)
+Open `docs/inputs` only when the user explicitly asks for it. [`.cursor/rules/inputs.mdc`](.cursor/rules/inputs.mdc).
 
 ## Development loop
 
 1. **Vocabulary.** Read `CONTEXT.md`. Use its terms. Done when every name in the change matches the glossary, or the glossary is updated first.
 2. **Decisions.** Before the spec, write `docs/adr/NNNN-slug.md` (next unused number) only when all three hold: hard to reverse (changing your mind later costs real effort), surprising without context (a later reader will ask why), and a real trade-off (genuine alternatives, with a reason for this one). The file has a title and states the context, the choice, and why. Done when all three hold and the new ADR does that, or when any one is missing and this change adds no ADR.
-3. **Spec.** Write or update the matching file in `docs/spec/`, including `## Seams`. Done when the intended behavior and the interfaces under test are stated there.
-4. **Red.** Write the failing tests at those seams. Commit `Red: <behavior>.` Stop for review. Done when the check fails at the seam and the user has the red output. Loop: [`.cursor/rules/tdd.mdc`](.cursor/rules/tdd.mdc).
+3. **Spec.** Write or update the matching file in `docs/spec/`, including `## Seams`. Done when the intended behavior and the interfaces under test are stated there. While any item under Specify in [`docs/roadmap.md`](docs/roadmap.md) is unwritten, stop here. Leave the tests unwritten.
+4. **Red.** Starts once every item under Specify is written. Write the failing tests at those seams. Commit `Red: <behavior>.` Stop for review. Done when the check fails at the seam and the user has the red output. Loop: [`.cursor/rules/tdd.mdc`](.cursor/rules/tdd.mdc).
 5. **Green.** Starts only after the user approves the tests. Minimal implementation. Commit `Green: <behavior>.` Done when the project check is green.
 6. **Refactor.** After the green commit, stop. The user reviews that commit. This step starts only when the user says `refactor`. One commit of its own. Change structure only: the spec, the tests, and the observable behavior stay as they are, and the project check stays green. Done when that commit is on the branch and the project check is green. This step is skipped only when the user says to merge without a refactor.
 
@@ -45,7 +41,7 @@ Repo: https://cursor.com/codebase/bitcoinbuddyhq/bitcoin-buddy-core
 
 ## Guardrails
 
-- Work from this repo. Predecessor lessons already live in [`docs/inputs/lessons-from-v1.md`](docs/inputs/lessons-from-v1.md).
+- Work from this repo. Open `docs/inputs` only when the user explicitly asks for it.
 - Use seeded and fixture data. Commit config templates only — no live phone numbers, tokens, or live paths. Seeded fixture numbers are fine.
 - Ask before destructive git (`reset --hard`, `clean`, force-push, rebase of shared history). One exception: `--force-with-lease` of your own unmerged `cursor/*` branch after a red-review change request ([`tdd.mdc`](.cursor/rules/tdd.mdc)).
 

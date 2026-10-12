@@ -84,7 +84,7 @@ _Avoid_: spread, markup
 The fiat by which a sale's price exceeds the lot's base price. Referral commission is split from it.
 
 **Price**:
-The fiat-per-bitcoin rate for a sale: spot marked up by that P1's premium. Below the lot's base price, there is no sale.
+The fiat-per-bitcoin rate for a sale: spot marked up by that P1's premium. Below the lot's base price, there is no sale. When the oracle has no spot, there is no price.
 
 **Price oracle**:
 The source of spot.
@@ -115,7 +115,7 @@ _Avoid_: minimum trade, floor
 ## Inventory
 
 **Inventory lot**:
-The purchase cost, acquisition price, base price, and fiat account P2 records together. Its net sats are the purchase cost divided by the acquisition price. Short form: lot.
+The purchase cost, acquisition price, base price, and fiat account P2 records together. Its net sats are the purchase cost divided by the acquisition price, floored to a whole sat. Short form: lot.
 
 **Net sats**:
 The sats one inventory lot's purchase cost buys at its acquisition price, the division floored to a whole sat. P1 never sees them. With the Electrum plugin off, they have already arrived in an external wallet. With the plugin on, they are what P2 will send to the deposit address. A later fee entry does not change them.

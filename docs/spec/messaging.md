@@ -1,6 +1,6 @@
 # Messaging
 
-Signal is the only P1 and P2 UI. Production uses signal-cli JSON-RPC on loopback from a Debian proot. Development and black-box tests use a TCP dev hub that speaks the same inbound and outbound message protocol.
+Signal is the only P1 and P2 UI. Production uses signal-cli ≥ 0.14.5 on OpenJDK 21, JSON-RPC on loopback from a Debian proot. Development and black-box tests use a TCP dev hub that speaks the same inbound and outbound message protocol.
 
 This seam belongs to the TCP dev hub slice, which follows every inventory slice in the [roadmap](../roadmap.md#code). Do not test it before then.
 

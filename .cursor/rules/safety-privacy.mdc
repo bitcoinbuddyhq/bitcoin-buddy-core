@@ -9,4 +9,4 @@ Use seeded and fixture data for tests and local runs.
 
 Commit config templates only. Live phone numbers, tokens, API keys, and live data-dir paths stay out of git. Seeded fixture numbers, such as the specs' `+910000000000`, are fine.
 
-Stay inside this repo. Predecessor lessons are already in [`docs/inputs/lessons-from-v1.md`](../../docs/inputs/lessons-from-v1.md).
+Stay inside this repo. Open `docs/inputs` only when the user explicitly asks for it.

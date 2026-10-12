@@ -1,0 +1,10 @@
+---
+description: Open docs/inputs only when the user explicitly asks
+alwaysApply: true
+---
+
+# Inputs
+
+Open `docs/inputs` only when the user explicitly asks for it. A link from an ADR, a spec, or these instructions is not that request.
+
+`CONTEXT.md`, `docs/adr/`, and `docs/spec/` are the files to open otherwise.
