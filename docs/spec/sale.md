@@ -88,6 +88,16 @@ When the oracle has no spot, there is no price and no sale.
 
 Spot 6,000,000 per bitcoin and premium 0.25 make a price of 7,500,000 per bitcoin. That price is below the base price of 8,000,000 per bitcoin, so no sale opens.
 
+## Oversized request
+
+P1 names a fiat amount above the maximum available. No sale opens. BB reports the maximum available ([ADR-0028](../adr/0028-an-oversized-request-reports-the-most-fiat-that-still-fits.md)). The maximum available is the greatest whole fiat amount that fits in the purchase cost left after recovered fiat and reserved fiat, and whose sats at the price fit in the saleable sats. A fitting amount, a final sale, the default minimum buy, an offer acceptance, and an external sale are not part of this. No price, and a price below the base price, are not part of this. Each case stands alone on the worked lot. Spot is 8,000,000 per bitcoin and the premium is 0.25, so the price is 10,000,000 per bitcoin.
+
+Purchase cost left is 80,000. Saleable sats are 1,066,666. 80,000 fiat is 800,000 sats, which fits. P1 names 80,001. No sale opens. The maximum available is 80,000. Reserved fiat stays 0. The lot stays open.
+
+With the open P1 sale of 32,000, reserved fiat is 32,000 and saleable sats left are 746,666. Purchase cost left is 48,000. 48,000 fiat is 480,000 sats, which fits. P1 names 48,001. No sale opens. The maximum available is 48,000. Reserved fiat stays 32,000. The lot stays open.
+
+Given an external sale of 1,000,000 sats for 40,000 fiat, the price of that external sale is 4,000,000 per bitcoin. Recovered fiat is 40,000. Saleable sats left are 66,666. The lot stays open. 6,666 fiat is 66,660 sats, which fits. 6,667 fiat is 66,670 sats, which does not. P1 names 40,000. No sale opens. The maximum available is 6,666. Recovered fiat stays 40,000. Reserved fiat stays 0. P1 names 6,667. No sale opens. The maximum available is 6,666.
+
 ## Seams
 
 ### `open_sale`
@@ -97,3 +107,11 @@ Spot 6,000,000 per bitcoin and premium 0.25 make a price of 7,500,000 per bitcoi
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
 Given the worked lot and a P1 with premium 0.25, when P1 names 32,000 and spot is 8,000,000 per bitcoin, the result is an open sale with price 10,000,000 per bitcoin, fiat 32,000, sale allocation 320,000 sats, and reserved fiat 32,000. The lot stays open. When the oracle has no spot, the result is no sale. When spot is 6,000,000 per bitcoin, the price is 7,500,000 per bitcoin, below the base price, and the result is no sale.
+
+### `open_sale` — oversized request
+
+`bitcoin_buddy::application::sale::open_sale`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Each case stands alone on the worked lot, with a P1 of premium 0.25 and spot 8,000,000 per bitcoin. When P1 names 80,001, no sale opens. The maximum available is 80,000. Reserved fiat stays 0. The lot stays open. With the open P1 sale of 32,000, when P1 names 48,001, no sale opens. The maximum available is 48,000. Reserved fiat stays 32,000. The lot stays open. Given an external sale of 1,000,000 sats for 40,000 fiat, recovered fiat is 40,000 and saleable sats left are 66,666. When P1 names 40,000, no sale opens. The maximum available is 6,666. Recovered fiat stays 40,000. Reserved fiat stays 0. The lot stays open. When P1 names 6,667, no sale opens. The maximum available is 6,666.
