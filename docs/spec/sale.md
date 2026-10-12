@@ -2,7 +2,7 @@
 
 ## A worked lot
 
-The open, plugin-off lot in [inventory](inventory.md). Premium is 0.25 for one P1 and for a P1C that P1 introduced. Each price is that sale's spot marked up by that premium. The premium amount is the price minus the base price. Each sale keeps its fiat and its sats from when it opens. There is no price when the oracle has no spot. Outside this model: spot with no premium, which drops the premium P2 runs the desk to earn; the purchase cost as the sale rate, which folds the loss path into the price; a per-P1 base; broadcast-sale pricing off the purchase cost.
+The open, plugin-off lot in [inventory](inventory.md). Premium is 0.25 for one P1 and for a P1C that P1 introduced. Each price is that sale's spot marked up by that premium. The premium amount is the price minus the base price. Each sale keeps its fiat and its sats from when it opens. There is no price when the oracle has no spot. Outside this model: spot with no premium, which drops the premium P2 runs the desk to earn; the purchase cost as the sale rate, which folds the loss path into the price; a per-P1 base. An offer is priced from the lot's base price, in [offer](offer.md).
 
 ### 1. Lot
 
@@ -78,6 +78,22 @@ The premium amounts are still 2,000,000 and 4,000,000 per bitcoin.
 | P2 profit sats | gross profit sats left after that commission |
 | At lock | both remain in the inventory wallet |
 
+## P1 opens a sale
+
+On one open lot, P1 names a fiat amount. The price is spot marked up by that P1's premium. The premium amount is that price minus the base price. The sale keeps that fiat and those sats from when it opens. It reserves that fiat against the lot and takes that sale allocation from the lot. Reserved fiat stays within the unrecovered purchase cost. The default minimum buy, an oversized request, a final sale, and fiat confirmation are not part of this.
+
+Seeded, on the worked lot: spot 8,000,000 per bitcoin, premium 0.25, price 10,000,000 per bitcoin, fiat 32,000, sale allocation 320,000 sats. Reserved fiat is 32,000. The lot stays open.
+
+When the oracle has no spot, there is no price and no sale.
+
+Spot 6,000,000 per bitcoin and premium 0.25 make a price of 7,500,000 per bitcoin. That price is below the base price of 8,000,000 per bitcoin, so no sale opens.
+
 ## Seams
 
-None. These figures are the literals for sale behavior the [roadmap](../roadmap.md) still specifies in order. The test waits until Specify is done.
+### `open_sale`
+
+`bitcoin_buddy::application::sale::open_sale`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given the worked lot and a P1 with premium 0.25, when P1 names 32,000 and spot is 8,000,000 per bitcoin, the result is an open sale with price 10,000,000 per bitcoin, fiat 32,000, sale allocation 320,000 sats, and reserved fiat 32,000. The lot stays open. When the oracle has no spot, the result is no sale. When spot is 6,000,000 per bitcoin, the price is 7,500,000 per bitcoin, below the base price, and the result is no sale.

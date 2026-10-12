@@ -56,7 +56,7 @@ _Avoid_: custodial total
 P2's obligation to hold all custodial sats 1:1 across the inventory wallet and custody reserve without reusing them. The withheld acquisition fee at the custody reserve is P2's, outside that count, and BB does not verify the obligation.
 
 **Custody reserve**:
-One fresh external address P2 maintains for one inventory lot, holding that lot's custodial sats and the withheld acquisition fee paid to P2. BB neither watches nor controls it.
+One fresh external address P2 maintains for one inventory lot, holding that lot's custodial sats, its send-later allocations, and the withheld acquisition fee paid to P2. BB neither watches nor controls it.
 _Avoid_: cold wallet, reserve wallet
 
 **Inventory wallet**:
@@ -76,11 +76,11 @@ The on-chain transaction for a payout batch or a custody-reserve payout. BB does
 One completed self-custody purchase's sale allocation, paid to that purchase's destination in a payout batch of its lot.
 
 **Payout batch**:
-One inventory lot's completed self-custody purchases that are not yet paid, sent together about once a week. Its on-chain fee comes out of that lot before gross profit. Another lot's purchases are never in it; a lot with nothing unpaid has no payout batch.
+One inventory lot's completed self-custody purchases that are not yet paid, and its send-now external sales, sent together about once a week. Each send-now external sale is paid to its recipient address. Its on-chain fee comes out of that lot before gross profit. Another lot is never in it. A lot with nothing unpaid has no payout batch.
 _Avoid_: batch settlement
 
 **Custody-reserve payout**:
-The payout transaction that moves one inventory lot's custodial sats and its withheld acquisition fee together to one fresh external reserve address P2 maintains. Its on-chain fee comes out of that lot before gross profit; a lot with neither has no custody-reserve payout.
+The payout transaction that moves one inventory lot's custodial sats, its send-later allocations, and its withheld acquisition fee together to one fresh external reserve address P2 maintains. A send-now allocation is not in it. Its on-chain fee comes out of that lot before gross profit. A lot with none of those three has no custody-reserve payout.
 
 **Payout broadcast**:
 The sending of one payout transaction from the inventory wallet.
@@ -97,14 +97,15 @@ Settlement on the Bitcoin base layer. Lightning is outside the current scope.
 The fiat-per-bitcoin rate from the price oracle.
 
 **Premium**:
-The fraction P2 sets for one P1. The sale price is spot marked up by that fraction.
+The fraction P2 sets for one P1. A sale a P1 opens is spot marked up by that fraction. An offer is the lot's base price marked up by that fraction.
 _Avoid_: spread, markup, base premium
 
 **Premium amount**:
-The fiat by which a sale's price exceeds the lot's base price. Referral commission is split from it.
+The fiat by which a sale's or an offer's price exceeds the lot's base price. Referral commission is split from it.
 
 **Price**:
-The fiat-per-bitcoin rate for a sale: spot marked up by that P1's premium. Below the lot's base price, there is no sale. When the oracle has no spot, there is no price.
+The fiat-per-bitcoin rate for a sale a P1 opens: spot marked up by that P1's premium. An offer's price is the lot's base price marked up by that premium. An external sale's price is its fiat for its sats, kept from when P2 records it. Below the lot's base price, there is no sale. When the oracle has no spot, a sale a P1 opens has no price.
+_Avoid_: btc price, sale btc price
 
 **Price oracle**:
 The source of spot.
@@ -112,11 +113,27 @@ The source of spot.
 ## Sales
 
 **Sale**:
-One P1's priced buy from P2 assigned to one inventory lot: a fiat amount and the sats that amount buys, both fixed from when it opens. An open sale is one P2 has not confirmed or cancelled.
+One P1's priced buy from P2 assigned to one inventory lot: a fiat amount and the sats that amount buys, both fixed from when it opens. An open sale is one P2 has not confirmed or cancelled. An accepted offer is a sale.
 _Avoid_: trade, quote, order, fill
 
+**Offer**:
+What P2 sends one P1 who is not deactivated, for a lot that is offered: that P1's default trade amount, showing the lot's base price and the price marked up by that P1's premium. It becomes a sale when the P1 accepts.
+_Avoid_: broadcast, broadcast sale, quote
+
+**External sale**:
+Fiat and sats P2 records against one inventory lot, with no P1. It is send now or send later. Its fiat is recovered fiat and fits in the purchase cost left after recovered fiat and reserved fiat. Its price is that fiat for those sats, kept from when it is recorded.
+_Avoid_: off-bot sale, inventory sell
+
+**Send now**:
+The external sale that pays its sale allocation to a recipient address in that lot's payout batch.
+_Avoid_: already paid
+
+**Send later**:
+The external sale whose sale allocation leaves on that lot's custody-reserve payout.
+_Avoid_: hold
+
 **Sale allocation**:
-The sats a sale takes from its inventory lot, including while the sale is open. For a completed purchase in custody mode, that allocation is custodial sats, not profit.
+The sats a sale or an external sale takes from its inventory lot, including while a sale is open. For a completed purchase in custody mode, that allocation is custodial sats, not profit. A send-later allocation is not custodial sats.
 
 **Purchase**:
 A P1's acquisition of one sale's sats under that P1's custody mode.
@@ -153,13 +170,13 @@ The fiat-per-bitcoin rate P2 paid to procure an inventory lot's bitcoin, usually
 _Avoid_: acquisition cost
 
 **Base price**:
-The quoted fiat-per-bitcoin rate P2 enters for an inventory lot, usually the spot at that time. It is not the purchase cost.
+The quoted fiat-per-bitcoin rate P2 enters for an inventory lot, usually the spot at that time, which the screenshot on an offered lot shows. It is not the purchase cost.
 _Avoid_: base
 
 **Acquisition fee**:
-The sats P2 paid to assemble one inventory lot, entered as one total while the lot is closing.
+The sats P2 paid to assemble one inventory lot, entered as one total while the lot is closing or settlement pending.
 1. Up to that total is withheld from the sats left after the lot's sale allocations, payout-batch fees, and custody-reserve payout fee.
-2. The withheld sats are paid to P2 by moving with that lot's custodial sats to the custody reserve.
+2. The withheld sats are paid to P2 by moving with that lot's custodial sats and send-later allocations to the custody reserve.
 3. Net sats do not change; referral commission comes from the gross profit that remains.
 _Avoid_: acquisition cost
 
@@ -167,14 +184,14 @@ _Avoid_: acquisition cost
 An inventory lot's net sats that are not in a sale allocation. Sats in an open sale's allocation are not saleable.
 
 **Purchase cost**:
-The fiat P2 paid for one inventory lot, at its acquisition price. Sales recover this amount. The base price and the acquisition fee stand outside it.
+The fiat P2 paid for one inventory lot, at its acquisition price. Sales and external sales recover this amount. The base price and the acquisition fee stand outside it.
 _Avoid_: lot cost
 
 **Fiat account**:
 The account a P1 pays for a sale from one inventory lot.
 
 **Recovered fiat**:
-Gross fiat from lot-linked sales that P2 has confirmed receiving. Referral commission is paid in sats and does not reduce recovered fiat.
+Gross fiat from lot-linked sales that P2 has confirmed receiving, and from external sales P2 has recorded. Referral commission is paid in sats and does not reduce recovered fiat.
 _Avoid_: revenue, proceeds
 
 **Reserved fiat**:
@@ -195,23 +212,23 @@ Gross profit sats left after referral commission sats. They are not an inventory
 ## Inventory lot states
 
 **Offered**:
-The lot is on offer for 24 hours and is not open. When the offer ends, the lot is open.
+The lot is on offer for 24 hours and is not open. It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost; when the 24 hours end with that cost uncovered, the lot is open.
 _Avoid_: locked
 
 **Open**:
 The lot accepts sales.
 
 **Closing**:
-Recovered fiat plus reserved fiat equals the purchase cost, so the lot accepts no new sales.
+Recovered fiat plus reserved fiat equals the purchase cost, so the lot accepts no new sales. An external sale does not record.
 1. P2 enters the acquisition fee here.
 2. Cancellations that leave the purchase cost uncovered return the lot to open; the entered fee stays.
 
 **Settlement pending**:
-P2 has confirmed fiat equal to the purchase cost. The lot locks only from here, once every payout batch and the custody-reserve payout it owes are acknowledged.
+Recovered fiat equal to the purchase cost, including an external sale on an offered lot before the 24 hours end. P2 can enter the acquisition fee here. The lot locks only from here, once every payout batch and the custody-reserve payout it owes are acknowledged.
 
 **Locked**:
 P2 has acknowledged every required payout broadcast. The lot cannot reopen.
-1. Custodial sats and any withheld acquisition fee, paid to P2, have moved together to the custody reserve.
+1. Custodial sats, send-later allocations, and any withheld acquisition fee have moved together to the custody reserve. The withheld acquisition fee is paid to P2.
 2. P2 profit sats and referral commission sats remain in the inventory wallet; BB does not verify that they stay unspent.
 3. P2 profit sats are not a later inventory lot.
 

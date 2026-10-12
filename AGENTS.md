@@ -16,6 +16,10 @@ A "what is X?" answer is one defining sentence, then stop. [`.cursor/rules/voice
 
 Open `docs/inputs` only when the user explicitly asks for it. [`.cursor/rules/inputs.mdc`](.cursor/rules/inputs.mdc).
 
+## Spec maintenance
+
+Keep specs as the durable behavioral contract: user-visible rules, flows, copy, and seams. Remove duplicated implementation and test detail as code and tests develop.
+
 ## Development loop
 
 1. **Vocabulary.** Read `CONTEXT.md`. Use its terms. Done when every name in the change matches the glossary, or the glossary is updated first.

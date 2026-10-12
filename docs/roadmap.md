@@ -10,13 +10,13 @@ Vocabulary is [`CONTEXT.md`](../CONTEXT.md). Decisions are [`docs/adr/`](adr/). 
 
 ### 1. Vocabulary
 
-Settled in [`CONTEXT.md`](../CONTEXT.md): sale and open sale, sale allocation, purchase and completed purchase, cancellation, default minimum buy, default trade amount, signal number, display name, nickname, deactivated, announcement, net sats, saleable sats ([ADR-0009](adr/0009-saleable-sats-exclude-sale-allocations.md)), self-custody payout, payout batch and its fee ([ADR-0011](adr/0011-one-payout-batch-per-lot.md)), custody-reserve payout and its fee, which moves the withheld acquisition fee with that lot's custodial sats to one reserve address P2 maintains ([ADR-0010](adr/0010-acquisition-fee-comes-out-before-referral.md)), payout broadcast, and payout acknowledgement.
+Settled in [`CONTEXT.md`](../CONTEXT.md): sale and open sale, offer, external sale, send now, send later, sale allocation, purchase and completed purchase, cancellation, default minimum buy, default trade amount, signal number, display name, nickname, deactivated, announcement, net sats, saleable sats ([ADR-0009](adr/0009-saleable-sats-exclude-sale-allocations.md)), self-custody payout, payout batch and its fee ([ADR-0011](adr/0011-one-payout-batch-per-lot.md)), custody-reserve payout and its fee, which moves the withheld acquisition fee with that lot's custodial sats and send-later allocations to one reserve address P2 maintains ([ADR-0010](adr/0010-acquisition-fee-comes-out-before-referral.md), [ADR-0022](adr/0022-p2-chooses-send-now-or-send-later.md)), payout broadcast, and payout acknowledgement.
 
 ### 2. Inventory and payout specs
 
 One behavior per section. Name the seam. Leave the tests unwritten.
 
-1. P2 records an inventory lot: the purchase cost, the acquisition price, the base price, and the fiat account. The purchase cost is the fiat P2 paid. The net sats are that fiat divided by the acquisition price, floored to a whole sat. P1 does not see them. Sales recover the purchase cost. The lot is open, or offered for 24 hours. Specified in [`inventory.md`](spec/inventory.md). See [ADR-0014](adr/0014-net-sats-depend-on-the-electrum-plugin.md) and [ADR-0016](adr/0016-purchase-cost-is-what-p2-paid.md).
+1. P2 records an inventory lot: the purchase cost, the acquisition price, the base price, and the fiat account. The purchase cost is the fiat P2 paid. The net sats are that fiat divided by the acquisition price, floored to a whole sat. P1 does not see them. Sales and external sales recover the purchase cost. The lot is open, or offered for 24 hours. Specified in [`inventory.md`](spec/inventory.md). See [ADR-0014](adr/0014-net-sats-depend-on-the-electrum-plugin.md) and [ADR-0016](adr/0016-purchase-cost-is-what-p2-paid.md).
 2. P2 adds a P1. P2 enters the Signal number, the display name, the nickname, the premium, the introduction, the default trade amount, and the custody mode. Skipping the introduction yields a P1. Naming an existing P1 yields a P1C. Specified in [`p1.md`](spec/p1.md). See [ADR-0018](adr/0018-record-premium-and-default-trade-amount-on-add.md) and [ADR-0019](adr/0019-a-p1-has-a-display-name-and-a-nickname.md).
 3. P2 sets one P1's default trade amount. Specified in [`p1.md`](spec/p1.md).
 4. P2 deactivates a P1. The record stays. Specified in [`p1.md`](spec/p1.md). See [ADR-0020](adr/0020-a-deactivated-p1-stays-recorded.md).
@@ -24,25 +24,28 @@ One behavior per section. Name the seam. Leave the tests unwritten.
 6. P2 announces to every P1 who is not deactivated. Specified in [`p1.md`](spec/p1.md).
 7. A message from a deactivated P1 gets no reply. A Signal number that is not a P1 gets no reply. Specified in [`p1.md`](spec/p1.md).
 8. P2 sets the default minimum buy.
-9. A sale gets its fiat amount and its sats from spot marked up by that P1's premium. There is no price when the oracle has no spot. The premium amount is that price minus the base price. The sale keeps that fiat and those sats from when it opens. See [ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md). One worked lot is [`sale.md`](spec/sale.md).
-10. A price below the lot's base price does not open a sale. See [ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md).
-11. An open sale reserves fiat against one open lot and takes its sale allocation from that lot. Reserved fiat stays within the unrecovered purchase cost.
-12. An oversized request is rejected. BB reports the maximum available.
-13. A final sale may be below the default minimum buy. It is capped to the lot's exact remaining purchase cost.
-14. The lot becomes closing when recovered fiat plus reserved fiat equals the purchase cost. It accepts no new sales.
-15. P2 enters the acquisition fee, one total in sats, while the lot is closing. That fee stays on the lot if a cancellation returns the lot to open. It is withheld before referral commission and does not change net sats. See [ADR-0010](adr/0010-acquisition-fee-comes-out-before-referral.md).
-16. The lot returns to open when cancellations leave the purchase cost uncovered.
-17. P2 confirms fiat for a sale. That gross fiat becomes recovered fiat.
-18. The lot becomes settlement pending when recovered fiat equals the purchase cost, and it locks only from settlement pending. Any payout the lot still owes is unacknowledged at that point.
-19. About once a week, with the Electrum plugin off, BB returns one manual payout batch for each inventory lot that has completed self-custody purchases not yet paid, and does not call Electrum. Each purchase in the batch is paid its sale allocation to its destination. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md). See [ADR-0011](adr/0011-one-payout-batch-per-lot.md).
-20. Confirming fiat for a self-custody purchase does not return a payout. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md).
-21. P2 acknowledges a payout broadcast. That records the on-chain fee. Acknowledging a payout batch does not lock the lot. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md). See [ADR-0011](adr/0011-one-payout-batch-per-lot.md).
-22. A custody-mode confirmation returns no payout and no destination. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md).
-23. Once the lot is settlement pending and every payout batch it owes is acknowledged, BB returns one custody-reserve payout when the lot has custodial sats or a withheld acquisition fee. Those sats move together to one fresh external reserve address P2 maintains. Name the seam for that address. A lot with neither has no custody-reserve payout.
-24. The lot locks once P2 has acknowledged every payout batch it owes and, when the lot has one, the custody-reserve payout. The lot cannot reopen. The custody reserve stays outside BB.
-25. At lock, P2 profit sats stay in the inventory wallet and are not a later inventory lot. BB does not verify that they stay unspent. The withheld acquisition fee does not remain there.
-26. At lock, referral commission sats stay in the inventory wallet. Lock does not pay the referring P1.
-27. The lot closes at a loss when no saleable sats and no open sale remain before the purchase cost is recovered.
+9. A sale gets its fiat amount and its sats from spot marked up by that P1's premium. There is no price when the oracle has no spot. The premium amount is that price minus the base price. The sale keeps that fiat and those sats from when it opens. Specified in [`sale.md`](spec/sale.md). See [ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md).
+10. A price below the lot's base price does not open a sale. Specified in [`sale.md`](spec/sale.md). See [ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md).
+11. An open sale reserves fiat against one open lot and takes its sale allocation from that lot. Reserved fiat stays within the unrecovered purchase cost. Specified in [`sale.md`](spec/sale.md).
+12. P2 sends an offer to each P1 who is not deactivated while the lot is offered. The price is the lot's base price marked up by that P1's premium. Sending an offer reserves nothing. Specified in [`offer.md`](spec/offer.md). See [ADR-0021](adr/0021-an-offer-is-priced-from-the-lot-base-price.md).
+13. A P1 accepts an offer. That opens a sale on the offered lot for the offer's fiat and sats when that fiat fits in the purchase cost left after recovered fiat and reserved fiat, and those sats fit in the saleable sats. When accepted offers reserve the whole purchase cost, the lot is closing. When recovered fiat later equals the purchase cost, the lot is settlement pending. Specified in [`offer.md`](spec/offer.md). See [ADR-0024](adr/0024-an-offered-lot-becomes-settlement-pending-when-recovered.md) and [ADR-0026](adr/0026-a-filled-offered-lot-is-closing.md).
+14. An oversized request is rejected. BB reports the maximum available.
+15. A final sale may be below the default minimum buy. It is capped to the lot's exact remaining purchase cost.
+16. The lot becomes closing when recovered fiat plus reserved fiat equals the purchase cost. It accepts no new sales.
+17. P2 enters the acquisition fee, one total in sats, while the lot is closing or settlement pending. That fee stays on the lot if a cancellation returns the lot to open. It is withheld before referral commission and does not change net sats. The settlement-pending case is specified in [`external-sale.md`](spec/external-sale.md). See [ADR-0010](adr/0010-acquisition-fee-comes-out-before-referral.md) and [ADR-0027](adr/0027-the-acquisition-fee-can-be-entered-in-settlement-pending.md).
+18. The lot returns to open when cancellations leave the purchase cost uncovered.
+19. P2 confirms fiat for a sale. That gross fiat becomes recovered fiat.
+20. The lot becomes settlement pending when recovered fiat equals the purchase cost, including an offered lot before the 24 hours end, and it locks only from settlement pending. Any payout the lot still owes is unacknowledged at that point. The offered case is specified in [`offer.md`](spec/offer.md). See [ADR-0024](adr/0024-an-offered-lot-becomes-settlement-pending-when-recovered.md).
+21. P2 records an external sale as send now or send later, including on an offered lot. Send now asks for a recipient address. Send later does not. The external sale keeps the price of that fiat and those sats. Its fiat fits in the purchase cost left after recovered fiat and reserved fiat. A recording that recovers the purchase cost makes an offered lot settlement pending. Specified in [`external-sale.md`](spec/external-sale.md). See [ADR-0022](adr/0022-p2-chooses-send-now-or-send-later.md), [ADR-0023](adr/0023-an-external-sale-keeps-its-price.md), [ADR-0024](adr/0024-an-offered-lot-becomes-settlement-pending-when-recovered.md), and [ADR-0025](adr/0025-an-external-sale-stays-within-reserved-fiat.md).
+22. About once a week, with the Electrum plugin off, BB returns one manual payout batch for each inventory lot that has completed self-custody purchases not yet paid, or a send-now external sale not yet paid, and does not call Electrum. Each purchase in the batch is paid its sale allocation to its destination. Each send-now external sale is paid its sale allocation to its recipient address. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md). See [ADR-0011](adr/0011-one-payout-batch-per-lot.md) and [ADR-0022](adr/0022-p2-chooses-send-now-or-send-later.md).
+23. Confirming fiat for a self-custody purchase does not return a payout. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md).
+24. P2 acknowledges a payout broadcast. That records the on-chain fee. Acknowledging a payout batch does not lock the lot. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md). See [ADR-0011](adr/0011-one-payout-batch-per-lot.md).
+25. A custody-mode confirmation returns no payout and no destination. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md).
+26. Once the lot is settlement pending and every payout batch it owes is acknowledged, BB returns one custody-reserve payout when the lot has custodial sats, a send-later allocation, or a withheld acquisition fee. Those sats move together to one fresh external reserve address P2 maintains. A send-now allocation is not in it. Name the seam for that address. A lot with none of those three has no custody-reserve payout. See [ADR-0022](adr/0022-p2-chooses-send-now-or-send-later.md).
+27. The lot locks once P2 has acknowledged every payout batch it owes and, when the lot has one, the custody-reserve payout. The lot cannot reopen. The custody reserve stays outside BB.
+28. At lock, P2 profit sats stay in the inventory wallet and are not a later inventory lot. BB does not verify that they stay unspent. The withheld acquisition fee does not remain there.
+29. At lock, referral commission sats stay in the inventory wallet. Lock does not pay the referring P1.
+30. The lot closes at a loss when no saleable sats and no open sale remain before the purchase cost is recovered.
 
 ### 3. Transport specs
 
@@ -67,25 +70,28 @@ Start only after Specify is done. Same order as the specs above. One red commit,
 9. Price a sale from spot marked up by that P1's premium. There is no price when the oracle has no spot.
 10. Refuse a price below the lot's base price.
 11. Reserve fiat and take the sale allocation for an open sale on one lot.
-12. Reject an oversized request.
-13. Allow a final sale below the default minimum buy.
-14. Move the lot to closing.
-15. Enter the acquisition fee.
-16. Return the lot to open after a cancellation.
-17. Confirm fiat and count it as recovered fiat.
-18. Move the lot to settlement pending when the purchase cost is recovered.
-19. Return a weekly plugin-off manual payout batch for one lot's unpaid self-custody purchases.
-20. Return no payout when confirming fiat for a self-custody purchase.
-21. Acknowledge a payout broadcast.
-22. Return no payout when confirming fiat for a custody-mode purchase.
-23. Once the lot is settlement pending and every payout batch it owes is acknowledged, return one custody-reserve payout when the lot has custodial sats or a withheld acquisition fee.
-24. Lock the lot once every required payout broadcast is acknowledged.
-25. Leave P2 profit sats out of a later inventory lot.
-26. Leave referral commission sats in the inventory wallet at lock.
-27. Close the lot at a loss.
-28. TCP dev hub.
-29. signal-cli on loopback.
-30. On-device check on P2's phone. Local only.
+12. Send an offer to each P1 who is not deactivated for an offered lot.
+13. Accept an offer and open a sale on that offered lot when the fiat and the sats both fit. A filled lot is closing, and a further acceptance does not open a sale.
+14. Reject an oversized request.
+15. Allow a final sale below the default minimum buy.
+16. Move the lot to closing.
+17. Enter the acquisition fee.
+18. Return the lot to open after a cancellation.
+19. Confirm fiat and count it as recovered fiat.
+20. Move the lot to settlement pending when the purchase cost is recovered, including an offered lot.
+21. Record an external sale as send now or send later, inside the purchase cost left after recovered fiat and reserved fiat.
+22. Return a weekly plugin-off manual payout batch for one lot's unpaid self-custody purchases and send-now external sales.
+23. Return no payout when confirming fiat for a self-custody purchase.
+24. Acknowledge a payout broadcast.
+25. Return no payout when confirming fiat for a custody-mode purchase.
+26. Once the lot is settlement pending and every payout batch it owes is acknowledged, return one custody-reserve payout when the lot has custodial sats, a send-later allocation, or a withheld acquisition fee.
+27. Lock the lot once every required payout broadcast is acknowledged.
+28. Leave P2 profit sats out of a later inventory lot.
+29. Leave referral commission sats in the inventory wallet at lock.
+30. Close the lot at a loss.
+31. TCP dev hub.
+32. signal-cli on loopback.
+33. On-device check on P2's phone. Local only.
 
 ## Not scheduled
 
