@@ -23,7 +23,7 @@ One behavior per section. Name the seam. Leave the tests unwritten.
 5. P2 lists P1s. Specified in [`p1.md`](spec/p1.md).
 6. P2 announces to every P1 who is not deactivated. Specified in [`p1.md`](spec/p1.md).
 7. A message from a deactivated P1 gets no reply. A Signal number that is not a P1 gets no reply. Specified in [`p1.md`](spec/p1.md).
-8. P2 sets the default minimum buy.
+8. P2 sets the default minimum buy. Specified in [`minimum-buy.md`](spec/minimum-buy.md). See [ADR-0018](adr/0018-record-premium-and-default-trade-amount-on-add.md).
 9. A sale gets its fiat amount and its sats from spot marked up by that P1's premium. There is no price when the oracle has no spot. The premium amount is that price minus the base price. The sale keeps that fiat and those sats from when it opens. Specified in [`sale.md`](spec/sale.md). See [ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md).
 10. A price below the lot's base price does not open a sale. Specified in [`sale.md`](spec/sale.md). See [ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md).
 11. An open sale reserves fiat against one open lot and takes its sale allocation from that lot. Reserved fiat stays within the unrecovered purchase cost. Specified in [`sale.md`](spec/sale.md).
