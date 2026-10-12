@@ -10,11 +10,23 @@ _Avoid_: operator, seller, admin
 
 **P1**:
 A person who buys bitcoin from P2. A P1 may introduce another person to P2.
-_Avoid_: buyer, customer
+_Avoid_: buyer, customer, whitelist, contact
 
 **P1C**:
 A P1 whose relationship with P2 began through an introduction from another P1. `C` records that referral relationship; P1C is otherwise functionally a P1.
 _Avoid_: referred, referred buyer, second circle
+
+**Signal number**:
+The E.164 number Signal uses for a person.
+_Avoid_: phone, whitelist
+
+**Display name**:
+The name a P1 sees as their own.
+_Avoid_: nickname
+
+**Nickname**:
+The name only P2 sees for a P1.
+_Avoid_: display name, internal name
 
 ## Custody
 
@@ -78,7 +90,7 @@ The fiat-per-bitcoin rate from the price oracle.
 
 **Premium**:
 The fraction P2 sets for one P1. The sale price is spot marked up by that fraction.
-_Avoid_: spread, markup
+_Avoid_: spread, markup, base premium
 
 **Premium amount**:
 The fiat by which a sale's price exceeds the lot's base price. Referral commission is split from it.
@@ -111,6 +123,10 @@ _Avoid_: refund, reversal
 **Default minimum buy**:
 The smallest fiat amount P2 accepts for a sale, aside from a final sale.
 _Avoid_: minimum trade, floor
+
+**Default trade amount**:
+The fiat amount P2 records for one P1.
+_Avoid_: default minimum buy, default amount
 
 ## Inventory
 
