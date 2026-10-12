@@ -28,6 +28,14 @@ _Avoid_: nickname
 The name only P2 sees for a P1.
 _Avoid_: display name, internal name
 
+**Deactivated**:
+A recorded P1 P2 has taken out of the active circle. The record stays.
+_Avoid_: deleted, removed, unwhitelisted
+
+**Announcement**:
+The message P2 sends to every P1 who is not deactivated.
+_Avoid_: broadcast
+
 ## Custody
 
 **Custody**:
