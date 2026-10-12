@@ -36,6 +36,10 @@ _Avoid_: deleted, removed, unwhitelisted
 The message P2 sends to every P1 who is not deactivated.
 _Avoid_: broadcast
 
+**Group**:
+A named set of P1s. One P1 may belong to more than one group.
+_Avoid_: Signal group, contact list
+
 ## Custody
 
 **Custody**:

@@ -104,3 +104,5 @@ Leave these until the code above is green. The missing rules are not settled:
 - Plugin-on inventory-wallet balance. Its [`inventory_wallet_balance`](spec/electrum-plugin.md) seam stays specified but untested.
 - In-process payout transactions. BB will build them ([ADR-0006](adr/0006-build-payout-transactions-in-rust.md)). That construction is not part of the specify or code list above.
 - Operator-managed recurring buys (the predecessor's SIP): daily prepaid and installment confirm. The premium is one fraction per P1.
+- P2 creates, updates, deletes, and reads a group. P2 adds a P1 to a group and removes that P1 from it. A P1, including a P1C, may be in more than one group. Whether a deactivated P1 stays in a group is not settled.
+- P2 chooses groups to decide which P1s receive an offer, and which P1s receive an announcement. Until that is specified, an offer still goes to each P1 who is not deactivated, and an announcement still goes to every P1 who is not deactivated.
