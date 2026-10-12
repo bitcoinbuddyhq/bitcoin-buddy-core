@@ -74,17 +74,20 @@ Settlement on the Bitcoin base layer. Lightning is outside the current scope.
 ## Pricing
 
 **Spot**:
-The fiat-per-bitcoin rate from the price oracle, before premium.
+The fiat-per-bitcoin rate from the price oracle.
 
 **Premium**:
-The fraction of spot P2 sets for every sale.
+The fraction P2 sets for one P1. The sale price is spot marked up by that fraction.
 _Avoid_: spread, markup
 
+**Premium amount**:
+The fiat by which a sale's price exceeds the lot's base price. Referral commission is split from it.
+
 **Price**:
-The fiat-per-bitcoin rate for a sale: spot marked up by the premium.
+The fiat-per-bitcoin rate for a sale: spot marked up by that P1's premium. Below the lot's base price, there is no sale.
 
 **Price oracle**:
-The source of spot. BB does not price a sale when it has no spot.
+The source of spot.
 
 ## Sales
 
@@ -112,11 +115,22 @@ _Avoid_: minimum trade, floor
 ## Inventory
 
 **Inventory lot**:
-The net sats P2 acquired together for one total purchase cost. Short form: lot.
+The purchase cost, acquisition price, base price, and fiat account P2 records together. Its net sats are the purchase cost divided by the acquisition price. Short form: lot.
 
 **Net sats**:
-The sats that arrived for one inventory lot, the acquisition fee already paid. P2 records them when the lot opens, and neither the fee entered later nor a payout fee changes them.
+The sats one inventory lot's purchase cost buys at its acquisition price, the division floored to a whole sat. P1 never sees them. With the Electrum plugin off, they have already arrived in an external wallet. With the plugin on, they are what P2 will send to the deposit address. A later fee entry does not change them.
 _Avoid_: gross sats, lot size
+
+**Deposit address**:
+An unused address of the inventory wallet, shown for a lot only while the Electrum plugin is on. P2 sends that lot's net sats there, and BB does not wait for them to arrive.
+
+**Acquisition price**:
+The fiat-per-bitcoin rate P2 paid to procure an inventory lot's bitcoin, usually at or below spot. P1 never sees it.
+_Avoid_: acquisition cost
+
+**Base price**:
+The quoted fiat-per-bitcoin rate P2 enters for an inventory lot, usually the spot at that time. It is not the purchase cost.
+_Avoid_: base
 
 **Acquisition fee**:
 The sats P2 paid to assemble one inventory lot, entered as one total while the lot is closing.
@@ -129,8 +143,11 @@ _Avoid_: acquisition cost
 An inventory lot's net sats that are not in a sale allocation. Sats in an open sale's allocation are not saleable.
 
 **Purchase cost**:
-The single fiat amount P2 enters for an inventory lot, including every fiat acquisition cost, with no breakdown. The acquisition fee is sats and stands outside this amount.
-_Avoid_: acquisition price, lot cost
+The fiat P2 paid for one inventory lot, at its acquisition price. Sales recover this amount. The base price and the acquisition fee stand outside it.
+_Avoid_: lot cost
+
+**Fiat account**:
+The account a P1 pays for a sale from one inventory lot.
 
 **Recovered fiat**:
 Gross fiat from lot-linked sales that P2 has confirmed receiving. Referral commission is paid in sats and does not reduce recovered fiat.
@@ -152,6 +169,10 @@ Sats allocated from gross profit to a P1 for purchases by their P1C. They sit in
 Gross profit sats left after referral commission sats. They are not an inventory lot, and BB does not verify that they stay unspent in the inventory wallet.
 
 ## Inventory lot states
+
+**Offered**:
+The lot is on offer for 24 hours and is not open. When the offer ends, the lot is open.
+_Avoid_: locked
 
 **Open**:
 The lot accepts sales.

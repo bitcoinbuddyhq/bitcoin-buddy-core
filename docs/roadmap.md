@@ -10,17 +10,17 @@ Vocabulary is [`CONTEXT.md`](../CONTEXT.md). Decisions are [`docs/adr/`](adr/). 
 
 ### 1. Vocabulary
 
-Settled in [`CONTEXT.md`](../CONTEXT.md): sale and open sale, sale allocation, purchase and completed purchase, cancellation, default minimum buy, net sats ([ADR-0008](adr/0008-net-sats-after-the-acquisition-fee.md)), saleable sats ([ADR-0009](adr/0009-saleable-sats-exclude-sale-allocations.md)), self-custody payout, payout batch and its fee ([ADR-0011](adr/0011-one-payout-batch-per-lot.md)), custody-reserve payout and its fee, which moves the withheld acquisition fee with that lot's custodial sats to one reserve address P2 maintains ([ADR-0010](adr/0010-acquisition-fee-comes-out-before-referral.md), [ADR-0012](adr/0012-one-reserve-address-for-the-fee-and-custodial-sats.md)), payout broadcast, and payout acknowledgement.
+Settled in [`CONTEXT.md`](../CONTEXT.md): sale and open sale, sale allocation, purchase and completed purchase, cancellation, default minimum buy, net sats ([ADR-0008](adr/0008-a-later-fee-entry-does-not-change-net-sats.md)), saleable sats ([ADR-0009](adr/0009-saleable-sats-exclude-sale-allocations.md)), self-custody payout, payout batch and its fee ([ADR-0011](adr/0011-one-payout-batch-per-lot.md)), custody-reserve payout and its fee, which moves the withheld acquisition fee with that lot's custodial sats to one reserve address P2 maintains ([ADR-0010](adr/0010-acquisition-fee-comes-out-before-referral.md), [ADR-0012](adr/0012-one-reserve-address-for-the-fee-and-custodial-sats.md)), payout broadcast, and payout acknowledgement.
 
 ### 2. Inventory and payout specs
 
 One behavior per section. Name the seam. Leave the tests unwritten.
 
-1. P2 records an inventory lot: the net sats and one purchase cost. The lot is open.
+1. P2 records an inventory lot: the purchase cost, the acquisition price, the base price, and the fiat account. The purchase cost is the fiat P2 paid. The net sats are that fiat divided by the acquisition price, floored to a whole sat. P1 does not see them. Sales recover the purchase cost. The lot is open, or offered for 24 hours. Specified in [`inventory.md`](spec/inventory.md). See [ADR-0014](adr/0014-net-sats-depend-on-the-electrum-plugin.md) and [ADR-0016](adr/0016-purchase-cost-is-what-p2-paid.md).
 2. P2 adds a P1 and selects that P1's custody mode.
 3. P2 sets the default minimum buy.
-4. P2 sets one premium for every sale.
-5. A sale gets its fiat amount and its sats from spot marked up by the premium. Spot comes from the price oracle. The sale keeps that fiat and those sats from when it opens. BB does not price a sale when the oracle has no spot. Name the price-oracle seam, and the age past which a spot counts as no spot. See [ADR-0005](adr/0005-price-at-spot-plus-premium.md).
+4. P2 sets each P1's premium.
+5. A sale gets its fiat amount and its sats from spot marked up by that P1's premium. A price below the lot's base price does not open a sale. The premium amount is that price minus the base price. The sale keeps that fiat and those sats from when it opens. See [ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md).
 6. An open sale reserves fiat against one open lot and takes its sale allocation from that lot. Reserved fiat stays within the unrecovered purchase cost.
 7. An oversized request is rejected. BB reports the maximum available.
 8. A final sale may be below the default minimum buy. It is capped to the lot's exact remaining purchase cost.
@@ -51,8 +51,8 @@ Start only after Specify is done. Same order as the specs above. One red commit,
 1. Record an inventory lot.
 2. Add a P1 and select custody mode.
 3. Set the default minimum buy.
-4. Set the premium.
-5. Price a sale from spot marked up by the premium.
+4. Set each P1's premium.
+5. Price a sale from spot marked up by that P1's premium, and refuse a price below the lot's base price.
 6. Reserve fiat and take the sale allocation for an open sale on one lot.
 7. Reject an oversized request.
 8. Allow a final sale below the default minimum buy.
@@ -75,10 +75,10 @@ Start only after Specify is done. Same order as the specs above. One red commit,
 
 Leave these until the code above is green. The missing rules are not settled:
 
-- Referral commission sats. The calculation is not settled, and when they are paid is not settled. Lock does not pay the referring P1.
+- Referral commission sats. The split is taken from the premium amount. The fraction, and when they are paid, are not settled. Lock does not pay the referring P1.
 - A custody-reserve payout whose fee the lot cannot cover.
 - Custody release, and a change of custody mode.
 - Recovery after P2 incapacity.
 - Plugin-on inventory-wallet balance. Its [`inventory_wallet_balance`](spec/electrum-plugin.md) seam stays specified but untested.
-- Per-buyer premium bases, trailing-volume tiers, and broadcast-sale pricing. A sale uses one desk-wide premium on spot ([ADR-0005](adr/0005-price-at-spot-plus-premium.md)).
+- How a P1's premium changes with trailing volume. The price is spot marked up by that premium, and a price below the lot's base price does not open a sale ([ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md)).
 - In-process payout transactions. BB will build them ([ADR-0006](adr/0006-build-payout-transactions-in-rust.md)). That construction is not part of the specify or code list above.
