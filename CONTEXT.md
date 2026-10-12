@@ -153,6 +153,14 @@ _Avoid_: refund, reversal
 The smallest fiat amount P2 accepts for a sale, aside from a final sale.
 _Avoid_: minimum trade, floor
 
+**Maximum available**:
+The most fiat a sale a P1 opens can still take on one lot.
+_Avoid_: max, available sats, purchase cost left
+
+**Oversized request**:
+A fiat amount a P1 names for a sale above the maximum available.
+_Avoid_: over limit
+
 **Default trade amount**:
 The fiat amount P2 records for one P1.
 _Avoid_: default minimum buy, default amount
