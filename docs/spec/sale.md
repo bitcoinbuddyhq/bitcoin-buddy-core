@@ -1,8 +1,32 @@
 # Sale
 
+## Premium
+
+The premium is that P1's base premium plus the volume adjustment for the trailing buy volume, and it is at least 1% ([ADR-0029](../adr/0029-premium-is-base-premium-plus-volume-adjustment.md)). The base premium is the percent P2 recorded for that P1, from 1% through 5%.
+
+Trailing buy volume is that buyer's own completed purchases confirmed later than 30 days before the sale opens, to the same time of day, plus this sale's fiat. A purchase confirmed at 1 October 15:00 is outside a sale that opens at 1 November 15:00. Another open sale is outside the sum. A P1 and a P1C do not share a sum.
+
+| Trailing buy volume | Volume adjustment |
+| --- | --- |
+| Under 5,000 | +3% |
+| 5,000 up to under 10,000 | +1% |
+| 10,000 up to under 25,000 | 0 |
+| 25,000 through 50,000 | −0.25% |
+| Above 50,000 | −0.5% |
+
+A base premium of 5% and a trailing buy volume under 5,000 price the sale at 8%. A base premium of 1% and a trailing buy volume above 50,000 price the sale at 1%. The rate is fixed when the sale opens.
+
+The maximum buy is 50,000 fiat. A named amount above 50,000 does not open a sale. A named amount of 50,000 is within the maximum buy.
+
+These two stand alone on the worked lot below. They are not the filling sales.
+
+Base premium 5%, no completed purchase in the 30 days, P1 names 4,860, spot 8,000,000 per bitcoin. The trailing buy volume is 4,860. The premium is 8%. The price is 8,640,000 per bitcoin. The sale allocation is 56,250 sats. Reserved fiat is 4,860. The lot stays open.
+
+Base premium 1%, completed purchases of 10,000 confirmed in the 30 days, P1 names 40,400, spot 8,000,000 per bitcoin. The trailing buy volume is 50,400. The premium is 1%. The price is 8,080,000 per bitcoin. The sale allocation is 500,000 sats. Reserved fiat is 40,400. The lot stays open.
+
 ## A worked lot
 
-The open, plugin-off lot in [inventory](inventory.md). Premium is 0.25 for one P1 and for a P1C that P1 introduced. Each price is that sale's spot marked up by that premium. The premium amount is the price minus the base price. Each sale keeps its fiat and its sats from when it opens. There is no price when the oracle has no spot. Outside this model: spot with no premium, which drops the premium P2 runs the desk to earn; the purchase cost as the sale rate, which folds the loss path into the price; a per-P1 base. An offer is priced from the lot's base price, in [offer](offer.md).
+The open, plugin-off lot in [inventory](inventory.md). One P1 has base premium 4% and custody mode self-custody. One P1C, introduced by that P1, has base premium 5%, referral share 50%, and custody mode custody. Neither has a completed purchase in the 30 days before these sales open. Each price is that sale's spot marked up by that P1's premium. The premium amount is the price minus the base price. Each sale keeps its fiat and its sats from when it opens. There is no price when the oracle has no spot. Outside this model: spot with no premium, which drops the premium P2 runs the desk to earn; the purchase cost as the sale rate, which folds the loss path into the price; a per-P1 base price. An offer is priced from the lot's base price, in [offer](offer.md).
 
 ### 1. Lot
 
@@ -18,85 +42,97 @@ The open, plugin-off lot in [inventory](inventory.md). Premium is 0.25 for one P
 
 | | P1 | P1C |
 | --- | --- | --- |
-| Custody mode | self-custody | custody |
-| Spot | 8,000,000 per bitcoin | 9,600,000 per bitcoin |
-| Price | 10,000,000 per bitcoin | 12,000,000 per bitcoin |
-| Fiat amount | 32,000 | 48,000 |
-| Sale allocation | 320,000 sats | 400,000 sats |
-| Spot above the base price | 0 | 1,600,000 per bitcoin |
-| Premium fraction on spot | 2,000,000 per bitcoin | 2,400,000 per bitcoin |
-| Premium amount | 2,000,000 per bitcoin | 4,000,000 per bitcoin |
-| Sats this fiat would take at the base price | 400,000 | 600,000 |
-| Fewer sats than that | 80,000 | 200,000 |
-| Those fewer sats at the base price | 6,400 fiat | 16,000 fiat |
+| Base premium | 4% | 5% |
+| Referral share | | 50% |
+| Trailing buy volume | 46,480 | 33,520 |
+| Volume adjustment | −0.25% | −0.25% |
+| Premium | 3.75% | 4.75% |
+| Spot | 8,000,000 per bitcoin | 10,000,000 per bitcoin |
+| Price | 8,300,000 per bitcoin | 10,475,000 per bitcoin |
+| Fiat amount | 46,480 | 33,520 |
+| Sale allocation | 560,000 sats | 320,000 sats |
+| Spot above the base price | 0 | 2,000,000 per bitcoin |
+| Premium fraction on spot | 300,000 per bitcoin | 475,000 per bitcoin |
+| Premium amount | 300,000 per bitcoin | 2,475,000 per bitcoin |
+| Sats this fiat would take at the base price | 581,000 | 419,000 |
+| Fewer sats than that | 21,000 | 99,000 |
+| Those fewer sats at the base price | 1,680 fiat | 7,920 fiat |
 
 ### 3. From open to lock
 
-1. The P1 sale opens. Reserved fiat is 32,000. The lot stays open.
+1. The P1 sale opens. Reserved fiat is 46,480. The lot stays open.
 2. The P1C sale opens. Reserved fiat is 80,000. The lot is closing and accepts no new sales. P2 enters an acquisition fee of 30,000 sats.
 3. P2 confirms both receipts. Recovered fiat is 80,000. The lot is settlement pending.
-4. One payout batch pays the P1's 320,000 sats. Acknowledging that broadcast records a payout-batch fee of 2,000 sats.
-5. The P1C's 400,000 sats are custodial sats. The custody-reserve payout moves those sats and the withheld 30,000 together to one fresh reserve address P2 maintains. Acknowledging that broadcast records a custody-reserve payout fee of 1,000 sats. The lot locks.
+4. One payout batch pays the P1's 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. Acknowledging that broadcast records a payout-batch fee of 2,000 sats.
+5. The P1C's 320,000 sats are custodial sats. The custody-reserve payout moves those sats and the withheld 30,000 together to one fresh reserve address P2 maintains. Acknowledging that broadcast records a custody-reserve payout fee of 1,000 sats. The lot locks.
 
 ### 4. Sats left after the sale allocations
 
 | | Sats |
 | --- | --- |
 | Net sats | 1,066,666 |
-| P1 sale allocation | 320,000 |
-| P1C sale allocation | 400,000 |
-| Left | 346,666 |
+| P1 sale allocation | 560,000 |
+| P1C sale allocation | 320,000 |
+| Left | 186,666 |
 
-| Of the 346,666 | Sats | At the base price |
+| Of the 186,666 | Sats | At the base price |
 | --- | --- | --- |
-| Priced above the base price, P1 sale | 80,000 | 6,400 fiat |
-| Priced above the base price, P1C sale | 200,000 | 16,000 fiat |
-| Priced above the base price, both | 280,000 | 22,400 fiat |
+| Priced above the base price, P1 sale | 21,000 | 1,680 fiat |
+| Priced above the base price, P1C sale | 99,000 | 7,920 fiat |
+| Priced above the base price, both | 120,000 | 9,600 fiat |
 | Above the 1,000,000 sats a base-price recovery would take | 66,666 | |
-| Left | 346,666 | |
+| Left | 186,666 | |
 
 ### 5. Gross profit sats
 
 | | Sats |
 | --- | --- |
-| Left after sale allocations | 346,666 |
+| Left after sale allocations | 186,666 |
 | Payout-batch fee | 2,000 |
-| Left | 344,666 |
+| Left | 184,666 |
 | Custody-reserve payout fee | 1,000 |
-| Left | 343,666 |
+| Left | 183,666 |
 | Withheld acquisition fee | 30,000 |
-| Gross profit sats | 313,666 |
+| Gross profit sats | 153,666 |
 
-The premium amounts are still 2,000,000 and 4,000,000 per bitcoin.
+The premium amounts are still 300,000 and 2,475,000 per bitcoin.
 
 ### 6. Referral commission
 
 | | |
 | --- | --- |
 | Split from | the P1C sale's premium amount |
-| Referral commission sats | the calculation is not settled |
-| P2 profit sats | gross profit sats left after that commission |
+| Premium sats | 99,000 |
+| Referral share | 50% |
+| Referral commission sats | 49,500 |
+| P2 profit sats | 104,166 |
 | At lock | both remain in the inventory wallet |
+
+The referral share is the one recorded for that P1C. The share of that sale's premium sats is floored to a whole sat. That result is the sale's uncapped commission. A referring P1 who is deactivated when the lot locks has an uncapped commission of 0. On one lot, the referral commission sats are those uncapped commissions when their sum is not more than the lot's gross profit sats. When the sum is more, each commission is the product of that sale's uncapped sats and the gross profit sats, divided by the uncapped sum, floored to a whole sat ([ADR-0010](../adr/0010-acquisition-fee-comes-out-before-referral.md), [ADR-0031](../adr/0031-scale-referral-commissions-to-gross-profit.md)). Sats the flooring leaves are P2 profit sats. The referring P1 in this lot is not deactivated, so the commission is allocated. The payout is in [referral](referral.md). With a withheld acquisition fee of 140,000 sats, gross profit sats are 43,666, referral commission sats are 43,666, and P2 profit sats are 0.
+
+Two P1C sales that stand alone, both referring P1s active. Gross profit sats are 40,000. One sale has premium sats 60,000 and referral share 50%. Its uncapped commission is 30,000. The other has premium sats 40,000 and referral share 50%. Its uncapped commission is 20,000. The commissions are 24,000 and 16,000. P2 profit sats are 0. The same sales with gross profit sats 40,001 leave commissions 24,000 and 16,000, and P2 profit sats are 1. Deactivating the referring P1 of the 60,000-sat sale, with gross profit sats 40,000, leaves commissions 0 and 20,000. P2 profit sats are 20,000.
 
 ## P1 opens a sale
 
-On one open lot, P1 names a fiat amount. The price is spot marked up by that P1's premium. The premium amount is that price minus the base price. The sale keeps that fiat and those sats from when it opens. It reserves that fiat against the lot and takes that sale allocation from the lot. Reserved fiat stays within the unrecovered purchase cost. The default minimum buy, an oversized request, a final sale, and fiat confirmation are not part of this.
+On one open lot, P1 names a fiat amount. The premium is that P1's base premium plus the volume adjustment, and at least 1%. The price is spot marked up by that premium. The premium amount is that price minus the base price. The sale keeps that fiat and those sats from when it opens. It reserves that fiat against the lot and takes that sale allocation from the lot. Reserved fiat stays within the unrecovered purchase cost. The default minimum buy, an oversized request, a final sale, and fiat confirmation are not part of this. A fiat amount above the maximum buy does not open a sale.
 
-Seeded, on the worked lot: spot 8,000,000 per bitcoin, premium 0.25, price 10,000,000 per bitcoin, fiat 32,000, sale allocation 320,000 sats. Reserved fiat is 32,000. The lot stays open.
+Seeded, on the worked lot: the P1's base premium is 4%, with no completed purchase in the 30 days. P1 names 46,480 and spot is 8,000,000 per bitcoin. The premium is 3.75%. The price is 8,300,000 per bitcoin. Fiat is 46,480. The sale allocation is 560,000 sats. Reserved fiat is 46,480. The lot stays open.
 
 When the oracle has no spot, there is no price and no sale.
 
-Spot 6,000,000 per bitcoin and premium 0.25 make a price of 7,500,000 per bitcoin. That price is below the base price of 8,000,000 per bitcoin, so no sale opens.
+Spot 6,000,000 per bitcoin and premium 3.75% make a price of 6,225,000 per bitcoin. That price is below the base price of 8,000,000 per bitcoin, so no sale opens.
+
+P1 names 50,001. No sale opens.
 
 ## Oversized request
 
-P1 names a fiat amount above the maximum available. No sale opens. BB reports the maximum available ([ADR-0028](../adr/0028-an-oversized-request-reports-the-most-fiat-that-still-fits.md)). The maximum available is the greatest whole fiat amount that fits in the purchase cost left after recovered fiat and reserved fiat, and whose sats at the price fit in the saleable sats. A fitting amount, a final sale, the default minimum buy, an offer acceptance, and an external sale are not part of this. No price, and a price below the base price, are not part of this. Each case stands alone on the worked lot. Spot is 8,000,000 per bitcoin and the premium is 0.25, so the price is 10,000,000 per bitcoin.
+P1 names a fiat amount above the maximum available. No sale opens. BB reports the maximum available ([ADR-0028](../adr/0028-an-oversized-request-reports-the-most-fiat-that-still-fits.md)). The maximum available is the greatest whole fiat amount that fits in the purchase cost left after recovered fiat and reserved fiat, and whose sats at the price fit in the saleable sats, and it is not more than the maximum buy. A fitting amount, a final sale, the default minimum buy, an offer acceptance, and an external sale are not part of this. No price, and a price below the base price, are not part of this. Each case stands alone on the worked lot. The P1's base premium is 4%, with no completed purchase in the 30 days. Spot is 8,000,000 per bitcoin. The premium is that base premium plus the volume adjustment for the named amount.
 
-Purchase cost left is 80,000. Saleable sats are 1,066,666. 80,000 fiat is 800,000 sats, which fits. P1 names 80,001. No sale opens. The maximum available is 80,000. Reserved fiat stays 0. The lot stays open.
+Purchase cost left is 80,000. Saleable sats are 1,066,666. A named amount of 50,000 has trailing buy volume 50,000, premium 3.75%, and price 8,300,000 per bitcoin. Those sats fit in the saleable sats. The maximum available is 50,000. P1 names 50,001. No sale opens. The maximum available is 50,000. P1 names 80,001. No sale opens. The maximum available is 50,000. Reserved fiat stays 0. The lot stays open.
 
-With the open P1 sale of 32,000, reserved fiat is 32,000 and saleable sats left are 746,666. Purchase cost left is 48,000. 48,000 fiat is 480,000 sats, which fits. P1 names 48,001. No sale opens. The maximum available is 48,000. Reserved fiat stays 32,000. The lot stays open.
+With the open P1 sale of 46,480, reserved fiat is 46,480 and saleable sats left are 506,666. Purchase cost left is 33,520. A named amount of 33,520 has trailing buy volume 33,520, premium 3.75%, and price 8,300,000 per bitcoin. Those sats fit in the saleable sats. P1 names 33,521. No sale opens. The maximum available is 33,520. Reserved fiat stays 46,480. The lot stays open.
 
-Given an external sale of 1,000,000 sats for 40,000 fiat, the price of that external sale is 4,000,000 per bitcoin. Recovered fiat is 40,000. Saleable sats left are 66,666. The lot stays open. 6,666 fiat is 66,660 sats, which fits. 6,667 fiat is 66,670 sats, which does not. P1 names 40,000. No sale opens. The maximum available is 6,666. Recovered fiat stays 40,000. Reserved fiat stays 0. P1 names 6,667. No sale opens. The maximum available is 6,666.
+Given an external sale of 1,000,000 sats for 40,000 fiat, the price of that external sale is 4,000,000 per bitcoin. Recovered fiat is 40,000. Saleable sats left are 66,666. The lot stays open. A named amount of 5,599 has trailing buy volume 5,599, premium 5%, and price 8,400,000 per bitcoin. Those sats fit in the saleable sats. A named amount of 5,600 does not. P1 names 40,000. No sale opens. The maximum available is 5,599. Recovered fiat stays 40,000. Reserved fiat stays 0. P1 names 5,600. No sale opens. The maximum available is 5,599.
 
 ## Seams
 
@@ -106,7 +142,9 @@ Given an external sale of 1,000,000 sats for 40,000 fiat, the price of that exte
 
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
-Given the worked lot and a P1 with premium 0.25, when P1 names 32,000 and spot is 8,000,000 per bitcoin, the result is an open sale with price 10,000,000 per bitcoin, fiat 32,000, sale allocation 320,000 sats, and reserved fiat 32,000. The lot stays open. When the oracle has no spot, the result is no sale. When spot is 6,000,000 per bitcoin, the price is 7,500,000 per bitcoin, below the base price, and the result is no sale.
+Given the worked lot and a P1 with base premium 4% and no completed purchase in the 30 days, when P1 names 46,480 and spot is 8,000,000 per bitcoin, the result is an open sale with premium 3.75%, price 8,300,000 per bitcoin, fiat 46,480, sale allocation 560,000 sats, and reserved fiat 46,480. The lot stays open. When the oracle has no spot, the result is no sale. When spot is 6,000,000 per bitcoin, the price is 6,225,000 per bitcoin, below the base price, and the result is no sale. When P1 names 50,001, the result is no sale.
+
+Standing alone on that lot, base premium 5%, no completed purchase in the 30 days, P1 names 4,860, and spot is 8,000,000 per bitcoin: the premium is 8%, the price is 8,640,000 per bitcoin, the sale allocation is 56,250 sats, and reserved fiat is 4,860. Standing alone, base premium 1%, completed purchases of 10,000 confirmed in the 30 days, P1 names 40,400, and spot is 8,000,000 per bitcoin: the premium is 1%, the price is 8,080,000 per bitcoin, the sale allocation is 500,000 sats, and reserved fiat is 40,400.
 
 ### `open_sale` — oversized request
 
@@ -114,4 +152,4 @@ Given the worked lot and a P1 with premium 0.25, when P1 names 32,000 and spot i
 
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
-Each case stands alone on the worked lot, with a P1 of premium 0.25 and spot 8,000,000 per bitcoin. When P1 names 80,001, no sale opens. The maximum available is 80,000. Reserved fiat stays 0. The lot stays open. With the open P1 sale of 32,000, when P1 names 48,001, no sale opens. The maximum available is 48,000. Reserved fiat stays 32,000. The lot stays open. Given an external sale of 1,000,000 sats for 40,000 fiat, recovered fiat is 40,000 and saleable sats left are 66,666. When P1 names 40,000, no sale opens. The maximum available is 6,666. Recovered fiat stays 40,000. Reserved fiat stays 0. The lot stays open. When P1 names 6,667, no sale opens. The maximum available is 6,666.
+Each case stands alone on the worked lot, with a P1 of base premium 4%, no completed purchase in the 30 days, and spot 8,000,000 per bitcoin. When P1 names 50,001, no sale opens. The maximum available is 50,000. When P1 names 80,001, no sale opens. The maximum available is 50,000. Reserved fiat stays 0. The lot stays open. With the open P1 sale of 46,480, when P1 names 33,521, no sale opens. The maximum available is 33,520. Reserved fiat stays 46,480. The lot stays open. Given an external sale of 1,000,000 sats for 40,000 fiat, recovered fiat is 40,000 and saleable sats left are 66,666. When P1 names 40,000, no sale opens. The maximum available is 5,599. Recovered fiat stays 40,000. Reserved fiat stays 0. The lot stays open. When P1 names 5,600, no sale opens. The maximum available is 5,599.

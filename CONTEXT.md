@@ -53,7 +53,7 @@ _Avoid_: non-custodial
 The custody arrangement P2 selects when adding a P1: custody or self-custody.
 
 **Custodial sats**:
-The exact sats from a P1's completed purchases in custody mode that P2 holds and owes to that P1. It is the sum of those purchases, counted in sats.
+The exact sats from a P1's completed purchases in custody mode that P2 holds and owes to that P1, plus referral commission sats a referral payout adds for a referring P1 in custody mode. It is that sum, counted in sats.
 _Avoid_: custodial total
 
 **Custody backing**:
@@ -100,9 +100,18 @@ Settlement on the Bitcoin base layer. Lightning is outside the current scope.
 **Spot**:
 The fiat-per-bitcoin rate from the price oracle.
 
+**Base premium**:
+The percent P2 records for one P1, from 1% through 5%.
+
+**Trailing buy volume**:
+The fiat of one buyer's completed purchases in the 30 days before a sale or an offer opens, plus that sale's or that offer's fiat.
+
+**Volume adjustment**:
+The change trailing buy volume adds to a base premium.
+
 **Premium**:
-The fraction P2 sets for one P1. A sale a P1 opens is spot marked up by that fraction. An offer is the lot's base price marked up by that fraction.
-_Avoid_: spread, markup, base premium
+The rate that prices a sale a P1 opens and an offer: that P1's base premium plus the volume adjustment, and at least 1%.
+_Avoid_: spread, markup
 
 **Premium amount**:
 The fiat by which a sale's or an offer's price exceeds the lot's base price. Referral commission is split from it.
@@ -153,8 +162,12 @@ _Avoid_: refund, reversal
 The smallest fiat amount P2 accepts for a sale, aside from a final sale.
 _Avoid_: minimum trade, floor
 
+**Maximum buy**:
+The largest fiat amount of one sale, 50,000.
+_Avoid_: maximum trade
+
 **Maximum available**:
-The most fiat a sale a P1 opens can still take on one lot.
+The most fiat a sale a P1 opens can still take on one lot. It is not more than the maximum buy.
 _Avoid_: max, available sats, purchase cost left
 
 **Oversized request**:
@@ -215,8 +228,15 @@ The sale capped to recover a lot's exact remaining purchase cost. It may be smal
 **Gross profit sats**:
 P2 profit sats plus referral commission sats: a lot's net sats left after sale allocations, payout-batch fees, the custody-reserve payout fee, and the withheld acquisition fee. It is zero when the withheld acquisition fee covers what those deductions leave.
 
+**Referral share**:
+The percent of a P1C sale's premium amount that P2 records for that P1C. It runs from 0% through 100%. The default is 50%. The referring P1 is the P1 who introduced that P1C.
+
 **Referral commission sats**:
-Sats allocated from gross profit to a P1 for purchases by their P1C. They sit in the inventory wallet until paid, lock does not pay the referring P1, and the calculation is not yet settled.
+Sats for the referring P1, allocated at lock from a P1C sale's premium amount by the referral share recorded for that P1C. On one lot they sum to not more than that lot's gross profit sats. They sit in the inventory wallet until a referral payout. Lock does not pay the referring P1. A lot that locks while that referring P1 is deactivated allocates none for that sale.
+_Avoid_: commission
+
+**Referral payout**:
+P2's payment of referral commission sats for lots that locked in a calendar quarter that has ended.
 
 **P2 profit sats**:
 Gross profit sats left after referral commission sats. They are not an inventory lot, and BB does not verify that they stay unspent in the inventory wallet.

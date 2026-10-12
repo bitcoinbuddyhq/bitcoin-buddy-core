@@ -17,17 +17,17 @@ Settled in [`CONTEXT.md`](../CONTEXT.md): sale and open sale, offer, external sa
 One behavior per section. Name the seam. Leave the tests unwritten.
 
 1. P2 records an inventory lot: the purchase cost, the acquisition price, the base price, and the fiat account. The purchase cost is the fiat P2 paid. The net sats are that fiat divided by the acquisition price, floored to a whole sat. P1 does not see them. Sales and external sales recover the purchase cost. The lot is open, or offered for 24 hours. Specified in [`inventory.md`](spec/inventory.md). See [ADR-0014](adr/0014-net-sats-depend-on-the-electrum-plugin.md) and [ADR-0016](adr/0016-purchase-cost-is-what-p2-paid.md).
-2. P2 adds a P1. P2 enters the Signal number, the display name, the nickname, the premium, the introduction, the default trade amount, and the custody mode. Skipping the introduction yields a P1. Naming an existing P1 yields a P1C. Specified in [`p1.md`](spec/p1.md). See [ADR-0018](adr/0018-record-premium-and-default-trade-amount-on-add.md) and [ADR-0019](adr/0019-a-p1-has-a-display-name-and-a-nickname.md).
+2. P2 adds a P1. P2 enters the Signal number, the display name, the nickname, the base premium, the introduction, the referral share, the default trade amount, and the custody mode. Skipping the introduction yields a P1. Naming an existing P1 yields a P1C. Specified in [`p1.md`](spec/p1.md). See [ADR-0018](adr/0018-record-premium-and-default-trade-amount-on-add.md), [ADR-0019](adr/0019-a-p1-has-a-display-name-and-a-nickname.md), and [ADR-0029](adr/0029-premium-is-base-premium-plus-volume-adjustment.md).
 3. P2 sets one P1's default trade amount. Specified in [`p1.md`](spec/p1.md).
 4. P2 deactivates a P1. The record stays. Specified in [`p1.md`](spec/p1.md). See [ADR-0020](adr/0020-a-deactivated-p1-stays-recorded.md).
 5. P2 lists P1s. Specified in [`p1.md`](spec/p1.md).
 6. P2 announces to every P1 who is not deactivated. Specified in [`p1.md`](spec/p1.md).
 7. A message from a deactivated P1 gets no reply. A Signal number that is not a P1 gets no reply. Specified in [`p1.md`](spec/p1.md).
 8. P2 sets the default minimum buy. Specified in [`minimum-buy.md`](spec/minimum-buy.md). See [ADR-0018](adr/0018-record-premium-and-default-trade-amount-on-add.md).
-9. A sale gets its fiat amount and its sats from spot marked up by that P1's premium. There is no price when the oracle has no spot. The premium amount is that price minus the base price. The sale keeps that fiat and those sats from when it opens. Specified in [`sale.md`](spec/sale.md). See [ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md).
+9. A sale gets its fiat amount and its sats from spot marked up by that P1's premium. The premium is that P1's base premium plus the volume adjustment, and at least 1%. There is no price when the oracle has no spot. The premium amount is that price minus the base price. The sale keeps that fiat and those sats from when it opens. Specified in [`sale.md`](spec/sale.md). See [ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md) and [ADR-0029](adr/0029-premium-is-base-premium-plus-volume-adjustment.md).
 10. A price below the lot's base price does not open a sale. Specified in [`sale.md`](spec/sale.md). See [ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md).
 11. An open sale reserves fiat against one open lot and takes its sale allocation from that lot. Reserved fiat stays within the unrecovered purchase cost. Specified in [`sale.md`](spec/sale.md).
-12. P2 sends an offer to each P1 who is not deactivated while the lot is offered. The price is the lot's base price marked up by that P1's premium. Sending an offer reserves nothing. Specified in [`offer.md`](spec/offer.md). See [ADR-0021](adr/0021-an-offer-is-priced-from-the-lot-base-price.md).
+12. P2 sends an offer to each P1 who is not deactivated while the lot is offered. The price is the lot's base price marked up by that P1's premium. Sending an offer reserves nothing. Specified in [`offer.md`](spec/offer.md). See [ADR-0021](adr/0021-an-offer-is-priced-from-the-lot-base-price.md) and [ADR-0029](adr/0029-premium-is-base-premium-plus-volume-adjustment.md).
 13. A P1 accepts an offer. That opens a sale on the offered lot for the offer's fiat and sats when that fiat fits in the purchase cost left after recovered fiat and reserved fiat, and those sats fit in the saleable sats. When accepted offers reserve the whole purchase cost, the lot is closing. When recovered fiat later equals the purchase cost, the lot is settlement pending. Specified in [`offer.md`](spec/offer.md). See [ADR-0024](adr/0024-an-offered-lot-becomes-settlement-pending-when-recovered.md) and [ADR-0026](adr/0026-a-filled-offered-lot-is-closing.md).
 14. An oversized request is rejected. BB reports the maximum available. Specified in [`sale.md`](spec/sale.md). See [ADR-0028](adr/0028-an-oversized-request-reports-the-most-fiat-that-still-fits.md).
 15. A final sale may be below the default minimum buy. It is capped to the lot's exact remaining purchase cost.
@@ -44,7 +44,7 @@ One behavior per section. Name the seam. Leave the tests unwritten.
 26. Once the lot is settlement pending and every payout batch it owes is acknowledged, BB returns one custody-reserve payout when the lot has custodial sats, a send-later allocation, or a withheld acquisition fee. Those sats move together to one fresh external reserve address P2 maintains. A send-now allocation is not in it. Name the seam for that address. A lot with none of those three has no custody-reserve payout. See [ADR-0022](adr/0022-p2-chooses-send-now-or-send-later.md).
 27. The lot locks once P2 has acknowledged every payout batch it owes and, when the lot has one, the custody-reserve payout. The lot cannot reopen. The custody reserve stays outside BB.
 28. At lock, P2 profit sats stay in the inventory wallet and are not a later inventory lot. BB does not verify that they stay unspent. The withheld acquisition fee does not remain there.
-29. At lock, referral commission sats stay in the inventory wallet. Lock does not pay the referring P1.
+29. At lock, referral commission sats stay in the inventory wallet. The referral share is the one recorded for that P1C. The lot's commissions sum to not more than its gross profit sats. Lock does not pay the referring P1. See [ADR-0031](adr/0031-scale-referral-commissions-to-gross-profit.md).
 30. The lot closes at a loss when no saleable sats and no open sale remain before the purchase cost is recovered.
 
 ### 3. Transport specs
@@ -60,14 +60,14 @@ Write these after the inventory specs. Still no code.
 Start only after Specify is done. Same order as the specs above. One red commit, stop for review, then green.
 
 1. Record an inventory lot.
-2. Add a P1 with a Signal number, display name, nickname, premium, introduction, default trade amount, and custody mode.
+2. Add a P1 with a Signal number, display name, nickname, base premium, introduction, referral share, default trade amount, and custody mode.
 3. Set one P1's default trade amount.
 4. Deactivate a P1. The record stays.
 5. List P1s.
 6. Announce to every P1 who is not deactivated.
 7. Give no reply to a deactivated P1 or to a Signal number that is not a P1.
 8. Set the default minimum buy.
-9. Price a sale from spot marked up by that P1's premium. There is no price when the oracle has no spot.
+9. Price a sale from spot marked up by that P1's premium. The premium is the base premium plus the volume adjustment, and at least 1%. There is no price when the oracle has no spot. A fiat amount above 50,000 does not open a sale.
 10. Refuse a price below the lot's base price.
 11. Reserve fiat and take the sale allocation for an open sale on one lot.
 12. Send an offer to each P1 who is not deactivated for an offered lot.
@@ -87,7 +87,7 @@ Start only after Specify is done. Same order as the specs above. One red commit,
 26. Once the lot is settlement pending and every payout batch it owes is acknowledged, return one custody-reserve payout when the lot has custodial sats, a send-later allocation, or a withheld acquisition fee.
 27. Lock the lot once every required payout broadcast is acknowledged.
 28. Leave P2 profit sats out of a later inventory lot.
-29. Leave referral commission sats in the inventory wallet at lock.
+29. Leave referral commission sats in the inventory wallet at lock, using the referral share recorded for that P1C. The lot's commissions sum to not more than its gross profit sats.
 30. Close the lot at a loss.
 31. TCP dev hub.
 32. signal-cli on loopback.
@@ -95,14 +95,15 @@ Start only after Specify is done. Same order as the specs above. One red commit,
 
 ## Not scheduled
 
+The referral payout is specified in [`referral.md`](spec/referral.md). See [ADR-0030](adr/0030-pay-referral-commission-for-an-ended-calendar-quarter.md). Its code waits until the code above is green.
+
 Leave these until the code above is green. The missing rules are not settled:
 
-- Referral commission sats. The split is taken from the premium amount. The fraction, and when they are paid, are not settled. Lock does not pay the referring P1. The worked lot in [`sale.md`](spec/sale.md) states no referral commission sats.
 - A custody-reserve payout whose fee the lot cannot cover.
 - Custody release, and a change of custody mode.
 - Recovery after P2 incapacity.
 - Plugin-on inventory-wallet balance. Its [`inventory_wallet_balance`](spec/electrum-plugin.md) seam stays specified but untested.
 - In-process payout transactions. BB will build them ([ADR-0006](adr/0006-build-payout-transactions-in-rust.md)). That construction is not part of the specify or code list above.
-- Operator-managed recurring buys (the predecessor's SIP): daily prepaid and installment confirm. The premium is one fraction per P1.
+- Operator-managed recurring buys (the predecessor's SIP): daily prepaid and installment confirm. The base premium is one fraction per P1.
 - P2 creates, updates, deletes, and reads a group. P2 adds a P1 to a group and removes that P1 from it. A P1, including a P1C, may be in more than one group. Whether a deactivated P1 stays in a group is not settled.
 - P2 chooses groups to decide which P1s receive an offer, and which P1s receive an announcement. Until that is specified, an offer still goes to each P1 who is not deactivated, and an announcement still goes to every P1 who is not deactivated.
