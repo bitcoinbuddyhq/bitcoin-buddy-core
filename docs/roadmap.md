@@ -49,10 +49,8 @@ One behavior per section. Name the seam. Leave the tests unwritten.
 
 ### 3. Transport specs
 
-Write these after the inventory specs. Still no code.
-
-- The dev-hub seam is already in [`messaging.md`](spec/messaging.md). Leave it there.
-- Name the signal-cli loopback seam in that spec. Production connects to `tcp://127.0.0.1:7583` unless settings override that URL, and sends go through one outbound queue.
+- The dev-hub seam is in [`messaging.md`](spec/messaging.md). Leave it there.
+- The signal-cli loopback seam is specified in [`messaging.md`](spec/messaging.md). Production connects to `tcp://127.0.0.1:7583` unless settings override that URL, and sends go through one outbound queue.
 - The on-device check is a local handoff. It does not need a Cloud spec.
 
 ## Code
