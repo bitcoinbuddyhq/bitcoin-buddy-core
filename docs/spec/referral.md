@@ -8,7 +8,7 @@ Two P1C sales that stand alone, both referring P1s active and in custody mode. G
 
 ## Referral payout
 
-P2 runs one referral payout for every calendar quarter that has ended and has not been paid, on the phone's local calendar. The quarters are 1 January–31 March, 1 April–30 June, 1 July–30 September, and 1 October–31 December. One total per referring P1. Lock does not pay the referring P1.
+P2 runs one referral payout for every calendar quarter that has ended and has not been paid, on the phone's local calendar. The quarters are 1 January–31 March, 1 April–30 June, 1 July–30 September, and 1 October–31 December. One total per referring P1. Lock does not pay the referring P1. The sats at lock are in [sale](sale.md).
 
 The worked lot locks on 15 February. Those 49,500 sats belong to 1 January–31 March. A run on 15 March pays nothing for that quarter. A run on 2 April pays it.
 

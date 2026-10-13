@@ -48,6 +48,12 @@ That offered lot after the P1 accepts: reserved fiat 46,480, sale allocation 560
 
 The offered lot above, after an external sale of 1,000,000 sats for 80,000 fiat, is settlement pending. P2 enters an acquisition fee of 30,000 sats ([ADR-0027](../adr/0027-the-acquisition-fee-can-be-entered-in-settlement-pending.md)). Net sats stay 1,066,666. That total is withheld before referral commission. Recovered fiat stays 80,000. The lot stays settlement pending and is not locked. The closing entry is in [sale](sale.md).
 
+## Locked lot
+
+A locked lot does not record an external sale. The lot stays locked. The lock is in [electrum plugin](electrum-plugin.md).
+
+Given the worked lot locked, send now for 50,000 sats and 4,000 fiat, no note, and recipient `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` does not record. Recovered fiat stays 80,000. The lot stays locked.
+
 ## Seams
 
 ### `record_external_sale` — send now
@@ -81,3 +87,11 @@ The default minimum buy is 1,000. Given an external sale of 795,720 sats for 79,
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
 Given the offered lot and an external sale of 1,000,000 sats for 80,000 fiat, recovered fiat is 80,000 and the lot is settlement pending. When P2 enters 30,000 sats, the acquisition fee is 30,000 sats. Net sats stay 1,066,666. Recovered fiat stays 80,000. The lot stays settlement pending and is not locked.
+
+### `record_external_sale` — locked lot
+
+`bitcoin_buddy::application::sale::record_external_sale`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given the worked lot locked, send now for 50,000 sats and 4,000 fiat, no note, and recipient `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` does not record. Recovered fiat stays 80,000. The lot stays locked.

@@ -10,7 +10,7 @@ Seeded example: destination `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, 50,000
 
 ## Payout acknowledgement
 
-P2 acknowledges a payout broadcast. That records the on-chain fee. Acknowledging a payout batch does not lock the lot.
+P2 acknowledges a payout broadcast. That records the on-chain fee. Acknowledging a payout batch does not lock an open lot. Lock, below, is the settlement-pending acknowledgement.
 
 Seeded example: the lot is open, and the on-chain fee is 2,000 sats. The lot stays open.
 
@@ -21,6 +21,26 @@ Confirming fiat for a self-custody purchase does not return a payout.
 ## Custody-mode confirmation
 
 A custody-mode confirmation returns no payout and no destination.
+
+## Custody-reserve payout
+
+Once the lot is settlement pending and every payout batch it owes is acknowledged, BB returns one custody-reserve payout when the lot has custodial sats, a send-later allocation, or a withheld acquisition fee ([ADR-0011](../adr/0011-one-payout-batch-per-lot.md), [ADR-0022](../adr/0022-p2-chooses-send-now-or-send-later.md), [ADR-0034](../adr/0034-p2-gives-the-reserve-address-when-the-payout-is-returned.md)). Those sats move together, one sum, to one fresh external reserve address P2 gives. A send-now allocation is not in it. A self-custody sale allocation is not in it. With the plugin off, BB does not call Electrum. A lot that is not settlement pending returns no payout. A lot whose payout batch is still unacknowledged returns no payout. Giving no address returns no payout. A lot with none of those three returns no payout. The returned payout leaves the lot settlement pending and is unacknowledged. Entering the acquisition fee before that acknowledgement includes the withheld total in that same payout. An acquisition fee does not enter once the lot is locked.
+
+Reserve address: `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4`.
+
+The worked lot in [sale](sale.md), settlement pending, with an acquisition fee of 30,000 sats. Custodial sats are 320,000. The P1's 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` are not yet paid. P2 gives the reserve address. No payout is returned. When that payout batch has been acknowledged with an on-chain fee of 2,000 sats, BB returns one custody-reserve payout of 350,000 sats to the reserve address. The 560,000 is not in it. The lot stays settlement pending. With no address, no payout is returned. With no acquisition fee entered, and that payout batch acknowledged with an on-chain fee of 2,000 sats, the payout is 320,000 sats to the reserve address. The lot stays settlement pending. P2 then enters an acquisition fee of 30,000 sats. The payout is 350,000 sats to the reserve address. The withheld 30,000 is in it. The lot stays settlement pending. Standing alone, with an acquisition fee of 140,000 sats and that payout batch acknowledged with an on-chain fee of 2,000 sats, the payout is 460,000 sats to the reserve address. The lot stays settlement pending.
+
+The offered lot in [external sale](external-sale.md), send later of 1,000,000 sats for 80,000 fiat, is settlement pending and owes no payout batch. P2 gives the reserve address. With no acquisition fee entered, BB returns 1,000,000 sats to it. The lot stays settlement pending. With an acquisition fee of 30,000 sats entered before that payout is acknowledged, BB returns 1,030,000 sats to that address. The lot stays settlement pending.
+
+That offered lot, send now of 1,000,000 sats for 80,000 fiat to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`, is settlement pending, with an acquisition fee of 30,000 sats. Before that payout batch is acknowledged, no custody-reserve payout is returned. After it is acknowledged with an on-chain fee of 2,000 sats, BB returns 30,000 sats to the reserve address. The 1,000,000 is not in it. The lot stays settlement pending. With no acquisition fee entered, that acknowledgement returns no custody-reserve payout, and the lot is locked.
+
+## Lock
+
+The lot locks once P2 has acknowledged every payout batch it owes and, when the lot has one, the custody-reserve payout. Acknowledging that custody-reserve payout records the on-chain fee. Acknowledging a payout batch leaves the lot settlement pending while a custody-reserve payout is still owed. When the lot is settlement pending and owes no custody-reserve payout, acknowledging the payout batch it owes locks the lot. The lot cannot reopen. The custody reserve stays outside BB. BB does not call Electrum, and it does not watch the reserve address. After the lot locks, BB returns no further custody-reserve payout. An acquisition fee does not enter. A sale on the locked lot is in [sale](sale.md). An external sale on it is in [external sale](external-sale.md).
+
+Worked lot: acknowledging the custody-reserve payout of 350,000 sats with an on-chain fee of 1,000 sats locks the lot. That 350,000 includes a withheld 30,000 entered after the payout was returned as 320,000. Acknowledging the 320,000 sats with no acquisition fee entered, and an on-chain fee of 1,000 sats, locks the lot. An acquisition fee of 30,000 sats does not enter. Acknowledging the payout batch of the 560,000 sats with an on-chain fee of 2,000 sats leaves the lot settlement pending.
+
+The offered lot's send now of 1,000,000 sats for 80,000 fiat, with no acquisition fee, no custodial sats, and no send-later allocation: acknowledging that payout batch with an on-chain fee of 2,000 sats locks the lot.
 
 ## Plugin on
 
@@ -61,6 +81,28 @@ Given the Electrum plugin is off and a recording Electrum adapter, when P2 confi
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
 Given the Electrum plugin is off and a recording Electrum adapter, when P2 confirms fiat for a custody-mode purchase, the result has no payout and no destination, and the adapter was not called.
+
+### `custody_reserve_payout` — plugin disabled
+
+`bitcoin_buddy::application::payouts::custody_reserve_payout`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given the Electrum plugin is off, a recording Electrum adapter, and the worked lot settlement pending with an acquisition fee of 30,000 sats, custodial sats 320,000, and the P1's 560,000 sats not yet paid to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, when P2 gives `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4`, the result is no payout, and the adapter was not called. When that payout batch has been acknowledged with an on-chain fee of 2,000 sats, the result is one custody-reserve payout of 350,000 sats to that address. The 560,000 is not in it. The lot stays settlement pending. The adapter was not called. With no address, the result is no payout. With no acquisition fee entered, and that payout batch acknowledged with an on-chain fee of 2,000 sats, the result is 320,000 sats to that address. The lot stays settlement pending. When P2 then enters an acquisition fee of 30,000 sats, the result is 350,000 sats to that address. The withheld 30,000 is in it. The lot stays settlement pending. Standing alone, with an acquisition fee of 140,000 sats and that payout batch acknowledged with an on-chain fee of 2,000 sats, the result is 460,000 sats to that address. The lot stays settlement pending. Given the worked lot still open, the result is no payout. Given the worked lot closing, the result is no payout.
+
+Given the offered lot, send later of 1,000,000 sats for 80,000 fiat, settlement pending, and no payout batch owed, with no acquisition fee entered, the result is 1,000,000 sats to `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4`. The lot stays settlement pending. The adapter was not called. With an acquisition fee of 30,000 sats entered before that payout is acknowledged, the result is 1,030,000 sats to that address. The lot stays settlement pending.
+
+Given that offered lot, send now of 1,000,000 sats for 80,000 fiat to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`, and an acquisition fee of 30,000 sats, before that payout batch is acknowledged, the result is no payout. After it is acknowledged with an on-chain fee of 2,000 sats, the result is 30,000 sats to `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4`. The 1,000,000 is not in it. The lot stays settlement pending. The adapter was not called. With no acquisition fee entered, after that batch is acknowledged with an on-chain fee of 2,000 sats, the result is no custody-reserve payout, and the lot is locked.
+
+### `acknowledge_payout` — custody-reserve payout locks the lot
+
+`bitcoin_buddy::application::payouts::acknowledge_payout`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given the Electrum plugin is off, a recording Electrum adapter, and the worked lot's returned custody-reserve payout of 350,000 sats to `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4`, when P2 acknowledges that broadcast with an on-chain fee of 1,000 sats, the fee is recorded, the lot locks, a further custody-reserve payout is not returned, and the adapter was not called. Given that payout returned as 320,000 sats with no acquisition fee, and P2 then enters 30,000 sats, the payout is 350,000 sats to that address. Acknowledging it with an on-chain fee of 1,000 sats locks the lot. The withheld 30,000 is in that payout. No further custody-reserve payout is returned. Acknowledging the 320,000 sats with no acquisition fee entered, and an on-chain fee of 1,000 sats, locks the lot. An acquisition fee of 30,000 sats does not enter. Acknowledging the payout batch of the 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` with an on-chain fee of 2,000 sats leaves the lot settlement pending. The adapter was not called.
+
+Given the offered lot's send now of 1,000,000 sats for 80,000 fiat to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`, with no acquisition fee, no custodial sats, and no send-later allocation, when that payout batch is acknowledged with an on-chain fee of 2,000 sats, the lot locks, no custody-reserve payout is returned, and the adapter was not called.
 
 ### `inventory_wallet_balance` — plugin enabled
 

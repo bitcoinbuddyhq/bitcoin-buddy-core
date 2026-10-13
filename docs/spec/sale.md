@@ -64,7 +64,7 @@ The open, plugin-off lot in [inventory](inventory.md). One P1 has base premium 4
 2. The P1C sale opens. Reserved fiat is 80,000. The lot is closing and accepts no new sales. P2 enters an acquisition fee of 30,000 sats.
 3. P2 confirms both receipts. Recovered fiat is 80,000. The lot is settlement pending.
 4. One payout batch pays the P1's 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. Acknowledging that broadcast records a payout-batch fee of 2,000 sats.
-5. The P1C's 320,000 sats are custodial sats. The custody-reserve payout moves those sats and the withheld 30,000 together to one fresh reserve address P2 maintains. Acknowledging that broadcast records a custody-reserve payout fee of 1,000 sats. The lot locks.
+5. The P1C's 320,000 sats are custodial sats. The custody-reserve payout moves those sats and the withheld 30,000 together, 350,000 sats, to `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4`, the reserve address P2 gives. Acknowledging that broadcast records a custody-reserve payout fee of 1,000 sats. The lot locks.
 
 ### 4. Sats left after the sale allocations
 
@@ -172,9 +172,19 @@ Given both worked sales open, the lot closing, and an acquisition fee of 30,000 
 
 ## Settlement pending
 
-The lot becomes settlement pending when recovered fiat equals the purchase cost. It is not locked. Any payout it still owes is unacknowledged. The offered case is in [offer](offer.md).
+The lot becomes settlement pending when recovered fiat equals the purchase cost. It is not locked. Any payout it still owes is unacknowledged. The offered case is in [offer](offer.md). The custody-reserve payout and the acknowledgement that locks the lot are in [electrum plugin](electrum-plugin.md).
 
 Given both worked sales open, the lot closing, and an acquisition fee of 30,000 sats, P2 confirms the P1 receipt of 46,480 and the P1C receipt of 33,520. Recovered fiat is 80,000. Reserved fiat is 0. Saleable sats are 186,666. The P1C's 320,000 sats are custodial sats. The P1's completed self-custody purchase of 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` is not yet paid. The lot is settlement pending. The acquisition fee stays 30,000. Net sats stay 1,066,666. No payout acknowledgement is recorded. No payout is returned.
+
+## Lock
+
+The lot locks from settlement pending once every payout it owes is acknowledged ([electrum plugin](electrum-plugin.md)). It cannot reopen.
+
+Given the worked lot locked, P1 names 46,480 and spot is 8,000,000 per bitcoin. The completed purchase of 46,480 is inside the 30 days. The trailing buy volume is 92,960. The volume adjustment is −0.5%. The premium is 3.5%. The price is 8,280,000 per bitcoin. No sale opens. Reserved fiat stays 0. Recovered fiat stays 80,000. The lot stays locked.
+
+P2 profit sats and referral commission sats are the figures above. They stay in the inventory wallet. P2 profit sats are not a later inventory lot. BB does not verify that they stay unspent. The withheld acquisition fee does not remain in the inventory wallet. Lock does not pay the referring P1.
+
+On the worked lot, the payout-batch fee is 2,000 sats and the custody-reserve payout fee is 1,000 sats. P2 profit sats are 104,166 and stay 104,166 when P2 records a later lot, plugin off, with purchase cost 80,000, acquisition price 7,500,000 per bitcoin, base price 8,000,000 per bitcoin, and fiat account `p2-lot@fixture`. That lot's net sats are 1,066,666. There is no broadcast. Custodial sats stay 320,000. When the referring P1 is deactivated before the lot locks, referral commission sats are 0 and P2 profit sats are 153,666. With a withheld acquisition fee of 140,000 sats and those same fees, the custody-reserve payout is 460,000 sats, gross profit sats are 43,666, referral commission sats are 43,666, and P2 profit sats are 0. The two P1C sales that stand alone are unchanged: with gross profit sats 40,000 the commissions are 24,000 and 16,000 and P2 profit sats are 0; with gross profit sats 40,001 the commissions are 24,000 and 16,000 and P2 profit sats are 1; deactivating the referring P1 of the 60,000-sat sale, with gross profit sats 40,000, leaves commissions 0 and 20,000 and P2 profit sats 20,000.
 
 ## Seams
 
@@ -243,3 +253,27 @@ Given both worked sales open, the lot closing, and an acquisition fee of 30,000 
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
 Given both worked sales open, the lot closing, and an acquisition fee of 30,000 sats, when P2 confirms the P1 receipt of 46,480 and the P1C receipt of 33,520, recovered fiat is 80,000 and reserved fiat is 0. Saleable sats are 186,666. The P1C's 320,000 sats are custodial sats. The P1's completed self-custody purchase of 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` is not yet paid. The lot is settlement pending. The acquisition fee stays 30,000. Net sats stay 1,066,666. No payout acknowledgement is recorded. No payout is returned.
+
+### `open_sale` — locked lot
+
+`bitcoin_buddy::application::sale::open_sale`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given the worked lot locked, when P1 names 46,480 and spot is 8,000,000 per bitcoin, the completed purchase of 46,480 is inside the 30 days. The trailing buy volume is 92,960. The volume adjustment is −0.5%. The premium is 3.5%. The price is 8,280,000 per bitcoin. No sale opens. Reserved fiat stays 0. Recovered fiat stays 80,000. The lot stays locked.
+
+### `acknowledge_payout` — P2 profit sats stay in the inventory wallet
+
+`bitcoin_buddy::application::payouts::acknowledge_payout`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given the worked lot locked, with a payout-batch fee of 2,000 sats and a custody-reserve payout fee of 1,000 sats, P2 profit sats are 104,166. The withheld 30,000 is not among them. BB does not verify that they stay unspent, and the Electrum adapter was not called. They stay 104,166 when P2 records a later lot, plugin off, with purchase cost 80,000, acquisition price 7,500,000 per bitcoin, base price 8,000,000 per bitcoin, and fiat account `p2-lot@fixture`. That lot's net sats are 1,066,666. With a withheld acquisition fee of 140,000 sats and those same fees, the custody-reserve payout is 460,000 sats, and P2 profit sats are 0.
+
+### `acknowledge_payout` — referral commission sats stay in the inventory wallet
+
+`bitcoin_buddy::application::payouts::acknowledge_payout`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given the worked lot locked while the referring P1 is not deactivated, with a payout-batch fee of 2,000 sats and a custody-reserve payout fee of 1,000 sats, the referral share is 50%, referral commission sats are 49,500, gross profit sats are 153,666, and P2 profit sats are 104,166. There is no broadcast. Custodial sats stay 320,000. When that referring P1 is deactivated before the lot locks, referral commission sats are 0 and P2 profit sats are 153,666. With a withheld acquisition fee of 140,000 sats and those same fees, the custody-reserve payout is 460,000 sats, gross profit sats are 43,666, referral commission sats are 43,666, and P2 profit sats are 0. Given a lot that locks with gross profit sats 40,000, two P1C sales, and both referring P1s active, one sale has premium sats 60,000 and referral share 50%, and the other has premium sats 40,000 and referral share 50%. The commissions are 24,000 and 16,000. P2 profit sats are 0. The same sales with gross profit sats 40,001 leave commissions 24,000 and 16,000, and P2 profit sats are 1. Deactivating the referring P1 of the 60,000-sat sale, with gross profit sats 40,000, leaves commissions 0 and 20,000. P2 profit sats are 20,000.
