@@ -167,7 +167,7 @@ The largest fiat amount of one sale, 50,000.
 _Avoid_: maximum trade
 
 **Maximum available**:
-The most fiat a sale a P1 opens can still take on one lot. It is not more than the maximum buy.
+The most fiat a sale a P1 opens can still take on one lot. It is at least the default minimum buy, and it is not more than the maximum buy.
 _Avoid_: max, available sats, purchase cost left
 
 **Oversized request**:
@@ -223,7 +223,8 @@ _Avoid_: revenue, proceeds
 Fiat from open sales held against an inventory lot's unrecovered purchase cost. It is capacity, not recovered fiat.
 
 **Final sale**:
-The sale capped to recover a lot's exact remaining purchase cost. It may be smaller than the default minimum buy.
+The external sale P2 records for a lot's exact remaining purchase cost when that remainder is below the default minimum buy. It may be smaller than the default minimum buy.
+_Avoid_: closure sale, P1 sale
 
 **Gross profit sats**:
 P2 profit sats plus referral commission sats: a lot's net sats left after sale allocations, payout-batch fees, the custody-reserve payout fee, and the withheld acquisition fee. It is zero when the withheld acquisition fee covers what those deductions leave.
