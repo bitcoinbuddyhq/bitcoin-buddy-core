@@ -1,0 +1,46 @@
+# Architecture decisions
+
+ADRs stay flat and sequential because decisions can cross capability boundaries. The filename carries the number; the title states the decision. Keep superseded ADRs for history and mark their status.
+
+## Cross-cutting
+
+- [ADR-0001 — Keep custody with P2 outside BB](0001-keep-custody-with-p2.md)
+- [ADR-0003 — Run BB on one phone](0003-phone-stack.md)
+- [ADR-0004 — Settle on-chain, not Lightning](0004-settle-on-chain.md)
+- [ADR-0006 — Use Rust now; build payout transactions later](0006-build-payout-transactions-in-rust.md)
+
+## Inventory and settlement
+
+- [ADR-0002 — Lock lots at exact cost recovery](0002-lock-lots-at-exact-cost-recovery.md)
+- [ADR-0009 — Saleable sats exclude every sale allocation](0009-saleable-sats-exclude-sale-allocations.md)
+- [ADR-0010 — Take the acquisition fee out before referral commission](0010-acquisition-fee-comes-out-before-referral.md)
+- [ADR-0011 — Batch one lot's self-custody payouts](0011-one-payout-batch-per-lot.md)
+- [ADR-0014 — Net sats depend on whether the Electrum plugin is on](0014-net-sats-depend-on-the-electrum-plugin.md)
+- [ADR-0016 — The purchase cost is what P2 paid](0016-purchase-cost-is-what-p2-paid.md)
+- [ADR-0022 — P2 chooses send now or send later](0022-p2-chooses-send-now-or-send-later.md)
+- [ADR-0023 — An external sale keeps its price](0023-an-external-sale-keeps-its-price.md)
+- [ADR-0024 — An offered lot becomes settlement pending when its purchase cost is recovered](0024-an-offered-lot-becomes-settlement-pending-when-recovered.md)
+- [ADR-0025 — An external sale stays within the purchase cost left after reserved fiat](0025-an-external-sale-stays-within-reserved-fiat.md)
+- [ADR-0026 — A filled offered lot is closing before the fiat is confirmed](0026-a-filled-offered-lot-is-closing.md)
+- [ADR-0027 — The acquisition fee can be entered in settlement pending](0027-the-acquisition-fee-can-be-entered-in-settlement-pending.md)
+- [ADR-0032 — A final sale is an external sale](0032-a-final-sale-is-an-external-sale.md)
+- [ADR-0034 — P2 gives the reserve address when the payout is returned](0034-p2-gives-the-reserve-address-when-the-payout-is-returned.md)
+- [ADR-0036 — A loss close pays what it owes from the inventory wallet](0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)
+- [ADR-0037 — P2 enters the mining fee only when Electrum is off](0037-p2-enters-the-mining-fee-only-when-electrum-is-off.md)
+
+## P1, pricing, offers, and referrals
+
+- [ADR-0018 — Record the premium and the default trade amount when adding a P1](0018-record-premium-and-default-trade-amount-on-add.md)
+- [ADR-0019 — A P1 has a display name and a nickname](0019-a-p1-has-a-display-name-and-a-nickname.md)
+- [ADR-0020 — A deactivated P1 stays recorded](0020-a-deactivated-p1-stays-recorded.md)
+- [ADR-0021 — An offer is priced from the lot's base price](0021-an-offer-is-priced-from-the-lot-base-price.md)
+- [ADR-0017 — The premium amount is the sale price minus the base price](0017-premium-amount-is-price-minus-base-price.md)
+- [ADR-0028 — An oversized request reports the most fiat that still fits](0028-an-oversized-request-reports-the-most-fiat-that-still-fits.md)
+- [ADR-0029 — The premium is the base premium plus the volume adjustment](0029-premium-is-base-premium-plus-volume-adjustment.md)
+- [ADR-0030 — Pay referral commission for an ended calendar quarter](0030-pay-referral-commission-for-an-ended-calendar-quarter.md)
+- [ADR-0031 — Scale a lot's referral commissions down to its gross profit](0031-scale-referral-commissions-to-gross-profit.md)
+- [ADR-0033 — The maximum available is at least the default minimum buy](0033-the-maximum-available-is-at-least-the-default-minimum-buy.md)
+
+## Superseded
+
+- [ADR-0035 — A lot closed at a loss does not return a custody-reserve payout](0035-a-lot-closed-at-a-loss-does-not-return-a-custody-reserve-payout.md) — superseded by [ADR-0036](0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md).

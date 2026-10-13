@@ -2,7 +2,7 @@
 
 ## Set the default minimum buy
 
-P2 sets the default minimum buy. It is one fiat amount for the desk ([ADR-0018](../adr/0018-record-premium-and-default-trade-amount-on-add.md)). A P1's default trade amount is not part of this. Opening a sale is not part of this.
+P2 sets the default minimum buy. It is one fiat amount for the desk. A P1's default trade amount is not part of this. Opening a sale is not part of this.
 
 P2 confirms a fiat amount. That amount is the default minimum buy. A later confirm replaces it.
 

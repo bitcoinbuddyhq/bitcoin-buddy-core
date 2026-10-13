@@ -5,3 +5,19 @@ What the product does — behavior, flows, copy. One file per capability. The mi
 Write the spec for a change before the code. `CONTEXT.md` supplies the words; this directory supplies the behavior.
 
 Each file includes a `## Seams` section: the public interfaces tests will exercise. Tests are written only at seams listed there.
+
+## Capability map
+
+| File | Owns |
+| --- | --- |
+| [p1](p1.md) | P1 and P1C records, default trade amounts, deactivation, listing, announcements, and replies |
+| [inventory](inventory.md) | Recording an inventory lot and its stored inventory fields |
+| [lot](lot.md) | Inventory-lot states, accounting, cancellation, fiat confirmation, and lifecycle transitions |
+| [sale](sale.md) | P1 sale pricing, capacity, and opening |
+| [offer](offer.md) | Sending and accepting offers on an offered lot |
+| [external sale](external-sale.md) | External sales, send now, send later, and final sales |
+| [payouts](payouts.md) | Payout batches, custody-reserve payouts, acknowledgements, and payout fees |
+| [electrum plugin](electrum-plugin.md) | Electrum-specific integration and plugin-on behavior |
+| [referral](referral.md) | Referral commission allocation and quarterly referral payouts |
+| [minimum buy](minimum-buy.md) | The desk-wide default minimum buy |
+| [messaging](messaging.md) | Signal transport and the dev-hub seam |

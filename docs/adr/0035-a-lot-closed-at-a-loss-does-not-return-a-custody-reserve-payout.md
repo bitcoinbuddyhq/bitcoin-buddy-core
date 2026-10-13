@@ -1,3 +1,7 @@
+---
+status: superseded by ADR-0036
+---
+
 # A lot closed at a loss does not return a custody-reserve payout
 
 Superseded by [ADR-0036](0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md).
