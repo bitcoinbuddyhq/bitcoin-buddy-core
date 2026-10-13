@@ -10,7 +10,7 @@ The purchase cost is the fiat P2 paid. The net sats are that fiat divided by the
 
 With the Electrum plugin off, those net sats have already arrived in an external wallet, and BB shows no deposit address. With the plugin on, BB shows a deposit address, and the net sats are what P2 will send there. BB does not wait for them to arrive.
 
-On confirm, a lot that is not offered is open. An offered lot stays offered for 24 hours. It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost ([offer](offer.md)).
+On confirm, a lot that is not offered is open. An offered lot stays offered for 24 hours. It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost ([offer](offer.md)). It closes at a loss when no saleable sats and no open sale remain before the purchase cost is recovered ([sale](sale.md)).
 
 Seeded example, plugin off, not offered: purchase cost 80,000, acquisition price 7,500,000 per bitcoin, net sats 1,066,666, base price 8,000,000 per bitcoin, fiat account `p2-lot@fixture`, no comment.
 

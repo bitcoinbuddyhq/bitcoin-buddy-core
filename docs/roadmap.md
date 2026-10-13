@@ -10,7 +10,7 @@ Vocabulary is [`CONTEXT.md`](../CONTEXT.md). Decisions are [`docs/adr/`](adr/). 
 
 ### 1. Vocabulary
 
-Settled in [`CONTEXT.md`](../CONTEXT.md): sale and open sale, offer, external sale, send now, send later, sale allocation, purchase and completed purchase, cancellation, default minimum buy, final sale, maximum available, oversized request, default trade amount, signal number, display name, nickname, deactivated, announcement, net sats, saleable sats ([ADR-0009](adr/0009-saleable-sats-exclude-sale-allocations.md)), self-custody payout, payout batch and its fee ([ADR-0011](adr/0011-one-payout-batch-per-lot.md)), custody-reserve payout and its fee, which moves the withheld acquisition fee with that lot's custodial sats and send-later allocations to one reserve address P2 maintains ([ADR-0010](adr/0010-acquisition-fee-comes-out-before-referral.md), [ADR-0022](adr/0022-p2-chooses-send-now-or-send-later.md)), payout broadcast, and payout acknowledgement.
+Settled in [`CONTEXT.md`](../CONTEXT.md): sale and open sale, offer, external sale, send now, send later, sale allocation, purchase and completed purchase, cancellation, default minimum buy, final sale, maximum available, oversized request, default trade amount, signal number, display name, nickname, deactivated, announcement, net sats, saleable sats ([ADR-0009](adr/0009-saleable-sats-exclude-sale-allocations.md)), self-custody payout, payout batch and its fee ([ADR-0011](adr/0011-one-payout-batch-per-lot.md)), custody-reserve payout and its fee, which moves the withheld acquisition fee with that lot's custodial sats and send-later allocations to one reserve address P2 maintains ([ADR-0010](adr/0010-acquisition-fee-comes-out-before-referral.md), [ADR-0022](adr/0022-p2-chooses-send-now-or-send-later.md)), payout broadcast, payout acknowledgement, and closed at a loss ([ADR-0036](adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)).
 
 ### 2. Inventory and payout specs
 
@@ -45,7 +45,7 @@ One behavior per section. Name the seam. Leave the tests unwritten.
 27. The lot locks once P2 has acknowledged every payout batch it owes and, when the lot has one, the custody-reserve payout. The lot cannot reopen. The custody reserve stays outside BB. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md), [`sale.md`](spec/sale.md), and [`external-sale.md`](spec/external-sale.md).
 28. At lock, P2 profit sats stay in the inventory wallet and are not a later inventory lot. BB does not verify that they stay unspent. The withheld acquisition fee does not remain there. Specified in [`sale.md`](spec/sale.md).
 29. At lock, referral commission sats stay in the inventory wallet. The referral share is the one recorded for that P1C. The lot's commissions sum to not more than its gross profit sats. Lock does not pay the referring P1. Specified in [`sale.md`](spec/sale.md). See [ADR-0031](adr/0031-scale-referral-commissions-to-gross-profit.md).
-30. The lot closes at a loss when no saleable sats and no open sale remain before the purchase cost is recovered.
+30. The lot closes at a loss when no saleable sats and no open sale remain before the purchase cost is recovered. It does not lock. It still pays what it owes from the inventory wallet, and sats spent beyond its net sats are negative P2 profit. With the Electrum plugin off, P2 enters every payout's on-chain fee, including a self-custody payout. With the plugin on, the fee is the one Electrum reports. Directing Electrum to send stays under Not scheduled. Specified in [`sale.md`](spec/sale.md), [`external-sale.md`](spec/external-sale.md), [`offer.md`](spec/offer.md), and [`electrum-plugin.md`](spec/electrum-plugin.md). See [ADR-0009](adr/0009-saleable-sats-exclude-sale-allocations.md), [ADR-0036](adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md), and [ADR-0037](adr/0037-p2-enters-the-mining-fee-only-when-electrum-is-off.md).
 
 ### 3. Transport specs
 
@@ -88,7 +88,7 @@ Start only after Specify is done. Same order as the specs above. One red commit,
 27. Lock the lot once every required payout broadcast is acknowledged.
 28. Leave P2 profit sats out of a later inventory lot.
 29. Leave referral commission sats in the inventory wallet at lock, using the referral share recorded for that P1C. The lot's commissions sum to not more than its gross profit sats.
-30. Close the lot at a loss.
+30. Close the lot at a loss. It does not lock. Pay what it owes from the inventory wallet, and record sats spent beyond its net sats as negative P2 profit.
 31. TCP dev hub.
 32. signal-cli on loopback.
 33. On-device check on P2's phone. Local only.
@@ -99,7 +99,7 @@ The referral payout is specified in [`referral.md`](spec/referral.md). See [ADR-
 
 Leave these until the code above is green. The missing rules are not settled:
 
-- A custody-reserve payout whose fee the lot cannot cover.
+- A custody-reserve payout whose fee a recovered lot cannot cover. A lot closed at a loss pays that fee from other inventory-wallet sats ([ADR-0036](adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)).
 - Custody release, and a change of custody mode.
 - Recovery after P2 incapacity.
 - Plugin-on inventory-wallet balance. Its [`inventory_wallet_balance`](spec/electrum-plugin.md) seam stays specified but untested.

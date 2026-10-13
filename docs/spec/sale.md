@@ -186,6 +186,22 @@ P2 profit sats and referral commission sats are the figures above. They stay in 
 
 On the worked lot, the payout-batch fee is 2,000 sats and the custody-reserve payout fee is 1,000 sats. P2 profit sats are 104,166 and stay 104,166 when P2 records a later lot, plugin off, with purchase cost 80,000, acquisition price 7,500,000 per bitcoin, base price 8,000,000 per bitcoin, and fiat account `p2-lot@fixture`. That lot's net sats are 1,066,666. There is no broadcast. Custodial sats stay 320,000. When the referring P1 is deactivated before the lot locks, referral commission sats are 0 and P2 profit sats are 153,666. With a withheld acquisition fee of 140,000 sats and those same fees, the custody-reserve payout is 460,000 sats, gross profit sats are 43,666, referral commission sats are 43,666, and P2 profit sats are 0. The two P1C sales that stand alone are unchanged: with gross profit sats 40,000 the commissions are 24,000 and 16,000 and P2 profit sats are 0; with gross profit sats 40,001 the commissions are 24,000 and 16,000 and P2 profit sats are 1; deactivating the referring P1 of the 60,000-sat sale, with gross profit sats 40,000, leaves commissions 0 and 20,000 and P2 profit sats 20,000.
 
+## Closed at a loss
+
+The lot is closed at a loss when no saleable sats and no open sale remain, and recovered fiat is short of the purchase cost ([ADR-0009](../adr/0009-saleable-sats-exclude-sale-allocations.md)). While an open sale holds the last saleable sats, the lot is not closed at a loss: a cancellation returns those sats, and a confirmation recovers that sale's fiat. The lot does not lock. It is not settlement pending. It cannot reopen. It still asks for the acquisition fee, the reserve address, and the payout acknowledgements. The owed allocations are paid in full from the inventory wallet. Sats spent beyond the lot's net sats are negative P2 profit. Referral commission sats are 0 ([ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)). A sale does not open. The external sale that takes the last sats is in [external sale](external-sale.md). The payout is in [electrum plugin](electrum-plugin.md). The offered lot is in [offer](offer.md).
+
+Given a send-later external sale of 946,416 sats for 59,151 fiat, the price is 6,250,000 per bitcoin, below the base price. Recovered fiat is 59,151. Saleable sats left are 120,250. The lot stays open.
+
+The P1C's base premium is 5%, the referral share is 50%, and custody mode is custody. There is no completed purchase in the 30 days. The P1C names 10,101. Spot is 8,000,000 per bitcoin. The trailing buy volume is 10,101. The volume adjustment is 0. The premium is 5%. The price is 8,400,000 per bitcoin. The sale allocation is 120,250 sats. Reserved fiat is 10,101. Recovered fiat stays 59,151. Saleable sats are 0. The lot stays open. It is not closed at a loss. The P1C names 1,000. No sale opens. Reserved fiat stays 10,101. Recovered fiat stays 59,151. The lot stays open.
+
+Cancelling that sale leaves reserved fiat 0 and saleable sats 120,250. Recovered fiat stays 59,151. The lot stays open. It is not closed at a loss.
+
+Given that send-later external sale again, and that open P1C sale, P2 confirms the P1C receipt of 10,101. Recovered fiat is 69,252. Reserved fiat is 0. Saleable sats are 0. The P1C's 120,250 sats are custodial sats. The lot is closed at a loss. It is not locked. Net sats stay 1,066,666. No payout is returned at confirmation, and there is no destination. The referring P1 is not deactivated. Referral commission sats are 0. P2 then enters an acquisition fee of 30,000 sats. Nothing remains in the lot, so those 30,000 come from other sats in the inventory wallet. With the Electrum plugin off, the custody-reserve payout is 1,096,666 sats to `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4`: the lot's 1,066,666 plus the 30,000. P2 enters a mining fee of 1,000 sats. That 1,000 goes to miners. P2 profit sats are −31,000. Gross profit sats are −31,000.
+
+Given that closed lot, the P1C names 10,101 and spot is 8,000,000 per bitcoin. No sale opens. Recovered fiat stays 69,252. Reserved fiat stays 0. The lot stays closed at a loss.
+
+An acquisition fee already entered stays. Given both worked sales open, the lot closing, and an acquisition fee of 30,000 sats, cancelling the P1 sale and the P1C sale leaves reserved fiat 0, recovered fiat 0, and saleable sats 1,066,666. The lot is open. The acquisition fee stays 30,000. Send later of 946,416 sats for 59,151 fiat, then send later of 120,250 sats for 4,810 fiat, leaves recovered fiat 63,961 and saleable sats 0. The lot is closed at a loss. The acquisition fee stays 30,000. Nothing remains in the lot, so those 30,000 come from other sats in the inventory wallet. Net sats stay 1,066,666.
+
 ## Seams
 
 ### `open_sale`
@@ -277,3 +293,35 @@ Given the worked lot locked, with a payout-batch fee of 2,000 sats and a custody
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
 Given the worked lot locked while the referring P1 is not deactivated, with a payout-batch fee of 2,000 sats and a custody-reserve payout fee of 1,000 sats, the referral share is 50%, referral commission sats are 49,500, gross profit sats are 153,666, and P2 profit sats are 104,166. There is no broadcast. Custodial sats stay 320,000. When that referring P1 is deactivated before the lot locks, referral commission sats are 0 and P2 profit sats are 153,666. With a withheld acquisition fee of 140,000 sats and those same fees, the custody-reserve payout is 460,000 sats, gross profit sats are 43,666, referral commission sats are 43,666, and P2 profit sats are 0. Given a lot that locks with gross profit sats 40,000, two P1C sales, and both referring P1s active, one sale has premium sats 60,000 and referral share 50%, and the other has premium sats 40,000 and referral share 50%. The commissions are 24,000 and 16,000. P2 profit sats are 0. The same sales with gross profit sats 40,001 leave commissions 24,000 and 16,000, and P2 profit sats are 1. Deactivating the referring P1 of the 60,000-sat sale, with gross profit sats 40,000, leaves commissions 0 and 20,000. P2 profit sats are 20,000.
+
+### `open_sale` — closed at a loss
+
+`bitcoin_buddy::application::sale::open_sale`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given a send-later external sale of 946,416 sats for 59,151 fiat, recovered fiat is 59,151 and saleable sats left are 120,250. The lot is open. When the P1C names 10,101, with base premium 5%, referral share 50%, custody mode custody, no completed purchase in the 30 days, and spot 8,000,000 per bitcoin, the result is an open sale with trailing buy volume 10,101, volume adjustment 0, premium 5%, price 8,400,000 per bitcoin, fiat 10,101, and sale allocation 120,250 sats. Reserved fiat is 10,101. Recovered fiat stays 59,151. Saleable sats are 0. The lot stays open. It is not closed at a loss. When the P1C names 1,000, no sale opens. Reserved fiat stays 10,101. Recovered fiat stays 59,151. The lot stays open. Given that sale confirmed, recovered fiat 69,252, and the lot closed at a loss, when the P1C names 10,101 and spot is 8,000,000 per bitcoin, no sale opens. Recovered fiat stays 69,252. Reserved fiat stays 0. The lot stays closed at a loss.
+
+### `cancel_sale` — open sale keeps the lot from closing at a loss
+
+`bitcoin_buddy::application::sale::cancel_sale`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given that send-later external sale of 946,416 sats for 59,151 fiat and the open P1C sale of 10,101, saleable sats are 0 and the lot is open. When that sale is cancelled, reserved fiat is 0, saleable sats are 120,250, and recovered fiat stays 59,151. The lot stays open. It is not closed at a loss.
+
+### `confirm_fiat` — closed at a loss
+
+`bitcoin_buddy::application::payouts::confirm_fiat`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given that send-later external sale of 946,416 sats for 59,151 fiat and the open P1C sale of 10,101, when P2 confirms the P1C receipt of 10,101, recovered fiat is 69,252 and reserved fiat is 0. Saleable sats are 0. The P1C's 120,250 sats are custodial sats. The lot is closed at a loss. It is not locked. Net sats stay 1,066,666. No payout is returned at confirmation, and there is no destination. The referring P1 is not deactivated. Referral commission sats are 0.
+
+### `enter_acquisition_fee` — closed at a loss
+
+`bitcoin_buddy::application::inventory::enter_acquisition_fee`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given that lot closed at a loss, when P2 enters an acquisition fee of 30,000 sats, the acquisition fee is 30,000. Nothing remains in the lot, so those 30,000 come from other sats in the inventory wallet. Net sats stay 1,066,666. Recovered fiat stays 69,252. The lot stays closed at a loss. Given both worked sales open, the lot closing, and an acquisition fee of 30,000 sats already entered, cancelling the P1 sale and the P1C sale leaves the acquisition fee at 30,000, reserved fiat 0, recovered fiat 0, and saleable sats 1,066,666. The lot is open. After send later of 946,416 sats for 59,151 fiat and send later of 120,250 sats for 4,810 fiat, recovered fiat is 63,961, saleable sats are 0, and the lot is closed at a loss. The acquisition fee stays 30,000. Nothing remains in the lot, so those 30,000 come from other sats in the inventory wallet. Net sats stay 1,066,666.

@@ -80,17 +80,17 @@ The on-chain transaction for a payout batch or a custody-reserve payout. BB does
 One completed self-custody purchase's sale allocation, paid to that purchase's destination in a payout batch of its lot.
 
 **Payout batch**:
-One inventory lot's completed self-custody purchases that are not yet paid, and its send-now external sales, sent together about once a week. Each send-now external sale is paid to its recipient address. Its on-chain fee comes out of that lot before gross profit. Another lot is never in it. A lot with nothing unpaid has no payout batch.
+One inventory lot's completed self-custody purchases that are not yet paid, and its send-now external sales, sent together about once a week. Each send-now external sale is paid to its recipient address. Its on-chain fee comes out of that lot before gross profit when the lot has sats left. On a lot closed at a loss, a fee beyond the lot's net sats is negative P2 profit. Another lot is never in it. A lot with nothing unpaid has no payout batch.
 _Avoid_: batch settlement
 
 **Custody-reserve payout**:
-The payout transaction that moves one inventory lot's custodial sats, its send-later allocations, and its withheld acquisition fee together to one fresh external reserve address P2 maintains. A send-now allocation is not in it. Its on-chain fee comes out of that lot before gross profit. A lot with none of those three has no custody-reserve payout.
+The payout transaction that moves one inventory lot's custodial sats, its send-later allocations, and its withheld acquisition fee together to one fresh external reserve address P2 maintains. A send-now allocation is not in it. Its on-chain fee comes out of that lot before gross profit when the lot has sats left. On a lot closed at a loss, a fee beyond the lot's net sats is negative P2 profit. A lot with none of those three has no custody-reserve payout. A lot closed at a loss has one when it has any of those three.
 
 **Payout broadcast**:
 The sending of one payout transaction from the inventory wallet.
 
 **Payout acknowledgement**:
-P2's confirmation that a payout broadcast has been sent, including that transaction's on-chain fee.
+P2's confirmation that a payout broadcast has been sent. With the Electrum plugin off, P2 enters that transaction's on-chain fee, including for a self-custody payout. With the plugin on, the fee is the one Electrum reports, and BB does not ask P2. Directing Electrum to send the transaction is not part of the current specify list.
 
 **On-chain**:
 Settlement on the Bitcoin base layer. Lightning is outside the current scope.
@@ -142,7 +142,7 @@ The external sale that pays its sale allocation to a recipient address in that l
 _Avoid_: already paid
 
 **Send later**:
-The external sale whose sale allocation leaves on that lot's custody-reserve payout.
+The external sale whose sale allocation leaves on that lot's custody-reserve payout, including when the lot is closed at a loss.
 _Avoid_: hold
 
 **Sale allocation**:
@@ -199,10 +199,11 @@ The quoted fiat-per-bitcoin rate P2 enters for an inventory lot, usually the spo
 _Avoid_: base
 
 **Acquisition fee**:
-The sats P2 paid to assemble one inventory lot, entered as one total while the lot is closing or settlement pending.
-1. Up to that total is withheld from the sats left after the lot's sale allocations, payout-batch fees, and custody-reserve payout fee.
+The sats P2 paid to assemble one inventory lot, entered as one total while the lot is closing, settlement pending, or closed at a loss.
+1. Up to that total is withheld from the sats left in the lot after the lot's sale allocations, payout-batch fees, and custody-reserve payout fee. When nothing is left, none of the total is withheld from the lot.
 2. The withheld sats are paid to P2 by moving with that lot's custodial sats and send-later allocations to the custody reserve.
 3. Net sats do not change; referral commission comes from the gross profit that remains.
+4. On a lot closed at a loss, the whole entered total then comes from other sats in the inventory wallet, leaves on the custody-reserve payout, and is part of the negative P2 profit.
 _Avoid_: acquisition cost
 
 **Saleable sats**:
@@ -227,25 +228,25 @@ The external sale P2 records for a lot's exact remaining purchase cost when that
 _Avoid_: closure sale, P1 sale
 
 **Gross profit sats**:
-P2 profit sats plus referral commission sats: a lot's net sats left after sale allocations, payout-batch fees, the custody-reserve payout fee, and the withheld acquisition fee. It is zero when the withheld acquisition fee covers what those deductions leave.
+P2 profit sats plus referral commission sats: a lot's net sats left after sale allocations, payout-batch fees, the custody-reserve payout fee, and the withheld acquisition fee. It is zero when the withheld acquisition fee covers the sats left in the lot. On a lot closed at a loss, nothing is left in the lot, and gross profit sats are the negative of the sats the inventory wallet spends that are not that lot's net sats.
 
 **Referral share**:
 The percent of a P1C sale's premium amount that P2 records for that P1C. It runs from 0% through 100%. The default is 50%. The referring P1 is the P1 who introduced that P1C.
 
 **Referral commission sats**:
-Sats for the referring P1, allocated at lock from a P1C sale's premium amount by the referral share recorded for that P1C. On one lot they sum to not more than that lot's gross profit sats. They sit in the inventory wallet until a referral payout. Lock does not pay the referring P1. A lot that locks while that referring P1 is deactivated allocates none for that sale.
+Sats for the referring P1, allocated at lock from a P1C sale's premium amount by the referral share recorded for that P1C. On one lot they sum to not more than that lot's gross profit sats. They sit in the inventory wallet until a referral payout. Lock does not pay the referring P1. A lot that locks while that referring P1 is deactivated allocates none for that sale. A lot closed at a loss allocates none.
 _Avoid_: commission
 
 **Referral payout**:
 P2's payment of referral commission sats for lots that locked in a calendar quarter that has ended.
 
 **P2 profit sats**:
-Gross profit sats left after referral commission sats. They are not an inventory lot, and BB does not verify that they stay unspent in the inventory wallet.
+Gross profit sats left after referral commission sats. On a lot closed at a loss they are that negative figure, and referral commission sats are 0. They are not an inventory lot, and BB does not verify that they stay unspent in the inventory wallet.
 
 ## Inventory lot states
 
 **Offered**:
-The lot is on offer for 24 hours and is not open. It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost; when the 24 hours end with that cost uncovered, the lot is open.
+The lot is on offer for 24 hours and is not open. It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost. It closes at a loss, and is not offered, when no saleable sats and no open sale remain before the purchase cost is recovered. When the 24 hours end with that cost uncovered, the lot is open. A lot already closed at a loss stays closed at a loss.
 _Avoid_: locked
 
 **Open**:
@@ -260,10 +261,13 @@ Recovered fiat plus reserved fiat equals the purchase cost, so the lot accepts n
 Recovered fiat equal to the purchase cost, including an external sale on an offered lot before the 24 hours end. P2 can enter the acquisition fee here. The lot locks only from here, once every payout batch and the custody-reserve payout it owes are acknowledged.
 
 **Locked**:
-P2 has acknowledged every required payout broadcast. The lot cannot reopen.
+P2 has acknowledged every required payout broadcast of a settlement-pending lot. The lot cannot reopen. A lot closed at a loss can acknowledge every payout it owes and stays closed at a loss.
 1. Custodial sats, send-later allocations, and any withheld acquisition fee have moved together to the custody reserve. The withheld acquisition fee is paid to P2.
 2. P2 profit sats and referral commission sats remain in the inventory wallet; BB does not verify that they stay unspent.
 3. P2 profit sats are not a later inventory lot.
 
 **Closed at loss**:
-The lot has no saleable sats and no open sale before P2 recovers its purchase cost.
+The lot has no saleable sats and no open sale before P2 recovers its purchase cost. It is not locked.
+1. It cannot reopen.
+2. It still asks for the acquisition fee, the reserve address, and the payout acknowledgements. The owed allocations are paid in full from the inventory wallet.
+3. Sats spent beyond the lot's net sats are negative P2 profit. Referral commission sats are not allocated.

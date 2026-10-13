@@ -10,7 +10,7 @@ Worked offers on that lot. The screenshot shows the base price, 8,000,000 per bi
 
 ## Accept an offer
 
-Accepting an offer opens a sale on that offered lot for those fixed fiat and sats, and reserves them the same way a sale a P1 opens does, when that fiat fits in the purchase cost left after recovered fiat and reserved fiat, and those sats fit in the saleable sats. Otherwise the acceptance does not open a sale. A second acceptance by that P1 does not open another sale. An offer that was not accepted reserves nothing and is not a sale. The lot stays offered while recovered fiat plus reserved fiat is short of the purchase cost. When that sum equals the purchase cost, the lot is closing ([ADR-0026](../adr/0026-a-filled-offered-lot-is-closing.md)). P2 can enter the acquisition fee. A cancellation that leaves the purchase cost uncovered returns the lot to open, including before the 24 hours end, and the entered fee stays. When P2 has confirmed fiat equal to the purchase cost, the lot is settlement pending, including before the 24 hours end ([ADR-0024](../adr/0024-an-offered-lot-becomes-settlement-pending-when-recovered.md)). It locks only after P2 has acknowledged the payout broadcasts it owes. When the 24 hours end and the purchase cost is uncovered, the lot is open.
+Accepting an offer opens a sale on that offered lot for those fixed fiat and sats, and reserves them the same way a sale a P1 opens does, when that fiat fits in the purchase cost left after recovered fiat and reserved fiat, and those sats fit in the saleable sats. Otherwise the acceptance does not open a sale. A second acceptance by that P1 does not open another sale. An offer that was not accepted reserves nothing and is not a sale. The lot stays offered while recovered fiat plus reserved fiat is short of the purchase cost, and saleable sats or an open sale remain. When no saleable sats and no open sale remain before the purchase cost is recovered, the lot is closed at a loss and is not offered. When that sum equals the purchase cost, the lot is closing ([ADR-0026](../adr/0026-a-filled-offered-lot-is-closing.md)). P2 can enter the acquisition fee. A cancellation that leaves the purchase cost uncovered returns the lot to open, including before the 24 hours end, and the entered fee stays. When P2 has confirmed fiat equal to the purchase cost, the lot is settlement pending, including before the 24 hours end ([ADR-0024](../adr/0024-an-offered-lot-becomes-settlement-pending-when-recovered.md)). It locks only after P2 has acknowledged the payout broadcasts it owes. When the 24 hours end and the purchase cost is uncovered, the lot is open. A lot already closed at a loss stays closed at a loss.
 
 Seeded: the P1 accepts. Reserved fiat is 46,480. The sale allocation is 560,000 sats. The lot stays offered. The P1C accepts. Reserved fiat is 80,000. The lot is closing. A further acceptance does not open a sale.
 
@@ -19,6 +19,10 @@ The P1 offer above is sent, and then an external sale of 1,000,000 sats for 40,0
 P2 enters an acquisition fee of 30,000 sats. Cancelling the P1 sale leaves reserved fiat 33,520. The lot is open. The acquisition fee stays 30,000.
 
 Both offers accepted, then P2 confirms the P1 receipt of 46,480 and the P1C receipt of 33,520. Recovered fiat is 80,000. The lot is settlement pending. Lock waits until P2 has acknowledged the payout broadcasts it owes. No payout is returned.
+
+A lot closes at a loss when an external sale takes the last saleable sats and no open sale remains, before the purchase cost is recovered ([external sale](external-sale.md), [ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)). It is not offered. Sending offers returns none. An acceptance does not open a sale. When the 24 hours end, the lot stays closed at a loss.
+
+Given the offered lot, send later of 946,416 sats for 59,151 fiat, then send later of 120,250 sats for 4,810 fiat. Recovered fiat is 63,961. Saleable sats are 0. The lot is closed at a loss. Sending offers returns none. When the P1 accepts the offer sent before that close, the acceptance does not open a sale. Recovered fiat stays 63,961. Reserved fiat stays 0. When the 24 hours end, the lot stays closed at a loss.
 
 ## Seams
 
@@ -53,3 +57,19 @@ Given both worked offers accepted, the lot closing, and an acquisition fee of 30
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
 Given both worked offers accepted and the lot closing, when P2 confirms the P1 receipt of 46,480 and the P1C receipt of 33,520, recovered fiat is 80,000. The lot is settlement pending. Lock waits until P2 has acknowledged the payout broadcasts it owes. No payout is returned. When the 24 hours end, the lot stays settlement pending.
+
+### `send_offers` — closed at a loss
+
+`bitcoin_buddy::application::sale::send_offers`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given the offered lot closed at a loss by send later of 946,416 sats for 59,151 fiat and send later of 120,250 sats for 4,810 fiat, recovered fiat is 63,961 and saleable sats are 0. The result is no offers.
+
+### `accept_offer` — closed at a loss
+
+`bitcoin_buddy::application::sale::accept_offer`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given that closed lot, and the P1 offer sent before the close, when the P1 accepts, the acceptance does not open a sale. Recovered fiat stays 63,961. Reserved fiat stays 0. The lot stays closed at a loss. When the 24 hours end, the lot stays closed at a loss.

@@ -14,7 +14,7 @@ Seeded: 50,000 sats for 4,000 fiat, recipient `bc1qar0srrr7xfkvy5l643lydnw9re59g
 
 ## Send later
 
-P2 gives no recipient. The sale allocation leaves on the custody-reserve payout that lot owes before it locks, together with custodial sats and the withheld acquisition fee. It is not in a payout batch.
+P2 gives no recipient. The sale allocation leaves on the custody-reserve payout that lot owes before it locks, together with custodial sats and the withheld acquisition fee, including when the lot is closed at a loss ([ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)). It is not in a payout batch.
 
 Seeded: 100,000 sats for 8,000 fiat. The price is 8,000,000 per bitcoin. Recovered fiat is 8,000. The sale allocation is 100,000 on that custody-reserve payout. The lot stays open.
 
@@ -53,6 +53,20 @@ The offered lot above, after an external sale of 1,000,000 sats for 80,000 fiat,
 A locked lot does not record an external sale. The lot stays locked. The lock is in [electrum plugin](electrum-plugin.md).
 
 Given the worked lot locked, send now for 50,000 sats and 4,000 fiat, no note, and recipient `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` does not record. Recovered fiat stays 80,000. The lot stays locked.
+
+## Closed at a loss
+
+Recording an external sale that takes the last saleable sats, for fiat short of the purchase cost left, closes the lot at a loss when no open sale remains ([ADR-0009](../adr/0009-saleable-sats-exclude-sale-allocations.md), [ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)). The lot does not lock. It is not settlement pending. It cannot reopen. P2 can enter the acquisition fee here. An acquisition fee already entered stays. When nothing remains in the lot, the withheld sats come from other sats in the inventory wallet and leave on the custody-reserve payout ([sale](sale.md)). A further external sale does not record. The unrecovered purchase cost is not a final sale. The open-sale case is in [sale](sale.md). The payouts are in [electrum plugin](electrum-plugin.md). The offered lot is below.
+
+Given the worked lot, send later for 946,416 sats and 59,151 fiat, with no note, records. The price is 6,250,000 per bitcoin, below the base price. Recovered fiat is 59,151. Saleable sats left are 120,250. The lot stays open.
+
+Given that sale, send later for 120,250 sats and 4,810 fiat, with no note, records. The price is 4,000,000 per bitcoin. Recovered fiat is 63,961. Reserved fiat is 0. Saleable sats are 0. The lot is closed at a loss. It is not locked. P2 enters an acquisition fee of 30,000 sats. Nothing remains in the lot, so those 30,000 come from other sats in the inventory wallet. Net sats stay 1,066,666. Send now for 50,000 sats and 4,000 fiat, no note, and recipient `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` does not record. Recovered fiat stays 63,961. The lot stays closed at a loss. The custody-reserve payout includes the 946,416 sats, the 120,250 sats, and the 30,000.
+
+Given that first sale again, and the open P1C sale in [sale](sale.md), send later for 120,250 sats and 4,810 fiat does not record. Saleable sats stay 0. Recovered fiat stays 59,151. Reserved fiat stays 10,101. The lot stays open. It is not closed at a loss.
+
+Send now, on a fresh worked lot, for 946,416 sats and 59,151 fiat, no note, and recipient `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`, records. The price is 6,250,000 per bitcoin. Recovered fiat is 59,151. Saleable sats left are 120,250. The lot stays open. Send now for 120,250 sats and 4,810 fiat, no note, and recipient `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, records. The price is 4,000,000 per bitcoin. Recovered fiat is 63,961. Saleable sats are 0. The lot is closed at a loss. The next payout batch for that lot pays 946,416 sats to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` and 120,250 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. Those two allocations are the entire net sats. With the Electrum plugin off, P2 enters that batch's on-chain fee. Those fee sats are negative P2 profit ([electrum plugin](electrum-plugin.md)). The custody-reserve payout does not include those sats.
+
+On the offered lot in [offer](offer.md), before any acceptance, send later for 946,416 sats and 59,151 fiat records. The price is 6,250,000 per bitcoin. Recovered fiat is 59,151. Saleable sats left are 120,250. The lot stays offered. Send later for 120,250 sats and 4,810 fiat records. The price is 4,000,000 per bitcoin. Recovered fiat is 63,961. Saleable sats are 0. The lot is closed at a loss. It is not offered. When the 24 hours end, the lot stays closed at a loss.
 
 ## Seams
 
@@ -95,3 +109,11 @@ Given the offered lot and an external sale of 1,000,000 sats for 80,000 fiat, re
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
 Given the worked lot locked, send now for 50,000 sats and 4,000 fiat, no note, and recipient `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` does not record. Recovered fiat stays 80,000. The lot stays locked.
+
+### `record_external_sale` — closed at a loss
+
+`bitcoin_buddy::application::sale::record_external_sale`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given the worked lot, send later for 946,416 sats and 59,151 fiat, with no note, records. The price is 6,250,000 per bitcoin, below the base price. Recovered fiat is 59,151. Saleable sats left are 120,250. The lot stays open. Send later for 120,250 sats and 4,810 fiat, with no note, records. The price is 4,000,000 per bitcoin. Recovered fiat is 63,961. Reserved fiat is 0. Saleable sats are 0. The lot is closed at a loss. It is not locked. P2 enters an acquisition fee of 30,000 sats. Nothing remains in the lot, so those 30,000 come from other sats in the inventory wallet. Net sats stay 1,066,666. Send now for 50,000 sats and 4,000 fiat, no note, and recipient `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` does not record. Recovered fiat stays 63,961. The lot stays closed at a loss. The custody-reserve payout includes the 946,416 sats, the 120,250 sats, and the 30,000. Given that first sale again, and the open P1C sale in [sale](sale.md), send later for 120,250 sats and 4,810 fiat does not record. Saleable sats stay 0. Recovered fiat stays 59,151. Reserved fiat stays 10,101. The lot stays open. It is not closed at a loss. On a fresh worked lot, send now for 946,416 sats and 59,151 fiat, no note, and recipient `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`, records. Recovered fiat is 59,151. Saleable sats left are 120,250. The lot stays open. Send now for 120,250 sats and 4,810 fiat, no note, and recipient `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, records. The price is 4,000,000 per bitcoin. Recovered fiat is 63,961. Saleable sats are 0. The lot is closed at a loss. The next payout batch pays 946,416 sats to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` and 120,250 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. Those two allocations are the entire net sats. With the Electrum plugin off, P2 enters that batch's on-chain fee. Those fee sats are negative P2 profit. The custody-reserve payout does not include those sats. On the offered lot in [offer](offer.md), before any acceptance, send later for 946,416 sats and 59,151 fiat records. Recovered fiat is 59,151. Saleable sats left are 120,250. The lot stays offered. Send later for 120,250 sats and 4,810 fiat records. Recovered fiat is 63,961. Saleable sats are 0. The lot is closed at a loss. It is not offered. When the 24 hours end, the lot stays closed at a loss.
