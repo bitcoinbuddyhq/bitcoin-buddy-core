@@ -1,0 +1,295 @@
+# Menu
+
+Signal menus are the only UI ([ADR-0038](../adr/0038-numbered-signal-menus.md)). A screen is a menu or a prompt. `trade` and `buy` are wake words. The match is case-insensitive. They are not a sale ([CONTEXT](../../CONTEXT.md)).
+
+While no screen is open, a P1 message other than `trade` or `buy` gets no reply. Either wake word opens the P1 menu. During an open sale, either word shows that sale. A deactivated P1 and a Signal number that is not a P1 get no reply, as in [P1](p1.md).
+
+A menu lists numbered rows. The reply is a digit on that menu. `0` is Back, and on the P1 main menu it returns to chat. On an offer, Back does not accept, and nothing is reserved. The reply says to send `trade` or `buy` for the menu. A digit that is not on the menu repeats it. On a P1 menu, text that is not a digit and not a wake word gets no reply, and the menu stays. On a P2 menu, that text repeats the menu.
+
+A prompt asks for one field: a fiat amount, a count of sats, a mainnet address, a Signal number, a display name, a nickname, a base premium, a referral share, a message, a file, a note, a screenshot, a reserve address, or an on-chain fee. The next message is that field. `0` goes back. On an optional field, `0` skips it and the next prompt follows. The optional fields are the lot comment, the external-sale note, the announcement file, the introduction, and the referral share. A value the prompt rejects repeats the prompt.
+
+A row marked later stays on its menu and answers `later`. It does not open. The lines drawn under Reports, Wallet, Phone, and the referral payout are that future screen. They are not reachable. SIP's schedule stays unsettled in [roadmap](../roadmap.md), so those lines are not a screen. The referral payout stays under Not scheduled ([referral](referral.md)).
+
+P2 uses Note to Self. `menu`, or any message while no screen is open, shows the P2 main menu. `menu` from any screen returns there.
+
+Buy shows two rows. `1` is that P1's default trade amount, which may be 50,000. `2` is Other amount. The amounts 2,500, 5,000, 10,000, and 25,000 are not rows.
+
+## P1
+
+`trade` or `buy`
+
+```
+1. Buy
+   1. {default trade amount}
+   2. Other amount
+   fiat, sats, price, premium
+      1. Confirm
+         Self-custody: one mainnet address. That address is the destination. A Lightning invoice is refused.
+         Custody: no address and no destination.
+         Pay — the lot's fiat account and the amount
+            1. I've paid — tells P2. The sale stays open.
+      2. Change amount
+   No sale — there is no price; the price is below the base price; the maximum available; there is no maximum available; the amount is below the default minimum buy; the lot is not open
+2. Check bitcoin price — spot, this P1's price, this P1's premium. No sale opens.
+   1. Premium
+3. Purchases — completed purchases, five per page. Empty: no purchases yet.
+   1. Next page
+   2. Add from CSV (later)
+   3. Export to CSV (later)
+4. FAQ
+   1. Privacy
+   2. SIP
+5. More
+   1. Sell (later)
+   2. SIP (later)
+   3. Refer a friend (later)
+0. Back to chat
+```
+
+While a P1 has an open sale, that sale is the screen, and Buy is not offered.
+
+Buy `1` and Buy `2` both reach the same next screen. Buy `1` names that P1's default trade amount. Buy `2` prompts for another fiat amount. A value that is not a fiat amount repeats that prompt.
+
+A fiat amount that [sale](sale.md) `open_sale` would open shows the fiat, the sats, the price, and the premium. The word quote is the avoided name for a sale and for an offer ([CONTEXT](../../CONTEXT.md)). This screen is neither. On this screen, `1` is Confirm and `2` is Change amount. Confirm in self-custody prompts for one mainnet address. The accepted address is the purchase's destination. `open_sale` opens the sale from the fiat amount ([sale](sale.md)) and takes no destination. The payout batch pays the sale allocation to that destination ([payouts](payouts.md)). A Lightning invoice is refused and the address prompt repeats. Custody mode asks for no address and records no destination. The pay screen shows the lot's fiat account and the amount. `1` I've paid tells P2. The sale stays open. A P1 does not end an open sale. P2's Cancel calls `cancel_sale` ([CONTEXT](../../CONTEXT.md)).
+
+A fiat amount that `open_sale` would not open does not show Confirm and does not ask for an address. No sale opens. When the oracle has no spot, the screen says there is no price. When the price is below the lot's base price, the screen shows that price and says the price is below the base price. When the amount is an oversized request, the screen shows the maximum available ([ADR-0028](../adr/0028-an-oversized-request-reports-the-most-fiat-that-still-fits.md)). When there is no maximum available, the screen says there is no maximum available ([ADR-0033](../adr/0033-the-maximum-available-is-at-least-the-default-minimum-buy.md)). When the amount is below the default minimum buy, the screen says the amount is below the default minimum buy. When the lot is not open, the screen says the lot is not open.
+
+Check bitcoin price shows spot, this P1's price, and this P1's premium. No sale opens. When the oracle has no spot, the screen says there is no price. Premium shows that the premium is that P1's base premium plus the volume adjustment, and at least 1% ([sale](sale.md)).
+
+Purchases lists completed purchases, five per page: fiat, sats, and when. An empty list says there are no purchases yet. Next page shows the next five. Add from CSV and Export to CSV answer `later`.
+
+FAQ `1` shows that the desk runs on P2's phone and that any other message stays a chat with P2. FAQ `2` shows that a recurring buy is later. `0` returns to the P1 main menu.
+
+More: Sell, SIP, and Refer a friend answer `later`.
+
+An offer is not on this menu. The offer message is its own screen, with the screenshot ([offer](offer.md)). It opens without `trade` or `buy`.
+
+```
+1. Accept
+0. Back
+```
+
+`1` accepts (`accept_offer`). `0` is Back. It does not accept, and nothing is reserved. Any other text gets no reply, and the offer stays.
+
+The welcome sent when P2 adds a P1 is the display name, then: `trade` or `buy` opens the menu, and anything else stays a chat with P2.
+
+## P2
+
+`menu`
+
+```
+1. Open sales (n)
+   {nickname} — {fiat}
+      1. Confirm fiat
+      2. Cancel
+   The same two actions arrive on the Note to Self alert.
+2. Payouts (n)
+   1. Payout batches — one row for each lot with a batch due
+      each destination and its sats
+      1. Acknowledge — on-chain fee
+      2. Mark one paid (later)
+      3. Payment failed (later) — ask for a new address
+   2. Custody-reserve payouts — one row for each lot that owes one, including a lot with no reserve address
+      No address yet: P2 gives the reserve address
+      Returned: custodial sats, send-later allocations, withheld acquisition fee
+         1. Acknowledge — on-chain fee
+   3. Referral payout (later)
+      every ended quarter that has not been paid
+      1. Run
+      Self-custody: each destination, then acknowledge the fee
+      Custody: the sats are added. No address.
+   4. Broadcast with Electrum (later)
+3. Inventory
+   Lots, with state and the purchase cost left
+   Open a lot
+      1. Acquisition fee — while closing, settlement pending, or closed at a loss
+   1. Record a lot
+      Purchase cost
+      Acquisition price
+      Base price
+      Fiat account
+      Offered, or not. Offered asks for the screenshot.
+      Comment, or skip
+      Confirm
+      Plugin on: deposit address. Retry stays on that step.
+   2. External sale — pick a lot
+      Sats
+      Fiat
+      Note, or skip
+      Send now: recipient. Send later: no address.
+      Confirm
+   3. Remove lot (later)
+   4. Refresh
+   5. Remove an external sale (later) — last 30 days
+   6. Lot sales — pick a lot. Sales and external sales on it.
+   7. Archive — locked lots
+   8. Edit the base price (later)
+4. P1s
+   1. Add
+      Signal number
+      Display name
+      Nickname
+      Base premium
+      Introduction, or skip
+      Referral share, only after an introduction
+      Default trade amount
+      Custody mode
+      Confirm
+   2. Default trade amount
+   3. Deactivate
+   4. List
+   5. Announce
+      Message
+      File, or skip
+      Confirm the count
+   6. SIP (later)
+   7. Base premium (later)
+   8. Referral share (later)
+5. Reports (later)
+   1. P&L — today, this week, this month, or a named month
+   2. Volume — the same periods
+   3. Commission ledger (later)
+   4. Export CSV (later)
+6. Desk
+   1. Status
+      Spot, or no spot
+      Saleable sats
+      Open sales
+      Reserved fiat
+   2. Default minimum buy
+   3. Wallet (later)
+      1. Balance
+      2. Receive
+      3. On-chain payouts — opens Payouts
+      4. Withdraw — address, amount, fee
+   4. Phone (later)
+      1. Backups
+         1. Take a backup
+         2. List, and send one to Note to Self
+      2. Analytics export
+      3. Update signal-cli
+      4. Info
+      5. Electrum on or off
+```
+
+`(n)` on Open sales is the count of open sales. `(n)` on Payouts is the count of due payout batches and custody-reserve payouts not yet acknowledged. A custody-reserve payout with no reserve address is in that count. An unpaid ended quarter is not in it. Both rows stay when the count is 0.
+
+Open sales lists each open sale by nickname and fiat. There is no comment row. Confirm fiat calls `confirm_fiat`. Cancel calls `cancel_sale`. The Note to Self alert for that sale offers the same two actions.
+
+Payouts `1` lists each lot that has a manual payout batch due ([payouts](payouts.md) `manual_payout_batch`). The lot shows each destination and its sats. Acknowledge calls `acknowledge_payout`. With the plugin off, P2 enters the on-chain fee. With the plugin on, the fee is the one Electrum reports, and the screen does not ask ([ADR-0037](../adr/0037-p2-enters-the-mining-fee-only-when-electrum-is-off.md)). Mark one paid and Payment failed answer `later`.
+
+Payouts `2` lists each settlement-pending lot, and each lot closed at a loss, that has custodial sats, a send-later allocation, or a withheld acquisition fee, and has not acknowledged its custody-reserve payout. A lot with no reserve address is on that list. Opening it prompts for the address. The address calls `custody_reserve_payout` ([payouts](payouts.md), [ADR-0034](../adr/0034-p2-gives-the-reserve-address-when-the-payout-is-returned.md)). When that call returns no payout, the screen says no payout is returned and the lot stays listed. When the payout is returned, the row shows the custodial sats, the send-later allocations, the withheld acquisition fee, and the reserve address. Acknowledge calls `acknowledge_payout`, and the fee is entered the same way as a payout batch.
+
+Payouts `3` answers `later`. It does not open, and it does not call `run_referral_payout`. The referral payout stays under Not scheduled ([referral](referral.md), [roadmap](../roadmap.md)).
+
+Payouts `4` answers `later`.
+
+Inventory lists each lot with its state and the purchase cost left. Refresh repeats that screen. Opening a lot offers the acquisition fee while the lot is closing, settlement pending, or closed at a loss (`enter_acquisition_fee`). An open lot and a locked lot do not offer it. Record a lot prompts, in this order, for the purchase cost, the acquisition price, the base price, the fiat account, offered or not, the screenshot when offered, and an optional comment, then confirm (`record_inventory_lot`). With the plugin on, the deposit address is shown, and a failed address stays on that step for a retry. With the plugin off, no deposit address is shown. External sale picks a lot, then prompts for the sats, the fiat, an optional note, and send now or send later. Send now prompts for a recipient. Send later asks for no address (`record_external_sale`). The wizard does not ask for a payment fee. Lot sales lists the sales and external sales on the picked lot. Archive lists locked lots. Remove lot and Remove an external sale answer `later`.
+
+Inventory `8` is Edit the base price. The word floor is the avoided name for the default minimum buy. This row does not set that amount. It answers `later`.
+
+P1s Add prompts, in this order, for the Signal number, the display name, the nickname, the base premium, the introduction or skip, the referral share only after an introduction, the default trade amount, and the custody mode, then confirm (`add_p1`). Default trade amount prompts for the new amount (`set_default_trade_amount`). Deactivate calls `deactivate_p1`. List calls `list_p1s`. Announce prompts for the message, a file or skip, and confirm of the count (`announce`). SIP, Base premium, and Referral share answer `later`.
+
+Reports, Wallet, and Phone answer `later`. Status shows spot or that there is no spot, saleable sats, the open-sale count, and reserved fiat. It has no uptime line and no SIP line. Default minimum buy prompts for the fiat amount (`set_default_minimum_buy`).
+
+## Seams
+
+The worked self-custody P1 is the one in [sale](sale.md): base premium 4%, self-custody, no completed purchase in the 30 days before the sale of fiat 46,480. That P1 is not `+910000000001`.
+
+### `show_menu`
+
+`bitcoin_buddy::application::menu::show_menu`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given P1 `+910000000001`, display name `Ada`, and no open sale, `trade`, `buy`, and `TRADE` each show:
+
+```
+1. Buy
+2. Check bitcoin price
+3. Purchases
+4. FAQ
+5. More
+0. Back to chat
+```
+
+Given the worked self-custody P1 and the open sale of fiat 46,480, `buy` shows that sale, and Buy is not on the screen. While no screen is open, any other text gets no reply. `0` on the main menu replies that `trade` or `buy` opens the menu.
+
+The welcome from adding Ada is `Ada`, then `trade` or `buy` opens the menu, and anything else stays a chat with P2.
+
+An offer to that worked P1 shows `1` Accept and `0` Back, with screenshot `rate.png`, and does not wait for a wake word.
+
+Given P2 `+910000000000`, `menu` shows:
+
+```
+1. Open sales (0)
+2. Payouts (0)
+3. Inventory
+4. P1s
+5. Reports
+6. Desk
+```
+
+`menu` from Inventory returns to that main menu. Digit `9` on the main menu repeats it. On that menu, text that is not a digit and not `menu` repeats it.
+
+### `route_reply`
+
+`bitcoin_buddy::application::menu::route_reply`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+One reply moves one screen. P1 main `1` shows Buy. For Ada, on the worked lot with no spot, `1` names the default trade amount 10,000 and says there is no price. Confirm is not on the screen. No sale opens. `2` prompts for another amount. P1 main `2` shows Check bitcoin price. P1 main `4` shows FAQ, with `1` Privacy and `2` SIP. P2 main `1` shows Open sales. P2 main `2` shows Payouts. P2 main `3` shows Inventory. P2 main `6` shows Desk. P2 main `5` answers `later`.
+
+On the worked lot, plugin off, spot 8,000,000 per bitcoin, the worked self-custody P1's default trade amount is 46,480 ([offer](offer.md)). Buy `1` shows fiat 46,480, 560,000 sats, price 8,300,000 per bitcoin, premium 3.75%, and Confirm. Other amount `46480` shows that same screen. Confirm leads to the address prompt. The address prompt accepts `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. That address is the destination. `open_sale` is called with the fiat amount 46,480 and takes no destination. The open sale is fiat 46,480 and sale allocation 560,000 sats. A Lightning invoice is refused, and the address prompt repeats. In custody mode the same amount calls `open_sale` with no address and no destination. The pay screen shows fiat account `p2-lot@fixture` and 46,480. I've paid tells P2. The sale stays open. P2 Confirm fiat on that open sale calls `confirm_fiat`. P2 Cancel calls `cancel_sale`.
+
+On that lot, with no spot, Other amount `46480` says there is no price. Confirm is not on the screen. No sale opens. Reserved fiat stays 0.
+
+With spot 6,000,000 per bitcoin, Other amount `46480` shows price 6,225,000 per bitcoin and says the price is below the base price. Confirm is not on the screen. No sale opens. Reserved fiat stays 0.
+
+With spot 8,000,000 per bitcoin, Other amount `50001` shows the maximum available 50,000. Confirm is not on the screen. No sale opens. Reserved fiat stays 0.
+
+The default minimum buy is 1,000. With spot 8,000,000 per bitcoin, Other amount `999` says the amount is below the default minimum buy. Confirm is not on the screen. No sale opens. Reserved fiat stays 0.
+
+Given an external sale of 795,720 sats for 79,572 fiat, Other amount `1000` says there is no maximum available. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Recovered fiat stays 79,572.
+
+Given the worked lot locked, Other amount `46480` says the lot is not open. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Recovered fiat stays 80,000.
+
+Given the worked lot settlement pending, custodial sats 320,000, the 560,000 sats not yet paid, and no reserve address, Payouts counts that custody-reserve payout and `2` lists the lot. The reserve-address prompt accepts `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` and calls `custody_reserve_payout`. No payout is returned. The lot stays listed. When that payout batch has been acknowledged with an on-chain fee of 2,000 sats, and no acquisition fee has been entered, the row shows one custody-reserve payout of 320,000 sats to that address. When P2 then enters an acquisition fee of 30,000 sats, the row shows 350,000 sats. Acknowledge calls `acknowledge_payout`.
+
+Opening the worked lot closed at a loss offers `1` Acquisition fee. Entering 30,000 calls `enter_acquisition_fee`. The acquisition fee is 30,000 sats.
+
+P2 Add, at the Signal-number prompt, accepts `+910000000001`. Record a lot, at the purchase-cost prompt, accepts `80000`. Announce, at the message prompt, accepts `Desk note`.
+
+`1` on the worked P1's offer calls `accept_offer`. `0` is Back and reserves nothing.
+
+### `later_row`
+
+`bitcoin_buddy::application::menu::later_row`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Each of these replies `later` and shows the same menu: P1 Purchases `2` and `3`; P1 More `1`, `2`, and `3`; Payout batch `2` Mark one paid and `3` Payment failed; Payouts `3` and `4`; Inventory `3`, `5`, and `8`; P1s `6`, `7`, and `8`; P2 main `5` Reports; Desk `3` Wallet and `4` Phone. The digit of each row stays. Reports, Wallet, Phone, the referral payout, and SIP do not open.
+
+### `notify_fiat_sent`
+
+`bitcoin_buddy::application::menu::notify_fiat_sent`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given the worked self-custody P1's open sale of fiat 46,480, I've paid notifies P2 `+910000000000` of that sale. The sale stays open. Reserved fiat stays 46,480.
+
+### `list_purchases`
+
+`bitcoin_buddy::application::menu::list_purchases`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given the worked self-custody P1 has no completed purchase, the screen says there are no purchases yet. Given that P1's one completed purchase of fiat 46,480 and 560,000 sats, the first page shows that fiat and those sats. Next page shows no further purchase. The page holds five. Given six completed purchases for that P1, newest first, with that purchase the newest, the first page shows five, including fiat 46,480 and 560,000 sats. Next page shows the one remaining, and it does not show fiat 46,480.
+
+### `show_price`
+
+`bitcoin_buddy::application::menu::show_price`
+
+The test waits until Specify is done ([roadmap](../roadmap.md)).
+
+Given the worked self-custody P1, base premium 4%, no completed purchase in the 30 days, and spot 8,000,000 per bitcoin, the screen shows spot 8,000,000 per bitcoin, premium 7%, and price 8,560,000 per bitcoin. No sale opens. Reserved fiat stays 0. When the oracle has no spot, the screen says there is no price, and no sale opens.

@@ -6,4 +6,6 @@ P2/P1/P1C, P2-held custody, exact-cost inventory-lot locking, the phone-local Ru
 
 Project check, setup, and layout: [`tests/README.md`](../tests/README.md).
 
+The P1 menu and the P2 menu are specified in [`menu.md`](spec/menu.md) and [`ADR-0038`](adr/0038-numbered-signal-menus.md). A row marked later answers `later` and stays on its digit.
+
 **Next:** Specify is done. Code starts with a failing test for recording an inventory lot, in the order in [`roadmap.md`](roadmap.md). Stop for review before implementation.

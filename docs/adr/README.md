@@ -8,6 +8,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0003 — Run BB on one phone](0003-phone-stack.md)
 - [ADR-0004 — Settle on-chain, not Lightning](0004-settle-on-chain.md)
 - [ADR-0006 — Use Rust now; build payout transactions later](0006-build-payout-transactions-in-rust.md)
+- [ADR-0038 — Numbered Signal menus](0038-numbered-signal-menus.md)
 
 ## Inventory and settlement
 

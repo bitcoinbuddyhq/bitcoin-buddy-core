@@ -126,8 +126,8 @@ The source of spot.
 ## Sales
 
 **Sale**:
-One P1's priced buy from P2 assigned to one inventory lot: a fiat amount and the sats that amount buys, both fixed from when it opens. An open sale is one P2 has not confirmed or cancelled. An accepted offer is a sale.
-_Avoid_: trade, quote, order, fill
+One P1's priced buy from P2 assigned to one inventory lot: a fiat amount and the sats that amount buys, both fixed from when it opens. An open sale is one P2 has not confirmed or cancelled. An accepted offer is a sale. The words `trade` and `buy` open the P1 menu. They are not a sale.
+_Avoid_: quote, order, fill
 
 **Offer**:
 What P2 sends one P1 who is not deactivated, for a lot that is offered: that P1's default trade amount, showing the lot's base price and the price marked up by that P1's premium. It becomes a sale when the P1 accepts.

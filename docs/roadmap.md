@@ -53,6 +53,10 @@ One behavior per section. Name the seam. Leave the tests unwritten.
 - The signal-cli loopback seam is specified in [`messaging.md`](spec/messaging.md). Production connects to `tcp://127.0.0.1:7583` unless settings override that URL, and sends go through one outbound queue.
 - The on-device check is a local handoff. It does not need a Cloud spec.
 
+### 4. Menu
+
+- P1 and P2 use the numbered menus in [`menu.md`](spec/menu.md). A row marked later answers `later` and stays on its digit. See [ADR-0038](adr/0038-numbered-signal-menus.md).
+
 ## Code
 
 Start only after Specify is done. Same order as the specs above. One red commit, stop for review, then green.
@@ -90,6 +94,7 @@ Start only after Specify is done. Same order as the specs above. One red commit,
 31. TCP dev hub.
 32. signal-cli on loopback.
 33. On-device check on P2's phone. Local only.
+34. P1 menu and P2 menu. A row marked later answers `later`.
 
 ## Not scheduled
 
