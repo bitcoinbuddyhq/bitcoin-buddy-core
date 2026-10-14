@@ -127,11 +127,11 @@ The source of spot.
 ## Sales
 
 **Sale**:
-One P1's priced buy from P2 assigned to one inventory lot: a fiat amount and the sats that amount buys, both fixed from when it opens. An open sale is one P2 has not confirmed or cancelled. An accepted offer is a sale. The words `trade` and `buy` open the P1 menu. They are not a sale.
+One P1's priced buy from P2 assigned to one inventory lot: a fiat amount and the sats that amount buys, both fixed from when it opens. An open sale is one P2 has not confirmed or cancelled, and that has not expired. An accepted offer is a sale. The words `trade` and `buy` open the P1 menu. They are not a sale.
 _Avoid_: quote, order, fill
 
 **Offer**:
-What P2 sends one P1 who is not deactivated, for a lot that is offered: that P1's default trade amount, showing the lot's base price and the price marked up by that P1's premium. It becomes a sale when the P1 accepts.
+What P2 sends one P1 who is not deactivated, for a lot that is offered: that P1's default trade amount, showing the lot's base price and the price marked up by that P1's premium. It becomes a sale when the P1 accepts. An offer that was not accepted expires 24 hours after the lot was offered, unless the lot is settlement pending or closed at a loss.
 _Avoid_: broadcast, broadcast sale, quote
 
 **External sale**:
@@ -156,8 +156,16 @@ A P1's acquisition of one sale's sats under that P1's custody mode.
 A purchase whose fiat P2 has confirmed. Custodial sats include a purchase only then, and only in custody mode.
 
 **Cancellation**:
-The end of an open sale. It releases that sale's reserved fiat and sale allocation, and recovered fiat stays as it was.
-_Avoid_: refund, reversal
+P2's end of an open sale. It releases that sale's reserved fiat and sale allocation, and recovered fiat stays as it was.
+_Avoid_: refund, reversal, expiry
+
+**Offer expiry**:
+The end of an offer that was not accepted, 24 hours after the lot was offered, when that lot is not settlement pending and not closed at a loss. An acceptance then does not open a sale.
+_Avoid_: cancellation
+
+**Sale expiry**:
+The end of an open sale 24 hours after it opens, when P2 has not confirmed it and has not cancelled it. It releases that sale's reserved fiat and sale allocation, and recovered fiat stays as it was.
+_Avoid_: cancellation, refund
 
 **Default minimum buy**:
 The smallest fiat amount P2 accepts for a sale, aside from a final sale.
@@ -248,7 +256,7 @@ Gross profit sats left after referral commission sats. On a lot closed at a loss
 ## Inventory lot states
 
 **Offered**:
-The lot is on offer for 24 hours and is not open. It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost. It closes at a loss, and is not offered, when no saleable sats and no open sale remain before the purchase cost is recovered. When the 24 hours end with that cost uncovered, the lot is open. A lot already closed at a loss stays closed at a loss.
+The lot is on offer for 24 hours and is not open. It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost. It closes at a loss, and is not offered, when no saleable sats and no open sale remain before the purchase cost is recovered. Offer expiry leaves the lot open when the purchase cost is uncovered. A closing lot stays closing. A settlement-pending lot stays settlement pending. A lot already closed at a loss stays closed at a loss.
 _Avoid_: locked
 
 **Open**:
@@ -257,7 +265,7 @@ The lot accepts sales.
 **Closing**:
 Recovered fiat plus reserved fiat equals the purchase cost, so the lot accepts no new sales. An external sale does not record.
 1. P2 enters the acquisition fee here.
-2. Cancellations that leave the purchase cost uncovered return the lot to open; the entered fee stays.
+2. Cancellations and sale expiries that leave the purchase cost uncovered return the lot to open; the entered fee stays.
 
 **Settlement pending**:
 Recovered fiat equal to the purchase cost, including an external sale on an offered lot before the 24 hours end. P2 can enter the acquisition fee here. The lot locks only from here, once every payout batch and the custody-reserve payout it owes are acknowledged.

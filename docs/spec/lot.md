@@ -6,7 +6,7 @@ This file owns an inventory lot's states, lifecycle transitions, and accounting.
 
 An inventory lot is offered, open, closing, settlement pending, locked, or closed at a loss.
 
-An offered lot is on offer for 24 hours and is not open. It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost. If the 24 hours end with that cost uncovered, it becomes open. An offered lot whose purchase cost is recovered stays settlement pending through the rest of the window ([offer](offer.md)).
+An offered lot is on offer for 24 hours and is not open. It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost. Offer expiry is 24 hours after the lot was offered ([ADR-0042](../adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md)). It leaves the lot open when the purchase cost is uncovered. A closing lot stays closing. A settlement-pending lot stays settlement pending through the rest of the window. The worked cases are in [offer](offer.md).
 
 An open lot accepts sales and external sales. A closing lot accepts neither when recovered fiat plus reserved fiat equals the purchase cost. A settlement-pending lot has recovered its purchase cost but still owes one or more payout acknowledgements. A locked lot has all required payouts acknowledged and cannot reopen.
 
@@ -24,11 +24,11 @@ Given a send-later external sale of 419,000 sats for 33,520 fiat, recovered fiat
 
 P2 enters the acquisition fee, one total in sats, while the lot is closing or settlement pending. Net sats do not change. The total is withheld before referral commission. The entry in settlement pending is also possible when an external sale recovers the purchase cost directly ([ADR-0027](../adr/0027-the-acquisition-fee-can-be-entered-in-settlement-pending.md)).
 
-When the lot has no sats left, the entered fee comes from other sats in the inventory wallet and is part of negative P2 profit on a loss close. An acquisition fee already entered stays if a cancellation returns the lot to open.
+When the lot has no sats left, the entered fee comes from other sats in the inventory wallet and is part of negative P2 profit on a loss close. An acquisition fee already entered stays if a cancellation or a sale expiry returns the lot to open.
 
 ## Cancellation
 
-Cancelling an open sale releases that sale's reserved fiat and sale allocation. When recovered fiat plus reserved fiat then falls short of the purchase cost, the lot is open. An acquisition fee already entered stays. The offered case is in [offer](offer.md).
+Cancelling an open sale releases that sale's reserved fiat and sale allocation. When recovered fiat plus reserved fiat then falls short of the purchase cost, the lot is open. An acquisition fee already entered stays. The offered case is in [offer](offer.md). Sale expiry releases the same fiat and the same allocation.
 
 ## Fiat confirmation
 
@@ -59,11 +59,23 @@ On the worked lot, P2 profit sats are 104,166 after the payout-batch and custody
 
 ## Closed at a loss
 
-A lot is closed at a loss when no saleable sats and no open sale remain, and recovered fiat is short of the purchase cost ([ADR-0009](../adr/0009-saleable-sats-exclude-sale-allocations.md)). While an open sale holds the last saleable sats, the lot stays open: cancellation returns those sats, and confirmation recovers that sale's fiat. The P1C open-sale case is specified in [sale](sale.md).
+A lot is closed at a loss when no saleable sats and no open sale remain, and recovered fiat is short of the purchase cost ([ADR-0009](../adr/0009-saleable-sats-exclude-sale-allocations.md)). While an open sale holds the last saleable sats, the lot stays open: cancellation or sale expiry returns those sats, and confirmation recovers that sale's fiat. The P1C open-sale case is specified in [sale](sale.md).
 
 A loss-closed lot still asks for the acquisition fee, reserve address, and payout acknowledgements. Its owed allocations are paid in full from the inventory wallet. Sats spent beyond its net sats are negative P2 profit. Referral commission sats are 0. The lot does not lock ([ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)).
 
 An external sale that takes the last saleable sats is specified in [external-sale](external-sale.md). An offered-lot case is specified in [offer](offer.md). The payouts are specified in [payouts](payouts.md).
+
+## Sale expiry
+
+An open sale expires 24 hours after it opens, when P2 has not confirmed it and has not cancelled it ([ADR-0042](../adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md)). The release is the same as a cancellation. Recovered fiat stays as it was. A completed purchase does not expire. I've paid does not extend the 24 hours. P1 does not end an open sale.
+
+On the worked lot, the open P1 sale is 46,480 fiat and 560,000 sats. A clock 24 hours after that sale opened expires it. Reserved fiat is 0. Saleable sats are 1,066,666. Recovered fiat is 0. The lot stays open.
+
+Both worked sales are open, the lot is closing, and the acquisition fee is 30,000 sats. A clock 24 hours after the P1 sale opened, and less than 24 hours after the P1C sale opened, expires the P1 sale. Reserved fiat is 33,520. Saleable sats are 746,666. The lot is open. The acquisition fee stays 30,000. The P1C sale stays open. A clock 24 hours after both opened expires both. Reserved fiat is 0. Saleable sats are 1,066,666. The lot stays open. The acquisition fee stays 30,000.
+
+Confirming the P1 receipt of 46,480 before that clock makes a completed purchase. A clock 24 hours after the sale opened leaves recovered fiat 46,480. The purchase does not expire.
+
+On the offered lot, both worked offers are accepted, the lot is closing, and the acquisition fee is 30,000 sats. Those sales are younger than 24 hours when the offer window ends, so the lot stays closing ([offer](offer.md)). A clock 24 hours after the P1 sale opened, and less than 24 hours after the P1C sale opened, expires the P1 sale. Reserved fiat is 33,520. Saleable sats are 666,666. The P1C allocation of 400,000 sats stays. The lot is open. The acquisition fee stays 30,000. The P1C sale stays open. A clock 24 hours after the P1C sale opened expires that sale. Reserved fiat is 0. Saleable sats are 1,066,666. The lot stays open. The acquisition fee stays 30,000.
 
 ## Seams
 
@@ -73,7 +85,7 @@ An external sale that takes the last saleable sats is specified in [external-sal
 
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
-P2 can enter one acquisition-fee total while a lot is closing, settlement pending, or closed at a loss. The total is retained when a cancellation returns a lot to open. Net sats do not change. On a loss close with no sats left in the lot, the fee comes from other inventory-wallet sats.
+P2 can enter one acquisition-fee total while a lot is closing, settlement pending, or closed at a loss. The total is retained when a cancellation or a sale expiry returns a lot to open. Net sats do not change. On a loss close with no sats left in the lot, the fee comes from other inventory-wallet sats.
 
 ### `cancel_sale`
 
@@ -104,3 +116,19 @@ Given a send-later external sale of 946,416 sats for 59,151 fiat and an open P1C
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
 A settlement-pending lot locks after every payout it owes is acknowledged. A loss-closed lot stays closed at a loss after the same acknowledgements. At lock, P2 profit and referral commission remain in the inventory wallet; the referral allocation rules are in [referral](referral.md).
+
+### `expire_sale`
+
+`bitcoin_buddy::application::sale::expire_sale`
+
+The test waits until the code list reaches this item ([roadmap](../roadmap.md)).
+
+An open sale expires 24 hours after it opens. The release matches a cancellation. A completed purchase does not expire.
+
+Given the worked lot and the open P1 sale of 46,480, a clock 23 hours after that sale opened leaves it open. Reserved fiat stays 46,480. A clock 24 hours after it opened expires it. Reserved fiat is 0. Saleable sats are 1,066,666. Recovered fiat is 0. The lot stays open. It is not a completed purchase.
+
+Given both worked sales open, the lot closing, and an acquisition fee of 30,000 sats, a clock 24 hours after the P1 sale opened and less than 24 hours after the P1C sale opened expires the P1 sale. Reserved fiat is 33,520. Saleable sats are 746,666. The lot is open. The acquisition fee stays 30,000. The P1C sale stays open. A clock 24 hours after both opened expires both. Reserved fiat is 0. Saleable sats are 1,066,666. The lot stays open. The acquisition fee stays 30,000.
+
+Given that P1 sale confirmed for 46,480 before the clock, a clock 24 hours after the sale opened leaves recovered fiat 46,480. The purchase does not expire.
+
+Given both worked offers accepted, the lot closing, and an acquisition fee of 30,000 sats, a clock 24 hours after the P1 sale opened and less than 24 hours after the P1C sale opened expires the P1 sale. Reserved fiat is 33,520. Saleable sats are 666,666. The P1C allocation of 400,000 sats stays. The lot is open. The acquisition fee stays 30,000. The P1C sale stays open. A clock 24 hours after the P1C sale opened expires that sale. Reserved fiat is 0. Saleable sats are 1,066,666. The lot stays open. The acquisition fee stays 30,000.

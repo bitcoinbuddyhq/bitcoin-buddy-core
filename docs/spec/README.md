@@ -12,9 +12,9 @@ Each file includes a `## Seams` section: the public interfaces tests will exerci
 | --- | --- |
 | [p1](p1.md) | P1 and P1C records, default trade amounts, deactivation, listing, announcements, and replies |
 | [inventory](inventory.md) | Recording an inventory lot and its stored inventory fields |
-| [lot](lot.md) | Inventory-lot states, accounting, cancellation, fiat confirmation, and lifecycle transitions |
+| [lot](lot.md) | Inventory-lot states, accounting, cancellation, sale expiry, fiat confirmation, and lifecycle transitions |
 | [sale](sale.md) | P1 sale pricing, capacity, and opening |
-| [offer](offer.md) | Sending and accepting offers on an offered lot |
+| [offer](offer.md) | Sending, accepting, and expiring offers on an offered lot |
 | [external sale](external-sale.md) | External sales, send now, send later, and final sales |
 | [payouts](payouts.md) | Payout batches, custody-reserve payouts, acknowledgements, and payout fees |
 | [electrum plugin](electrum-plugin.md) | Electrum-specific integration and plugin-on behavior |

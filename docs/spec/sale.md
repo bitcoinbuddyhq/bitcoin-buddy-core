@@ -1,6 +1,6 @@
 # Sale
 
-This file owns P1 sale pricing, capacity, and opening. Inventory-lot states, cancellation, fiat confirmation, and accounting are canonical in [lot](lot.md). Payout behavior is canonical in [payouts](payouts.md), and referral allocation is canonical in [referral](referral.md).
+This file owns P1 sale pricing, capacity, and opening. Inventory-lot states, cancellation, sale expiry, fiat confirmation, and accounting are canonical in [lot](lot.md). Payout behavior is canonical in [payouts](payouts.md), and referral allocation is canonical in [referral](referral.md).
 
 ## Premium
 
@@ -100,7 +100,7 @@ Given an external sale of 795,720 sats for 79,572 fiat, the price of that extern
 
 ## Lot lifecycle
 
-Closing, acquisition-fee entry, cancellation, fiat confirmation, settlement pending, lock, and loss close are specified in [lot](lot.md). The payout consequences are specified in [payouts](payouts.md).
+Closing, acquisition-fee entry, cancellation, sale expiry, fiat confirmation, settlement pending, lock, and loss close are specified in [lot](lot.md). An open sale expires 24 hours after it opens. P1 does not end it. The payout consequences are specified in [payouts](payouts.md).
 
 The lot's lock and its P2-profit and referral-commission outcomes are specified in [lot](lot.md) and [referral](referral.md). A locked lot rejects a new sale; the locked-lot seam remains below.
 

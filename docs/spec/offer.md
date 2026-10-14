@@ -10,7 +10,7 @@ Worked offers on that lot. The screenshot shows the base price, 8,000,000 per bi
 
 ## Accept an offer
 
-Accepting an offer opens a sale on that offered lot for those fixed fiat and sats, and reserves them the same way a sale a P1 opens does, when that fiat fits in the purchase cost left after recovered fiat and reserved fiat, and those sats fit in the saleable sats. Otherwise the acceptance does not open a sale. A second acceptance by that P1 does not open another sale. An offer that was not accepted reserves nothing and is not a sale. The offered-lot state transitions are in [lot](lot.md): the lot stays offered while recovery is incomplete, becomes closing when the purchase cost is reserved, becomes settlement pending when the purchase cost is recovered, and becomes open if the offer window ends with that cost uncovered. It is closed at a loss when no saleable sats and no open sale remain before recovery. P2 can enter the acquisition fee. A cancellation that leaves the purchase cost uncovered returns the lot to open, including before the 24 hours end, and the entered fee stays. The lot locks only after P2 has acknowledged the payouts it owes ([payouts](payouts.md)). A lot already closed at a loss stays closed at a loss.
+Accepting an offer opens a sale on that offered lot for those fixed fiat and sats, and reserves them the same way a sale a P1 opens does, when that fiat fits in the purchase cost left after recovered fiat and reserved fiat, and those sats fit in the saleable sats. Otherwise the acceptance does not open a sale. A second acceptance by that P1 does not open another sale. An offer that was not accepted reserves nothing and is not a sale. The offered-lot state transitions are in [lot](lot.md): the lot stays offered while recovery is incomplete, becomes closing when the purchase cost is reserved, and becomes settlement pending when the purchase cost is recovered. Offer expiry is below. The lot is closed at a loss when no saleable sats and no open sale remain before recovery. P2 can enter the acquisition fee. A cancellation that leaves the purchase cost uncovered returns the lot to open, including before the 24 hours end, and the entered fee stays. The lot locks only after P2 has acknowledged the payouts it owes ([payouts](payouts.md)). A lot already closed at a loss stays closed at a loss.
 
 Seeded: the P1 accepts. Reserved fiat is 46,480. The sale allocation is 560,000 sats. The lot stays offered. The P1C accepts. Reserved fiat is 80,000. The lot is closing. A further acceptance does not open a sale.
 
@@ -23,6 +23,20 @@ Both offers accepted, then P2 confirms the P1 receipt of 46,480 and the P1C rece
 A lot closes at a loss when an external sale takes the last saleable sats and no open sale remains, before the purchase cost is recovered ([external sale](external-sale.md), [ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)). It is not offered. Sending offers returns none. An acceptance does not open a sale. When the 24 hours end, the lot stays closed at a loss.
 
 Given the offered lot, send later of 946,416 sats for 59,151 fiat, then send later of 120,250 sats for 4,810 fiat. Recovered fiat is 63,961. Saleable sats are 0. The lot is closed at a loss. Sending offers returns none. When the P1 accepts the offer sent before that close, the acceptance does not open a sale. Recovered fiat stays 63,961. Reserved fiat stays 0. When the 24 hours end, the lot stays closed at a loss.
+
+## Offer expiry
+
+An offer that was not accepted expires 24 hours after the lot was offered, unless the lot is settlement pending or closed at a loss ([ADR-0042](../adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md)). An acceptance then does not open a sale. Offer expiry does not end an open sale. That sale expires 24 hours after it opened ([lot](lot.md)).
+
+The offered lot, with no acceptance. A clock 24 hours after the lot was offered expires both offers. Reserved fiat is 0. Recovered fiat is 0. The lot is open. When the P1 accepts, the acceptance does not open a sale.
+
+The P1 has accepted. Reserved fiat is 46,480. The sale allocation is 560,000 sats. The lot is offered. A clock 24 hours after the lot was offered is less than 24 hours after that sale opened. The P1C offer has expired. The P1 sale stays open. Reserved fiat stays 46,480. The lot is open. When the P1C accepts, the acceptance does not open a sale.
+
+Both worked offers are accepted. Reserved fiat is 80,000. The lot is closing. The acquisition fee is 30,000 sats. A clock 24 hours after the lot was offered is less than 24 hours after each sale opened. The lot stays closing. Reserved fiat stays 80,000. Recovered fiat stays 0. The acquisition fee stays 30,000. A further acceptance does not open a sale. Each of those sales expires 24 hours after it opened ([lot](lot.md)). A clock 24 hours after the P1 sale opened, and less than 24 hours after the P1C sale opened, expires the P1 sale. Reserved fiat is 33,520. Saleable sats are 666,666. The P1C allocation of 400,000 sats stays. The lot is open. The acquisition fee stays 30,000. The P1C sale stays open. A clock 24 hours after the P1C sale opened expires that sale. Reserved fiat is 0. Saleable sats are 1,066,666. The lot stays open.
+
+Both worked offers are accepted and P2 has confirmed both receipts. Recovered fiat is 80,000. The lot is settlement pending. A clock 24 hours after the lot was offered leaves the lot settlement pending.
+
+The lot closed at a loss above stays closed at a loss when that clock is reached.
 
 ## Seams
 
@@ -73,3 +87,19 @@ Given the offered lot closed at a loss by send later of 946,416 sats for 59,151 
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
 Given that closed lot, and the P1 offer sent before the close, when the P1 accepts, the acceptance does not open a sale. Recovered fiat stays 63,961. Reserved fiat stays 0. The lot stays closed at a loss. When the 24 hours end, the lot stays closed at a loss.
+
+### `expire_offers`
+
+`bitcoin_buddy::application::sale::expire_offers`
+
+The test waits until the code list reaches this item ([roadmap](../roadmap.md)).
+
+Given the offered lot and no acceptance, a clock 24 hours after the lot was offered expires the offers. Reserved fiat is 0. Recovered fiat is 0. The lot is open. When the P1 accepts, the acceptance does not open a sale.
+
+Given the P1 offer accepted, reserved fiat 46,480 and sale allocation 560,000 sats, a clock 24 hours after the lot was offered is less than 24 hours after that sale opened. The P1C offer has expired. The P1 sale stays open. Reserved fiat stays 46,480. The lot is open. When the P1C accepts, the acceptance does not open a sale.
+
+Given both worked offers accepted, the lot closing, and an acquisition fee of 30,000 sats, a clock 24 hours after the lot was offered is less than 24 hours after each sale opened. The lot stays closing. Reserved fiat stays 80,000. Recovered fiat stays 0. The acquisition fee stays 30,000. A further acceptance does not open a sale.
+
+Given both worked offers accepted and both receipts confirmed, recovered fiat is 80,000 and the lot is settlement pending. A clock 24 hours after the lot was offered leaves the lot settlement pending.
+
+Given the offered lot closed at a loss by send later of 946,416 sats for 59,151 fiat and send later of 120,250 sats for 4,810 fiat, a clock 24 hours after the lot was offered leaves the lot closed at a loss. Recovered fiat stays 63,961. Reserved fiat stays 0.

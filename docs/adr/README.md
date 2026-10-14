@@ -30,6 +30,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0036 — A loss close pays what it owes from the inventory wallet](0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)
 - [ADR-0037 — P2 enters the mining fee only when Electrum is off](0037-p2-enters-the-mining-fee-only-when-electrum-is-off.md)
 - [ADR-0040 — A recovered lot pays an uncovered custody-reserve fee from other inventory-wallet sats](0040-a-recovered-lot-pays-an-uncovered-custody-reserve-fee-from-other-sats.md)
+- [ADR-0042 — An offer and an open sale expire after 24 hours](0042-an-offer-and-an-open-sale-expire-after-24-hours.md)
 
 ## P1, pricing, offers, and referrals
 
