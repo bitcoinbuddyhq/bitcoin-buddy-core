@@ -45,7 +45,9 @@ One behavior per section. Name the seam. Leave the tests unwritten.
 27. The lot locks once P2 has acknowledged every payout batch it owes and, when the lot has one, the custody-reserve payout. The lot cannot reopen. The custody reserve stays outside BB. Specified in [`lot.md`](spec/lot.md) and [`payouts.md`](spec/payouts.md).
 28. At lock, P2 profit sats stay in the inventory wallet and are not a later inventory lot. BB does not verify that they stay unspent. The withheld acquisition fee does not remain there. Specified in [`lot.md`](spec/lot.md).
 29. At lock, referral commission sats stay in the inventory wallet. The referral share is the one recorded for that P1C. The lot's commissions sum to not more than its gross profit sats. Lock does not pay the referring P1. Specified in [`referral.md`](spec/referral.md). See [ADR-0031](adr/0031-scale-referral-commissions-to-gross-profit.md).
-30. The lot closes at a loss when no saleable sats and no open sale remain before the purchase cost is recovered. It does not lock. It still pays what it owes from the inventory wallet, and sats spent beyond its net sats are negative P2 profit. With the Electrum plugin off, P2 enters every payout's on-chain fee, including a self-custody payout. With the plugin on, the fee is the one Electrum reports. Directing Electrum to send stays under Not scheduled. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`offer.md`](spec/offer.md), and [`payouts.md`](spec/payouts.md). See [ADR-0009](adr/0009-saleable-sats-exclude-sale-allocations.md), [ADR-0036](adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md), and [ADR-0037](adr/0037-p2-enters-the-mining-fee-only-when-electrum-is-off.md).
+30. The lot closes at a loss when no saleable sats and no open sale remain before the purchase cost is recovered. It does not lock. It still pays what it owes from the inventory wallet, and sats spent beyond its net sats are negative P2 profit. With the Electrum plugin off, P2 enters every payout's on-chain fee, including a self-custody payout. With the plugin on, the fee is the one Electrum reports. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`offer.md`](spec/offer.md), and [`payouts.md`](spec/payouts.md). See [ADR-0009](adr/0009-saleable-sats-exclude-sale-allocations.md), [ADR-0036](adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md), and [ADR-0037](adr/0037-p2-enters-the-mining-fee-only-when-electrum-is-off.md).
+31. With the Electrum plugin on, BB tells the local Electrum daemon to send each due payout and records the on-chain fee Electrum reports. P2 is not asked for a fee. P2's acknowledgement still locks the lot. BB does not read a seed. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md). See [ADR-0037](adr/0037-p2-enters-the-mining-fee-only-when-electrum-is-off.md) and [ADR-0039](adr/0039-an-external-wallet-builds-and-signs-every-transaction.md).
+32. A recovered lot whose custody-reserve payout fee exceeds the sats left after sale allocations and payout-batch fees pays that excess from other inventory-wallet sats. The excess is negative P2 profit. An entered acquisition fee the lot cannot withhold is still in that payout, from those other sats. Referral commission sats are 0. The lot still locks. Specified in [`payouts.md`](spec/payouts.md). See [ADR-0040](adr/0040-a-recovered-lot-pays-an-uncovered-custody-reserve-fee-from-other-sats.md).
 
 ### 3. Transport specs
 
@@ -91,10 +93,12 @@ Start only after Specify is done. Same order as the specs above. One red commit,
 28. Leave P2 profit sats out of a later inventory lot.
 29. Leave referral commission sats in the inventory wallet at lock, using the referral share recorded for that P1C. The lot's commissions sum to not more than its gross profit sats.
 30. Close the lot at a loss. It does not lock. Pay what it owes from the inventory wallet, and record sats spent beyond its net sats as negative P2 profit.
-31. TCP dev hub.
-32. signal-cli on loopback.
-33. On-device check on P2's phone. Local only.
-34. P1 menu and P2 menu. A row marked later answers `later`.
+31. With the Electrum plugin on, tell the local Electrum daemon to send the payout and record the fee it reports. P2's acknowledgement still locks the lot.
+32. On a recovered lot, pay an uncovered custody-reserve payout fee from other inventory-wallet sats and record negative P2 profit. An entered acquisition fee the lot cannot withhold stays in that payout.
+33. TCP dev hub.
+34. signal-cli on loopback.
+35. On-device check on P2's phone. Local only.
+36. P1 menu and P2 menu. A row marked later answers `later`.
 
 ## Not scheduled
 
@@ -102,11 +106,9 @@ The referral payout is specified in [`referral.md`](spec/referral.md). See [ADR-
 
 Leave these until the code above is green. The missing rules are not settled:
 
-- A custody-reserve payout whose fee a recovered lot cannot cover. A lot closed at a loss pays that fee from other inventory-wallet sats ([ADR-0036](adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)).
 - Custody release, and a change of custody mode.
 - Recovery after P2 incapacity.
 - Plugin-on inventory-wallet balance. Its [`inventory_wallet_balance`](spec/electrum-plugin.md) seam stays specified but untested.
-- In-process payout transactions. BB will build them ([ADR-0006](adr/0006-build-payout-transactions-in-rust.md)). That construction is not part of the specify or code list above.
 - Operator-managed recurring buys (the predecessor's SIP): daily prepaid and installment confirm. The base premium is one fraction per P1.
 - P2 creates, updates, deletes, and reads a group. P2 adds a P1 to a group and removes that P1 from it. A P1, including a P1C, may be in more than one group. Whether a deactivated P1 stays in a group is not settled.
 - P2 chooses groups to decide which P1s receive an offer, and which P1s receive an announcement. Until that is specified, an offer still goes to each P1 who is not deactivated, and an announcement still goes to every P1 who is not deactivated.

@@ -1,6 +1,6 @@
 # P2 enters the mining fee only when Electrum is off
 
-With the Electrum plugin off, P2 sends every payout by hand and enters its on-chain fee, including a self-custody payout. The specified payouts do not call Electrum. With the plugin on, the on-chain fee is the one Electrum reports, and BB does not ask P2. Directing Electrum to build and send that transaction stays under Not scheduled ([ADR-0006](0006-build-payout-transactions-in-rust.md)).
+With the Electrum plugin off, P2 sends every payout by hand and enters its on-chain fee, including a self-custody payout. Those payouts do not call Electrum. With the plugin on, BB tells the local Electrum daemon to send the payout, the on-chain fee is the one Electrum reports, and BB does not ask P2 for that fee. P2 still acknowledges the broadcast.
 
 ## Considered options
 

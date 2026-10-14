@@ -1,6 +1,6 @@
 # Payouts
 
-This file owns payout batches, custody-reserve payouts, payout acknowledgements, and their fees. The optional Electrum integration is in [electrum plugin](electrum-plugin.md). Inventory-lot state and accounting are in [lot](lot.md).
+This file owns payout batches, custody-reserve payouts, payout acknowledgements, and their fees. An external wallet builds and signs each payout transaction ([ADR-0039](../adr/0039-an-external-wallet-builds-and-signs-every-transaction.md)). The optional Electrum integration is in [electrum plugin](electrum-plugin.md). Inventory-lot state and accounting are in [lot](lot.md).
 
 ## Manual payout batch
 
@@ -10,7 +10,7 @@ Seeded example: destination `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, 50,000
 
 ## Payout acknowledgement
 
-P2 acknowledges a payout broadcast. With the plugin off, P2 enters the on-chain fee for every payout transaction, including a self-custody payout ([ADR-0037](../adr/0037-p2-enters-the-mining-fee-only-when-electrum-is-off.md)). With the plugin on, the fee is the one Electrum reports, and BB does not ask P2. Directing Electrum to send the transaction stays under Not scheduled ([ADR-0006](../adr/0006-build-payout-transactions-in-rust.md)).
+P2 acknowledges a payout broadcast. With the plugin off, P2 enters the on-chain fee for every payout transaction, including a self-custody payout ([ADR-0037](../adr/0037-p2-enters-the-mining-fee-only-when-electrum-is-off.md)). With the plugin on, BB tells the local Electrum daemon to send the payout, and the recorded fee is the one Electrum reports. P2 still acknowledges the broadcast and is not asked for a fee ([electrum plugin](electrum-plugin.md)).
 
 Acknowledging a payout batch does not lock an open lot. Acknowledging the custody-reserve payout is the acknowledgement that can complete a settlement-pending lot's lock.
 
@@ -38,7 +38,7 @@ That offered lot with a send-now external sale of 1,000,000 sats for 80,000 fiat
 
 The lot locks from settlement pending once P2 has acknowledged every payout batch it owes and, when the lot has one, the custody-reserve payout. Acknowledging that custody-reserve payout records the on-chain fee. Acknowledging a payout batch leaves a settlement-pending lot settlement pending while a custody-reserve payout is still owed. When the lot owes no custody-reserve payout, acknowledging its last required payout batch locks it. The lot cannot reopen. A loss-closed lot stays closed at a loss after its acknowledgements.
 
-The custody reserve stays outside BB. With the plugin off, BB does not call Electrum, and it does not watch the reserve address. Directing Electrum to send a payout stays under Not scheduled ([ADR-0006](../adr/0006-build-payout-transactions-in-rust.md)). After the lot locks, BB returns no further custody-reserve payout.
+The custody reserve stays outside BB. With the plugin off, BB does not call Electrum, and it does not watch the reserve address. With the plugin on, the send is in [electrum plugin](electrum-plugin.md). After the lot locks, BB returns no further custody-reserve payout.
 
 Worked lot: acknowledging the custody-reserve payout of 350,000 sats with an on-chain fee of 1,000 sats locks the lot. That payout includes a withheld 30,000 entered after the payout was first returned as 320,000. Acknowledging the 320,000 sats with no acquisition fee entered, and an on-chain fee of 1,000 sats, also locks the lot. An acquisition fee of 30,000 sats does not enter. Acknowledging the payout batch of 560,000 sats with an on-chain fee of 2,000 sats leaves the lot settlement pending.
 
@@ -51,6 +51,14 @@ A lot closed at a loss still pays what it owes from the inventory wallet ([ADR-0
 The worked lot in [lot](lot.md), closed at a loss after the P1C confirmation, has custodial sats of 120,250, a send-later allocation of 946,416 sats, and an acquisition fee of 30,000 sats. Nothing remains in the lot, so those 30,000 come from other inventory-wallet sats. With the plugin off, P2 gives the reserve address. BB returns one custody-reserve payout of 1,096,666 sats. P2 enters a mining fee of 1,000 sats. P2 profit sats are −31,000, gross profit sats are −31,000, and referral commission sats are 0. The lot stays closed at a loss.
 
 The worked lot in [external sale](external-sale.md), closed at a loss by send-now sales of 946,416 sats and 120,250 sats, returns one manual payout batch a week after it opened. P2 enters an on-chain fee of 2,000 sats. Those 2,000 sats are negative P2 profit. The lot stays closed at a loss.
+
+## Uncovered custody-reserve payout fee
+
+A recovered lot can owe a custody-reserve payout whose on-chain fee is larger than the sats left after sale allocations and payout-batch fees. The payout's outputs stay paid in full. The part of the fee the lot cannot cover comes from other inventory-wallet sats. Gross profit sats and P2 profit sats are the negative of that excess, and of an acquisition fee taken from those other sats. Referral commission sats are 0. The lot still locks when P2 acknowledges that broadcast ([ADR-0040](../adr/0040-a-recovered-lot-pays-an-uncovered-custody-reserve-fee-from-other-sats.md)). When nothing is left after that fee, an entered acquisition fee comes from those other sats and is in the payout.
+
+Standing alone, with the plugin off: custodial sats are 500,000. Sats left after sale allocations and payout-batch fees are 500. The custody-reserve payout is 500,000 sats to `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4`. P2 acknowledges that broadcast with an on-chain fee of 1,000 sats. The payout stays 500,000 sats. Gross profit sats are −500. P2 profit sats are −500. Referral commission sats are 0. The lot locks. With an acquisition fee of 30,000 sats entered, nothing remains in the lot after the mining fee, so those 30,000 come from other inventory-wallet sats. The payout is 530,000 sats. Gross profit sats are −30,500. P2 profit sats are −30,500. Referral commission sats are 0. The lot locks.
+
+With the plugin on, the daemon reports an on-chain fee of 1,000 sats and P2 acknowledges that broadcast. P2 is not asked for a fee. The same figures are recorded ([electrum plugin](electrum-plugin.md)).
 
 ## Seams
 
@@ -107,3 +115,11 @@ Given the Electrum plugin is off, a recording Electrum adapter, and a clock a we
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
 Given the Electrum plugin is off and the lot is closed at a loss after the P1C confirmation in [lot](lot.md), with custodial sats 120,250, a send-later allocation of 946,416 sats, and an acquisition fee of 30,000 sats, when P2 gives the reserve address, the result is one custody-reserve payout of 1,096,666 sats. The adapter was not called. When P2 enters a mining fee of 1,000 sats, the fee is recorded, P2 profit sats are −31,000, gross profit sats are −31,000, and referral commission sats are 0. The lot stays closed at a loss and does not lock.
+
+### `acknowledge_payout` — uncovered custody-reserve payout fee
+
+`bitcoin_buddy::application::payouts::acknowledge_payout`
+
+The test waits until the code list reaches this item ([roadmap](../roadmap.md)).
+
+Given the Electrum plugin is off and a recovered lot with custodial sats 500,000 and 500 sats left after sale allocations and payout-batch fees, when P2 acknowledges its custody-reserve payout of 500,000 sats to `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` with an on-chain fee of 1,000 sats, the payout stays 500,000 sats, gross profit sats are −500, P2 profit sats are −500, referral commission sats are 0, and the lot locks. The adapter was not called. With an acquisition fee of 30,000 sats entered, the payout is 530,000 sats, gross profit sats are −30,500, P2 profit sats are −30,500, and referral commission sats are 0. The lot locks.

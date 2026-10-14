@@ -7,8 +7,8 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0001 — Keep custody with P2 outside BB](0001-keep-custody-with-p2.md)
 - [ADR-0003 — Run BB on one phone](0003-phone-stack.md)
 - [ADR-0004 — Settle on-chain, not Lightning](0004-settle-on-chain.md)
-- [ADR-0006 — Use Rust now; build payout transactions later](0006-build-payout-transactions-in-rust.md)
 - [ADR-0038 — Numbered Signal menus](0038-numbered-signal-menus.md)
+- [ADR-0039 — An external wallet builds and signs every transaction](0039-an-external-wallet-builds-and-signs-every-transaction.md)
 
 ## Inventory and settlement
 
@@ -28,6 +28,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0034 — P2 gives the reserve address when the payout is returned](0034-p2-gives-the-reserve-address-when-the-payout-is-returned.md)
 - [ADR-0036 — A loss close pays what it owes from the inventory wallet](0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)
 - [ADR-0037 — P2 enters the mining fee only when Electrum is off](0037-p2-enters-the-mining-fee-only-when-electrum-is-off.md)
+- [ADR-0040 — A recovered lot pays an uncovered custody-reserve fee from other inventory-wallet sats](0040-a-recovered-lot-pays-an-uncovered-custody-reserve-fee-from-other-sats.md)
 
 ## P1, pricing, offers, and referrals
 
@@ -44,4 +45,5 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 
 ## Superseded
 
+- [ADR-0006 — Use Rust now; build payout transactions later](0006-build-payout-transactions-in-rust.md) — superseded by [ADR-0039](0039-an-external-wallet-builds-and-signs-every-transaction.md).
 - [ADR-0035 — A lot closed at a loss does not return a custody-reserve payout](0035-a-lot-closed-at-a-loss-does-not-return-a-custody-reserve-payout.md) — superseded by [ADR-0036](0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md).
