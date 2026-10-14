@@ -2,7 +2,7 @@
 
 Specify first. Code last.
 
-No tests and no implementation until every item under Specify is written. Code then follows that same order, one behavior at a time: a failing test, review, then implementation after `green`.
+No tests and no implementation until every item under Specify is written. Code then follows the Code list, one behavior at a time: a failing test, review, then implementation after `green`.
 
 Vocabulary is [`CONTEXT.md`](../CONTEXT.md). Decisions are [`docs/adr/`](adr/). Behavior is [`docs/spec/`](spec/). Later behavior is [`future.md`](future.md). This file is only the order.
 
@@ -61,44 +61,46 @@ One behavior per section. Name the seam. Leave the tests unwritten.
 
 ## Code
 
-Start only after Specify is done. Same order as the specs above. One red commit, stop for review, then green.
+Start only after Specify is done. The P1 menu is first. P2 functions are with the P2 menu. One red commit, stop for review, then green.
 
-1. Record an inventory lot.
-2. Add a P1 with a Signal number, display name, nickname, base premium, introduction, referral share, default trade amount, and custody mode.
-3. Set one P1's default trade amount.
-4. Deactivate a P1. The record stays.
-5. List P1s.
-6. Announce to every P1 who is not deactivated.
-7. Give no reply to a deactivated P1 or to a Signal number that is not a P1.
-8. Set the default minimum buy.
-9. Price a sale from spot marked up by that P1's premium. The premium is the base premium plus the volume adjustment, and at least 1%. There is no price when the oracle has no spot. A fiat amount above 50,000 does not open a sale.
-10. Refuse a price below the lot's base price.
-11. Reserve fiat and take the sale allocation for an open sale on one lot.
-12. Send an offer to each P1 who is not deactivated for an offered lot.
-13. Accept an offer and open a sale on that offered lot when the fiat and the sats both fit. A filled lot is closing, and a further acceptance does not open a sale.
-14. Reject an oversized request.
-15. Allow a final sale, an external sale, below the default minimum buy.
-16. Move the lot to closing.
-17. Enter the acquisition fee.
-18. Return the lot to open after a cancellation.
-19. Confirm fiat and count it as recovered fiat.
-20. Move the lot to settlement pending when the purchase cost is recovered, including an offered lot.
-21. Record an external sale as send now or send later, inside the purchase cost left after recovered fiat and reserved fiat.
-22. Return a weekly plugin-off manual payout batch for one lot's unpaid self-custody purchases and send-now external sales.
-23. Return no payout when confirming fiat for a self-custody purchase.
-24. Acknowledge a payout broadcast.
-25. Return no payout when confirming fiat for a custody-mode purchase.
-26. Once the lot is settlement pending and every payout batch it owes is acknowledged, return one custody-reserve payout when the lot has custodial sats, a send-later allocation, or a withheld acquisition fee.
-27. Lock the lot once every required payout broadcast is acknowledged.
-28. Leave P2 profit sats out of a later inventory lot.
-29. Leave referral commission sats in the inventory wallet at lock, using the referral share recorded for that P1C. The lot's commissions sum to not more than its gross profit sats.
-30. Close the lot at a loss. It does not lock. Pay what it owes from the inventory wallet, and record sats spent beyond its net sats as negative P2 profit.
-31. With the Electrum plugin on, tell the local Electrum daemon to send the payout and record the fee it reports. P2's acknowledgement still locks the lot.
-32. On a recovered lot, pay an uncovered custody-reserve payout fee from other inventory-wallet sats and record negative P2 profit. An entered acquisition fee the lot cannot withhold stays in that payout.
-33. TCP dev hub.
-34. signal-cli on loopback.
-35. On-device check on P2's phone. Local only.
-36. P1 menu and P2 menu. A row marked later answers `later`.
+1. P1 menu with no open sale and no offer. Wake words, the numbered rows, Back, and a P1 later row. No price, no sale, no offer, no payout, and no P2 menu.
+2. Give no reply to a deactivated P1 or to a Signal number that is not a P1.
+3. Price a sale from spot marked up by that P1's premium. The premium is the base premium plus the volume adjustment, and at least 1%. There is no price when the oracle has no spot. A fiat amount above 50,000 does not open a sale.
+4. Refuse a price below the lot's base price.
+5. Reserve fiat and take the sale allocation for an open sale on one lot.
+6. Accept an offer and open a sale on that offered lot when the fiat and the sats both fit. A filled lot is closing, and a further acceptance does not open a sale.
+7. Reject an oversized request.
+8. Record an inventory lot.
+9. Add a P1 with a Signal number, display name, nickname, base premium, introduction, referral share, default trade amount, and custody mode.
+10. Set one P1's default trade amount.
+11. Deactivate a P1. The record stays.
+12. List P1s.
+13. Announce to every P1 who is not deactivated.
+14. Set the default minimum buy.
+15. Send an offer to each P1 who is not deactivated for an offered lot.
+16. Allow a final sale, an external sale, below the default minimum buy.
+17. Move the lot to closing.
+18. Enter the acquisition fee.
+19. Return the lot to open after a cancellation.
+20. Confirm fiat and count it as recovered fiat.
+21. Move the lot to settlement pending when the purchase cost is recovered, including an offered lot.
+22. Record an external sale as send now or send later, inside the purchase cost left after recovered fiat and reserved fiat.
+23. Return a weekly plugin-off manual payout batch for one lot's unpaid self-custody purchases and send-now external sales.
+24. Return no payout when confirming fiat for a self-custody purchase.
+25. Acknowledge a payout broadcast.
+26. Return no payout when confirming fiat for a custody-mode purchase.
+27. Once the lot is settlement pending and every payout batch it owes is acknowledged, return one custody-reserve payout when the lot has custodial sats, a send-later allocation, or a withheld acquisition fee.
+28. Lock the lot once every required payout broadcast is acknowledged.
+29. Leave P2 profit sats out of a later inventory lot.
+30. Leave referral commission sats in the inventory wallet at lock, using the referral share recorded for that P1C. The lot's commissions sum to not more than its gross profit sats.
+31. Close the lot at a loss. It does not lock. Pay what it owes from the inventory wallet, and record sats spent beyond its net sats as negative P2 profit.
+32. P1 menu routes a sale and an offer: the price, purchases, Confirm, the destination, I've paid, and Accept. No P2 menu.
+33. With the Electrum plugin on, tell the local Electrum daemon to send the payout and record the fee it reports. P2's acknowledgement still locks the lot.
+34. On a recovered lot, pay an uncovered custody-reserve payout fee from other inventory-wallet sats and record negative P2 profit. An entered acquisition fee the lot cannot withhold stays in that payout.
+35. TCP dev hub.
+36. signal-cli on loopback.
+37. On-device check on P2's phone. Local only.
+38. P2 menu. A row marked later answers `later`.
 
 ## Not scheduled
 

@@ -8,4 +8,4 @@ Project check, setup, and layout: [`tests/README.md`](../tests/README.md).
 
 The P1 menu and the P2 menu are specified in [`menu.md`](spec/menu.md) and [`ADR-0038`](adr/0038-numbered-signal-menus.md). A row marked later answers `later` and stays on its digit.
 
-**Next:** Specify is done. Code starts with a failing test for recording an inventory lot, in the order in [`roadmap.md`](roadmap.md). Stop for review before implementation.
+**Next:** Specify is done. Code starts with a failing test for the P1 menu with no open sale and no offer, in the order in [`roadmap.md`](roadmap.md). That test does not assert a price, a sale, an offer, a payout, or a P2 screen. P2 functions are with the P2 menu. Stop for review before implementation.

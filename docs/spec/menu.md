@@ -66,10 +66,17 @@ An offer is not on this menu. The offer message is its own screen, with the scre
 
 ```
 1. Accept
+   Self-custody: one mainnet address. That address is the destination. A Lightning invoice is refused.
+   Custody: no address and no destination.
+   Pay — the lot's fiat account and the amount
+      1. I've paid — tells P2. The sale stays open.
+   No sale — the fiat or the sats do not fit; the lot is closed at a loss
 0. Back
 ```
 
-`1` accepts (`accept_offer`). `0` is Back. It does not accept, and nothing is reserved. Any other text gets no reply, and the offer stays.
+When `accept_offer` would open a sale, `1` in self-custody prompts for one mainnet address before `accept_offer`. The accepted address is the purchase's destination. `accept_offer` opens the sale and takes no destination. The payout batch pays the sale allocation to that destination ([payouts](payouts.md)). A Lightning invoice is refused and the address prompt repeats. Custody mode asks for no address and records no destination, and `1` calls `accept_offer`. The pay screen shows the lot's fiat account and the amount. `1` I've paid tells P2. The sale stays open. The open sale shows that pay screen. `0` on the offer is Back. It does not accept, and nothing is reserved. `0` on the address prompt returns to the offer and does not accept. Any other text on the offer gets no reply, and the offer stays.
+
+When the fiat does not fit in the purchase cost left after recovered fiat and reserved fiat, or the sats do not fit in the saleable sats, `1` does not ask for an address and does not show the pay screen. No sale opens. The offer stays. Nothing is reserved. When the lot has closed at a loss, `1` does not ask for an address and does not show the pay screen. No sale opens. The offer stays. Nothing is reserved.
 
 The welcome sent when P2 adds a P1 is the display name, then: `trade` or `buy` opens the menu, and anything else stays a chat with P2.
 
@@ -194,13 +201,15 @@ Reports, Wallet, and Phone answer `later`. Status shows spot or that there is no
 
 ## Seams
 
+The first code item is the P1 menu with no open sale and no offer ([roadmap](../roadmap.md)). Its test is the wake words, the numbered rows, Back, a P1 later row, and no reply. It does not assert a price, a sale, an offer, a payout, or a P2 screen. The sale, the offer, purchases, and the price in these seams are the later P1-menu code item, after the domain behavior they assert. The P2 screens in these seams are the P2 menu code item.
+
 The worked self-custody P1 is the one in [sale](sale.md): base premium 4%, self-custody, no completed purchase in the 30 days before the sale of fiat 46,480. That P1 is not `+910000000001`.
 
 ### `show_menu`
 
 `bitcoin_buddy::application::menu::show_menu`
 
-The test waits until Specify is done ([roadmap](../roadmap.md)).
+The first code item tests the P1 menu with no open sale and no offer. The other givens in this seam wait for their code items ([roadmap](../roadmap.md)).
 
 Given P1 `+910000000001`, display name `Ada`, and no open sale, `trade`, `buy`, and `TRADE` each show:
 
@@ -236,7 +245,7 @@ Given P2 `+910000000000`, `menu` shows:
 
 `bitcoin_buddy::application::menu::route_reply`
 
-The test waits until Specify is done ([roadmap](../roadmap.md)).
+The first code item tests the P1 menu with no open sale and no offer. The other givens in this seam wait for their code items ([roadmap](../roadmap.md)).
 
 One reply moves one screen. P1 main `1` shows Buy. For Ada, on the worked lot with no spot, `1` names the default trade amount 10,000 and says there is no price. Confirm is not on the screen. No sale opens. `2` prompts for another amount. P1 main `2` shows Check bitcoin price. P1 main `4` shows FAQ, with `1` Privacy and `2` SIP. P2 main `1` shows Open sales. P2 main `2` shows Payouts. P2 main `3` shows Inventory. P2 main `6` shows Desk. P2 main `5` answers `later`.
 
@@ -260,13 +269,17 @@ Opening the worked lot closed at a loss offers `1` Acquisition fee. Entering 30,
 
 P2 Add, at the Signal-number prompt, accepts `+910000000001`. Record a lot, at the purchase-cost prompt, accepts `80000`. Announce, at the message prompt, accepts `Desk note`.
 
-`1` on the worked P1's offer calls `accept_offer`. `0` is Back and reserves nothing.
+`1` on the worked P1's offer prompts for one mainnet address. The address prompt accepts `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. That address is the destination. `accept_offer` is called and takes no destination. The open sale is fiat 46,480 and sale allocation 560,000 sats. Reserved fiat is 46,480. The lot stays offered. A Lightning invoice is refused, and the address prompt repeats. In custody mode, `1` calls `accept_offer` with no address and no destination. The pay screen shows fiat account `p2-lot@fixture` and 46,480. I've paid tells P2. The sale stays open. `0` on the offer is Back and reserves nothing. `0` on the address prompt returns to the offer and reserves nothing.
+
+Given that P1 offer sent, and then an external sale of 1,000,000 sats for 40,000 fiat on that lot, recovered fiat is 40,000 and saleable sats left are 66,666. `1` does not ask for an address and does not show the pay screen. No sale opens. The offer stays. The lot stays offered. Recovered fiat stays 40,000. Reserved fiat stays 0.
+
+Given the offered lot closed at a loss by send later of 946,416 sats for 59,151 fiat and send later of 120,250 sats for 4,810 fiat, recovered fiat is 63,961 and saleable sats are 0. The P1 offer was sent before that close. `1` does not ask for an address and does not show the pay screen. No sale opens. The offer stays. The lot stays closed at a loss. Recovered fiat stays 63,961. Reserved fiat stays 0.
 
 ### `later_row`
 
 `bitcoin_buddy::application::menu::later_row`
 
-The test waits until Specify is done ([roadmap](../roadmap.md)).
+The first code item tests the P1 menu with no open sale and no offer. The other givens in this seam wait for their code items ([roadmap](../roadmap.md)).
 
 Each of these replies `later` and shows the same menu: P1 Purchases `2` and `3`; P1 More `1`, `2`, and `3`; Payout batch `2` Mark one paid and `3` Payment failed; Payouts `3` and `4`; Inventory `3`, `5`, and `8`; P1s `6`, `7`, and `8`; P2 main `5` Reports; Desk `3` Wallet and `4` Phone. The digit of each row stays. Reports, Wallet, Phone, the referral payout, and SIP do not open.
 
@@ -274,7 +287,7 @@ Each of these replies `later` and shows the same menu: P1 Purchases `2` and `3`;
 
 `bitcoin_buddy::application::menu::notify_fiat_sent`
 
-The test waits until Specify is done ([roadmap](../roadmap.md)).
+This waits for the code item that routes a sale and an offer ([roadmap](../roadmap.md)).
 
 Given the worked self-custody P1's open sale of fiat 46,480, I've paid notifies P2 `+910000000000` of that sale. The sale stays open. Reserved fiat stays 46,480.
 
@@ -282,7 +295,7 @@ Given the worked self-custody P1's open sale of fiat 46,480, I've paid notifies 
 
 `bitcoin_buddy::application::menu::list_purchases`
 
-The test waits until Specify is done ([roadmap](../roadmap.md)).
+This waits for the code item that routes a sale and an offer ([roadmap](../roadmap.md)).
 
 Given the worked self-custody P1 has no completed purchase, the screen says there are no purchases yet. Given that P1's one completed purchase of fiat 46,480 and 560,000 sats, the first page shows that fiat and those sats. Next page shows no further purchase. The page holds five. Given six completed purchases for that P1, newest first, with that purchase the newest, the first page shows five, including fiat 46,480 and 560,000 sats. Next page shows the one remaining, and it does not show fiat 46,480.
 
@@ -290,6 +303,6 @@ Given the worked self-custody P1 has no completed purchase, the screen says ther
 
 `bitcoin_buddy::application::menu::show_price`
 
-The test waits until Specify is done ([roadmap](../roadmap.md)).
+This waits for the code item that routes a sale and an offer ([roadmap](../roadmap.md)).
 
 Given the worked self-custody P1, base premium 4%, no completed purchase in the 30 days, and spot 8,000,000 per bitcoin, the screen shows spot 8,000,000 per bitcoin, premium 7%, and price 8,560,000 per bitcoin. No sale opens. Reserved fiat stays 0. When the oracle has no spot, the screen says there is no price, and no sale opens.
