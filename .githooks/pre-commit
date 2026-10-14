@@ -1,0 +1,37 @@
+#!/bin/sh
+# On a branch, set the package patch to one above main.
+set -eu
+
+hook_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+# shellcheck disable=SC1091
+. "$hook_dir/version.sh"
+
+on_feature_branch || exit 0
+
+if ! git cat-file -e :Cargo.toml 2>/dev/null; then
+	exit 0
+fi
+
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+
+git show :Cargo.toml >"$dir/index.toml"
+current=$(package_version_from_file "$dir/index.toml") || exit 0
+next=$(next_patch_above_main) || exit 0
+
+if ! version_lt "$current" "$next"; then
+	exit 0
+fi
+
+rewrite_package_version "$dir/index.toml" "$dir/rewritten.toml" "$next"
+
+mode=$(git ls-files -s -- Cargo.toml | awk 'NR == 1 { print $1; exit }')
+[ -n "$mode" ] || exit 0
+blob=$(git hash-object -w "$dir/rewritten.toml")
+git update-index --cacheinfo "$mode,$blob,Cargo.toml"
+
+if [ -f Cargo.toml ] && rewrite_package_version Cargo.toml "$dir/worktree.toml" "$next"; then
+	cat "$dir/worktree.toml" >Cargo.toml
+fi
+
+exit 0

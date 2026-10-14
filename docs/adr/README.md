@@ -24,6 +24,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0024 — An offered lot becomes settlement pending when its purchase cost is recovered](0024-an-offered-lot-becomes-settlement-pending-when-recovered.md)
 - [ADR-0025 — An external sale stays within the purchase cost left after reserved fiat](0025-an-external-sale-stays-within-reserved-fiat.md)
 - [ADR-0026 — A filled offered lot is closing before the fiat is confirmed](0026-a-filled-offered-lot-is-closing.md)
+- [ADR-0043 — An offered lot stays offered for 24 hours](0043-an-offered-lot-stays-offered-for-24-hours.md)
 - [ADR-0027 — The acquisition fee can be entered in settlement pending](0027-the-acquisition-fee-can-be-entered-in-settlement-pending.md)
 - [ADR-0032 — A final sale is an external sale](0032-a-final-sale-is-an-external-sale.md)
 - [ADR-0034 — P2 gives the reserve address when the payout is returned](0034-p2-gives-the-reserve-address-when-the-payout-is-returned.md)

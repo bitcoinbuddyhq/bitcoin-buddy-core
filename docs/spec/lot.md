@@ -6,7 +6,7 @@ This file owns an inventory lot's states, lifecycle transitions, and accounting.
 
 An inventory lot is offered, open, closing, settlement pending, locked, or closed at a loss.
 
-An offered lot is on offer for 24 hours and is not open. It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost. Offer expiry is 24 hours after the lot was offered ([ADR-0042](../adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md)). It leaves the lot open when the purchase cost is uncovered. A closing lot stays closing. A settlement-pending lot stays settlement pending through the rest of the window. The worked cases are in [offer](offer.md).
+An offered lot is on offer for 24 hours and is not open. It stays offered for those 24 hours. A cancellation in that time leaves it offered ([ADR-0043](../adr/0043-an-offered-lot-stays-offered-for-24-hours.md)). It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost. Offer expiry is 24 hours after the lot was offered ([ADR-0042](../adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md)). It leaves the lot open when the purchase cost is uncovered. An acceptance then does not open a sale. A closing lot stays closing. A settlement-pending lot stays settlement pending through the rest of the window. The worked cases are in [offer](offer.md).
 
 An open lot accepts sales and external sales. A closing lot accepts neither when recovered fiat plus reserved fiat equals the purchase cost. A settlement-pending lot has recovered its purchase cost but still owes one or more payout acknowledgements. A locked lot has all required payouts acknowledged and cannot reopen.
 
@@ -24,11 +24,11 @@ Given a send-later external sale of 419,000 sats for 33,520 fiat, recovered fiat
 
 P2 enters the acquisition fee, one total in sats, while the lot is closing or settlement pending. Net sats do not change. The total is withheld before referral commission. The entry in settlement pending is also possible when an external sale recovers the purchase cost directly ([ADR-0027](../adr/0027-the-acquisition-fee-can-be-entered-in-settlement-pending.md)).
 
-When the lot has no sats left, the entered fee comes from other sats in the inventory wallet and is part of negative P2 profit on a loss close. An acquisition fee already entered stays if a cancellation or a sale expiry returns the lot to open.
+When the lot has no sats left, the entered fee comes from other sats in the inventory wallet and is part of negative P2 profit on a loss close. An acquisition fee already entered stays if a cancellation or a sale expiry returns the lot to offered or to open.
 
 ## Cancellation
 
-Cancelling an open sale releases that sale's reserved fiat and sale allocation. When recovered fiat plus reserved fiat then falls short of the purchase cost, the lot is open. An acquisition fee already entered stays. The offered case is in [offer](offer.md). Sale expiry releases the same fiat and the same allocation.
+Cancelling an open sale releases that sale's reserved fiat and sale allocation. When recovered fiat plus reserved fiat then falls short of the purchase cost, the lot is open, except during an offered lot's first 24 hours, when that cancellation leaves the lot offered. An acquisition fee already entered stays. The offered case is in [offer](offer.md). Sale expiry releases the same fiat and the same allocation.
 
 ## Fiat confirmation
 
@@ -85,7 +85,7 @@ On the offered lot, both worked offers are accepted, the lot is closing, and the
 
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
-P2 can enter one acquisition-fee total while a lot is closing, settlement pending, or closed at a loss. The total is retained when a cancellation or a sale expiry returns a lot to open. Net sats do not change. On a loss close with no sats left in the lot, the fee comes from other inventory-wallet sats.
+P2 can enter one acquisition-fee total while a lot is closing, settlement pending, or closed at a loss. The total is retained when a cancellation or a sale expiry returns a lot to offered or to open. Net sats do not change. On a loss close with no sats left in the lot, the fee comes from other inventory-wallet sats.
 
 ### `cancel_sale`
 

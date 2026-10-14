@@ -10,13 +10,13 @@ The purchase cost is the fiat P2 paid. The net sats are that fiat divided by the
 
 With the Electrum plugin off, those net sats have already arrived in an external wallet, and BB shows no deposit address. With the plugin on, BB shows a deposit address, and the net sats are what P2 will send there. BB does not wait for them to arrive.
 
-On confirm, a lot that is not offered is open. An offered lot is on offer for 24 hours. Its lifecycle and accounting are in [lot](lot.md). An offered lot's window is in [offer](offer.md).
+On confirm, a lot that is not offered is open, and that confirm sends no offer. An offered lot is on offer for 24 hours, and that confirm sends one offer to each P1 who is not deactivated ([offer](offer.md)). Its lifecycle and accounting are in [lot](lot.md). An offered lot's window is in [offer](offer.md).
 
 Seeded example, plugin off, not offered: purchase cost 80,000, acquisition price 7,500,000 per bitcoin, net sats 1,066,666, base price 8,000,000 per bitcoin, fiat account `p2-lot@fixture`, no comment.
 
 Seeded example, plugin on, not offered: purchase cost 80,000, acquisition price 7,500,000 per bitcoin, net sats 1,066,666, base price 8,000,000 per bitcoin, fiat account `p2-lot@fixture`, no comment, deposit address `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. The net sats are what P2 will send.
 
-Seeded example, plugin off, offered: purchase cost 80,000, acquisition price 7,500,000 per bitcoin, net sats 1,066,666, base price 8,000,000 per bitcoin, fiat account `p2-lot@fixture`, no comment. P2 gives screenshot `rate.png` of that base price. The lot is offered.
+Seeded example, plugin off, offered: purchase cost 80,000, acquisition price 7,500,000 per bitcoin, net sats 1,066,666, base price 8,000,000 per bitcoin, fiat account `p2-lot@fixture`, no comment. P2 gives screenshot `rate.png` of that base price. The lot is offered. That confirm sends one offer to each P1 who is not deactivated.
 
 ## Seams
 
@@ -26,6 +26,6 @@ Seeded example, plugin off, offered: purchase cost 80,000, acquisition price 7,5
 
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
-With the Electrum plugin off, P2 confirms a purchase cost of 80,000, an acquisition price of 7,500,000 per bitcoin, a base price of 8,000,000 per bitcoin, and fiat account `p2-lot@fixture`, with no comment. With no offer, the result is an open inventory lot with that purchase cost and net sats of 1,066,666. If P2 offers the lot, P2 gives screenshot `rate.png` of the base price, and the result is an offered lot with that purchase cost and net sats of 1,066,666. The sale price is not part of the offered result.
+With the Electrum plugin off, P2 confirms a purchase cost of 80,000, an acquisition price of 7,500,000 per bitcoin, a base price of 8,000,000 per bitcoin, and fiat account `p2-lot@fixture`, with no comment. With no offer, the result is an open inventory lot with that purchase cost and net sats of 1,066,666, and no offer is sent. If P2 offers the lot, P2 gives screenshot `rate.png` of the base price, and the result is an offered lot with that purchase cost and net sats of 1,066,666. That confirm sends one offer to each P1 who is not deactivated ([offer](offer.md)). The sale price is not part of the offered result.
 
-When the plugin is on and returns `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, and P2 confirms a purchase cost of 80,000, an acquisition price of 7,500,000 per bitcoin, a base price of 8,000,000 per bitcoin, and fiat account `p2-lot@fixture`, with no comment and no offer, the result includes that deposit address, and the net sats P2 will send are 1,066,666.
+When the plugin is on and returns `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, and P2 confirms a purchase cost of 80,000, an acquisition price of 7,500,000 per bitcoin, a base price of 8,000,000 per bitcoin, and fiat account `p2-lot@fixture`, with no comment and no offer, the result includes that deposit address, the net sats P2 will send are 1,066,666, and no offer is sent.

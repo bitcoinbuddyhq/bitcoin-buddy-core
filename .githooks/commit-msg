@@ -1,0 +1,24 @@
+#!/bin/sh
+# Point the subject suffix at the staged package version.
+set -eu
+
+hook_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+# shellcheck disable=SC1091
+. "$hook_dir/version.sh"
+
+on_feature_branch || exit 0
+
+if [ -z "${1:-}" ]; then
+	exit 0
+fi
+if ! git cat-file -e :Cargo.toml 2>/dev/null; then
+	exit 0
+fi
+
+dir=$(mktemp -d)
+trap 'rm -rf "$dir"' EXIT
+
+git show :Cargo.toml >"$dir/index.toml"
+ver=$(package_version_from_file "$dir/index.toml") || exit 0
+rewrite_subject_file "$1" "$ver"
+exit 0

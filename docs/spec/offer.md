@@ -4,19 +4,19 @@ The offered, plugin-off lot in [inventory](inventory.md), with screenshot `rate.
 
 ## Send offers
 
-P2 sends one offer to each P1 who is not deactivated. Offers leave one P1 at a time, 15 seconds apart, on the one outbound queue in [messaging](messaging.md). Each offer carries screenshot `rate.png` and shows the base price and that P1's price. The price is the base price marked up by that P1's premium. The premium amount is that price minus the base price. The offer is that P1's default trade amount. Sending an offer reserves nothing. The shown base price is the lot's base price. A deactivated P1 gets no offer.
+P2's confirm of an offered lot sends one offer to each P1 who is not deactivated. Confirming a lot that is not offered sends none. Offers leave one P1 at a time, 15 seconds apart, on the one outbound queue in [messaging](messaging.md). Each offer carries screenshot `rate.png` and shows the base price and that P1's price. The price is the base price marked up by that P1's premium. The premium amount is that price minus the base price. The offer is that P1's default trade amount. Sending an offer reserves nothing. The shown base price is the lot's base price. A deactivated P1 gets no offer.
 
 Worked offers on that lot. The screenshot shows the base price, 8,000,000 per bitcoin. Spot at send is 10,000,000 per bitcoin. The P1's default trade amount is 46,480, the trailing buy volume is 46,480, and the premium is 3.75%. That offer shows base price 8,000,000 per bitcoin and price 8,300,000 per bitcoin. The sats are 560,000. The P1C's default trade amount is 33,520, the trailing buy volume is 33,520, and the premium is 4.75%. That offer shows base price 8,000,000 per bitcoin and price 8,380,000 per bitcoin. The sats are 400,000.
 
 ## Accept an offer
 
-Accepting an offer opens a sale on that offered lot for those fixed fiat and sats, and reserves them the same way a sale a P1 opens does, when that fiat fits in the purchase cost left after recovered fiat and reserved fiat, and those sats fit in the saleable sats. Otherwise the acceptance does not open a sale. A second acceptance by that P1 does not open another sale. An offer that was not accepted reserves nothing and is not a sale. The offered-lot state transitions are in [lot](lot.md): the lot stays offered while recovery is incomplete, becomes closing when the purchase cost is reserved, and becomes settlement pending when the purchase cost is recovered. Offer expiry is below. The lot is closed at a loss when no saleable sats and no open sale remain before recovery. P2 can enter the acquisition fee. A cancellation that leaves the purchase cost uncovered returns the lot to open, including before the 24 hours end, and the entered fee stays. The lot locks only after P2 has acknowledged the payouts it owes ([payouts](payouts.md)). A lot already closed at a loss stays closed at a loss.
+Accepting an offer opens a sale on that offered lot for those fixed fiat and sats, and reserves them the same way a sale a P1 opens does, when that fiat fits in the purchase cost left after recovered fiat and reserved fiat, and those sats fit in the saleable sats. Otherwise the acceptance does not open a sale. A second acceptance by that P1 does not open another sale. An offer that was not accepted reserves nothing and is not a sale. The offered-lot state transitions are in [lot](lot.md): the lot stays offered for the first 24 hours. A cancellation during those 24 hours leaves the lot offered, and an entered acquisition fee stays. The lot becomes closing when the purchase cost is reserved, and settlement pending when the purchase cost is recovered. Offer expiry is below. It is closed at a loss when no saleable sats and no open sale remain before recovery. P2 can enter the acquisition fee. The lot locks only after P2 has acknowledged the payouts it owes ([payouts](payouts.md)). A lot already closed at a loss stays closed at a loss ([ADR-0043](../adr/0043-an-offered-lot-stays-offered-for-24-hours.md)).
 
 Seeded: the P1 accepts. Reserved fiat is 46,480. The sale allocation is 560,000 sats. The lot stays offered. The P1C accepts. Reserved fiat is 80,000. The lot is closing. A further acceptance does not open a sale.
 
 The P1 offer above is sent, and then an external sale of 1,000,000 sats for 40,000 fiat records on that lot. The price is 4,000,000 per bitcoin. Recovered fiat is 40,000. Saleable sats left are 66,666. The lot stays offered. When the P1 accepts, neither the fiat nor the sats fit. The acceptance does not open a sale. Recovered fiat stays 40,000. Reserved fiat stays 0.
 
-P2 enters an acquisition fee of 30,000 sats. Cancelling the P1 sale leaves reserved fiat 33,520. The lot is open. The acquisition fee stays 30,000.
+P2 enters an acquisition fee of 30,000 sats. Cancelling the P1 sale before the 24 hours end leaves reserved fiat 33,520. The lot is offered. The acquisition fee stays 30,000. When the 24 hours end, recovered fiat is 0 and the lot is open. An acceptance then does not open a sale.
 
 Both offers accepted, then P2 confirms the P1 receipt of 46,480 and the P1C receipt of 33,520. Recovered fiat is 80,000. The lot is settlement pending. Lock waits until P2 has acknowledged the payout broadcasts it owes. No payout is returned.
 
@@ -46,7 +46,7 @@ The lot closed at a loss above stays closed at a loss when that clock is reached
 
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
-Given that offered lot, spot 10,000,000 per bitcoin, a P1 with base premium 4%, no completed purchase in the 30 days, and default trade amount 46,480, a P1C with base premium 5%, no completed purchase in the 30 days, and default trade amount 33,520, and one deactivated P1, the result is two offers, 15 seconds apart, each carrying screenshot `rate.png`. The P1 offer shows base price 8,000,000 per bitcoin and price 8,300,000 per bitcoin, and it is 560,000 sats. The P1C offer shows base price 8,000,000 per bitcoin and price 8,380,000 per bitcoin, and it is 400,000 sats. Nothing is reserved. The deactivated P1 is not among the offers.
+P2's confirm of that offered lot is this send. Confirming a lot that is not offered sends none. Given that confirm, spot 10,000,000 per bitcoin, a P1 with base premium 4%, no completed purchase in the 30 days, and default trade amount 46,480, a P1C with base premium 5%, no completed purchase in the 30 days, and default trade amount 33,520, and one deactivated P1, the result is two offers, 15 seconds apart, each carrying screenshot `rate.png`. The P1 offer shows base price 8,000,000 per bitcoin and price 8,300,000 per bitcoin, and it is 560,000 sats. The P1C offer shows base price 8,000,000 per bitcoin and price 8,380,000 per bitcoin, and it is 400,000 sats. Nothing is reserved. The deactivated P1 is not among the offers.
 
 ### `accept_offer`
 
@@ -56,13 +56,13 @@ The test waits until Specify is done ([roadmap](../roadmap.md)).
 
 Given the P1 offer above, when that P1 accepts, the result is an open sale on the offered lot with fiat 46,480 and sale allocation 560,000 sats. Reserved fiat is 46,480. The lot stays offered. A second acceptance by that P1 does not open another sale. When the P1C accepts, reserved fiat is 80,000 and the lot is closing. A further acceptance does not open a sale. Given that P1 offer sent, and then an external sale of 1,000,000 sats for 40,000 fiat on that lot, the price is 4,000,000 per bitcoin, recovered fiat is 40,000, and saleable sats left are 66,666. When the P1 accepts, the acceptance does not open a sale. Recovered fiat stays 40,000. Reserved fiat stays 0.
 
-### `cancel_sale` — offered lot returned to open
+### `cancel_sale` — offered lot stays offered
 
 `bitcoin_buddy::application::sale::cancel_sale`
 
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
-Given both worked offers accepted, the lot closing, and an acquisition fee of 30,000 sats entered, when the P1 sale is cancelled, reserved fiat is 33,520, the lot is open, and the acquisition fee stays 30,000.
+Given the P1 offer accepted, reserved fiat 46,480, and the lot offered, cancelling that sale before the 24 hours end leaves reserved fiat 0 and the lot offered. When the P1C accepts, reserved fiat is 33,520 and the lot stays offered. Given both worked offers accepted, the lot closing, and an acquisition fee of 30,000 sats entered, when the P1 sale is cancelled before the 24 hours end, reserved fiat is 33,520, the lot is offered, and the acquisition fee stays 30,000. When the 24 hours end, recovered fiat is 0 and the lot is open. An acceptance then does not open a sale.
 
 ### `confirm_fiat` — offered lot, purchase cost recovered
 

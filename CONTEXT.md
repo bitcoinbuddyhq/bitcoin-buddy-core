@@ -131,7 +131,7 @@ One P1's priced buy from P2 assigned to one inventory lot: a fiat amount and the
 _Avoid_: quote, order, fill
 
 **Offer**:
-What P2 sends one P1 who is not deactivated, for a lot that is offered: that P1's default trade amount, showing the lot's base price and the price marked up by that P1's premium. It becomes a sale when the P1 accepts. An offer that was not accepted expires 24 hours after the lot was offered, unless the lot is settlement pending or closed at a loss.
+What P2 sends one P1 who is not deactivated, for a lot that is offered, when P2 confirms that lot: that P1's default trade amount, showing the lot's base price and the price marked up by that P1's premium. It becomes a sale when the P1 accepts. An offer that was not accepted expires 24 hours after the lot was offered, unless the lot is settlement pending or closed at a loss.
 _Avoid_: broadcast, broadcast sale, quote
 
 **External sale**:
@@ -256,7 +256,7 @@ Gross profit sats left after referral commission sats. On a lot closed at a loss
 ## Inventory lot states
 
 **Offered**:
-The lot is on offer for 24 hours and is not open. It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost. It closes at a loss, and is not offered, when no saleable sats and no open sale remain before the purchase cost is recovered. Offer expiry leaves the lot open when the purchase cost is uncovered. A closing lot stays closing. A settlement-pending lot stays settlement pending. A lot already closed at a loss stays closed at a loss.
+The lot is on offer for 24 hours and is not open. It stays offered for those 24 hours. A cancellation in that time leaves it offered. It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost. It closes at a loss, and is not offered, when no saleable sats and no open sale remain before the purchase cost is recovered. Offer expiry leaves the lot open when the purchase cost is uncovered. A closing lot stays closing. A settlement-pending lot stays settlement pending. A lot already closed at a loss stays closed at a loss.
 _Avoid_: locked
 
 **Open**:
@@ -265,7 +265,7 @@ The lot accepts sales.
 **Closing**:
 Recovered fiat plus reserved fiat equals the purchase cost, so the lot accepts no new sales. An external sale does not record.
 1. P2 enters the acquisition fee here.
-2. Cancellations and sale expiries that leave the purchase cost uncovered return the lot to open; the entered fee stays.
+2. Cancellations and sale expiries that leave the purchase cost uncovered return the lot to open, except during an offered lot's first 24 hours, when a cancellation leaves the lot offered; the entered fee stays.
 
 **Settlement pending**:
 Recovered fiat equal to the purchase cost, including an external sale on an offered lot before the 24 hours end. P2 can enter the acquisition fee here. The lot locks only from here, once every payout batch and the custody-reserve payout it owes are acknowledged.
