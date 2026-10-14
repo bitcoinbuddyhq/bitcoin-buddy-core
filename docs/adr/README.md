@@ -9,6 +9,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0004 — Settle on-chain, not Lightning](0004-settle-on-chain.md)
 - [ADR-0038 — Numbered Signal menus](0038-numbered-signal-menus.md)
 - [ADR-0039 — An external wallet builds and signs every transaction](0039-an-external-wallet-builds-and-signs-every-transaction.md)
+- [ADR-0041 — On-chain now, not on-chain only](0041-on-chain-now-not-on-chain-only.md)
 
 ## Inventory and settlement
 

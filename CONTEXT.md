@@ -94,7 +94,7 @@ The sending of one payout transaction from the inventory wallet.
 P2's confirmation that a payout broadcast has been sent. With the Electrum plugin off, P2 enters that transaction's on-chain fee, including for a self-custody payout. With the plugin on, the recorded fee is the one the local Electrum daemon reported when BB told it to send, and P2 is not asked for a fee.
 
 **On-chain**:
-Settlement on the Bitcoin base layer. Lightning is outside the current scope.
+Settlement on the Bitcoin base layer. BB settles this way now and is not tied to it.
 
 ## Pricing
 
