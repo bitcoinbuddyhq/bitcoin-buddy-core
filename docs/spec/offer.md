@@ -20,13 +20,13 @@ P2 enters an acquisition fee of 30,000 sats. Cancelling the P1 sale before the 2
 
 Both offers accepted, then P2 confirms the P1 receipt of 46,480 and the P1C receipt of 33,520. Recovered fiat is 80,000. The lot is settlement pending. Lock waits until P2 has acknowledged the payout broadcasts it owes. No payout is returned.
 
-A lot closes at a loss when an external sale takes the last saleable sats and no open sale remains, before the purchase cost is recovered ([external sale](external-sale.md), [ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)). It is not offered. Sending offers returns none. An acceptance does not open a sale. When the 24 hours end, the lot stays closed at a loss.
+A lot closes at a loss when an external sale takes the last saleable sats and no open sale remains, before the purchase cost is recovered ([external sale](external-sale.md), [ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)). It is not offered. Sending offers returns none. An acceptance does not open a sale. When the 24 hours end, the offers expire and the lot stays closed at a loss.
 
-Given the offered lot, send later of 946,416 sats for 59,151 fiat, then send later of 120,250 sats for 4,810 fiat. Recovered fiat is 63,961. Saleable sats are 0. The lot is closed at a loss. Sending offers returns none. When the P1 accepts the offer sent before that close, the acceptance does not open a sale. Recovered fiat stays 63,961. Reserved fiat stays 0. When the 24 hours end, the lot stays closed at a loss.
+Given the offered lot, send later of 946,416 sats for 59,151 fiat, then send later of 120,250 sats for 4,810 fiat. Recovered fiat is 63,961. Saleable sats are 0. The lot is closed at a loss. Sending offers returns none. When the P1 accepts the offer sent before that close, the acceptance does not open a sale. Recovered fiat stays 63,961. Reserved fiat stays 0. When the 24 hours end, the offers expire and the lot stays closed at a loss.
 
 ## Offer expiry
 
-An offer that was not accepted expires 24 hours after the lot was offered, unless the lot is settlement pending or closed at a loss ([ADR-0042](../adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md)). An acceptance then does not open a sale. Offer expiry does not end an open sale. That sale expires 24 hours after it opened ([lot](lot.md)).
+An offer that was not accepted expires 24 hours after the lot was offered ([ADR-0042](../adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md)). An acceptance then does not open a sale. Offer expiry does not end an open sale. That sale expires 24 hours after it opened ([lot](lot.md)).
 
 The offered lot, with no acceptance. A clock 24 hours after the lot was offered expires both offers. Reserved fiat is 0. Recovered fiat is 0. The lot is open. When the P1 accepts, the acceptance does not open a sale.
 
@@ -36,7 +36,11 @@ Both worked offers are accepted. Reserved fiat is 80,000. The lot is closing. Th
 
 Both worked offers are accepted and P2 has confirmed both receipts. Recovered fiat is 80,000. The lot is settlement pending. A clock 24 hours after the lot was offered leaves the lot settlement pending.
 
-The lot closed at a loss above stays closed at a loss when that clock is reached.
+The offered lot, before any acceptance, with an external sale of 1,000,000 sats for 80,000 fiat. Recovered fiat is 80,000. The lot is settlement pending. A clock 24 hours after the lot was offered expires the offers. The lot stays settlement pending. When the P1 accepts, the acceptance does not open a sale.
+
+The offers on the lot closed at a loss above expire when that clock is reached. The lot stays closed at a loss.
+
+The offered lot, send later of 1,000,000 sats for 80,000 fiat, is locked after that custody-reserve payout is acknowledged. A clock 24 hours after the lot was offered expires the offers. The lot stays locked. An acceptance does not open a sale.
 
 ## Seams
 
@@ -86,7 +90,7 @@ Given the offered lot closed at a loss by send later of 946,416 sats for 59,151 
 
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
-Given that closed lot, and the P1 offer sent before the close, when the P1 accepts, the acceptance does not open a sale. Recovered fiat stays 63,961. Reserved fiat stays 0. The lot stays closed at a loss. When the 24 hours end, the lot stays closed at a loss.
+Given that closed lot, and the P1 offer sent before the close, when the P1 accepts, the acceptance does not open a sale. Recovered fiat stays 63,961. Reserved fiat stays 0. The lot stays closed at a loss. When the 24 hours end, the offers expire and the lot stays closed at a loss.
 
 ### `expire_offers`
 
@@ -102,4 +106,8 @@ Given both worked offers accepted, the lot closing, and an acquisition fee of 30
 
 Given both worked offers accepted and both receipts confirmed, recovered fiat is 80,000 and the lot is settlement pending. A clock 24 hours after the lot was offered leaves the lot settlement pending.
 
-Given the offered lot closed at a loss by send later of 946,416 sats for 59,151 fiat and send later of 120,250 sats for 4,810 fiat, a clock 24 hours after the lot was offered leaves the lot closed at a loss. Recovered fiat stays 63,961. Reserved fiat stays 0.
+Given the offered lot, before any acceptance, and an external sale of 1,000,000 sats for 80,000 fiat, recovered fiat is 80,000 and the lot is settlement pending. A clock 24 hours after the lot was offered expires the offers. The lot stays settlement pending. When the P1 accepts, the acceptance does not open a sale.
+
+Given the offered lot closed at a loss by send later of 946,416 sats for 59,151 fiat and send later of 120,250 sats for 4,810 fiat, a clock 24 hours after the lot was offered expires the offers. The lot stays closed at a loss. Recovered fiat stays 63,961. Reserved fiat stays 0.
+
+Given the offered lot, send later of 1,000,000 sats for 80,000 fiat, locked after that custody-reserve payout is acknowledged, a clock 24 hours after the lot was offered expires the offers. The lot stays locked. An acceptance does not open a sale.

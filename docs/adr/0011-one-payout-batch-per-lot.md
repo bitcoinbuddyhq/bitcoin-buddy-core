@@ -1,6 +1,6 @@
 # Batch one lot's self-custody payouts
 
-A self-custody purchase keeps the sats it opened with. About once a week, that lot's completed self-custody purchases that are not yet paid go out in one payout transaction and share its mining fee. A send-now external sale on that lot joins the same payout batch ([ADR-0022](0022-p2-chooses-send-now-or-send-later.md)).
+A self-custody purchase keeps the sats it opened with. About once a week, that lot's completed self-custody purchases that are not yet paid go out in one payout transaction and share its mining fee. The automatic batches stay due a week after the lot opened, and then every week after that. P2 can ask before one is due. With the plugin off, BB returns the amounts not already in a returned batch. With the plugin on, the daemon sends the amounts not already sent. An ask does not move those days. Taking a sale allocation into a payout batch is one step. Each sale allocation is in at most one payout batch. A send-now external sale on that lot joins the same payout batch ([ADR-0022](0022-p2-chooses-send-now-or-send-later.md)).
 
 1. The fee comes out of that lot before gross profit; payout acknowledgement records it, possibly days after fiat confirmation.
 2. A lot open longer than a week has several batches.

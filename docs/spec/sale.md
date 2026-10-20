@@ -64,7 +64,7 @@ The worked lot's lifecycle and accounting are canonical in [lot](lot.md), its pa
 
 ## P1 opens a sale
 
-On one open lot, P1 names a fiat amount. The premium is that P1's base premium plus the volume adjustment, and at least 1%. The price is spot marked up by that premium. The premium amount is that price minus the base price. The sale keeps that fiat and those sats from when it opens. It reserves that fiat against the lot and takes that sale allocation from the lot. Reserved fiat stays within the unrecovered purchase cost. The default minimum buy, an oversized request, and a final sale are not part of this. A fiat amount above the maximum buy does not open a sale.
+On one open lot, P1 names a fiat amount. The premium is that P1's base premium plus the volume adjustment, and at least 1%. The price is spot marked up by that premium. The premium amount is that price minus the base price. Referral commission is split from that amount. The sale keeps that fiat and those sats from when it opens. It reserves that fiat against the lot and takes that sale allocation from the lot. Reserved fiat stays within the unrecovered purchase cost. The default minimum buy, an oversized request, and a final sale are not part of this. A fiat amount above the maximum buy does not open a sale.
 
 Seeded, on the worked lot: the P1's base premium is 4%, with no completed purchase in the 30 days. P1 names 46,480 and spot is 8,000,000 per bitcoin. The premium is 3.75%. The price is 8,300,000 per bitcoin. Fiat is 46,480. The sale allocation is 560,000 sats. Reserved fiat is 46,480. The lot stays open.
 

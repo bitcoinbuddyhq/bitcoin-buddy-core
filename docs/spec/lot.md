@@ -6,7 +6,7 @@ This file owns an inventory lot's states, lifecycle transitions, and accounting.
 
 An inventory lot is offered, open, closing, settlement pending, locked, or closed at a loss.
 
-An offered lot is on offer for 24 hours and is not open. It stays offered for those 24 hours. A cancellation in that time leaves it offered ([ADR-0043](../adr/0043-an-offered-lot-stays-offered-for-24-hours.md)). It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost. Offer expiry is 24 hours after the lot was offered ([ADR-0042](../adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md)). It leaves the lot open when the purchase cost is uncovered. An acceptance then does not open a sale. A closing lot stays closing. A settlement-pending lot stays settlement pending through the rest of the window. The worked cases are in [offer](offer.md).
+An offered lot is on offer for 24 hours and is not open. It stays offered for those 24 hours. A cancellation in that time leaves it offered ([ADR-0043](../adr/0043-an-offered-lot-stays-offered-for-24-hours.md)). It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost. Offer expiry is 24 hours after the lot was offered ([ADR-0042](../adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md)). It leaves the lot open when the purchase cost is uncovered. An acceptance then does not open a sale. A closing lot stays closing. A settlement-pending lot stays settlement pending. A lot closed at a loss stays closed at a loss. A locked lot stays locked. The worked cases are in [offer](offer.md).
 
 An open lot accepts sales and external sales. A closing lot accepts neither when recovered fiat plus reserved fiat equals the purchase cost. A settlement-pending lot has recovered its purchase cost but still owes one or more payout acknowledgements. A locked lot has all required payouts acknowledged and cannot reopen.
 
@@ -22,7 +22,7 @@ Given a send-later external sale of 419,000 sats for 33,520 fiat, recovered fiat
 
 ## Acquisition fee
 
-P2 enters the acquisition fee, one total in sats, while the lot is closing or settlement pending. Net sats do not change. The total is withheld before referral commission. The entry in settlement pending is also possible when an external sale recovers the purchase cost directly ([ADR-0027](../adr/0027-the-acquisition-fee-can-be-entered-in-settlement-pending.md)).
+P2 enters the acquisition fee, one total in sats, while the lot is closing, settlement pending, or closed at a loss. Net sats do not change. Up to that total is withheld from the sats left in the lot after the lot's sale allocations, payout-batch fees, and custody-reserve payout fee. When nothing is left, none of the total is withheld from the lot. The withheld sats move with that lot's custodial sats and send-later allocations to the custody reserve. Referral commission comes from the gross profit that remains. The entry in settlement pending is also possible when an external sale recovers the purchase cost directly ([ADR-0027](../adr/0027-the-acquisition-fee-can-be-entered-in-settlement-pending.md)).
 
 When the lot has no sats left, the entered fee comes from other sats in the inventory wallet and is part of negative P2 profit on a loss close. An acquisition fee already entered stays if a cancellation or a sale expiry returns the lot to offered or to open.
 
@@ -32,15 +32,21 @@ Cancelling an open sale releases that sale's reserved fiat and sale allocation. 
 
 ## Fiat confirmation
 
-P2 confirms fiat for a sale. That gross fiat becomes recovered fiat, and that sale's reserved fiat is released. The sale becomes a completed purchase and its sale allocation stays. A self-custody confirmation returns no payout; the completed purchase joins a later payout batch. A custody-mode confirmation returns no payout and no destination. With the Electrum plugin off, confirmation does not call the adapter. The later payout behavior is in [payouts](payouts.md).
+P2 confirms fiat for a sale. That gross fiat becomes recovered fiat, and that sale's reserved fiat is released. The sale becomes a completed purchase and its sale allocation stays. Custodial sats include a purchase only once P2 has confirmed the fiat, and only in custody mode. That sale allocation is not profit. A send-later allocation is not custodial sats. A self-custody confirmation returns no payout; the completed purchase joins a later payout batch. A custody-mode confirmation returns no payout and no destination. With the Electrum plugin off, confirmation does not call the adapter. The later payout behavior is in [payouts](payouts.md).
 
 When recovered fiat equals the purchase cost, the lot becomes settlement pending. It is not locked, and every payout it still owes remains unacknowledged. The offered case is in [offer](offer.md).
 
 ## Settlement pending
 
-A lot can reach settlement pending from closing after sale confirmations, or directly from an external sale or an offered lot whose recovered fiat reaches the purchase cost. It stays settlement pending until every payout it owes is acknowledged.
+A lot can reach settlement pending from closing after sale confirmations, or directly from an external sale or an offered lot whose recovered fiat reaches the purchase cost. It stays settlement pending until every payout it owes is acknowledged. A payout batch it owes is not due until a week after the lot opened, or until P2 uses Pay now. Becoming settlement pending does not make that batch due.
 
 The acquisition fee can be entered here. P2 can also provide the reserve address here when the lot has a custody-reserve payout to return ([payouts](payouts.md)).
+
+## Profit
+
+Gross profit sats are P2 profit sats plus referral commission sats: the lot's net sats left after sale allocations, payout-batch fees, the custody-reserve payout fee, and the withheld acquisition fee. They are zero when the withheld acquisition fee covers the sats left in the lot. On a recovered lot, when the custody-reserve payout fee exceeds the sats left after sale allocations and payout-batch fees, they are the negative of that excess and of any acquisition fee taken from other inventory-wallet sats. On a lot closed at a loss, nothing is left in the lot, and they are the negative of the sats the inventory wallet spends that are not that lot's net sats.
+
+P2 profit sats are gross profit sats left after referral commission sats. On a lot closed at a loss they are that negative figure, and referral commission sats are 0. On a recovered lot whose custody-reserve payout fee exceeds the sats left, they are that negative figure, and referral commission sats are 0.
 
 ## Lock
 
@@ -61,7 +67,7 @@ On the worked lot, P2 profit sats are 104,166 after the payout-batch and custody
 
 A lot is closed at a loss when no saleable sats and no open sale remain, and recovered fiat is short of the purchase cost ([ADR-0009](../adr/0009-saleable-sats-exclude-sale-allocations.md)). While an open sale holds the last saleable sats, the lot stays open: cancellation or sale expiry returns those sats, and confirmation recovers that sale's fiat. The P1C open-sale case is specified in [sale](sale.md).
 
-A loss-closed lot still asks for the acquisition fee, reserve address, and payout acknowledgements. Its owed allocations are paid in full from the inventory wallet. Sats spent beyond its net sats are negative P2 profit. Referral commission sats are 0. The lot does not lock ([ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)).
+A loss-closed lot still asks for the acquisition fee, reserve address, and payout acknowledgements. A payout batch it owes is not due until a week after the lot opened, or until P2 uses Pay now. Its owed allocations are paid in full from the inventory wallet. Sats spent beyond its net sats are negative P2 profit. Referral commission sats are 0. The lot does not lock ([ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)).
 
 An external sale that takes the last saleable sats is specified in [external-sale](external-sale.md). An offered-lot case is specified in [offer](offer.md). The payouts are specified in [payouts](payouts.md).
 
@@ -85,7 +91,7 @@ On the offered lot, both worked offers are accepted, the lot is closing, and the
 
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
-P2 can enter one acquisition-fee total while a lot is closing, settlement pending, or closed at a loss. The total is retained when a cancellation or a sale expiry returns a lot to offered or to open. Net sats do not change. On a loss close with no sats left in the lot, the fee comes from other inventory-wallet sats.
+P2 can enter one acquisition-fee total while a lot is closing, settlement pending, or closed at a loss. Up to that total is withheld from the sats left after the lot's sale allocations, payout-batch fees, and custody-reserve payout fee. When nothing is left, none of the total is withheld from the lot. The withheld sats move with that lot's custodial sats and send-later allocations to the custody reserve. The total is retained when a cancellation or a sale expiry returns a lot to offered or to open. Net sats do not change. On a loss close with no sats left in the lot, the fee comes from other inventory-wallet sats.
 
 ### `cancel_sale`
 
@@ -103,7 +109,7 @@ Given a send-later external sale of 946,416 sats for 59,151 fiat and an open P1C
 
 The test waits until Specify is done ([roadmap](../roadmap.md)).
 
-Confirming a sale releases its reserved fiat and counts its gross fiat as recovered fiat. When recovered fiat reaches the purchase cost, the lot becomes settlement pending and is not locked by confirmation. A loss close has no payout at confirmation; its later payouts are in [payouts](payouts.md).
+Confirming a sale releases its reserved fiat and counts its gross fiat as recovered fiat. Custodial sats include a purchase only once P2 has confirmed the fiat, and only in custody mode. That sale allocation is not profit. A send-later allocation is not custodial sats. When recovered fiat reaches the purchase cost, the lot becomes settlement pending and is not locked by confirmation. A loss close has no payout at confirmation; its later payouts are in [payouts](payouts.md).
 
 Given both worked sales open, the lot closing, and an acquisition fee of 30,000 sats, confirming the P1 receipt of 46,480 leaves recovered fiat 46,480, reserved fiat 33,520, saleable sats 186,666, and the lot closing. Confirming the P1C receipt of 33,520 then leaves recovered fiat 80,000, reserved fiat 0, saleable sats 186,666, custodial sats 320,000, and the lot settlement pending. No payout acknowledgement is recorded by confirmation.
 
