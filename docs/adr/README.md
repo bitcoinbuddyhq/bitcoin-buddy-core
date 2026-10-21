@@ -35,7 +35,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 
 ## P1, pricing, offers, and referrals
 
-- [ADR-0018 — Record the premium and the default trade amount when adding a P1](0018-record-premium-and-default-trade-amount-on-add.md)
+- [ADR-0018 — Record the base premium and the default trade amount when adding a P1](0018-record-premium-and-default-trade-amount-on-add.md)
 - [ADR-0019 — A P1 has a display name and a nickname](0019-a-p1-has-a-display-name-and-a-nickname.md)
 - [ADR-0020 — A deactivated P1 stays recorded](0020-a-deactivated-p1-stays-recorded.md)
 - [ADR-0021 — An offer is priced from the lot's base price](0021-an-offer-is-priced-from-the-lot-base-price.md)
@@ -45,6 +45,8 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0030 — Pay referral commission for an ended calendar quarter](0030-pay-referral-commission-for-an-ended-calendar-quarter.md)
 - [ADR-0031 — Scale a lot's referral commissions down to its gross profit](0031-scale-referral-commissions-to-gross-profit.md)
 - [ADR-0033 — The maximum available is at least the default minimum buy](0033-the-maximum-available-is-at-least-the-default-minimum-buy.md)
+- [ADR-0044 — The default minimum buy starts at 1,000](0044-the-default-minimum-buy-starts-at-1000.md)
+- [ADR-0045 — A P1 has at most one open sale](0045-a-p1-has-at-most-one-open-sale.md)
 
 ## Superseded
 

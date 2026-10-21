@@ -6,9 +6,9 @@ Payout batches, custody-reserve payouts, acknowledgements, fees, and lock behavi
 
 ## Plugin on
 
-With the plugin on, seeded `electrum_rpc_url = "auto"`, and a fixture daemon that returns confirmed `0.001` BTC, BB reports that confirmed balance and does not read a seed. RPC stays on a Unix socket discovered from the Electrum datadir, or on an explicit loopback TCP URL.
+With the plugin on, seeded `electrum_rpc_url = "auto"`, and a fixture daemon that returns confirmed `0.001` BTC, BB reports that confirmed balance (`bitcoin_buddy::application::payouts::inventory_wallet_balance`) and does not read a seed. RPC stays on a Unix socket discovered from the Electrum datadir, or on an explicit loopback TCP URL.
 
-This seam is [not scheduled](../roadmap.md#not-scheduled). Do not test it until the roadmap schedules it.
+This behavior is [not scheduled](../roadmap.md#not-scheduled). It is not a seam until the roadmap schedules it. Do not test it until then.
 
 ## Payout send
 
@@ -23,12 +23,6 @@ The loss-close lot in [payouts](payouts.md) with send-now allocations of 946,416
 The other loss-close lot there, with a custody-reserve payout of 1,096,666 sats to `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4`, is due. The daemon reports 1,000 sats. P2 profit sats are −31,000. Gross profit sats are −31,000. Referral commission sats are 0. The lot stays closed at a loss.
 
 ## Seams
-
-### `inventory_wallet_balance` — plugin enabled
-
-`bitcoin_buddy::application::payouts::inventory_wallet_balance`
-
-Not scheduled. Given the Electrum plugin is on, `electrum_rpc_url = "auto"`, and a fixture daemon that returns confirmed `0.001` BTC, the result is that confirmed balance and no seed is read.
 
 ### `send_payout` — plugin enabled
 

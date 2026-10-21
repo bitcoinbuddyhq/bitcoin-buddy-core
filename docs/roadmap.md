@@ -17,22 +17,22 @@ Settled in [`CONTEXT.md`](../CONTEXT.md): sale and open sale, offer, external sa
 One behavior per section. Name the seam. Leave the tests unwritten.
 
 1. P2 records an inventory lot: the purchase cost, the acquisition price, the base price, and the fiat account. The purchase cost is the fiat P2 paid. The net sats are that fiat divided by the acquisition price, floored to a whole sat. P1 does not see them. Sales and external sales recover the purchase cost. The lot is open, or offered for 24 hours. Specified in [`inventory.md`](spec/inventory.md). See [ADR-0014](adr/0014-net-sats-depend-on-the-electrum-plugin.md) and [ADR-0016](adr/0016-purchase-cost-is-what-p2-paid.md).
-2. P2 adds a P1. P2 enters the Signal number, the display name, the nickname, the base premium, the introduction, the referral share, the default trade amount, and the custody mode. Skipping the introduction yields a P1. Naming an existing P1 yields a P1C. Specified in [`p1.md`](spec/p1.md). See [ADR-0018](adr/0018-record-premium-and-default-trade-amount-on-add.md), [ADR-0019](adr/0019-a-p1-has-a-display-name-and-a-nickname.md), and [ADR-0029](adr/0029-premium-is-base-premium-plus-volume-adjustment.md).
-3. P2 sets one P1's default trade amount. Specified in [`p1.md`](spec/p1.md).
+2. P2 adds a P1. P2 enters the Signal number, the display name, the nickname, the base premium, the introduction, the referral share, the default trade amount, and the custody mode. The default trade amount is at least the default minimum buy and at most the maximum buy. Skipping the introduction yields a P1. Naming an existing P1 yields a P1C. Specified in [`p1.md`](spec/p1.md). See [ADR-0018](adr/0018-record-premium-and-default-trade-amount-on-add.md), [ADR-0019](adr/0019-a-p1-has-a-display-name-and-a-nickname.md), and [ADR-0029](adr/0029-premium-is-base-premium-plus-volume-adjustment.md).
+3. P2 sets one P1's default trade amount. The new amount is at least the default minimum buy and at most the maximum buy. Specified in [`p1.md`](spec/p1.md).
 4. P2 deactivates a P1. The record stays. Specified in [`p1.md`](spec/p1.md). See [ADR-0020](adr/0020-a-deactivated-p1-stays-recorded.md).
 5. P2 lists P1s. Specified in [`p1.md`](spec/p1.md).
 6. P2 announces to every P1 who is not deactivated. Specified in [`p1.md`](spec/p1.md).
 7. A message from a deactivated P1 gets no reply. A Signal number that is not a P1 gets no reply. Specified in [`p1.md`](spec/p1.md).
-8. P2 sets the default minimum buy. Specified in [`minimum-buy.md`](spec/minimum-buy.md). See [ADR-0018](adr/0018-record-premium-and-default-trade-amount-on-add.md).
-9. A sale gets its fiat amount and its sats from spot marked up by that P1's premium. The premium is that P1's base premium plus the volume adjustment, and at least 1%. There is no price when the oracle has no spot. The premium amount is that price minus the base price. The sale keeps that fiat and those sats from when it opens. Specified in [`sale.md`](spec/sale.md). See [ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md) and [ADR-0029](adr/0029-premium-is-base-premium-plus-volume-adjustment.md).
+8. P2 sets the default minimum buy. Before that, it is 1,000, and P2 cannot set it below 1,000. Every confirm, including the first, replaces it only when no open sale, no offer that was not accepted and has not expired, and no offered or open lot exists. A rise lifts a recorded default trade amount below it, except a deactivated P1. Lowering does not reduce a recorded amount. A confirm above the maximum buy does not replace the minimum. Specified in [`minimum-buy.md`](spec/minimum-buy.md). See [ADR-0018](adr/0018-record-premium-and-default-trade-amount-on-add.md) and [ADR-0044](adr/0044-the-default-minimum-buy-starts-at-1000.md).
+9. A sale a P1 opens gets its fiat amount and its sats from spot marked up by that P1's premium. The premium is that P1's base premium plus the volume adjustment, and at least 1%. There is no price when the oracle has no spot. The premium amount is that price minus the base price. The sale keeps that fiat and those sats from when it opens. A fiat amount below the default minimum buy does not open a sale. Specified in [`sale.md`](spec/sale.md). See [ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md) and [ADR-0029](adr/0029-premium-is-base-premium-plus-volume-adjustment.md).
 10. A price below the lot's base price does not open a sale. Specified in [`sale.md`](spec/sale.md). See [ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md).
 11. An open sale reserves fiat against one open lot and takes its sale allocation from that lot. Reserved fiat stays within the unrecovered purchase cost. Specified in [`sale.md`](spec/sale.md).
-12. P2's confirm of an offered lot sends one offer to each P1 who is not deactivated. Confirming a lot that is not offered sends none. The price is the lot's base price marked up by that P1's premium. Sending an offer reserves nothing. Specified in [`inventory.md`](spec/inventory.md) and [`offer.md`](spec/offer.md). See [ADR-0021](adr/0021-an-offer-is-priced-from-the-lot-base-price.md) and [ADR-0029](adr/0029-premium-is-base-premium-plus-volume-adjustment.md).
+12. P2's confirm of an offered lot sends one offer to each P1 who is not deactivated and who has no open sale. A P1 who has an open sale has that offer dropped, including one already on the outbound queue. Confirming a lot that is not offered sends none. The price is the lot's base price marked up by that P1's premium. Sending an offer reserves nothing. Specified in [`inventory.md`](spec/inventory.md) and [`offer.md`](spec/offer.md). See [ADR-0021](adr/0021-an-offer-is-priced-from-the-lot-base-price.md) and [ADR-0029](adr/0029-premium-is-base-premium-plus-volume-adjustment.md).
 13. A P1 accepts an offer. That opens a sale on the offered lot for the offer's fiat and sats when that fiat fits in the purchase cost left after recovered fiat and reserved fiat, and those sats fit in the saleable sats. When accepted offers reserve the whole purchase cost, the lot is closing. When recovered fiat later equals the purchase cost, the lot is settlement pending. Specified in [`offer.md`](spec/offer.md). See [ADR-0024](adr/0024-an-offered-lot-becomes-settlement-pending-when-recovered.md) and [ADR-0026](adr/0026-a-filled-offered-lot-is-closing.md).
 14. An oversized request is rejected. BB reports the maximum available, which is at least the default minimum buy. Specified in [`sale.md`](spec/sale.md). See [ADR-0028](adr/0028-an-oversized-request-reports-the-most-fiat-that-still-fits.md) and [ADR-0033](adr/0033-the-maximum-available-is-at-least-the-default-minimum-buy.md).
 15. A final sale may be below the default minimum buy. It is an external sale for the lot's exact remaining purchase cost. A sale a P1 opens does not take it. Specified in [`external-sale.md`](spec/external-sale.md) and [`sale.md`](spec/sale.md). See [ADR-0032](adr/0032-a-final-sale-is-an-external-sale.md).
 16. The lot becomes closing when recovered fiat plus reserved fiat equals the purchase cost. It accepts no new sales. Specified in [`lot.md`](spec/lot.md). The sale-triggered case is shown in [`sale.md`](spec/sale.md).
-17. P2 enters the acquisition fee, one total in sats, while the lot is closing or settlement pending. That fee stays on the lot if a cancellation returns the lot to offered or to open. It is withheld before referral commission and does not change net sats. Specified in [`lot.md`](spec/lot.md) and [`external-sale.md`](spec/external-sale.md). See [ADR-0010](adr/0010-acquisition-fee-comes-out-before-referral.md) and [ADR-0027](adr/0027-the-acquisition-fee-can-be-entered-in-settlement-pending.md).
+17. P2 enters the acquisition fee, one total in sats, while the lot is closing, settlement pending, or closed at a loss. That fee stays on the lot if a cancellation returns the lot to offered or to open. It is withheld before referral commission and does not change net sats. Specified in [`lot.md`](spec/lot.md) and [`external-sale.md`](spec/external-sale.md). See [ADR-0010](adr/0010-acquisition-fee-comes-out-before-referral.md), [ADR-0027](adr/0027-the-acquisition-fee-can-be-entered-in-settlement-pending.md), and [ADR-0036](adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md).
 18. During an offered lot's first 24 hours, a cancellation that leaves the purchase cost uncovered leaves the lot offered. The lot becomes open when those 24 hours end and recovered fiat is short of the purchase cost. After those 24 hours, that cancellation returns the lot to open. Specified in [`lot.md`](spec/lot.md) and [`offer.md`](spec/offer.md). See [ADR-0043](adr/0043-an-offered-lot-stays-offered-for-24-hours.md).
 19. P2 confirms fiat for a sale. That gross fiat becomes recovered fiat. Specified in [`lot.md`](spec/lot.md).
 20. The lot becomes settlement pending when recovered fiat equals the purchase cost, including an offered lot before the 24 hours end, and it locks only from settlement pending. Any payout the lot still owes is unacknowledged at that point. Specified in [`lot.md`](spec/lot.md) and [`offer.md`](spec/offer.md). See [ADR-0024](adr/0024-an-offered-lot-becomes-settlement-pending-when-recovered.md).
@@ -63,14 +63,14 @@ One behavior per section. Name the seam. Leave the tests unwritten.
 
 ## Code
 
-Start only after Specify is done. The P1 menu is first. P2 functions are with the P2 menu. One red commit, stop for review, then green.
+Start only after Specify is done. The P1 menu is first. P2 functions are with the P2 menu. One red commit, stop for review, then green. Where a case starts from an external sale already on the lot, that sale is seeded. Each case runs with the slice for its act. Recording an external sale is item 22.
 
 1. P1 menu with no open sale and no offer. Wake words, the numbered rows, Back, and a P1 later row. No price, no sale, no offer, no payout, and no P2 menu.
 2. Give no reply to a deactivated P1 or to a Signal number that is not a P1.
-3. Price a sale from spot marked up by that P1's premium. The premium is the base premium plus the volume adjustment, and at least 1%. There is no price when the oracle has no spot. A fiat amount above 50,000 does not open a sale.
+3. Price a sale a P1 opens from spot marked up by that P1's premium. The premium is the base premium plus the volume adjustment, and at least 1%. There is no price when the oracle has no spot. A fiat amount below the default minimum buy does not open a sale. A fiat amount above 50,000 does not open a sale.
 4. Refuse a price below the lot's base price.
-5. Reserve fiat and take the sale allocation for an open sale on one lot.
-6. Accept an offer and open a sale on that offered lot when the fiat and the sats both fit. A filled lot is closing, and a further acceptance does not open a sale.
+5. Reserve fiat and take the sale allocation for an open sale on one lot. A P1 who already has an open sale does not open another, on that lot or on another lot.
+6. Accept an offer and open a sale on that offered lot when the fiat and the sats both fit. A P1 who already has an open sale, including on another lot, does not open another. A filled lot is closing, and a further acceptance does not open a sale.
 7. Reject an oversized request.
 8. Record an inventory lot.
 9. Add a P1 with a Signal number, display name, nickname, base premium, introduction, referral share, default trade amount, and custody mode.
@@ -78,9 +78,9 @@ Start only after Specify is done. The P1 menu is first. P2 functions are with th
 11. Deactivate a P1. The record stays.
 12. List P1s.
 13. Announce to every P1 who is not deactivated.
-14. Set the default minimum buy.
-15. Confirming an offered lot sends one offer to each P1 who is not deactivated. Confirming a lot that is not offered sends none.
-16. Allow a final sale, an external sale, below the default minimum buy.
+14. Set the default minimum buy. Before that, it is 1,000, and P2 cannot set it below 1,000. Every confirm, including the first, replaces it only when no open sale, no offer that was not accepted and has not expired, and no offered or open lot exists. A rise lifts a recorded default trade amount below it, except a deactivated P1. Lowering does not reduce a recorded amount. A confirm above the maximum buy does not replace the minimum. A default trade amount below the minimum then set does not record. A sale a P1 opens below that minimum does not open.
+15. Confirming an offered lot sends one offer to each P1 who is not deactivated and who has no open sale. A P1 who has an open sale has that offer dropped, including one already on the outbound queue. Confirming a lot that is not offered sends none.
+16. Allow a final sale, an external sale, below the default minimum buy. A sale a P1 opens does not take that remainder. The external sale that left it is seeded.
 17. Move the lot to closing.
 18. Enter the acquisition fee.
 19. During an offered lot's first 24 hours, a cancellation leaves the lot offered. After those 24 hours, a cancellation that leaves the purchase cost uncovered returns the lot to open.
@@ -96,7 +96,7 @@ Start only after Specify is done. The P1 menu is first. P2 functions are with th
 29. Leave P2 profit sats out of a later inventory lot.
 30. Leave referral commission sats in the inventory wallet at lock, using the referral share recorded for that P1C. The lot's commissions sum to not more than its gross profit sats.
 31. Close the lot at a loss. It does not lock. Pay what it owes from the inventory wallet, and record sats spent beyond its net sats as negative P2 profit.
-32. P1 menu routes a sale and an offer: the price, purchases, Confirm, the destination, I've paid, and Accept. No P2 menu.
+32. P1 menu routes a sale and an offer: the price, purchases, Confirm, the destination, I've paid, and Accept. An offer during an open sale is dropped. It is not shown and it is not kept. The open sale's reserved fiat stays. No P2 menu.
 33. With the Electrum plugin on, tell the local Electrum daemon to send the payout and record the fee it reports. P2's acknowledgement still locks the lot.
 34. On a recovered lot, pay an uncovered custody-reserve payout fee from other inventory-wallet sats and record negative P2 profit. An entered acquisition fee the lot cannot withhold stays in that payout.
 35. TCP dev hub.
@@ -114,7 +114,7 @@ Leave these until the code above is green. The missing rules are not settled:
 
 - Custody release, and a change of custody mode.
 - Recovery after P2 incapacity.
-- Plugin-on inventory-wallet balance. Its [`inventory_wallet_balance`](spec/electrum-plugin.md) seam stays specified but untested.
+- Plugin-on inventory-wallet balance (`inventory_wallet_balance`). It stays specified in [`electrum-plugin.md`](spec/electrum-plugin.md) and is not a seam until it is scheduled. It stays untested.
 - Operator-managed recurring buys (the predecessor's SIP): daily prepaid and installment confirm. The base premium is one fraction per P1.
 - P2 creates, updates, deletes, and reads a group. P2 adds a P1 to a group and removes that P1 from it. A P1, including a P1C, may be in more than one group. Whether a deactivated P1 stays in a group is not settled.
-- P2 chooses groups to decide which P1s receive an offer, and which P1s receive an announcement. Until that is specified, an offer still goes to each P1 who is not deactivated, and an announcement still goes to every P1 who is not deactivated.
+- P2 chooses groups to decide which P1s receive an offer, and which P1s receive an announcement. Until that is specified, an offer still goes to each P1 who is not deactivated and who has no open sale. An announcement still goes to every P1 who is not deactivated.

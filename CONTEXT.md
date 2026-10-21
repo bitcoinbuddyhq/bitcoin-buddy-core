@@ -105,7 +105,7 @@ The fiat-per-bitcoin rate from the price oracle.
 The percent P2 records for one P1, from 1% through 5%.
 
 **Trailing buy volume**:
-The fiat of one buyer's completed purchases in the 30 days before a sale or an offer opens, plus that sale's or that offer's fiat.
+The fiat of one P1's completed purchases in the 30 days before a sale or an offer opens, plus that sale's or that offer's fiat.
 
 **Volume adjustment**:
 The change trailing buy volume adds to a base premium.
@@ -127,11 +127,11 @@ The source of spot.
 ## Sales
 
 **Sale**:
-One P1's priced buy from P2 assigned to one inventory lot: a fiat amount and the sats that amount buys, both fixed from when it opens. An open sale is one P2 has not confirmed or cancelled, and that has not expired. An accepted offer is a sale.
+One P1's priced buy from P2 assigned to one inventory lot: a fiat amount and the sats that amount buys, both fixed from when it opens. An open sale is one P2 has not confirmed or cancelled and that has not expired; a P1 has at most one, and an accepted offer is a sale.
 _Avoid_: quote, order, fill
 
 **Offer**:
-What P2 sends one P1 who is not deactivated, for a lot that is offered, when P2 confirms that lot: that P1's default trade amount, showing the lot's base price and the price marked up by that P1's premium.
+What P2 sends one P1 who is not deactivated and who has no open sale, for a lot that is offered, when P2 confirms that lot: that P1's default trade amount, showing the lot's base price and the price marked up by that P1's premium.
 _Avoid_: broadcast, broadcast sale, quote
 
 **External sale**:
@@ -168,7 +168,7 @@ The end of an open sale 24 hours after it opens, when P2 has not confirmed it an
 _Avoid_: cancellation, refund
 
 **Default minimum buy**:
-The smallest fiat amount P2 accepts for a sale, aside from a final sale.
+The smallest fiat amount P2 accepts for a sale or an offer, aside from a final sale. Before P2 sets it, it is 1,000, and it is at least 1,000.
 _Avoid_: minimum trade, floor
 
 **Maximum buy**:
@@ -184,7 +184,7 @@ A fiat amount a P1 names for a sale above the maximum available.
 _Avoid_: over limit
 
 **Default trade amount**:
-The fiat amount P2 records for one P1.
+The fiat amount P2 records for one P1. For a P1 who is not deactivated, it is at least the default minimum buy and at most the maximum buy.
 _Avoid_: default minimum buy, default amount
 
 ## Inventory

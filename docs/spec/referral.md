@@ -24,7 +24,7 @@ When the referring P1 is in custody mode, the run adds the quarter's sats to the
 
 `bitcoin_buddy::application::referral::run_referral_payout`
 
-The test waits until Specify is done ([roadmap](../roadmap.md)).
+The test waits until the code list is green ([roadmap](../roadmap.md)).
 
 Given the worked lot locked on 15 February while the referring P1 is active, and that P1's completed self-custody purchase paid to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, a run on 15 March pays nothing. A run on 2 April pays 49,500 sats to that destination. Acknowledging that broadcast with an on-chain fee of 500 sats records the fee, and the commission stays 49,500. A second run pays that quarter nothing more. Deactivating that P1 after the lock leaves the 2 April payment in place.
 
