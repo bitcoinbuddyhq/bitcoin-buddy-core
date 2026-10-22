@@ -60,7 +60,7 @@ _Avoid_: custodial total
 P2's obligation to hold all custodial sats 1:1 across the inventory wallet and custody reserve without reusing them.
 
 **Custody reserve**:
-One fresh external address P2 maintains for one inventory lot, holding that lot's custodial sats, its send-later allocations, and the withheld acquisition fee paid to P2.
+One fresh external address P2 maintains for one inventory lot, holding that lot's custodial sats, its send-later allocations, and the entered acquisition fee paid to P2.
 _Avoid_: cold wallet, reserve wallet
 
 **Inventory wallet**:
@@ -85,7 +85,7 @@ One inventory lot's completed self-custody purchases that are not yet paid, and 
 _Avoid_: batch settlement
 
 **Custody-reserve payout**:
-The payout transaction that moves one inventory lot's custodial sats, its send-later allocations, and its withheld acquisition fee together to one fresh external reserve address P2 maintains. A send-now allocation is not in it.
+The payout transaction that moves one inventory lot's custodial sats, its send-later allocations, and its entered acquisition fee together to one fresh external reserve address P2 maintains, including an entered fee none of which was withheld from the lot. A send-now allocation is not in it.
 
 **Payout broadcast**:
 The sending of one payout transaction from the inventory wallet.
@@ -240,7 +240,7 @@ The external sale P2 records for a lot's exact remaining purchase cost when that
 _Avoid_: closure sale, P1 sale
 
 **Gross profit sats**:
-The lot's net sats left after sale allocations, payout-batch fees, the custody-reserve payout fee, and the withheld acquisition fee.
+The lot's net sats left after sale allocations, payout-batch fees, the custody-reserve payout fee, and the acquisition fee withheld from the lot.
 
 **Referral share**:
 The percent of a P1C sale's premium sats that P2 records for that P1C, from 0% through 100%. 2.5% is inside that range.
