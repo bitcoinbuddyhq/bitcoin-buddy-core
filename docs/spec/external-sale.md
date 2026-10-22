@@ -8,7 +8,7 @@ The worked lot is the open, plugin-off lot in [sale](sale.md). Each recording be
 
 ## Send now
 
-P2 gives a recipient address. The sale allocation is paid to that address in the lot's weekly payout batch, with that lot's unpaid self-custody purchases. It is not in the custody-reserve payout. With no recipient, it does not record.
+P2 gives a recipient address. The sale allocation is paid to that address in a payout batch of that lot, with that lot's unpaid self-custody purchases. It is not in the custody-reserve payout. With no recipient, it does not record.
 
 Seeded: 50,000 sats for 4,000 fiat, recipient `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`. The price is 8,000,000 per bitcoin. Recovered fiat is 4,000. The next payout batch for that lot includes 50,000 sats to that recipient. The lot stays open.
 

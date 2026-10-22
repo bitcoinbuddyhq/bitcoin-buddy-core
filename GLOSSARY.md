@@ -81,7 +81,7 @@ _Avoid_: in-process transaction
 One completed self-custody purchase's sale allocation, paid to that purchase's destination in a payout batch of its lot.
 
 **Payout batch**:
-One inventory lot's completed self-custody purchases that are not yet paid, and its send-now external sales, sent together.
+One inventory lot's completed self-custody purchases that are not yet paid, and its send-now external sales, sent together. A lot can have several, and each sale allocation is in at most one.
 _Avoid_: batch settlement
 
 **Custody-reserve payout**:
@@ -179,11 +179,11 @@ The largest fiat amount of one sale, 50,000.
 _Avoid_: maximum trade
 
 **Maximum available**:
-The most fiat a sale a P1 opens can still take on one lot. It is at least the default minimum buy, and it is not more than the maximum buy.
+The greatest fiat a sale a P1 opens can still take on any one open lot. It is at least the default minimum buy and not more than the maximum buy, and when the greatest fitting amount is below the default minimum buy there is none.
 _Avoid_: max, available sats, purchase cost left
 
 **Oversized request**:
-A fiat amount a P1 names for a sale above the maximum available.
+A fiat amount a P1 names for a sale above the maximum available. When there is no maximum available, the named amount is not an oversized request.
 _Avoid_: over limit
 
 **Default trade amount**:

@@ -61,7 +61,7 @@ At lock:
 
 A recovered lot whose custody-reserve payout fee exceeds the sats left after sale allocations and payout-batch fees still locks. The excess is negative P2 profit ([payouts](payouts.md), [ADR-0040](../adr/0040-a-recovered-lot-pays-an-uncovered-custody-reserve-fee-from-other-sats.md)).
 
-On the worked lot, P2 profit sats are 104,166 after the payout-batch and custody-reserve fees and the acquisition fee withheld from the lot. They remain 104,166 when P2 records a later plugin-off lot with purchase cost 80,000, acquisition price 7,500,000 per bitcoin, base price 8,000,000 per bitcoin, and fiat account `p2-lot@fixture`. That later lot has 1,066,666 net sats, custodial sats stay 320,000, and there is no broadcast. P2 profit sats are not a later inventory lot.
+On the worked lot, sale allocations, the payout-batch fee, the custody-reserve payout fee, and the acquisition fee withheld from the lot leave gross profit sats of 153,666. Referral commission sats are 49,500, and P2 profit sats are 104,166 ([referral](referral.md)). They remain 104,166 when P2 records a later plugin-off lot with purchase cost 80,000, acquisition price 7,500,000 per bitcoin, base price 8,000,000 per bitcoin, and fiat account `p2-lot@fixture`. That later lot has 1,066,666 net sats, custodial sats stay 320,000, and there is no broadcast. P2 profit sats are not a later inventory lot.
 
 ## Closed at a loss
 
