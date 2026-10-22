@@ -29,7 +29,7 @@ The name only P2 sees for a P1.
 _Avoid_: display name, internal name
 
 **Deactivated**:
-A recorded P1 P2 has taken out of the active circle. The record stays.
+A recorded P1 P2 has taken out of the active circle. The record stays. P2 does this only when that P1 has no open sale.
 _Avoid_: deleted, removed, unwhitelisted
 
 **Announcement**:
@@ -102,7 +102,7 @@ Settlement on the Bitcoin base layer.
 The fiat-per-bitcoin rate from the price oracle.
 
 **Base premium**:
-The percent P2 records for one P1, from 1% through 5%.
+The percent P2 records for one P1, from 1% through 5%. 2.5% is inside that range.
 
 **Trailing buy volume**:
 The fiat of one P1's completed purchases in the 30 days before a sale or an offer opens, plus that sale's or that offer's fiat.
@@ -116,6 +116,9 @@ _Avoid_: spread, markup
 
 **Premium amount**:
 The fiat by which a sale's or an offer's price exceeds the lot's base price.
+
+**Premium sats**:
+The sats by which the sats a sale's fiat would buy at the lot's base price exceed that sale's allocation.
 
 **Price**:
 The fiat-per-bitcoin rate for a sale a P1 opens: spot marked up by that P1's premium. An offer's price is the lot's base price marked up by that premium. An external sale's price is its fiat for its sats, kept from when P2 records it.
@@ -218,6 +221,10 @@ An inventory lot's net sats that are not in a sale allocation. Sats in an open s
 The fiat P2 paid for one inventory lot, at its acquisition price.
 _Avoid_: lot cost
 
+**Purchase cost left**:
+The purchase cost minus recovered fiat and reserved fiat.
+_Avoid_: left purchase cost, remaining cost
+
 **Fiat account**:
 The account a P1 pays for a sale from one inventory lot.
 
@@ -236,10 +243,10 @@ _Avoid_: closure sale, P1 sale
 The lot's net sats left after sale allocations, payout-batch fees, the custody-reserve payout fee, and the withheld acquisition fee.
 
 **Referral share**:
-The percent of a P1C sale's premium amount that P2 records for that P1C.
+The percent of a P1C sale's premium sats that P2 records for that P1C, from 0% through 100%. 2.5% is inside that range.
 
 **Referral commission sats**:
-Sats for the referring P1, from a P1C sale's premium amount by the referral share recorded for that P1C.
+The referring P1's sats from a P1C sale: the referral share of that sale's premium sats.
 _Avoid_: commission
 
 **Referral payout**:
