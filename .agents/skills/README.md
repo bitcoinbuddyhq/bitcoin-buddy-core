@@ -1,12 +1,14 @@
-# Project skills
+# Project skills and guidelines
 
 Cursor loads these from the repo, so they are available in Cloud Agents, where `~/.agents/skills/` is not.
 
-| Skill | Source |
-|-------|--------|
-| [`tdd/`](tdd/SKILL.md) | [mattpocock/skills](https://github.com/mattpocock/skills) `skills/engineering/tdd` |
-| [`domain-modeling/`](domain-modeling/SKILL.md) | [mattpocock/skills](https://github.com/mattpocock/skills) `skills/engineering/domain-modeling` |
+| Skill / Rule | Source | Commit | License |
+|--------------|--------|--------|---------|
+| [`tdd/`](tdd/SKILL.md) | [mattpocock/skills](https://github.com/mattpocock/skills) `skills/engineering/tdd` | `5beb35b040e3de97e54fa9e386d7e42d15c295c2` | MIT ([`LICENSE-mattpocock-skills`](LICENSE-mattpocock-skills)) |
+| [`domain-modeling/`](domain-modeling/SKILL.md) | [mattpocock/skills](https://github.com/mattpocock/skills) `skills/engineering/domain-modeling` | `5beb35b040e3de97e54fa9e386d7e42d15c295c2` | MIT ([`LICENSE-mattpocock-skills`](LICENSE-mattpocock-skills)) |
+| [`codebase-design/`](codebase-design/SKILL.md) | [mattpocock/skills](https://github.com/mattpocock/skills) `skills/engineering/codebase-design` | `5beb35b040e3de97e54fa9e386d7e42d15c295c2` | MIT ([`LICENSE-mattpocock-skills`](LICENSE-mattpocock-skills)) |
+| [`rust.mdc`](../../.cursor/rules/rust.mdc) + [`Cargo.toml`](../../Cargo.toml) `[lints]` | [microsoft/rust-guidelines](https://github.com/microsoft/rust-guidelines) ([Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/)) | `19723b30aadf1854fef6a56c2da2395dc03255c1` | MIT ([`LICENSE-microsoft-rust-guidelines`](LICENSE-microsoft-rust-guidelines)) |
 
-Vendored verbatim from upstream commit `6654f6b60cd9d5be8b54c6fafe44346dabeb3b76` (MIT, [`LICENSE-mattpocock-skills`](LICENSE-mattpocock-skills)). Project-specific overrides live in [`.cursor/rules/`](../../.cursor/rules/); where they and a skill disagree, the rule wins.
+Project-specific overrides live in [`.cursor/rules/`](../../.cursor/rules/); where they and an upstream skill or guideline disagree, the project rule wins. [`rust.mdc`](../../.cursor/rules/rust.mdc) names the guidelines it adopts and the ones it leaves.
 
-`tdd/SKILL.md` refers to `codebase-design` and `code-review`; neither is vendored, so those names do not resolve here. [`tdd.mdc`](../../.cursor/rules/tdd.mdc) covers the loop and the refactor stage instead.
+`tdd/SKILL.md` refers to `code-review`; it is not vendored, and [`tdd.mdc`](../../.cursor/rules/tdd.mdc) covers the loop and the refactor stage instead.

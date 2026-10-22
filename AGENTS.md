@@ -1,6 +1,6 @@
 # Agent instructions
 
-BB is a Signal-native, friend-mediated bitcoin desk. Vocabulary: [`CONTEXT.md`](CONTEXT.md). Phase: [`docs/STATUS.md`](docs/STATUS.md). Remaining work, in order: [`docs/roadmap.md`](docs/roadmap.md).
+BB is a Signal-native, friend-mediated bitcoin desk. Vocabulary: [`GLOSSARY.md`](GLOSSARY.md). Phase: [`docs/STATUS.md`](docs/STATUS.md). Remaining work, in order: [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Voice
 
@@ -10,7 +10,7 @@ A "what is X?" answer is one defining sentence, then stop. [`.cursor/rules/voice
 
 | File | Job |
 |------|-----|
-| [`CONTEXT.md`](CONTEXT.md) | Vocabulary. Glossary only. |
+| [`GLOSSARY.md`](GLOSSARY.md) | Vocabulary. Glossary only. |
 | [`docs/adr/`](docs/adr/) | Why a hard-to-reverse choice was made. |
 | [`docs/spec/`](docs/spec/) | What the product does — behavior, flows, copy. |
 | [`docs/future.md`](docs/future.md) | Later behavior. Not in the current specify or code lists. |
@@ -23,7 +23,7 @@ Keep specs as the durable behavioral contract: user-visible rules, flows, copy, 
 
 ## Development loop
 
-1. **Vocabulary.** Read `CONTEXT.md`. Use its terms. Done when every name in the change matches the glossary, or the glossary is updated first.
+1. **Vocabulary.** Read `GLOSSARY.md`. Use its terms. Done when every name in the change matches the glossary, or the glossary is updated first.
 2. **Decisions.** Before the spec, write `docs/adr/NNNN-slug.md` (next unused number) only when all three hold: hard to reverse (changing your mind later costs real effort), surprising without context (a later reader will ask why), and a real trade-off (genuine alternatives, with a reason for this one). The file has a title and states the context, the choice, and why. Done when all three hold and the new ADR does that, or when any one is missing and this change adds no ADR.
 3. **Spec.** Write or update the matching file in `docs/spec/`, including `## Seams`. Done when the intended behavior and the interfaces under test are stated there. While any item under Specify in [`docs/roadmap.md`](docs/roadmap.md) is unwritten, stop here. Leave the tests unwritten.
 4. **Red.** Starts once every item under Specify is written. Write the failing tests at those seams. Commit `Red: <behavior>.` Stop for review. Done when the check fails at the seam and the user has the red output. Loop: [`.cursor/rules/tdd.mdc`](.cursor/rules/tdd.mdc).

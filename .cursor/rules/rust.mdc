@@ -1,0 +1,21 @@
+---
+globs: "**/*.rs,**/Cargo.toml"
+alwaysApply: false
+---
+
+# Rust
+
+Source: [microsoft/rust-guidelines](https://github.com/microsoft/rust-guidelines) ([Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/)) at commit `19723b30aadf1854fef6a56c2da2395dc03255c1` (MIT, [`LICENSE-microsoft-rust-guidelines`](../../.agents/skills/LICENSE-microsoft-rust-guidelines)).
+
+- **Static verification (`M-STATIC-VERIFICATION`, `M-LINT-OVERRIDE-EXPECT`)**: The compiler and Clippy lint tables on that page live in [`Cargo.toml`](../../Cargo.toml). This crate also sets `unsafe_code = "forbid"` and allows `multiple_crate_versions`. Override a lint on an item with `#[expect(..., reason = "...")]`. `#[allow(..., reason = "...")]` remains for generated code and macros. rustfmt is already the project check in [`tests/README.md`](../../tests/README.md). `cargo-audit`, `cargo-hack`, `cargo-udeps`, and miri are not part of that check.
+- **Strong types (`M-STRONG-TYPES`, `M-STRONG-TYPES-GUARD`)**: Use the strongest `std` type that common `std` practice allows. A numeric public API stays a regular number, not `NonZero` or `Saturating`. Sat and fiat stay integers, as the specs already state them. A newtype introduced to encode an invariant enforces it with a fallible constructor (`TryFrom` or `from_* -> Result`) and offers no infallible `From`.
+- **Single path (`M-SINGLE-ITEM-PATH`, `M-NO-GLOB-REEXPORTS`, `M-NO-PRELUDE`)**: A public item has one path. Crate-private re-exports, foreign re-exports, and macro-private modules are outside that rule. Do not `pub use` a glob, except forwarding one platform module. Do not define a prelude or a glob-import namespace.
+- **One-shot I/O (`M-IMPL-IO`)**: A synchronous function whose only I/O is one-shot accepts `impl std::io::Read` or `impl std::io::Write`. An async function aimed at more than one runtime accepts `impl futures::io::AsyncRead` or `AsyncWrite`.
+- **Dependencies (`M-DI-HIERARCHY`)**: Prefer concrete types over generics, and generics over `dyn Trait`.
+- **Errors (`M-PANIC-ON-BUG`, `M-FROM-ERROR`)**: A detected programming error panics. A fallible operation returns `Result`. An owned error converts with `From`. Use `map_err` for a foreign error, or when the conversion must keep context.
+- **Integration tests (`M-INTEGRATION-TESTS`)**: A test that only uses the public API lives in `tests/*.rs`.
+
+Not adopted. [`tdd.mdc`](tdd.mdc) and [`tests/README.md`](../../tests/README.md) already name the seam:
+
+- `M-MOCKABLE-SYSCALLS`, and the test-only enum branch of `M-DI-HIERARCHY`. Fakes exist only for the five ports.
+- `M-TAUTOLOGICAL-TESTS`. A seam asserts the spec literal. It does not recompute that value, and it does not replace the literal with a property.

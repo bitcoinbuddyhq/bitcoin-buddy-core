@@ -4,7 +4,7 @@ What the product does — behavior, flows, copy. One file per capability. The mi
 
 P2 chooses who may participate, sets the sale terms, confirms fiat receipts, and fulfills purchases.
 
-Write the spec for a change before the code. `CONTEXT.md` supplies the words; this directory supplies the behavior.
+Write the spec for a change before the code. `GLOSSARY.md` supplies the words; this directory supplies the behavior.
 
 Each file includes a `## Seams` section: the public interfaces tests will exercise. Tests are written only at seams listed there.
 

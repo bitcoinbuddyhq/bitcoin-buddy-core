@@ -4,13 +4,13 @@ Specify first. Code last.
 
 No tests and no implementation until every item under Specify is written. Code then follows the Code list, one behavior at a time: a failing test, review, then implementation after `green`.
 
-Vocabulary is [`CONTEXT.md`](../CONTEXT.md). Decisions are [`docs/adr/`](adr/). Behavior is [`docs/spec/`](spec/). Later behavior is [`future.md`](future.md). This file is only the order.
+Vocabulary is [`GLOSSARY.md`](../GLOSSARY.md). Decisions are [`docs/adr/`](adr/). Behavior is [`docs/spec/`](spec/). Later behavior is [`future.md`](future.md). This file is only the order.
 
 ## Specify
 
 ### 1. Vocabulary
 
-Settled in [`CONTEXT.md`](../CONTEXT.md): sale and open sale, offer, external sale, send now, send later, sale allocation, purchase and completed purchase, cancellation, default minimum buy, final sale, maximum available, oversized request, default trade amount, signal number, display name, nickname, deactivated, announcement, net sats, saleable sats ([ADR-0009](adr/0009-saleable-sats-exclude-sale-allocations.md)), self-custody payout, payout batch and its fee ([ADR-0011](adr/0011-one-payout-batch-per-lot.md)), custody-reserve payout and its fee, which moves the entered acquisition fee with that lot's custodial sats and send-later allocations to one reserve address P2 maintains ([ADR-0010](adr/0010-acquisition-fee-comes-out-before-referral.md), [ADR-0022](adr/0022-p2-chooses-send-now-or-send-later.md)), payout broadcast, payout acknowledgement, closed at a loss ([ADR-0036](adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)), offer expiry, and sale expiry ([ADR-0042](adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md)).
+Settled in [`GLOSSARY.md`](../GLOSSARY.md): sale and open sale, offer, external sale, send now, send later, sale allocation, purchase and completed purchase, cancellation, default minimum buy, final sale, maximum available, oversized request, default trade amount, signal number, display name, nickname, deactivated, announcement, net sats, saleable sats ([ADR-0009](adr/0009-saleable-sats-exclude-sale-allocations.md)), self-custody payout, payout batch and its fee ([ADR-0011](adr/0011-one-payout-batch-per-lot.md)), custody-reserve payout and its fee, which moves the entered acquisition fee with that lot's custodial sats and send-later allocations to one reserve address P2 maintains ([ADR-0010](adr/0010-acquisition-fee-comes-out-before-referral.md), [ADR-0022](adr/0022-p2-chooses-send-now-or-send-later.md)), payout broadcast, payout acknowledgement, closed at a loss ([ADR-0036](adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)), offer expiry, and sale expiry ([ADR-0042](adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md)).
 
 ### 2. Inventory and payout specs
 
