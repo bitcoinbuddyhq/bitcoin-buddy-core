@@ -1,6 +1,6 @@
 # 0017 — The premium amount is the sale price minus the base price
 
-A sale a P1 opens is priced at spot marked up by that P1's premium. An offer is priced from the lot's base price ([ADR-0021](0021-an-offer-is-priced-from-the-lot-base-price.md)). A price below the lot's base price does not open a sale, because that would spend the margin between the base price and the acquisition price. The premium amount is the sale price minus the base price, and referral commission is split from that amount. When spot rises above the base price, that whole rise is inside the premium amount. For a P1C, the split is the referral share of that sale's premium sats.
+A sale a P1 opens is priced at spot marked up by that P1's premium. An offer is priced from the lot's base price ([ADR-0021](0021-an-offer-is-priced-from-the-lot-base-price.md)). A price below the lot's base price does not open a sale, because that would spend the margin between the base price and the acquisition price. The premium amount is the sale price minus the base price. When spot rises above the base price, that whole rise is inside the premium amount. For a P1C, that referral split is taken from the sale's premium sats. The commission paid is specified in [referral](../spec/referral.md).
 
 ## Considered options
 

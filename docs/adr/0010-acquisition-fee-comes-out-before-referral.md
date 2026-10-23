@@ -1,6 +1,6 @@
 # Take the acquisition fee out before referral commission
 
-The acquisition fee is withheld before referral commission, because the commission is a share of P2's margin and the referring P1 did not pay this fee. The withheld sats move with that lot's custodial sats to one custody reserve and share that payout's mining fee.
+The acquisition fee comes out before referral commission, because the commission is a share of P2's margin and the referring P1 did not pay this fee. The fee moves with that lot's custodial sats to one custody reserve and shares that payout's mining fee. The gross-profit effect is specified in [lot](../spec/lot.md).
 
 ## Considered options
 

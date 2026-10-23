@@ -19,7 +19,7 @@ Open `docs/inputs` only when the user explicitly asks for it. [`.cursor/rules/in
 
 ## Spec maintenance
 
-Keep specs as the durable behavioral contract: user-visible rules, flows, copy, and seams. Remove duplicated implementation and test detail as code and tests develop.
+Keep specs as the durable behavioral contract: user-visible rules, flows, copy, seams, and worked figures. Remove duplicated implementation and test detail as code and tests develop. An ADR states the choice and why, and does not copy the spec's worked figures or case procedure. The glossary defines the word, including the bounds of the term, and does not compute a figure the spec pins. STATUS is the phase. The roadmap names each item and links the spec; it does not copy the spec's worked figures or case list.
 
 ## Development loop
 

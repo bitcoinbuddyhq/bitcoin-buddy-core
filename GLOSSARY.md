@@ -85,7 +85,7 @@ One inventory lot's completed self-custody purchases that are not yet paid, and 
 _Avoid_: batch settlement
 
 **Custody-reserve payout**:
-The payout transaction that moves one inventory lot's custodial sats, its send-later allocations, and its entered acquisition fee together to one fresh external reserve address P2 maintains, including an entered fee none of which was withheld from the lot. A send-now allocation is not in it.
+The payout transaction that moves one inventory lot's custodial sats, its send-later allocations, and its entered acquisition fee together to one fresh external reserve address P2 maintains, including when none of that fee is withheld from the lot. A send-now allocation is not in it.
 
 **Payout broadcast**:
 The sending of one payout transaction from the inventory wallet.
@@ -105,7 +105,7 @@ The fiat-per-bitcoin rate from the price oracle.
 The percent P2 records for one P1, from 1% through 5%. 2.5% is inside that range.
 
 **Trailing buy volume**:
-The fiat of one P1's completed purchases in the 30 days before a sale or an offer opens, plus that sale's or that offer's fiat.
+The fiat of one P1's completed purchases counted toward a sale or an offer, plus that sale's or that offer's fiat.
 
 **Volume adjustment**:
 The change trailing buy volume adds to a base premium.
@@ -115,7 +115,7 @@ The rate that prices a sale a P1 opens and an offer: that P1's base premium plus
 _Avoid_: spread, markup
 
 **Premium amount**:
-The fiat by which a sale's or an offer's price exceeds the lot's base price.
+The fiat-per-bitcoin rate by which a sale's or an offer's price exceeds the lot's base price.
 
 **Premium sats**:
 The sats by which the sats a sale's fiat would buy at the lot's base price exceed that sale's allocation.
@@ -240,13 +240,13 @@ The external sale P2 records for a lot's exact remaining purchase cost when that
 _Avoid_: closure sale, P1 sale
 
 **Gross profit sats**:
-The lot's net sats left after sale allocations, payout-batch fees, the custody-reserve payout fee, and the acquisition fee withheld from the lot.
+The sats one inventory lot has left for P2 profit and referral commission after its payouts and its acquisition fee.
 
 **Referral share**:
 The percent of a P1C sale's premium sats that P2 records for that P1C, from 0% through 100%. 2.5% is inside that range.
 
 **Referral commission sats**:
-The referring P1's sats from a P1C sale: the referral share of that sale's premium sats.
+The sats allocated to the referring P1 from a P1C sale when the lot locks.
 _Avoid_: commission
 
 **Referral payout**:

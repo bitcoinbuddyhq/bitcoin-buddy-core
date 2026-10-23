@@ -53,7 +53,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0045 — A P1 has at most one open sale](0045-a-p1-has-at-most-one-open-sale.md)
 - [ADR-0046 — Floor a sale's sats and compare the division before the floor](0046-floor-a-sales-sats-and-compare-before-the-floor.md)
 - [ADR-0051 — Acceptance compares an offer's stored sats](0051-acceptance-compares-an-offers-stored-sats.md)
-- [ADR-0052 — Status sums saleable sats and purchase cost left across open lots](0052-status-sums-saleable-sats-and-purchase-cost-left.md)
+- [ADR-0052 — Status sums purchase cost left across open lots](0052-status-sums-purchase-cost-left-across-open-lots.md)
 - [ADR-0047 — Buy uses the oldest open lot the amount fits](0047-buy-uses-the-oldest-open-lot-the-amount-fits.md)
 
 ## Superseded
