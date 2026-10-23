@@ -29,7 +29,7 @@ The name only P2 sees for a P1.
 _Avoid_: display name, internal name
 
 **Deactivated**:
-A recorded P1 P2 has taken out of the active circle. The record stays. P2 does this only when that P1 has no open sale.
+A recorded P1 P2 has taken out of the active circle. The record stays.
 _Avoid_: deleted, removed, unwhitelisted
 
 **Announcement**:
@@ -93,6 +93,10 @@ The sending of one payout transaction from the inventory wallet.
 **Payout acknowledgement**:
 P2's confirmation that a payout broadcast has been sent.
 
+**On-chain fee**:
+The sats a payout transaction pays to Bitcoin miners.
+_Avoid_: mining fee
+
 **On-chain**:
 Settlement on the Bitcoin base layer.
 
@@ -121,7 +125,7 @@ The fiat-per-bitcoin rate by which a sale's or an offer's price exceeds the lot'
 The sats by which the sats a sale's fiat would buy at the lot's base price exceed that sale's allocation.
 
 **Price**:
-The fiat-per-bitcoin rate for a sale a P1 opens: spot marked up by that P1's premium. An offer's price is the lot's base price marked up by that premium. An external sale's price is its fiat for its sats, kept from when P2 records it.
+The fiat-per-bitcoin rate of a sale, an offer, or an external sale.
 _Avoid_: btc price, sale btc price
 
 **Price oracle**:
@@ -130,11 +134,14 @@ The source of spot.
 ## Sales
 
 **Sale**:
-One P1's priced buy from P2 assigned to one inventory lot: a fiat amount and the sats that amount buys, both fixed from when it opens. An open sale is one P2 has not confirmed or cancelled and that has not expired; a P1 has at most one, and an accepted offer is a sale.
+One P1's priced buy from P2 assigned to one inventory lot: a fiat amount and the sats that amount buys, both fixed from when it opens. An accepted offer is a sale.
 _Avoid_: quote, order, fill
 
+**Open sale**:
+A sale P2 has not confirmed or cancelled and that has not expired. A P1 has at most one.
+
 **Offer**:
-What P2 sends one P1 who is not deactivated and who has no open sale, for a lot that is offered, when P2 confirms that lot: that P1's default trade amount, showing the lot's base price and the price marked up by that P1's premium.
+The priced buy for one P1's default trade amount on an offered lot, sent to a P1 who is not deactivated and has no open sale.
 _Avoid_: broadcast, broadcast sale, quote
 
 **External sale**:
@@ -215,7 +222,7 @@ The sats P2 paid to assemble one inventory lot.
 _Avoid_: acquisition cost
 
 **Saleable sats**:
-An inventory lot's net sats that are not in a sale allocation. Sats in an open sale's allocation are not saleable.
+An inventory lot's net sats that are not in a sale allocation. Sats in an open sale's allocation are not saleable. A lot that is not open can still have saleable sats; a sale a P1 opens takes them only on an open lot, and an offer acceptance takes them only on an offered lot.
 
 **Purchase cost**:
 The fiat P2 paid for one inventory lot, at its acquisition price.
@@ -236,17 +243,17 @@ _Avoid_: revenue, proceeds
 Fiat from open sales held against an inventory lot's unrecovered purchase cost. It is capacity, not recovered fiat.
 
 **Final sale**:
-The external sale P2 records for a lot's exact remaining purchase cost when that remainder is below the default minimum buy. It may be smaller than the default minimum buy, and it is not a sale a P1 opens.
+The external sale P2 records for a lot's exact purchase cost left when that remainder is below the default minimum buy. It is not a sale a P1 opens.
 _Avoid_: closure sale
 
 **Gross profit sats**:
-The sats one inventory lot has left for P2 profit and referral commission after its payouts and its acquisition fee.
+The sats one inventory lot has left for P2 profit sats and referral commission sats after its sale allocations, its payout on-chain fees, and its acquisition fee, or the negative of the sats taken from other inventory-wallet sats when the lot has none left.
 
 **Referral share**:
 The percent of a P1C sale's premium sats that P2 records for that P1C, from 0% through 100%. 2.5% is inside that range.
 
 **Referral commission sats**:
-The sats allocated to the referring P1 from a P1C sale when the lot locks.
+The sats allocated to the referring P1 from a P1C sale when the lot locks. They are at least 0.
 _Avoid_: commission
 
 **Referral payout**:

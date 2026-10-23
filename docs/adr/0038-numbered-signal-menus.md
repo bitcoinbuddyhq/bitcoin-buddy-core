@@ -1,6 +1,6 @@
 # Numbered Signal menus
 
-Signal is the only UI, and a P1's chat is also the friendship with P2. The menu is numbered. A row that is not ready yet stays on the screen and answers `later`, so its digit never moves. Ordinary P1 text gets no reply while no screen is open, so the chat stays a chat. The screens and the wake words are specified in [menu](../spec/menu.md).
+Signal is the only UI, and a P1's chat is also the friendship with P2. Menus are numbered and unready rows stay on the screen answering `later` so digits never move, while ordinary P1 text gets no reply when no screen is open so the chat stays a chat. The screens and wake words are specified in [menu](../spec/menu.md).
 
 ## Considered options
 
