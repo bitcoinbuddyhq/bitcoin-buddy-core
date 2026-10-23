@@ -24,13 +24,11 @@ Keep specs as the durable behavioral contract: user-visible rules, flows, copy, 
 ## Development loop
 
 1. **Vocabulary.** Read `GLOSSARY.md`. Use its terms. Done when every name in the change matches the glossary, or the glossary is updated first.
-2. **Decisions.** Before the spec, write `docs/adr/NNNN-slug.md` (next unused number) only when all three hold: hard to reverse (changing your mind later costs real effort), surprising without context (a later reader will ask why), and a real trade-off (genuine alternatives, with a reason for this one). The file has a title and states the context, the choice, and why. Done when all three hold and the new ADR does that, or when any one is missing and this change adds no ADR.
-3. **Spec.** Write or update the matching file in `docs/spec/`, including `## Seams`. Done when the intended behavior and the interfaces under test are stated there. While any item under Specify in [`docs/roadmap.md`](docs/roadmap.md) is unwritten, stop here. Leave the tests unwritten.
-4. **Red.** Starts once every item under Specify is written. Write the failing tests at those seams. Commit `Red: <behavior>.` Stop for review. Done when the check fails at the seam and the user has the red output. Loop: [`.cursor/rules/tdd.mdc`](.cursor/rules/tdd.mdc).
-5. **Green.** Starts only after the user approves the tests. Minimal implementation. Commit `Green: <behavior>.` Done when the project check is green.
-6. **Refactor.** After the green commit, stop. The user reviews that commit. This step starts only when the user says `refactor`. One commit of its own. Change structure only: the spec, the tests, and the observable behavior stay as they are, and the project check stays green. Done when that commit is on the branch and the project check is green. This step is skipped only when the user says to merge without a refactor.
-
-A feature branch may carry red commits. The PR merges when the last slice's green commit passes the project check. A refactor commit may be the tip of that branch.
+2. **Decisions.** Before the spec, write `docs/adr/NNNN-slug.md` (next unused number) only when all three hold: hard to reverse (changing your mind later costs real effort), surprising without context (a later reader will ask why), and a real trade-off (genuine alternatives, with a reason for this one). The file has a title and states the context, the choice, and why. Done when all three hold and the new ADR does that, or when any one is missing and this change adds no ADR. See [ADR-0053](docs/adr/0053-a-slice-lands-when-its-check-passes.md).
+3. **Spec.** Specs for the Code list are written. Update the matching file in `docs/spec/`, including `## Seams`, when the change alters seam behavior. That includes a change that is not the Code item named under **Next**.
+4. **Slice.** Implement the Code item named under **Next** on main in [`docs/STATUS.md`](docs/STATUS.md). The landing commit changes **Next** from that item to the immediately following Code item. An item is done when a merged landing commit moved **Next** past it. An abandoned pull request leaves **Next** on main unchanged. A second branch that changes the same **Next** line conflicts, and an open pull request that already changes it means that item is taken. Run every new test for the behaviors that item's seams assign to it, and include each failing output in the pull request. The slice does not start the next item. pstack's TDD flow is used as it is. [`.cursor/rules/tdd.mdc`](.cursor/rules/tdd.mdc) does not replace it.
+5. **Check.** This gate is a Code-item slice. Done when `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` passes, the pull request includes each of those failing outputs and the passing project check, and the pull request quotes each new assertion beside the spec sentence it pins. The slice includes every seam case that names that Code item. `cargo test` with no tests exits 0, and that pass is not done. Any change that alters seam behavior or an expected literal, including one that is not the Code item under **Next**, updates the spec in that pull request, quotes each changed assertion beside the spec sentence, and includes the failing output of each changed test. Calling that behavior ordinary does not skip this evidence. A change carries no seam-test output only when it alters no seam behavior and no expected literal.
+6. **PR.** Open the PR. Stop for merge, a real chain, a real Signal account, the phone check, or a choice the specs and existing ADRs do not already say. That choice gets an ADR first. A Code item whose behavior those specs and ADRs already state is ordinary, including recovered fiat, the payout batch, the custody-reserve payout, lock, a loss close paid from the inventory wallet, and the Electrum send. Ordinary does not skip the seam-test evidence.
 
 ## Cursor Cloud
 
@@ -48,19 +46,9 @@ Repo: https://cursor.com/codebase/bitcoinbuddyhq/bitcoin-buddy-core
 
 - Work from this repo. Open `docs/inputs` only when the user explicitly asks for it.
 - Use seeded and fixture data. Commit config templates only — no live phone numbers, tokens, or live paths. Seeded fixture numbers are fine.
-- Ask before destructive git (`reset --hard`, `clean`, force-push, rebase of shared history). One exception: `--force-with-lease` of your own unmerged `cursor/*` branch after a red-review change request ([`tdd.mdc`](.cursor/rules/tdd.mdc)).
+- Ask before destructive git (`reset --hard`, `clean`, force-push, rebase of shared history).
 
 ## Commit messages
-
-Feature slices:
-
-```
-Red: <behavior>.
-Green: <behavior>.
-Refactor: <what changed>.
-```
-
-Everything else:
 
 ```
 Short summary.

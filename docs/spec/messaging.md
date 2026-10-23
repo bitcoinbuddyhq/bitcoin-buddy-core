@@ -18,7 +18,7 @@ A local TCP hub on port `8765` replaces signal-cli. A client registers as an E.1
 
 `bitcoin_buddy::adapters::signal_cli`
 
-signal-cli on loopback slice, after the TCP dev hub slice ([roadmap](../roadmap.md#code)). Do not test it before then. A fixture stands in for signal-cli. The on-device daemon is not this seam.
+This runs with Code item 36, after Code item 35 ([roadmap](../roadmap.md#code)). Do not test it before then. A fixture stands in for signal-cli. The on-device daemon is not this seam.
 
 With no override, the bot connects to the fixture at `tcp://127.0.0.1:7583`. When settings set the loopback URL to `tcp://127.0.0.1:7584`, the bot connects to the fixture there and does not connect to `tcp://127.0.0.1:7583`. Seeded P2 `+910000000000` sends body `one`, then body `two`, to `+910000000001`. The fixture reads `one` before it reads `two`.
 
@@ -26,4 +26,4 @@ With no override, the bot connects to the fixture at `tcp://127.0.0.1:7583`. Whe
 
 `bitcoin_buddy::dev::hub` accepting a seeded register-then-send client
 
-TCP dev hub slice, which follows every inventory slice ([roadmap](../roadmap.md#code)). Do not test it before then. Given a seeded P2 `+910000000000` and a fixture hub on an ephemeral port, a registered client can send one inbound body and receive the bot's outbound replies over the same socket protocol within the fixture's reply timeout.
+This runs with Code item 35 ([roadmap](../roadmap.md#code)). Do not test it before then. Given a seeded P2 `+910000000000` and a fixture hub on an ephemeral port, a registered client can send one inbound body and receive the bot's outbound replies over the same socket protocol within the fixture's reply timeout.

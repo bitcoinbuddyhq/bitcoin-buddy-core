@@ -1,44 +1,27 @@
 ---
-description: Red then review then green, one slice at a time
+description: A Code-item slice lands when each new test's failure and the passing check are in the pull request
 alwaysApply: true
 ---
 
-# TDD
+# Slice
 
-One observable behavior per slice. Long form: [`tdd/SKILL.md`](../../.agents/skills/tdd/SKILL.md).
+One Code item per slice. The order is in [`AGENTS.md`](../../AGENTS.md). pstack's TDD flow is used as it is. This rule does not replace it.
 
-## Red
+## Slice
 
-Read `GLOSSARY.md`. Write the ADR when the Decisions step in [`AGENTS.md`](../../AGENTS.md) says to. Write or update `docs/spec/<capability>.md` with a `## Seams` section.
+Read `GLOSSARY.md`. Write the ADR when the Decisions step in [`AGENTS.md`](../../AGENTS.md) says to. Update `docs/spec/<capability>.md`, including `## Seams`, when this slice changes behavior.
 
-[`docs/roadmap.md`](../../docs/roadmap.md) is the order. No tests and no implementation until every item under Specify is written. Until then, stop after the spec. Leave the tests unwritten.
+[`docs/roadmap.md`](../../docs/roadmap.md) is the order. The slice is the Code item named under **Next** on main in [`docs/STATUS.md`](../../docs/STATUS.md). The landing commit changes **Next** from that item to the immediately following Code item. An item is done when a merged landing commit moved **Next** past it. An abandoned pull request leaves **Next** on main unchanged. A second branch that changes the same **Next** line conflicts, and an open pull request that already changes it means that item is taken. Run every new test for the behaviors that item's seams assign to it, and include each failing output in the pull request. The slice does not start the next item.
 
-The rest of this section applies only after Specify is done.
+Write tests only at those seams. Run the project check, `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` ([`tests/README.md`](../../tests/README.md)). This gate is a Code-item slice. The pull request includes each of those failing outputs and the passing project check, and it quotes each new assertion beside the spec sentence it pins. `cargo test` with no tests exits 0, and that pass is not done. Any change that alters seam behavior or an expected literal, including one that is not the Code item under **Next**, updates the spec in that pull request, quotes each changed assertion beside the spec sentence, and includes the failing output of each changed test. Calling that behavior ordinary does not skip this evidence. A change carries no seam-test output only when it alters no seam behavior and no expected literal.
 
-Write tests only at those seams. Run the project check, `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` ([`tests/README.md`](../../tests/README.md)). The failure is *at the seam* — a missing public symbol or a failed assertion — not a broken test.
-
-Commit `Red: <behavior>. [vX.Y.Z]` on the feature branch; the suffix is the app version, per [`AGENTS.md`](../../AGENTS.md#commit-messages).
-
-Then stop. The turn's last message is: spec link, seams, test file path, verbatim failure output. Implementation waits for the user to approve the tests or ask for changes.
-
-A change request amends the red commit and pushes it with `--force-with-lease`; this is the one force-push permitted without asking, because the branch is your own unmerged `cursor/*` branch. Approval is the word `green`.
-
-## Green
-
-Minimal code that makes the red tests pass. No extra tests, no speculative features, no refactoring.
-
-Run the project check. Commit `Green: <behavior>. [vX.Y.Z]`.
-
-Then stop. The user reviews this commit. `refactor` starts the Refactor step. A merge instruction skips it.
+Commit with the short-summary form in [`AGENTS.md`](../../AGENTS.md#commit-messages). Open the PR. Stop for merge, a real chain, a real Signal account, the phone check, or a choice the specs and existing ADRs do not already say. That choice gets an ADR first. A Code item whose behavior those specs and ADRs already state is ordinary, including recovered fiat, the payout batch, the custody-reserve payout, lock, a loss close paid from the inventory wallet, and the Electrum send. Ordinary does not skip the seam-test evidence.
 
 ## Tests
 
 - One observable behavior per test, named for the behavior in `GLOSSARY.md` terms — what, not how.
 - Arrange, act, assert: set up with fixtures or seeded data, act once through the seam, one logical assertion.
 - Assert behavior through the public interface. Expected values are literals from the spec — never recomputed the way the implementation computes them.
-- Coverage is exhaustive against the spec, not the code: after Specify is done, every behavior in the spec's `## Seams` section gets a test. Edge cases only when the spec names them.
+- Coverage follows the Code list. Each seam block names the Code item or items its cases run with. The slice includes every case that names that item. A block that names no Code item is not covered. Edge cases only when the spec names them.
+- A landed test's expected literal, and the behavior that literal pins, change only with the spec sentence in the same pull request. That pull request quotes the assertion beside that sentence and includes the failing output of the changed test.
 - Mock only at system boundaries: Signal transport, price oracle, clock, persistence, Electrum RPC.
-
-## Refactor
-
-Starts only when the user says `refactor`. Not part of red or green. One separate commit. Change structure only: the spec, the tests, and the observable behavior stay as they are, and the project check stays green. Done when that commit is on the branch and the project check is green. Skipped only when the user says to merge without a refactor.

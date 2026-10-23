@@ -38,7 +38,7 @@ Given a lot locked with gross profit sats 40,000, two P1C sales, and both referr
 
 `bitcoin_buddy::application::referral::run_referral_payout`
 
-The test waits until the code list is green ([roadmap](../roadmap.md)).
+The test waits until the code list is done ([roadmap](../roadmap.md)).
 
 Given the worked lot locked on 15 February while the referring P1 is active, and that P1's completed self-custody purchase paid to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, a run on 15 March pays nothing. A run on 2 April pays 49,500 sats to that destination. On 1 October 15:00 the worked lot is recorded and is not open. A second lot is the open lot, with purchase cost 20,000, acquisition price 7,500,000 per bitcoin, base price 8,000,000 per bitcoin, and fiat account `p2-newer@fixture`. Spot is 8,000,000 per bitcoin. The referring P1's self-custody purchase on that lot, fiat 2,500 and sale allocation 29,205 sats, is confirmed then to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`. On 1 November 15:00 the worked lot is open. The second lot's purchase cost left is 17,500. The sale of 46,480 opens on the worked lot. That October purchase is outside the 30 days. The trailing buy volume is 46,480. The sale allocation is 560,000 sats. It is confirmed at 2 November 15:00 to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. The 2 April payment stays on that later destination. Latest is the confirmation that comes after the other, so the 2 November confirmation follows the 1 October confirmation even when the clock reads the same instant. Acknowledging that broadcast with an on-chain fee of 500 sats records the fee, and the commission stays 49,500. A second run pays that quarter nothing more. Deactivating that P1 after the lock leaves the 2 April payment in place.
 

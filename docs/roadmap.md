@@ -1,8 +1,8 @@
 # Roadmap
 
-Specify first. Code last.
+Specify is written. Code follows the Code list.
 
-No tests and no implementation until every item under Specify is written. Code then follows the Code list, one behavior at a time: a failing test, review, then implementation after `green`.
+The slice is the Code item named under **Next** on main in [`STATUS.md`](STATUS.md). The landing commit changes **Next** from that item to the immediately following Code item. An item is done when a merged landing commit moved **Next** past it. It does not start the following item. It ends when the pull request includes each new test's failing output, the passing project check, and each new assertion quoted beside the spec sentence it pins. `cargo test` with no tests exits 0, and that pass is not the end. Specify being written does not start the later seams.
 
 Vocabulary is [`GLOSSARY.md`](../GLOSSARY.md). Decisions are [`docs/adr/`](adr/). Behavior is [`docs/spec/`](spec/). Later behavior is [`future.md`](future.md). This file is only the order.
 
@@ -14,7 +14,7 @@ Settled in [`GLOSSARY.md`](../GLOSSARY.md): sale and open sale, offer, external 
 
 ### 2. Inventory and payout specs
 
-One behavior per section. Name the seam. Leave the tests unwritten.
+One behavior per section. Name the seam.
 
 1. P2 records an inventory lot: the purchase cost, the acquisition price, the base price, and the fiat account. The purchase cost is the fiat P2 paid. The net sats are that fiat divided by the acquisition price, floored to a whole sat. P1 does not see them. Sales and external sales recover the purchase cost. The lot is open, or offered for 24 hours. Specified in [`inventory.md`](spec/inventory.md). See [ADR-0014](adr/0014-net-sats-depend-on-the-electrum-plugin.md) and [ADR-0016](adr/0016-purchase-cost-is-what-p2-paid.md).
 2. P2 adds a P1. P2 enters the Signal number, the display name, the nickname, the base premium, the introduction, the referral share, the default trade amount, and the custody mode. The base premium is from 1% through 5%, and 2.5% is inside that range. The referral share is from 0% through 100%, and 2.5% is inside that range. The default trade amount is at least the default minimum buy and at most the maximum buy. Skipping the introduction yields a P1. Naming an existing P1 yields a P1C. Specified in [`p1.md`](spec/p1.md). See [ADR-0018](adr/0018-record-premium-and-default-trade-amount-on-add.md), [ADR-0019](adr/0019-a-p1-has-a-display-name-and-a-nickname.md), and [ADR-0029](adr/0029-premium-is-base-premium-plus-volume-adjustment.md).
@@ -63,7 +63,7 @@ One behavior per section. Name the seam. Leave the tests unwritten.
 
 ## Code
 
-Start only after Specify is done. The P1 menu is first. P2 functions are with the P2 menu. One red commit, stop for review, then green. Where a case starts from an external sale already on the lot, that sale is seeded. Each case runs with the slice for its act. Recording an external sale is item 22.
+The slice is the Code item named under **Next** on main in [`STATUS.md`](STATUS.md). The landing commit changes **Next** from that item to the immediately following Code item. An item is done when a merged landing commit moved **Next** past it. It does not start the following item. It ends when the pull request includes each new test's failing output, the passing project check, and each new assertion quoted beside the spec sentence it pins. The P1 menu is first. P2 functions are with the P2 menu. Where a case starts from an external sale already on the lot, that sale is seeded. Each case runs with the slice for its act. Recording an external sale is item 22.
 
 1. P1 menu with no open sale and no offer. Wake words, the numbered rows, Back, and a P1 later row. No price, no sale, no offer, no payout, and no P2 menu.
 2. Give no reply to a deactivated P1 or to a Signal number that is not a P1.
@@ -108,9 +108,9 @@ Start only after Specify is done. The P1 menu is first. P2 functions are with th
 
 ## Not scheduled
 
-The referral payout is specified in [`referral.md`](spec/referral.md). See [ADR-0030](adr/0030-pay-referral-commission-for-an-ended-calendar-quarter.md). Its code waits until the code above is green.
+The referral payout is specified in [`referral.md`](spec/referral.md). See [ADR-0030](adr/0030-pay-referral-commission-for-an-ended-calendar-quarter.md). Its code waits until the code list above is done.
 
-Leave these until the code above is green. The missing rules are not settled:
+Leave these until the code list above is done. The missing rules are not settled:
 
 - Custody release, and a change of custody mode.
 - Recovery after P2 incapacity.

@@ -24,7 +24,7 @@ Seeded example, plugin off, offered: purchase cost 80,000, acquisition price 7,5
 
 `bitcoin_buddy::application::inventory::record_inventory_lot`
 
-The test waits until Specify is done ([roadmap](../roadmap.md)).
+This runs with Code item 8 ([roadmap](../roadmap.md)).
 
 With the Electrum plugin off, P2 confirms a purchase cost of 80,000, an acquisition price of 7,500,000 per bitcoin, a base price of 8,000,000 per bitcoin, and fiat account `p2-lot@fixture`, with no comment. With no offer, the result is an open inventory lot with that purchase cost and net sats of 1,066,666, and no offer is sent. If P2 offers the lot, P2 gives screenshot `rate.png` of the base price, and the result is an offered lot with that purchase cost and net sats of 1,066,666. That confirm sends offers as specified in [offer](offer.md). The sale price is not part of the offered result.
 

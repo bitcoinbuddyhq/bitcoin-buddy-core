@@ -8,7 +8,7 @@ Run from the repo root:
 cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
-One check, for Red and Green alike. `cargo test` runs every test that is not ignored. Stress tests are `#[ignore]` and run only with `cargo test -- --ignored`.
+One check. A Code-item slice is finished when this check passes, the pull request includes each new test's failing output and this passing output, and the pull request quotes each new assertion beside the spec sentence it pins. `cargo test` with no tests exits 0. That pass is not a finished slice. `cargo test` runs every test that is not ignored. Stress tests are `#[ignore]` and run only with `cargo test -- --ignored`.
 
 `.cursor/environment.json` installs the Rust toolchain on Cursor Cloud. Locally, `rust-toolchain.toml` selects the same compiler, and `rustup show` installs it.
 
@@ -28,6 +28,6 @@ One check, for Red and Green alike. `cargo test` runs every test that is not ign
 - Expected values are literals from the spec, never recomputed.
 - Dev-hub tests bind to an ephemeral port (port `0`, then read the bound port) and wait for replies with a timeout, so the suite neither collides nor hangs. `8765` is the dev default only.
 
-## What a red run looks like
+## What a finished slice shows
 
-A red test fails at the seam. Either the public symbol is missing (the test crate does not compile, `cargo test` exit code 101) or an assertion fails (exit code 101). `cargo fmt` and `cargo clippy` run first and pass on a red test. With no tests yet, `cargo test` exits 0. That is only the starting state.
+For a Code-item slice, the pull request includes each new test's failing output, the passing project check, and each new assertion quoted beside the spec sentence it pins. The slice includes every seam case that names that Code item. `cargo test` with no tests exits 0, and that output is not this proof. Any change that alters seam behavior or an expected literal, including one that is not the Code item under **Next**, updates the spec in that pull request, quotes each changed assertion beside the spec sentence, and includes the failing output of each changed test. Calling that behavior ordinary does not skip this evidence. A change carries no seam-test output only when it alters no seam behavior and no expected literal.

@@ -208,7 +208,7 @@ Reports, Wallet, and Phone answer `later`. Status shows spot or that there is no
 
 ## Seams
 
-The first code item is the P1 menu with no open sale and no offer ([roadmap](../roadmap.md)). Its test is the wake words, the numbered rows, Back, a P1 later row, and no reply. It does not assert a price, a sale, an offer, a payout, or a P2 screen. The sale, the offer, purchases, and the price in these seams are the later P1-menu code item, after the domain behavior they assert. The P2 screens in these seams are the P2 menu code item.
+Code item 1 is the P1 menu with no open sale and no offer ([roadmap](../roadmap.md)). Its test is the wake words, the numbered rows, Back, a P1 later row, and no reply. It does not assert a price, a sale, an offer, a payout, or a P2 screen. The sale, the offer, purchases, and the price in these seams run with Code item 32, after the domain behavior they assert. The P2 screens in these seams run with Code item 38.
 
 The worked self-custody P1 is the one in [sale](sale.md): base premium 4%, self-custody, no completed purchase in the 30 days before the sale of fiat 46,480. That P1 is not `+910000000001`.
 
@@ -216,7 +216,7 @@ The worked self-custody P1 is the one in [sale](sale.md): base premium 4%, self-
 
 `bitcoin_buddy::application::menu::show_menu`
 
-The first code item tests the P1 menu with no open sale and no offer. The other givens in this seam wait for their code items ([roadmap](../roadmap.md)).
+The P1 menu with no open sale and no offer runs with Code item 1. A sale, an offer, purchases, and the price run with Code item 32. A P2 screen runs with Code item 38 ([roadmap](../roadmap.md)).
 
 Given P1 `+910000000001`, display name `Ada`, and no open sale, `trade`, `buy`, and `TRADE` each show:
 
@@ -252,7 +252,7 @@ Given P2 `+910000000000`, `menu` shows:
 
 `bitcoin_buddy::application::menu::route_reply`
 
-The first code item tests the P1 menu with no open sale and no offer. The other givens in this seam wait for their code items ([roadmap](../roadmap.md)). The two-offered Buy notice runs with Code item 32. The Status givens run with Code item 38.
+The P1 menu with no open sale and no offer runs with Code item 1. The two-offered Buy notice runs with Code item 32. The Status givens run with Code item 38 ([roadmap](../roadmap.md)).
 
 One reply moves one screen. P1 main `1` shows Buy. For Ada, on the worked lot with no spot, `1` is 2,500 and says there is no price. Confirm is not on the screen. No sale opens. `5` prompts for another amount. P1 main `2` shows Check bitcoin price. P1 main `4` shows FAQ, with `1` Premium, `2` Privacy, and `3` SIP. FAQ `1` shows that the premium is that P1's base premium plus the volume adjustment, and at least 1%. P2 main `1` shows Open sales. P2 main `2` shows Payouts. P2 main `3` shows Inventory. P2 main `6` shows Desk. With no inventory lot, Status shows saleable sats 0, open-sale count 0, reserved fiat 0, and purchase cost left 0. With the worked lot offered and the P1's offer accepted, the lot stays offered, and Status shows saleable sats 506,666, open-sale count 1, reserved fiat 46,480, and purchase cost left 0. With both worked offers accepted and the lot closing, Status shows saleable sats 106,666, open-sale count 2, reserved fiat 80,000, and purchase cost left 0. With the worked lot open and no sale, saleable sats are 1,066,666, the open-sale count is 0, reserved fiat is 0, and purchase cost left is 80,000. With that lot recorded earlier than a newer open lot of purchase cost 20,000, net sats 266,666, and purchase cost left 20,000, the worked lot's purchase cost left is 80,000 and its saleable sats are 1,066,666. Status shows saleable sats 1,333,332 and purchase cost left 100,000. The open-sale count is 0. Reserved fiat is 0. With the open sale of fiat 46,480 on the worked lot, saleable sats are 506,666, the open-sale count is 1, reserved fiat is 46,480, and purchase cost left is 33,520. With the worked lot open, saleable sats 1,066,666, purchase cost left 80,000, and reserved fiat 0, and a newer offered lot of purchase cost 80,000, acquisition price 7,500,000 per bitcoin, and base price 8,000,000 per bitcoin whose offer the P1 has accepted, that offered lot stays offered, its saleable sats are 506,666, and its reserved fiat is 46,480. Status shows saleable sats 1,573,332, purchase cost left 80,000, open-sale count 1, and reserved fiat 46,480. With that offer sent and not accepted, Status shows saleable sats 1,066,666, open-sale count 0, reserved fiat 0, and purchase cost left 80,000. Standing alone, the worked lot has recovered fiat 78,000, saleable sats 91,666, and purchase cost left 2,000. A newer lot is open, with purchase cost 20,000, net sats 266,666, saleable sats 266,666, and purchase cost left 20,000. No open sale exists. Status shows saleable sats 358,332 and purchase cost left 22,000. The open-sale count is 0. Reserved fiat is 0. Standing alone, the worked lot has recovered fiat 78,000, saleable sats 91,666, and purchase cost left 2,000, and the newer open lot has saleable sats 266,666 and purchase cost left 20,000. P1 names 10,000. The sale opens on the newer lot. That open sale is the only one. That lot's saleable sats are 146,474, its reserved fiat is 10,000, and its purchase cost left is 10,000. The worked lot stays at saleable sats 91,666 and purchase cost left 2,000. Status shows saleable sats 238,140 and purchase cost left 12,000. The open-sale count is 1. Reserved fiat is 10,000. With the worked lot offered and no acceptance, and no other lot, Status shows saleable sats 1,066,666, open-sale count 0, reserved fiat 0, and purchase cost left 0. With both worked offers accepted and both receipts confirmed, the lot is settlement pending and it is the only lot. Status shows saleable sats 106,666, open-sale count 0, reserved fiat 0, and purchase cost left 0. Standing alone, both worked offers are accepted, the lot is closing, and a newer open lot of purchase cost 20,000, net sats 266,666, saleable sats 266,666, and purchase cost left 20,000 has no open sale. Every open sale is on the closing lot. Status shows saleable sats 373,332 and purchase cost left 20,000. The open-sale count is 2. Reserved fiat is 80,000. Standing alone, the worked lot is open and was recorded earlier, with no open sale. A newer offered lot has purchase cost 80,000, acquisition price 7,500,000 per bitcoin, and base price 8,000,000 per bitcoin. Its accepted sale of 46,480 has been confirmed. That lot stays offered. Reserved fiat on it is 0. No open sale exists. Status shows saleable sats 1,066,666, open-sale count 0, reserved fiat 0, and purchase cost left 80,000. Standing alone, the worked lot is open with a sale of 46,480. Its saleable sats are 506,666, its reserved fiat is 46,480, and its purchase cost left is 33,520. A newer offered lot has purchase cost 80,000, acquisition price 7,500,000 per bitcoin, and base price 8,000,000 per bitcoin. Another P1 has accepted that offer. That offered lot stays offered. Its saleable sats are 506,666 and its reserved fiat is 46,480. Status shows saleable sats 1,013,332, purchase cost left 33,520, open-sale count 2, and reserved fiat 92,960. Standing alone, the worked lot is offered and a newer lot is offered, each with purchase cost 80,000, acquisition price 7,500,000 per bitcoin, and base price 8,000,000 per bitcoin. Neither offer has been accepted. No lot is open. Each lot's saleable sats are 1,066,666 and its reserved fiat is 0. Status shows saleable sats 2,133,332, open-sale count 0, reserved fiat 0, and purchase cost left 0. Standing alone, both worked offers are accepted, the allocations are 560,000 and 400,000 sats, and both receipts are confirmed. That offered lot is settlement pending. Its saleable sats are 106,666 and its reserved fiat is 0. A newer offered lot has purchase cost 80,000, acquisition price 7,500,000 per bitcoin, and base price 8,000,000 per bitcoin. Both of its offers are accepted, the allocations are 560,000 and 400,000 sats, and both receipts are confirmed. It is settlement pending. Its saleable sats are 106,666 and its reserved fiat is 0. No open sale exists. No lot is open. No lot is offered. Status shows saleable sats 213,332, open-sale count 0, reserved fiat 0, and purchase cost left 0. P2 main `5` answers `later`.
 
@@ -294,7 +294,7 @@ Given the offered lot closed at a loss by send later of 946,416 sats for 59,151 
 
 `bitcoin_buddy::application::menu::later_row`
 
-The first code item tests the P1 menu with no open sale and no offer. The other givens in this seam wait for their code items ([roadmap](../roadmap.md)).
+A P1 later row with no open sale and no offer runs with Code item 1. A P2 later row runs with Code item 38 ([roadmap](../roadmap.md)).
 
 Each of these replies `later` and shows the same menu: P1 Purchases `2` and `3`; P1 More `1`, `2`, and `3`; Payout batch `2` Mark one paid and `3` Payment failed; Payouts `3` and `4`; Inventory `3`, `5`, and `8`; P1s `6`, `7`, and `8`; P2 main `5` Reports; Desk `3` Wallet and `4` Phone. The digit of each row stays. Reports, Wallet, Phone, the referral payout, and SIP do not open.
 
@@ -302,7 +302,7 @@ Each of these replies `later` and shows the same menu: P1 Purchases `2` and `3`;
 
 `bitcoin_buddy::application::menu::notify_fiat_sent`
 
-This waits for the code item that routes a sale and an offer ([roadmap](../roadmap.md)).
+This runs with Code item 32 ([roadmap](../roadmap.md)).
 
 Given the worked self-custody P1's open sale of fiat 46,480, I've paid notifies P2 `+910000000000` of that sale. The sale stays open. Reserved fiat stays 46,480. I've paid does not extend the 24 hours.
 
@@ -310,7 +310,7 @@ Given the worked self-custody P1's open sale of fiat 46,480, I've paid notifies 
 
 `bitcoin_buddy::application::menu::list_purchases`
 
-This waits for the code item that routes a sale and an offer ([roadmap](../roadmap.md)).
+This runs with Code item 32 ([roadmap](../roadmap.md)).
 
 Given the worked self-custody P1 has no completed purchase, the screen says there are no purchases yet. Given that P1's one completed purchase of fiat 46,480 and 560,000 sats, the first page shows that fiat and those sats. Next page shows no further purchase. The page holds five. Given six completed purchases for that P1, newest first, with that purchase the newest, the first page shows five, including fiat 46,480 and 560,000 sats. Next page shows the one remaining, and it does not show fiat 46,480.
 
@@ -318,6 +318,6 @@ Given the worked self-custody P1 has no completed purchase, the screen says ther
 
 `bitcoin_buddy::application::menu::show_price`
 
-This waits for the code item that routes a sale and an offer ([roadmap](../roadmap.md)).
+This runs with Code item 32 ([roadmap](../roadmap.md)).
 
 Given the worked self-custody P1, base premium 4%, no completed purchase in the 30 days, and spot 8,000,000 per bitcoin, the screen shows spot 8,000,000 per bitcoin, premium 7%, and price 8,560,000 per bitcoin. It has no Premium row. No sale opens. Reserved fiat stays 0. When the oracle has no spot, the screen says there is no price, and no sale opens.
