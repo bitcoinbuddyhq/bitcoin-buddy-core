@@ -4,7 +4,7 @@ This file owns P1 sale pricing, capacity, and opening. Inventory-lot states, can
 
 ## Premium
 
-The premium is that P1's base premium plus the volume adjustment for the trailing buy volume, and it is at least 1% ([ADR-0029](../adr/0029-premium-is-base-premium-plus-volume-adjustment.md)). The base premium is the percent P2 recorded for that P1, from 1% through 5%.
+The premium is that P1's base premium plus the volume adjustment for the trailing buy volume, and it is at least 1% ([ADR-0029](../adr/0029-premium-is-base-premium-plus-volume-adjustment.md)).
 
 Trailing buy volume is that P1's own completed purchases confirmed later than 30 days before the sale opens, to the same time of day, plus this sale's fiat. A purchase confirmed at 1 October 15:00 is outside a sale that opens at 1 November 15:00. A purchase confirmed at 2 October 15:00 is outside a sale that opens at 1 November 15:00. Another open sale is outside the sum. A P1 and a P1C do not share a sum.
 

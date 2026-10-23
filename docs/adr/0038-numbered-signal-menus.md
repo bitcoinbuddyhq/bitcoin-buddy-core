@@ -1,6 +1,6 @@
 # Numbered Signal menus
 
-Signal is the only UI, and a P1's chat is also the friendship with P2. The menu is numbered. A row that is not ready yet stays on the screen and answers `later`, so its digit never moves. While no screen is open, ordinary P1 text gets no reply until that P1 sends `trade` or `buy`. A screen that is open takes the reply it asked for: a digit, or the field it prompted. An offer is such a screen. `trade` is only that wake word. A sale stays a sale.
+Signal is the only UI, and a P1's chat is also the friendship with P2. The menu is numbered. A row that is not ready yet stays on the screen and answers `later`, so its digit never moves. Ordinary P1 text gets no reply while no screen is open, so the chat stays a chat. The screens and the wake words are specified in [menu](../spec/menu.md).
 
 ## Considered options
 
