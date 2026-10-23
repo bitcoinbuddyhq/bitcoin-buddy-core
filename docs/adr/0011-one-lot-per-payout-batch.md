@@ -1,6 +1,6 @@
 # Batch one lot's self-custody payouts
 
-One payout batch holds one lot, so its mining fee belongs to that lot. Batches repeat while the lot is open rather than waiting until the lot is fully recovered. The batch's contents, due days, and fees are specified in [payouts](../spec/payouts.md).
+One payout batch holds one lot, so its mining fee belongs to that lot. A lot can have several, rather than one batch held until the lot is fully recovered. The batch's contents, due days, and fees are specified in [payouts](../spec/payouts.md).
 
 ## Considered options
 
