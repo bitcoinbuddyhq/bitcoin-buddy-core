@@ -18,7 +18,7 @@ The lot becomes closing when recovered fiat plus reserved fiat equals the purcha
 
 Given the open P1 sale of 46,480 in the worked lot, the P1C names 33,520. Reserved fiat is 80,000, recovered fiat is 0, and the lot is closing. A further sale does not open.
 
-Given a send-later external sale of 419,000 sats for 33,520 fiat, recovered fiat is 33,520, saleable sats are 647,666, and the lot is open. A P1 sale that brings reserved fiat to 80,000 makes the lot closing.
+Given a send-later external sale of 419,000 sats for 33,520 fiat, recovered fiat is 33,520, saleable sats are 647,666, and the lot is open. The P1 sale of 46,480 brings reserved fiat to 46,480. Recovered fiat stays 33,520. The lot is closing. A further sale does not open.
 
 ## Acquisition fee
 
@@ -38,7 +38,7 @@ When recovered fiat equals the purchase cost, the lot becomes settlement pending
 
 ## Settlement pending
 
-A lot can reach settlement pending from closing after sale confirmations, or directly from an external sale or an offered lot whose recovered fiat reaches the purchase cost. It stays settlement pending until every payout it owes is acknowledged. A payout batch it owes is not due until seven calendar days after the lot opened, at the time of day it opened ([ADR-0049](../adr/0049-a-payout-week-is-seven-calendar-days.md)), or until P2 uses Pay now. Becoming settlement pending does not make that batch due.
+A lot can reach settlement pending from closing after sale confirmations, or directly from an external sale or an offered lot whose recovered fiat reaches the purchase cost. It stays settlement pending until every payout it owes is acknowledged. Becoming settlement pending does not make a payout batch due ([payouts](payouts.md)).
 
 The acquisition fee can be entered here. P2 can also provide the reserve address here when the lot has a custody-reserve payout ([payouts](payouts.md)).
 
@@ -67,7 +67,7 @@ On the worked lot, sale allocations, the payout-batch fee, the custody-reserve p
 
 A lot is closed at a loss when no saleable sats and no open sale remain, and recovered fiat is short of the purchase cost ([ADR-0009](../adr/0009-saleable-sats-exclude-sale-allocations.md)). While an open sale holds the last saleable sats, the lot stays open: cancellation or sale expiry returns those sats, and confirmation recovers that sale's fiat. The P1C open-sale case is specified in [sale](sale.md).
 
-A loss-closed lot still asks for the acquisition fee, reserve address, and payout acknowledgements. A payout batch it owes is not due until seven calendar days after the lot opened, at the time of day it opened ([ADR-0049](../adr/0049-a-payout-week-is-seven-calendar-days.md)), or until P2 uses Pay now. Its owed allocations are paid in full from the inventory wallet. Sats spent beyond its net sats are negative P2 profit. Referral commission sats are 0. The lot does not lock ([ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)).
+A loss-closed lot still asks for the acquisition fee, reserve address, and payout acknowledgements. Becoming closed at a loss does not make a payout batch due ([payouts](payouts.md)). Its owed allocations are paid in full from the inventory wallet. Sats spent beyond its net sats are negative P2 profit. Referral commission sats are 0. The lot does not lock ([ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)).
 
 An external sale that takes the last saleable sats is specified in [external-sale](external-sale.md). An offered-lot case is specified in [offer](offer.md). The payouts are specified in [payouts](payouts.md).
 
