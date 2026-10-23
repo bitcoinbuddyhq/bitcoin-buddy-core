@@ -110,7 +110,7 @@ Given an external sale of 795,720 sats for 79,572 fiat, the price of that extern
 
 ## Lot lifecycle
 
-Closing, acquisition-fee entry, cancellation, sale expiry, fiat confirmation, settlement pending, lock, and loss close are specified in [lot](lot.md). An open sale expires 24 hours after it opens. P1 does not end it. The payout consequences are specified in [payouts](payouts.md).
+Closing, acquisition-fee entry, cancellation, sale expiry, fiat confirmation, settlement pending, lock, and loss close are specified in [lot](lot.md). An open sale expires 24 hours after it opens when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. The P1 can cancel it before I've paid. After that mark, the P1's cancel does not end it. The payout consequences are specified in [payouts](payouts.md).
 
 The lot's lock and its P2-profit and referral-commission outcomes are specified in [lot](lot.md) and [referral](referral.md). A locked lot rejects a new sale; the locked-lot seam remains below.
 

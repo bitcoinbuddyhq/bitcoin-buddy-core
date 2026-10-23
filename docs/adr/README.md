@@ -8,6 +8,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0003 — Run BB on one phone](0003-phone-stack.md)
 - [ADR-0004 — Settle on-chain, not Lightning](0004-settle-on-chain.md)
 - [ADR-0038 — Numbered Signal menus](0038-numbered-signal-menus.md)
+- [ADR-0053 — An optional field skips from a menu row](0053-an-optional-field-skips-from-a-menu-row.md)
 - [ADR-0039 — An external wallet builds and signs every transaction](0039-an-external-wallet-builds-and-signs-every-transaction.md)
 - [ADR-0041 — On-chain now, not on-chain only](0041-on-chain-now-not-on-chain-only.md)
 
@@ -33,6 +34,8 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0037 — P2 enters the on-chain fee only when Electrum is off](0037-p2-enters-the-on-chain-fee-only-when-electrum-is-off.md)
 - [ADR-0040 — A recovered lot pays an uncovered custody-reserve fee from other inventory-wallet sats](0040-a-recovered-lot-pays-an-uncovered-custody-reserve-fee-from-other-sats.md)
 - [ADR-0042 — An offer and an open sale expire after 24 hours](0042-an-offer-and-an-open-sale-expire-after-24-hours.md)
+- [ADR-0054 — I've paid holds the open sale until P2 responds](0054-ive-paid-holds-the-open-sale-until-p2-responds.md)
+- [ADR-0055 — A P1 can cancel an open sale before I've paid](0055-a-p1-can-cancel-before-ive-paid.md)
 
 ## P1, pricing, offers, and referrals
 

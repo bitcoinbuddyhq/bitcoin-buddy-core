@@ -138,7 +138,7 @@ One P1's priced buy from P2 assigned to one inventory lot: a fiat amount and the
 _Avoid_: quote, order, fill
 
 **Open sale**:
-A sale P2 has not confirmed or cancelled and that has not expired. A P1 has at most one.
+A sale P2 has not confirmed, that has not been cancelled, and that has not expired. A P1 has at most one.
 
 **Offer**:
 The priced buy for one P1's default trade amount on an offered lot, sent to a P1 who is not deactivated and has no open sale.
@@ -166,7 +166,7 @@ A P1's acquisition of one sale's sats under that P1's custody mode.
 A purchase whose fiat P2 has confirmed.
 
 **Cancellation**:
-P2's end of an open sale.
+The end of an open sale by P2, or by the P1 before that P1 has marked the fiat paid.
 _Avoid_: refund, reversal, expiry
 
 **Offer expiry**:
@@ -174,7 +174,7 @@ The end of an offer that was not accepted, 24 hours after the lot was offered.
 _Avoid_: cancellation
 
 **Sale expiry**:
-The end of an open sale 24 hours after it opens, when P2 has not confirmed it and has not cancelled it.
+The end of an open sale 24 hours after it opens, when the P1 has not marked the fiat paid and P2 has not confirmed it and has not cancelled it. After that mark, the sale stays open until P2 confirms it or cancels it.
 _Avoid_: cancellation, refund
 
 **Default minimum buy**:

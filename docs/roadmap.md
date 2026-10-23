@@ -47,7 +47,7 @@ One behavior per section. Name the seam.
 31. With the Electrum plugin on, BB tells the local Electrum daemon to send each due payout. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md), [`payouts.md`](spec/payouts.md), and [`lot.md`](spec/lot.md). See [ADR-0037](adr/0037-p2-enters-the-on-chain-fee-only-when-electrum-is-off.md) and [ADR-0039](adr/0039-an-external-wallet-builds-and-signs-every-transaction.md).
 32. A recovered lot pays an uncovered custody-reserve payout fee from other inventory-wallet sats. Specified in [`payouts.md`](spec/payouts.md). See [ADR-0040](adr/0040-a-recovered-lot-pays-an-uncovered-custody-reserve-fee-from-other-sats.md).
 33. An offer that was not accepted expires 24 hours after the lot was offered. Specified in [`offer.md`](spec/offer.md) and [`lot.md`](spec/lot.md). See [ADR-0042](adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md).
-34. An open sale expires 24 hours after it opens. Specified in [`lot.md`](spec/lot.md) and [`sale.md`](spec/sale.md). See [ADR-0042](adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md).
+34. An open sale expires 24 hours after it opens when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. Specified in [`lot.md`](spec/lot.md) and [`sale.md`](spec/sale.md). See [ADR-0042](adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md) and [ADR-0054](adr/0054-ive-paid-holds-the-open-sale-until-p2-responds.md).
 
 ### 3. Transport specs
 
@@ -57,7 +57,7 @@ One behavior per section. Name the seam.
 
 ### 4. Menu
 
-- P1 and P2 use the numbered menus in [`menu.md`](spec/menu.md). See [ADR-0038](adr/0038-numbered-signal-menus.md) and [ADR-0052](adr/0052-status-sums-purchase-cost-left-across-open-lots.md).
+- P1 and P2 use the numbered menus in [`menu.md`](spec/menu.md). See [ADR-0038](adr/0038-numbered-signal-menus.md), [ADR-0052](adr/0052-status-sums-purchase-cost-left-across-open-lots.md), and [ADR-0053](adr/0053-an-optional-field-skips-from-a-menu-row.md).
 
 ## Code
 
@@ -94,15 +94,15 @@ The P1 menu is first. P2 functions are with the P2 menu. Where a case starts fro
 29. Leave P2 profit sats out of a later inventory lot. Specified in [`lot.md`](spec/lot.md).
 30. Leave referral commission sats in the inventory wallet at lock. Specified in [`referral.md`](spec/referral.md) and [`lot.md`](spec/lot.md). See [ADR-0031](adr/0031-scale-referral-commissions-to-gross-profit.md).
 31. Close the lot at a loss. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`offer.md`](spec/offer.md), [`payouts.md`](spec/payouts.md), and [`sale.md`](spec/sale.md). See [ADR-0036](adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md).
-32. P1 menu routes a sale and an offer. Specified in [`menu.md`](spec/menu.md).
+32. P1 menu routes a sale and an offer. The P1 can cancel the open sale before I've paid. Specified in [`menu.md`](spec/menu.md) and [`lot.md`](spec/lot.md). See [ADR-0055](adr/0055-a-p1-can-cancel-before-ive-paid.md).
 33. With the Electrum plugin on, send the payout through the local Electrum daemon. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md), [`payouts.md`](spec/payouts.md), and [`lot.md`](spec/lot.md). See [ADR-0037](adr/0037-p2-enters-the-on-chain-fee-only-when-electrum-is-off.md) and [ADR-0039](adr/0039-an-external-wallet-builds-and-signs-every-transaction.md).
 34. On a recovered lot, pay an uncovered custody-reserve payout fee from other inventory-wallet sats. Specified in [`payouts.md`](spec/payouts.md). See [ADR-0040](adr/0040-a-recovered-lot-pays-an-uncovered-custody-reserve-fee-from-other-sats.md).
 35. TCP dev hub. Specified in [`messaging.md`](spec/messaging.md).
 36. signal-cli on loopback. Specified in [`messaging.md`](spec/messaging.md).
 37. On-device check on P2's phone. Local only.
-38. P2 menu. Specified in [`menu.md`](spec/menu.md). See [ADR-0038](adr/0038-numbered-signal-menus.md) and [ADR-0052](adr/0052-status-sums-purchase-cost-left-across-open-lots.md).
+38. P2 menu. Specified in [`menu.md`](spec/menu.md). See [ADR-0038](adr/0038-numbered-signal-menus.md), [ADR-0052](adr/0052-status-sums-purchase-cost-left-across-open-lots.md), and [ADR-0053](adr/0053-an-optional-field-skips-from-a-menu-row.md).
 39. Expire an offer that was not accepted. Specified in [`offer.md`](spec/offer.md) and [`lot.md`](spec/lot.md). See [ADR-0042](adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md).
-40. Expire an open sale. Specified in [`lot.md`](spec/lot.md) and [`sale.md`](spec/sale.md). See [ADR-0042](adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md).
+40. Expire an open sale when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. Specified in [`lot.md`](spec/lot.md) and [`sale.md`](spec/sale.md). See [ADR-0042](adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md) and [ADR-0054](adr/0054-ive-paid-holds-the-open-sale-until-p2-responds.md).
 
 ## Not scheduled
 
@@ -113,6 +113,6 @@ Leave these until the code list above is done. The missing rules are not settled
 - Custody release, and a change of custody mode.
 - Recovery after P2 incapacity.
 - Plugin-on inventory-wallet balance (`inventory_wallet_balance`). It stays specified in [`electrum-plugin.md`](spec/electrum-plugin.md) and is not a seam until it is scheduled. It stays untested.
-- P2-managed recurring buys (the predecessor's SIP): daily prepaid and installment confirm. The base premium is one fraction per P1.
+- P2-managed recurring buys (the predecessor's SIP): daily prepaid and installment confirm. The base premium is one fraction per P1. FAQ explains that P2 configures one when a P1 asks. The P1 menu does not configure it.
 - P2 creates, updates, deletes, and reads a group. P2 adds a P1 to a group and removes that P1 from it. A P1, including a P1C, may be in more than one group. Whether a deactivated P1 stays in a group is not settled.
 - P2 chooses groups to decide which P1s receive an offer, and which P1s receive an announcement.
