@@ -1,27 +1,20 @@
 ---
-description: A Code-item slice lands when each new test's failure and the passing check are in the pull request
+description: How to write a seam test. The slice procedure is in AGENTS.md.
 alwaysApply: true
 ---
 
 # Slice
 
-One Code item per slice. The order is in [`AGENTS.md`](../../AGENTS.md). pstack's TDD flow is used as it is. This rule does not replace it.
+One Code item per slice. The order is in [`docs/roadmap.md`](../../docs/roadmap.md). The procedure is the development loop in [`AGENTS.md`](../../AGENTS.md). The project check is in [`tests/README.md`](../../tests/README.md). pstack's TDD flow is used as it is. This rule does not replace it.
 
 ## Slice
 
-Read `GLOSSARY.md`. Write the ADR when the Decisions step in [`AGENTS.md`](../../AGENTS.md) says to. Update `docs/spec/<capability>.md`, including `## Seams`, when this slice changes behavior.
-
-[`docs/roadmap.md`](../../docs/roadmap.md) is the order. The slice is the Code item named under **Next** on main in [`docs/STATUS.md`](../../docs/STATUS.md). The landing commit changes **Next** from that item to the immediately following Code item. An item is done when a merged landing commit moved **Next** past it. An abandoned pull request leaves **Next** on main unchanged. A second branch that changes the same **Next** line conflicts, and an open pull request that already changes it means that item is taken. Run every new test for the behaviors that item's seams assign to it, and include each failing output in the pull request. The slice does not start the next item.
-
-Write tests only at those seams. Run the project check, `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` ([`tests/README.md`](../../tests/README.md)). This gate is a Code-item slice. The pull request includes each of those failing outputs and the passing project check, and it quotes each new assertion beside the spec sentence it pins. `cargo test` with no tests exits 0, and that pass is not done. Any change that alters seam behavior or an expected literal, including one that is not the Code item under **Next**, updates the spec in that pull request, quotes each changed assertion beside the spec sentence, and includes the failing output of each changed test. Calling that behavior ordinary does not skip this evidence. A change carries no seam-test output only when it alters no seam behavior and no expected literal.
-
-Commit with the short-summary form in [`AGENTS.md`](../../AGENTS.md#commit-messages). Open the PR. Stop for merge, a real chain, a real Signal account, the phone check, or a choice the specs and existing ADRs do not already say. That choice gets an ADR first. A Code item whose behavior those specs and ADRs already state is ordinary, including recovered fiat, the payout batch, the custody-reserve payout, lock, a loss close paid from the inventory wallet, and the Electrum send. Ordinary does not skip the seam-test evidence.
+Read `GLOSSARY.md`. Write the ADR when the Decisions step in [`AGENTS.md`](../../AGENTS.md) says to. Update `docs/spec/<capability>.md`, including `## Seams`, when this slice changes behavior. Write the cases under Tests. The pull request's evidence is the Check step in [`AGENTS.md`](../../AGENTS.md).
 
 ## Tests
 
 - One observable behavior per test, named for the behavior in `GLOSSARY.md` terms — what, not how.
 - Arrange, act, assert: set up with fixtures or seeded data, act once through the seam, one logical assertion.
 - Assert behavior through the public interface. Expected values are literals from the spec — never recomputed the way the implementation computes them.
-- Coverage follows the Code list. Each seam block names the Code item or items its cases run with. The slice includes every case that names that item. A block that names no Code item is not covered. Edge cases only when the spec names them.
-- A landed test's expected literal, and the behavior that literal pins, change only with the spec sentence in the same pull request. That pull request quotes the assertion beside that sentence and includes the failing output of the changed test.
+- Coverage follows the Code list. Each seam block names the Code item or items its cases run with. Write every case that names this item. A block that names no Code item is not covered. Edge cases only when the spec names them.
 - Mock only at system boundaries: Signal transport, price oracle, clock, persistence, Electrum RPC.

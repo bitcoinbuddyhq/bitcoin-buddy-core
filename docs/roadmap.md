@@ -2,8 +2,6 @@
 
 Specify is written. Code follows the Code list.
 
-The slice is the Code item named under **Next** on main in [`STATUS.md`](STATUS.md). The landing commit changes **Next** from that item to the immediately following Code item. An item is done when a merged landing commit moved **Next** past it. It does not start the following item. It ends when the pull request includes each new test's failing output, the passing project check, and each new assertion quoted beside the spec sentence it pins. `cargo test` with no tests exits 0, and that pass is not the end. Specify being written does not start the later seams.
-
 Vocabulary is [`GLOSSARY.md`](../GLOSSARY.md). Decisions are [`docs/adr/`](adr/). Behavior is [`docs/spec/`](spec/). Later behavior is [`future.md`](future.md). This file is only the order.
 
 ## Specify
@@ -63,7 +61,7 @@ One behavior per section. Name the seam.
 
 ## Code
 
-The slice is the Code item named under **Next** on main in [`STATUS.md`](STATUS.md). The landing commit changes **Next** from that item to the immediately following Code item. An item is done when a merged landing commit moved **Next** past it. It does not start the following item. It ends when the pull request includes each new test's failing output, the passing project check, and each new assertion quoted beside the spec sentence it pins. The P1 menu is first. P2 functions are with the P2 menu. Where a case starts from an external sale already on the lot, that sale is seeded. Each case runs with the slice for its act. Recording an external sale is item 22.
+The P1 menu is first. P2 functions are with the P2 menu. Where a case starts from an external sale already on the lot, that sale is seeded. Each case runs with the slice for its act. Recording an external sale is item 22.
 
 1. P1 menu with no open sale and no offer. Specified in [`menu.md`](spec/menu.md).
 2. Give no reply to a deactivated P1 or to a Signal number that is not a P1. Specified in [`p1.md`](spec/p1.md).
@@ -115,6 +113,6 @@ Leave these until the code list above is done. The missing rules are not settled
 - Custody release, and a change of custody mode.
 - Recovery after P2 incapacity.
 - Plugin-on inventory-wallet balance (`inventory_wallet_balance`). It stays specified in [`electrum-plugin.md`](spec/electrum-plugin.md) and is not a seam until it is scheduled. It stays untested.
-- Operator-managed recurring buys (the predecessor's SIP): daily prepaid and installment confirm. The base premium is one fraction per P1.
+- P2-managed recurring buys (the predecessor's SIP): daily prepaid and installment confirm. The base premium is one fraction per P1.
 - P2 creates, updates, deletes, and reads a group. P2 adds a P1 to a group and removes that P1 from it. A P1, including a P1C, may be in more than one group. Whether a deactivated P1 stays in a group is not settled.
 - P2 chooses groups to decide which P1s receive an offer, and which P1s receive an announcement.

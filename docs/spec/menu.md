@@ -8,7 +8,7 @@ A menu lists numbered rows. The reply is a digit on that menu. `0` is Back, and 
 
 A prompt asks for one field: a fiat amount, a count of sats, a mainnet address, a Signal number, a display name, a nickname, a base premium, a referral share, a message, a file, a note, a screenshot, a reserve address, or an on-chain fee. The next message is that field. `0` goes back. On an optional field, `0` skips it and the next prompt follows. The optional fields are the lot comment, the external-sale note, the announcement file, the introduction, and the referral share. A value the prompt rejects repeats the prompt.
 
-A row marked later stays on its menu and answers `later`. It does not open. The lines drawn under Reports, Wallet, Phone, and the referral payout are that future screen. They are not reachable. SIP's schedule stays unsettled in [roadmap](../roadmap.md), so those lines are not a screen. The referral payout stays under Not scheduled ([referral](referral.md)).
+A row marked later stays on its menu and answers `later`. It does not open. The `(later)` on a row in these trees is that mark. It is not part of the reply. The reply is the screen in the seams. The lines drawn under Reports, Wallet, Phone, and the referral payout are that future screen. They are not reachable. SIP's schedule stays unsettled in [roadmap](../roadmap.md), so those lines are not a screen. The referral payout stays under Not scheduled ([referral](referral.md)).
 
 P2 uses Note to Self. `menu`, or any message while no screen is open, shows the P2 main menu. `menu` from any screen returns there.
 
