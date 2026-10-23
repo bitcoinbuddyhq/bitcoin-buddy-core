@@ -38,7 +38,7 @@ When recovered fiat equals the purchase cost, the lot becomes settlement pending
 
 ## Settlement pending
 
-A lot can reach settlement pending from closing after sale confirmations, or directly from an external sale or an offered lot whose recovered fiat reaches the purchase cost. It stays settlement pending until every payout it owes is acknowledged. Becoming settlement pending does not make a payout batch due ([payouts](payouts.md)).
+A lot can reach settlement pending from closing after sale confirmations, or directly from an external sale or an offered lot whose recovered fiat reaches the purchase cost. It stays settlement pending until every payout it owes is acknowledged.
 
 The acquisition fee can be entered here. P2 can also provide the reserve address here when the lot has a custody-reserve payout ([payouts](payouts.md)).
 
@@ -67,7 +67,7 @@ On the worked lot, sale allocations, the payout-batch fee, the custody-reserve p
 
 A lot is closed at a loss when no saleable sats and no open sale remain, and recovered fiat is short of the purchase cost ([ADR-0009](../adr/0009-saleable-sats-exclude-sale-allocations.md)). While an open sale holds the last saleable sats, the lot stays open: cancellation or sale expiry returns those sats, and confirmation recovers that sale's fiat. The P1C open-sale case is specified in [sale](sale.md).
 
-A loss-closed lot still asks for the acquisition fee, reserve address, and payout acknowledgements. Becoming closed at a loss does not make a payout batch due ([payouts](payouts.md)). Its owed allocations are paid in full from the inventory wallet. Sats spent beyond its net sats are negative P2 profit. Referral commission sats are 0. The lot does not lock ([ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)).
+A loss-closed lot still asks for the acquisition fee, reserve address, and payout acknowledgements. Its owed allocations are paid in full from the inventory wallet. Sats spent beyond its net sats are negative P2 profit. Referral commission sats are 0. The lot does not lock ([ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)).
 
 An external sale that takes the last saleable sats is specified in [external-sale](external-sale.md). An offered-lot case is specified in [offer](offer.md). The payouts are specified in [payouts](payouts.md).
 
