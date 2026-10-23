@@ -236,8 +236,8 @@ _Avoid_: revenue, proceeds
 Fiat from open sales held against an inventory lot's unrecovered purchase cost. It is capacity, not recovered fiat.
 
 **Final sale**:
-The external sale P2 records for a lot's exact remaining purchase cost when that remainder is below the default minimum buy. It may be smaller than the default minimum buy.
-_Avoid_: closure sale, P1 sale
+The external sale P2 records for a lot's exact remaining purchase cost when that remainder is below the default minimum buy. It may be smaller than the default minimum buy, and it is not a sale a P1 opens.
+_Avoid_: closure sale
 
 **Gross profit sats**:
 The sats one inventory lot has left for P2 profit and referral commission after its payouts and its acquisition fee.
