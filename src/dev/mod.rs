@@ -1,1 +1,3 @@
-//! TCP dev hub. Same inbound and outbound messages as signal-cli.
+//! TCP dev hub. A client registers a Signal number, then sends a message.
+
+pub mod hub;

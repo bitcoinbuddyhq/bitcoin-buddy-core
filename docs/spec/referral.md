@@ -24,7 +24,7 @@ When the referring P1 is in custody mode, the run adds the quarter's sats to the
 
 `bitcoin_buddy::application::payouts::acknowledge_payout`
 
-This runs with Code item 30 ([roadmap](../roadmap.md)).
+This runs with Code item 31 ([roadmap](../roadmap.md)).
 
 Given the worked lot locked while the referring P1 is active, with a payout-batch fee of 2,000 sats, a custody-reserve payout fee of 1,000 sats, and an acquisition fee of 30,000 sats withheld from the lot, referral commission sats are 49,500, gross profit sats are 153,666, and P2 profit sats are 104,166. Both remain in the inventory wallet. The lock does not pay the referring P1.
 

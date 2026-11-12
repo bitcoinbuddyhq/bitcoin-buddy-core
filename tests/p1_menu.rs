@@ -1,4 +1,4 @@
-use bitcoin_buddy::application::menu::{Menu, later_row, route_reply, show_menu};
+use bitcoin_buddy::application::menu::{Menu, dispatch, later_row, route_reply, show_menu};
 
 const SENDER: &str = "+910000000001";
 
@@ -64,4 +64,12 @@ fn more_refer_a_friend_answers_later() {
     let _ = show_menu(&mut menu, SENDER, "trade");
     let _ = route_reply(&mut menu, SENDER, "5");
     assert_eq!(later_row(&mut menu, SENDER, "2"), Some(LATER_ON_MORE));
+}
+
+#[test]
+fn dispatch_tries_the_wake_word_then_the_route_then_the_later_row() {
+    let mut menu = Menu::new();
+    assert_eq!(dispatch(&mut menu, SENDER, "trade"), Some(MAIN_MENU));
+    assert_eq!(dispatch(&mut menu, SENDER, "5"), Some(MORE_MENU));
+    assert_eq!(dispatch(&mut menu, SENDER, "1"), Some(LATER_ON_MORE));
 }

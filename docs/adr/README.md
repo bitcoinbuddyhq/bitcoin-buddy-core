@@ -11,6 +11,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0053 — An optional field skips from a menu row](0053-an-optional-field-skips-from-a-menu-row.md)
 - [ADR-0039 — An external wallet builds and signs every transaction](0039-an-external-wallet-builds-and-signs-every-transaction.md)
 - [ADR-0041 — On-chain now, not on-chain only](0041-on-chain-now-not-on-chain-only.md)
+- [ADR-0056 — The dev hub follows the P1 menu](0056-the-dev-hub-follows-the-p1-menu.md)
 
 ## Inventory and settlement
 

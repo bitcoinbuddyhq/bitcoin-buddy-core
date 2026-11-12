@@ -40,6 +40,13 @@ impl Menu {
 }
 
 #[must_use]
+pub fn dispatch(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static str> {
+    show_menu(menu, sender, text)
+        .or_else(|| route_reply(menu, sender, text))
+        .or_else(|| later_row(menu, sender, text))
+}
+
+#[must_use]
 pub fn show_menu(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static str> {
     is_wake(text).then(|| {
         menu.screens.insert(sender.to_owned(), Screen::Main);
