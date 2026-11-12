@@ -4,4 +4,4 @@ The scaffold, the first domain-modeling slice, and the stack decision are done. 
 
 Project check, setup, and layout: [`tests/README.md`](../tests/README.md).
 
-**Next:** Code item 1, the P1 menu with no open sale and no offer, in the order in [`roadmap.md`](roadmap.md). That test does not assert a price, a sale, an offer, a payout, or a P2 screen. P2 functions are with the P2 menu. The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).
+**Next:** Give no reply to a deactivated P1 or to a Signal number that is not a P1. Specified in [`p1.md`](spec/p1.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).
