@@ -1,3 +1,7 @@
+---
+status: amended by ADR-0060
+---
+
 # A slice follows the slices that create its givens
 
 The Code list put the P1 trade path ahead of the slices that record what that path reads. No reply, pricing, reserving fiat, and accepting an offer came before recording an inventory lot, adding a P1, deactivating one, sending offers, and recording an external sale. Their seam cases start from "Given" records that no earlier slice could create. The no-reply slice built its deactivated P1 with a constructor that exists only for the test. Its function returned no reply to every sender, because no sender could be a recorded P1, so its test passed without the rule it states. The dev hub could not call it, because the hub's client was not a recorded P1.

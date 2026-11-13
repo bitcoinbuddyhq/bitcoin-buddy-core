@@ -202,6 +202,14 @@ _Avoid_: default minimum buy, default amount
 **Inventory lot**:
 The purchase cost, acquisition price, base price, and fiat account P2 records together. Short form: lot.
 
+**Lot ledger**:
+The ordered, append-only record of one inventory lot's lot events.
+_Avoid_: lot table, audit log, history
+
+**Lot event**:
+One thing that happened to one inventory lot, recorded in its lot ledger.
+_Avoid_: lot update, ledger entry, transaction
+
 **Net sats**:
 The sats one inventory lot's purchase cost buys at its acquisition price, the division floored to a whole sat.
 _Avoid_: gross sats, lot size

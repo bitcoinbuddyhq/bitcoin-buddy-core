@@ -12,8 +12,9 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0039 — An external wallet builds and signs every transaction](0039-an-external-wallet-builds-and-signs-every-transaction.md)
 - [ADR-0041 — On-chain now, not on-chain only](0041-on-chain-now-not-on-chain-only.md)
 - [ADR-0056 — The dev hub follows the P1 menu](0056-the-dev-hub-follows-the-p1-menu.md)
-- [ADR-0057 — A slice follows the slices that create its givens](0057-a-slice-follows-the-slices-that-create-its-givens.md)
-- [ADR-0058 — A slice lands the screens that call it](0058-a-slice-lands-the-screens-that-call-it.md)
+- [ADR-0057 — A slice follows the slices that create its givens](0057-a-slice-follows-the-slices-that-create-its-givens.md) — amended by [ADR-0060](0060-the-lot-ledger-seams-take-lot-events-as-input.md)
+- [ADR-0058 — A slice lands the screens that call it](0058-a-slice-lands-the-screens-that-call-it.md) — amended by [ADR-0060](0060-the-lot-ledger-seams-take-lot-events-as-input.md)
+- [ADR-0060 — The lot ledger's seams take lot events as input and land no screen](0060-the-lot-ledger-seams-take-lot-events-as-input.md)
 
 ## Inventory and settlement
 
@@ -39,6 +40,8 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0042 — An offer and an open sale expire after 24 hours](0042-an-offer-and-an-open-sale-expire-after-24-hours.md)
 - [ADR-0054 — I've paid holds the open sale until P2 responds](0054-ive-paid-holds-the-open-sale-until-p2-responds.md)
 - [ADR-0055 — A P1 can cancel an open sale before I've paid](0055-a-p1-can-cancel-before-ive-paid.md)
+- [ADR-0059 — Store each inventory lot as an append-only lot ledger](0059-store-each-inventory-lot-as-an-append-only-lot-ledger.md)
+- [ADR-0061 — Enter the acquisition fee once, before the custody-reserve payout is returned or sent](0061-enter-the-acquisition-fee-once-before-the-custody-reserve-payout.md)
 
 ## P1, pricing, offers, and referrals
 

@@ -1,3 +1,7 @@
+---
+status: amended by ADR-0060
+---
+
 # A slice lands the screens that call it
 
 The Code list built the domain functions first and the menus last. The P1 menu routed a sale and an offer only near the end of the list, and the P2 menu came after that. Until then, only a test could reach a merged slice. Over the dev hub, a P1 saw the main menu and nothing behind it, and P2 could not record a lot or add a P1.
