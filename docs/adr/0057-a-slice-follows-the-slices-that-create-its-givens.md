@@ -1,5 +1,5 @@
 ---
-status: amended by ADR-0060
+status: amended by ADR-0060 and ADR-0063
 ---
 
 # A slice follows the slices that create its givens

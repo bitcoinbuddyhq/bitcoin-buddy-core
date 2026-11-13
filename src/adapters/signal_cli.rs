@@ -1,0 +1,236 @@
+//! signal-cli's JSON-RPC over loopback TCP, one JSON object per line.
+
+use std::collections::VecDeque;
+use std::fmt;
+use std::io;
+use std::net::{Ipv4Addr, SocketAddr};
+use std::str::FromStr;
+
+use serde_json::{Map, Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
+use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
+use tokio::net::{TcpListener, TcpStream};
+
+use crate::domain::SignalNumber;
+
+/// `tcp://`, a loopback IP, and a port. The default is `tcp://127.0.0.1:7583`.
+///
+/// signal-cli's JSON-RPC has no authentication, so BB reaches it only on loopback.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LoopbackUrl(SocketAddr);
+
+impl LoopbackUrl {
+    pub(crate) async fn listen(self) -> io::Result<(TcpListener, Self)> {
+        let listener = TcpListener::bind(self.0).await?;
+        let bound = Self(listener.local_addr()?);
+        Ok((listener, bound))
+    }
+}
+
+impl Default for LoopbackUrl {
+    fn default() -> Self {
+        Self(SocketAddr::from((Ipv4Addr::LOCALHOST, 7583)))
+    }
+}
+
+impl FromStr for LoopbackUrl {
+    type Err = io::Error;
+
+    fn from_str(text: &str) -> io::Result<Self> {
+        text.strip_prefix("tcp://")
+            .and_then(|addr| addr.parse::<SocketAddr>().ok())
+            .filter(|addr| addr.ip().is_loopback())
+            .map(Self)
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("`{text}` is not tcp://, a loopback IP, and a port"),
+                )
+            })
+    }
+}
+
+impl fmt::Display for LoopbackUrl {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "tcp://{}", self.0)
+    }
+}
+
+/// A data message signal-cli delivered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Message {
+    pub sender: SignalNumber,
+    pub body: String,
+}
+
+/// Why a call to signal-cli failed.
+#[derive(Debug)]
+pub enum Error {
+    /// The connection failed, closed, or carried a line that is not JSON.
+    Io(io::Error),
+    /// signal-cli answered with a JSON-RPC error. The connection stays usable.
+    Rejected { code: i64, message: String },
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(err) => write!(f, "signal-cli connection: {err}"),
+            Self::Rejected { code, message } => {
+                write!(f, "signal-cli rejected the request ({code}): {message}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(err) => Some(err),
+            Self::Rejected { .. } => None,
+        }
+    }
+}
+
+impl From<io::Error> for Error {
+    fn from(err: io::Error) -> Self {
+        Self::Io(err)
+    }
+}
+
+/// One connection to signal-cli's JSON-RPC, subscribed to one account's messages.
+#[derive(Debug)]
+#[must_use]
+pub struct SignalCli {
+    lines: Lines<BufReader<OwnedReadHalf>>,
+    writer: OwnedWriteHalf,
+    /// `None` for signal-cli started with `-a`, which takes no `account` in a request.
+    account: Option<SignalNumber>,
+    last_id: u64,
+    /// Messages read while waiting for an answer, oldest first.
+    inbox: VecDeque<Message>,
+}
+
+impl SignalCli {
+    /// Connect to signal-cli started with `-a`, as P2's phone runs it, and subscribe to
+    /// that account's messages.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when nothing listens at `url` or signal-cli refuses the subscription.
+    pub async fn connect(url: LoopbackUrl) -> Result<Self, Error> {
+        Self::subscribe(url, None).await
+    }
+
+    /// Connect to signal-cli in multi-account mode and subscribe to `account`'s messages.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when nothing listens at `url` or signal-cli refuses the subscription.
+    pub async fn connect_as(url: LoopbackUrl, account: SignalNumber) -> Result<Self, Error> {
+        Self::subscribe(url, Some(account)).await
+    }
+
+    async fn subscribe(url: LoopbackUrl, account: Option<SignalNumber>) -> Result<Self, Error> {
+        let stream = TcpStream::connect(url.0).await?;
+        stream.set_nodelay(true)?;
+        let (reader, writer) = stream.into_split();
+        let mut signal = Self {
+            lines: BufReader::new(reader).lines(),
+            writer,
+            account,
+            last_id: 0,
+            inbox: VecDeque::new(),
+        };
+        signal.request("subscribeReceive", Map::new()).await?;
+        Ok(signal)
+    }
+
+    /// Send `body` to `recipient`, and return once signal-cli has answered.
+    ///
+    /// Not cancel-safe. A send dropped before its answer leaves that answer unread.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when signal-cli rejects the send or the connection fails.
+    pub async fn send(&mut self, recipient: &SignalNumber, body: &str) -> Result<(), Error> {
+        let mut params = Map::new();
+        params.insert("recipient".to_owned(), json!([recipient.as_str()]));
+        params.insert("message".to_owned(), Value::from(body));
+        self.request("send", params).await
+    }
+
+    /// The next data message to this connection's account.
+    ///
+    /// Cancel-safe, so a `select!` can wait on it beside another source.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the connection fails or carries a line that is not JSON.
+    pub async fn receive(&mut self) -> Result<Message, Error> {
+        if let Some(message) = self.inbox.pop_front() {
+            return Ok(message);
+        }
+        loop {
+            if let Some(message) = message(&self.read().await?) {
+                return Ok(message);
+            }
+        }
+    }
+
+    async fn request(&mut self, method: &str, mut params: Map<String, Value>) -> Result<(), Error> {
+        if let Some(account) = &self.account {
+            params.insert("account".to_owned(), Value::from(account.as_str()));
+        }
+        self.last_id += 1;
+        let id = self.last_id;
+        let mut request = json!({"jsonrpc": "2.0", "method": method, "id": id});
+        if !params.is_empty() {
+            request["params"] = Value::Object(params);
+        }
+        self.writer
+            .write_all(format!("{request}\n").as_bytes())
+            .await?;
+        loop {
+            let line = self.read().await?;
+            if line.get("id").and_then(Value::as_u64) == Some(id) {
+                return match line.get("error") {
+                    Some(error) => Err(Error::Rejected {
+                        code: error["code"].as_i64().unwrap_or_default(),
+                        message: error["message"].as_str().unwrap_or_default().to_owned(),
+                    }),
+                    None => Ok(()),
+                };
+            }
+            if let Some(message) = message(&line) {
+                self.inbox.push_back(message);
+            }
+        }
+    }
+
+    async fn read(&mut self) -> Result<Value, Error> {
+        let line = self.lines.next_line().await?.ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "signal-cli closed the connection",
+            )
+        })?;
+        serde_json::from_str(&line)
+            .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err).into())
+    }
+}
+
+fn message(line: &Value) -> Option<Message> {
+    if line.get("method")? != "receive" {
+        return None;
+    }
+    let envelope = line.pointer("/params/result/envelope")?;
+    let data_message = envelope.get("dataMessage")?;
+    if data_message.get("groupInfo").is_some() {
+        return None;
+    }
+    Some(Message {
+        sender: envelope.get("sourceNumber")?.as_str()?.parse().ok()?,
+        body: data_message.get("message")?.as_str()?.to_owned(),
+    })
+}

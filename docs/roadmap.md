@@ -51,8 +51,7 @@ One behavior per section. Name the seam.
 
 ### 3. Transport specs
 
-- The dev-hub seam is in [`messaging.md`](spec/messaging.md). Leave it there.
-- The signal-cli loopback seam is specified in [`messaging.md`](spec/messaging.md).
+- The signal-cli loopback seam and the fake signal-cli seam are in [`messaging.md`](spec/messaging.md).
 - The on-device check is a local handoff. It does not need a Cloud spec.
 
 ### 4. Menu
@@ -61,13 +60,13 @@ One behavior per section. Name the seam.
 
 ## Code
 
-The P1 menu is first. The TCP dev hub follows it ([ADR-0056](adr/0056-the-dev-hub-follows-the-p1-menu.md)). After the hub, each item follows the items that create what its cases start from ([ADR-0057](adr/0057-a-slice-follows-the-slices-that-create-its-givens.md)), and lands the P1 and P2 screens that call its functions ([ADR-0058](adr/0058-a-slice-lands-the-screens-that-call-it.md)). A spec names an item by the name in backticks, not by its number, so a change of order touches only this list.
+The P1 menu is first. signal-cli on loopback and its fake follow it ([ADR-0056](adr/0056-the-dev-hub-follows-the-p1-menu.md), [ADR-0063](adr/0063-development-runs-the-bot-against-a-fake-signal-cli.md)). After them, each item follows the items that create what its cases start from ([ADR-0057](adr/0057-a-slice-follows-the-slices-that-create-its-givens.md)), and lands the P1 and P2 screens that call its functions ([ADR-0058](adr/0058-a-slice-lands-the-screens-that-call-it.md)). A spec names an item by the name in backticks, not by its number, so a change of order touches only this list.
 
 1. `p1-menu`: P1 menu with no open sale and no offer. Specified in [`menu.md`](spec/menu.md).
-2. `dev-hub`: TCP dev hub. Specified in [`messaging.md`](spec/messaging.md).
+2. `signal-cli`: signal-cli on loopback, and the fake signal-cli that stands in for it in development and the seam tests. Specified in [`messaging.md`](spec/messaging.md). See [ADR-0063](adr/0063-development-runs-the-bot-against-a-fake-signal-cli.md).
 3. `lot-ledger`: Store each inventory lot as an append-only lot ledger. It lands no screen, an exception to ADR-0058 that ADR-0060 records. Specified in [`lot.md`](spec/lot.md). See [ADR-0059](adr/0059-store-each-inventory-lot-as-an-append-only-lot-ledger.md) and [ADR-0060](adr/0060-the-lot-ledger-seams-take-lot-events-as-input.md).
 4. `record-lot`: Record an inventory lot. The P2 main menu lands with it. Specified in [`inventory.md`](spec/inventory.md), [`menu.md`](spec/menu.md), and [`messaging.md`](spec/messaging.md). See [ADR-0038](adr/0038-numbered-signal-menus.md) and [ADR-0053](adr/0053-an-optional-field-skips-from-a-menu-row.md).
-5. `add-p1`: Add a P1. The outbound queue lands with it, and the dev hub delivers its sends. Specified in [`p1.md`](spec/p1.md), [`menu.md`](spec/menu.md), and [`messaging.md`](spec/messaging.md). See [ADR-0018](adr/0018-record-premium-and-default-trade-amount-on-add.md), [ADR-0019](adr/0019-a-p1-has-a-display-name-and-a-nickname.md), and [ADR-0053](adr/0053-an-optional-field-skips-from-a-menu-row.md).
+5. `add-p1`: Add a P1. The outbound queue lands with it, and the fake signal-cli delivers its sends. Specified in [`p1.md`](spec/p1.md), [`menu.md`](spec/menu.md), and [`messaging.md`](spec/messaging.md). See [ADR-0018](adr/0018-record-premium-and-default-trade-amount-on-add.md), [ADR-0019](adr/0019-a-p1-has-a-display-name-and-a-nickname.md), and [ADR-0053](adr/0053-an-optional-field-skips-from-a-menu-row.md).
 6. `deactivate-p1`: Deactivate a P1 only when that P1 has no open sale. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md). See [ADR-0048](adr/0048-p2-deactivates-a-p1-only-when-that-p1-has-no-open-sale.md).
 7. `no-reply`: Give no reply to a deactivated P1 or to a Signal number that is neither P2 nor a P1. Specified in [`p1.md`](spec/p1.md), [`messaging.md`](spec/messaging.md), and [`menu.md`](spec/menu.md).
 8. `price-sale`: Price a sale a P1 opens. The price oracle port and its fixed-spot fake land with it. Specified in [`sale.md`](spec/sale.md), [`menu.md`](spec/menu.md), and [`messaging.md`](spec/messaging.md). See [ADR-0017](adr/0017-premium-amount-is-price-minus-base-price.md) and [ADR-0029](adr/0029-premium-is-base-premium-plus-volume-adjustment.md).
@@ -98,10 +97,9 @@ The P1 menu is first. The TCP dev hub follows it ([ADR-0056](adr/0056-the-dev-hu
 33. `loss-close`: Close the lot at a loss. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`offer.md`](spec/offer.md), [`payouts.md`](spec/payouts.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md). See [ADR-0036](adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md).
 34. `electrum-send`: With the Electrum plugin on, send the payout through the local Electrum daemon. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md), [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), and [`menu.md`](spec/menu.md). See [ADR-0037](adr/0037-p2-enters-the-on-chain-fee-only-when-electrum-is-off.md) and [ADR-0039](adr/0039-an-external-wallet-builds-and-signs-every-transaction.md).
 35. `uncovered-reserve-fee`: On a recovered lot, pay an uncovered custody-reserve payout fee from other inventory-wallet sats. Specified in [`payouts.md`](spec/payouts.md). See [ADR-0040](adr/0040-a-recovered-lot-pays-an-uncovered-custody-reserve-fee-from-other-sats.md).
-36. `signal-cli`: signal-cli on loopback. Specified in [`messaging.md`](spec/messaging.md).
-37. `on-device-check`: On-device check on P2's phone. Local only.
-38. `expire-offer`: Expire an offer that was not accepted. Specified in [`offer.md`](spec/offer.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`payouts.md`](spec/payouts.md), and [`menu.md`](spec/menu.md). See [ADR-0042](adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md).
-39. `expire-sale`: Expire an open sale when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. Specified in [`lot.md`](spec/lot.md), [`sale.md`](spec/sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`offer.md`](spec/offer.md). See [ADR-0042](adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md) and [ADR-0054](adr/0054-ive-paid-holds-the-open-sale-until-p2-responds.md).
+36. `on-device-check`: On-device check on P2's phone. Local only. It first settles whether the bot answers a sender signal-cli knows only by UUID.
+37. `expire-offer`: Expire an offer that was not accepted. Specified in [`offer.md`](spec/offer.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`payouts.md`](spec/payouts.md), and [`menu.md`](spec/menu.md). See [ADR-0042](adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md).
+38. `expire-sale`: Expire an open sale when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. Specified in [`lot.md`](spec/lot.md), [`sale.md`](spec/sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`offer.md`](spec/offer.md). See [ADR-0042](adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md) and [ADR-0054](adr/0054-ive-paid-holds-the-open-sale-until-p2-responds.md).
 
 ## Not scheduled
 

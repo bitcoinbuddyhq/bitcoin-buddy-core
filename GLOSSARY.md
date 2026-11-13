@@ -40,6 +40,10 @@ _Avoid_: broadcast
 A named set of P1s. One P1 may belong to more than one group.
 _Avoid_: Signal group, contact list
 
+**Signal group chat**:
+A Signal conversation that every member posts to, as opposed to a one-to-one chat. It is not a **Group**.
+_Avoid_: Signal group, group chat, group
+
 ## Custody
 
 **Custody**:

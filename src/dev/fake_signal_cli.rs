@@ -1,0 +1,269 @@
+//! signal-cli's JSON-RPC daemon as P2's phone runs it, plus multi-account requests for
+//! any other number. It reads the wire on its own and shares no wire code with the adapter.
+
+use std::io;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::mpsc::{self, UnboundedSender};
+use tokio::task::{JoinHandle, JoinSet};
+
+use crate::adapters::signal_cli::LoopbackUrl;
+use crate::domain::SignalNumber;
+
+const ACCEPT_PAUSE: Duration = Duration::from_millis(50);
+const INVALID_REQUEST: (i64, &str) = (-32600, "Invalid request");
+const METHOD_NOT_FOUND: (i64, &str) = (-32601, "Method not found");
+const GROUP_ID: &str = "R3JvdXA=";
+
+/// A running fake signal-cli. Dropping it stops the fake and closes every connection.
+#[derive(Debug)]
+#[must_use]
+pub struct FakeSignalCli {
+    url: LoopbackUrl,
+    exchange: Arc<Mutex<Exchange>>,
+    accept: JoinHandle<()>,
+}
+
+/// One recipient of one `send` the fake read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sent {
+    pub from: SignalNumber,
+    pub to: SignalNumber,
+    pub body: String,
+}
+
+impl FakeSignalCli {
+    /// Listen at `url` for P2's account `p2`. Port `0` asks the OS for a free port.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `url` is already in use.
+    pub async fn bind(url: LoopbackUrl, p2: SignalNumber) -> io::Result<Self> {
+        let (listener, url) = url.listen().await?;
+        let exchange = Arc::new(Mutex::new(Exchange {
+            p2,
+            subscriptions: Vec::new(),
+            sent: Vec::new(),
+            timestamp: 0,
+            connections: 0,
+        }));
+        let accept = tokio::spawn(accept_loop(listener, Arc::clone(&exchange)));
+        Ok(Self {
+            url,
+            exchange,
+            accept,
+        })
+    }
+
+    /// The URL the fake listens at, with the port the OS chose for port `0`.
+    #[must_use]
+    pub const fn url(&self) -> LoopbackUrl {
+        self.url
+    }
+
+    /// Connections accepted so far, closed ones included.
+    #[must_use]
+    pub fn connections(&self) -> usize {
+        lock(&self.exchange).connections
+    }
+
+    /// Every `send` the fake has read, one entry per recipient, in the order read.
+    #[must_use]
+    pub fn sent(&self) -> Vec<Sent> {
+        lock(&self.exchange).sent.clone()
+    }
+
+    /// Deliver `body` from `from` to P2 as a message posted in a Signal group chat.
+    pub fn post_in_signal_group_chat(&self, from: &SignalNumber, body: &str) {
+        let mut exchange = lock(&self.exchange);
+        exchange.timestamp += 1;
+        let data_message = json!({
+            "timestamp": exchange.timestamp,
+            "message": body,
+            "groupInfo": {"groupId": GROUP_ID, "type": "DELIVER"},
+        });
+        let p2 = exchange.p2.clone();
+        exchange.deliver(from, &p2, &data_message);
+    }
+}
+
+impl Drop for FakeSignalCli {
+    fn drop(&mut self) {
+        self.accept.abort();
+    }
+}
+
+#[derive(Debug)]
+struct Exchange {
+    /// The account a request with no `account` acts as, as signal-cli started with `-a`.
+    p2: SignalNumber,
+    subscriptions: Vec<Subscription>,
+    sent: Vec<Sent>,
+    timestamp: u64,
+    connections: usize,
+}
+
+#[derive(Debug)]
+struct Subscription {
+    account: SignalNumber,
+    id: u64,
+    outbox: UnboundedSender<String>,
+}
+
+fn lock(exchange: &Mutex<Exchange>) -> MutexGuard<'_, Exchange> {
+    exchange
+        .lock()
+        .expect("no fake signal-cli task panics while holding the exchange")
+}
+
+async fn accept_loop(listener: TcpListener, exchange: Arc<Mutex<Exchange>>) {
+    let mut connections = JoinSet::new();
+    loop {
+        match listener.accept().await {
+            Ok((stream, _)) => {
+                lock(&exchange).connections += 1;
+                connections.spawn(connection(stream, Arc::clone(&exchange)));
+            }
+            Err(_) => tokio::time::sleep(ACCEPT_PAUSE).await,
+        }
+        while connections.try_join_next().is_some() {}
+    }
+}
+
+async fn connection(stream: TcpStream, exchange: Arc<Mutex<Exchange>>) -> io::Result<()> {
+    stream.set_nodelay(true)?;
+    let (reader, mut writer) = stream.into_split();
+    let (outbox, mut queued) = mpsc::unbounded_channel::<String>();
+    let write = async move {
+        while let Some(line) = queued.recv().await {
+            writer.write_all(line.as_bytes()).await?;
+        }
+        io::Result::Ok(())
+    };
+    let read = async {
+        let mut reader = BufReader::new(reader);
+        let mut line = Vec::new();
+        let mut subscriptions = 0;
+        while reader.read_until(b'\n', &mut line).await? > 0 {
+            lock(&exchange).answer(&line, &outbox, &mut subscriptions);
+            line.clear();
+        }
+        io::Result::Ok(())
+    };
+    tokio::select! {
+        result = read => result,
+        result = write => result,
+    }
+}
+
+type Answer = Result<Value, (i64, &'static str)>;
+
+impl Exchange {
+    fn answer(&mut self, line: &[u8], outbox: &UnboundedSender<String>, subscriptions: &mut u64) {
+        let request: Value = serde_json::from_slice(line).unwrap_or_default();
+        let params = &request["params"];
+        let answer = match request["method"].as_str() {
+            Some("subscribeReceive") => self.subscribe(params, outbox, subscriptions),
+            Some("send") => self.send(params),
+            Some(_) => Err(METHOD_NOT_FOUND),
+            None => Err(INVALID_REQUEST),
+        };
+        let id = &request["id"];
+        let reply = match answer {
+            Ok(result) => json!({"jsonrpc": "2.0", "result": result, "id": id}),
+            Err((code, message)) => {
+                json!({"jsonrpc": "2.0", "error": {"code": code, "message": message}, "id": id})
+            }
+        };
+        let _ = outbox.send(format!("{reply}\n"));
+    }
+
+    fn subscribe(
+        &mut self,
+        params: &Value,
+        outbox: &UnboundedSender<String>,
+        subscriptions: &mut u64,
+    ) -> Answer {
+        let account = self.account(params).ok_or(INVALID_REQUEST)?;
+        let id = *subscriptions;
+        *subscriptions += 1;
+        self.subscriptions.push(Subscription {
+            account,
+            id,
+            outbox: outbox.clone(),
+        });
+        Ok(json!(id))
+    }
+
+    fn send(&mut self, params: &Value) -> Answer {
+        let from = self.account(params).ok_or(INVALID_REQUEST)?;
+        let recipients = match &params["recipient"] {
+            Value::Array(recipients) => recipients.iter().map(number).collect(),
+            recipient => number(recipient).map(|recipient| vec![recipient]),
+        }
+        .ok_or(INVALID_REQUEST)?;
+        let body = params["message"].as_str().ok_or(INVALID_REQUEST)?;
+        self.timestamp += 1;
+        let data_message = json!({"timestamp": self.timestamp, "message": body});
+        for to in recipients {
+            self.deliver(&from, &to, &data_message);
+            self.sent.push(Sent {
+                from: from.clone(),
+                to,
+                body: body.to_owned(),
+            });
+        }
+        Ok(json!({"timestamp": self.timestamp}))
+    }
+
+    fn deliver(&mut self, from: &SignalNumber, to: &SignalNumber, data_message: &Value) {
+        self.subscriptions.retain(|subscription| {
+            subscription.account != *to
+                || subscription
+                    .outbox
+                    .send(receive(subscription.id, from, to, data_message))
+                    .is_ok()
+        });
+    }
+
+    fn account(&self, params: &Value) -> Option<SignalNumber> {
+        match &params["account"] {
+            Value::Null => Some(self.p2.clone()),
+            account => number(account),
+        }
+    }
+}
+
+fn number(value: &Value) -> Option<SignalNumber> {
+    value.as_str()?.parse().ok()
+}
+
+fn receive(
+    subscription: u64,
+    from: &SignalNumber,
+    to: &SignalNumber,
+    data_message: &Value,
+) -> String {
+    let notification = json!({
+        "jsonrpc": "2.0",
+        "method": "receive",
+        "params": {
+            "subscription": subscription,
+            "result": {
+                "envelope": {
+                    "source": from.as_str(),
+                    "sourceNumber": from.as_str(),
+                    "sourceDevice": 1,
+                    "timestamp": data_message["timestamp"],
+                    "dataMessage": data_message,
+                },
+                "account": to.as_str(),
+            },
+        },
+    });
+    format!("{notification}\n")
+}

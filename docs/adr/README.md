@@ -11,11 +11,12 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0053 — An optional field skips from a menu row](0053-an-optional-field-skips-from-a-menu-row.md)
 - [ADR-0039 — An external wallet builds and signs every transaction](0039-an-external-wallet-builds-and-signs-every-transaction.md)
 - [ADR-0041 — On-chain now, not on-chain only](0041-on-chain-now-not-on-chain-only.md)
-- [ADR-0056 — The dev hub follows the P1 menu](0056-the-dev-hub-follows-the-p1-menu.md)
-- [ADR-0057 — A slice follows the slices that create its givens](0057-a-slice-follows-the-slices-that-create-its-givens.md) — amended by [ADR-0060](0060-the-lot-ledger-seams-take-lot-events-as-input.md)
-- [ADR-0058 — A slice lands the screens that call it](0058-a-slice-lands-the-screens-that-call-it.md) — amended by [ADR-0060](0060-the-lot-ledger-seams-take-lot-events-as-input.md)
+- [ADR-0056 — The dev hub follows the P1 menu](0056-the-dev-hub-follows-the-p1-menu.md) — amended by [ADR-0063](0063-development-runs-the-bot-against-a-fake-signal-cli.md)
+- [ADR-0057 — A slice follows the slices that create its givens](0057-a-slice-follows-the-slices-that-create-its-givens.md) — amended by [ADR-0060](0060-the-lot-ledger-seams-take-lot-events-as-input.md) and [ADR-0063](0063-development-runs-the-bot-against-a-fake-signal-cli.md)
+- [ADR-0058 — A slice lands the screens that call it](0058-a-slice-lands-the-screens-that-call-it.md) — amended by [ADR-0060](0060-the-lot-ledger-seams-take-lot-events-as-input.md) and [ADR-0063](0063-development-runs-the-bot-against-a-fake-signal-cli.md)
 - [ADR-0060 — The lot ledger's seams take lot events as input and land no screen](0060-the-lot-ledger-seams-take-lot-events-as-input.md)
 - [ADR-0062 — Give sats, fiat, fiat-per-bitcoin rates, and percents their own types](0062-give-sats-fiat-rates-and-percents-their-own-types.md)
+- [ADR-0063 — Development runs the bot against a fake signal-cli](0063-development-runs-the-bot-against-a-fake-signal-cli.md)
 
 ## Inventory and settlement
 

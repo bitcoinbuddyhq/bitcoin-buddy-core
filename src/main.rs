@@ -1,13 +1,24 @@
-//! TCP dev hub on `127.0.0.1:8765`.
+//! `bitcoin-buddy` is the bot. `bitcoin-buddy dev` runs it against a fake signal-cli, and
+//! `bitcoin-buddy client` is a terminal on that fake.
 
-use std::io::{self, BufRead};
-use std::net::SocketAddr;
+use std::error::Error;
 use std::process::ExitCode;
 
-use bitcoin_buddy::dev::hub::{Client, Hub};
+use bitcoin_buddy::adapters::signal_cli::{LoopbackUrl, SignalCli};
+use bitcoin_buddy::bot;
+use bitcoin_buddy::dev::{FakeSignalCli, terminal};
+use tokio::io::{BufReader, stdin, stdout};
 
-fn main() -> ExitCode {
-    match run() {
+const DEV_URL: &str = "tcp://127.0.0.1:8765";
+const P2: &str = "+910000000000";
+const USAGE: &str = "\
+usage: bitcoin-buddy [--signal-cli <loopback-url>]
+       bitcoin-buddy dev
+       bitcoin-buddy client <signal-number>";
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    match run().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             eprintln!("{err}");
@@ -16,43 +27,31 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> io::Result<()> {
-    let mut args = std::env::args().skip(1);
-    match args.next().as_deref() {
-        None => serve(),
-        Some("client") => {
-            let Some(number) = args.next() else {
-                return Err(io::Error::other("client needs a Signal number"));
-            };
-            if args.next().is_some() {
-                return Err(io::Error::other("client takes one Signal number"));
-            }
-            talk(&number)
+async fn run() -> Result<(), Box<dyn Error>> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
+        [] => serve(LoopbackUrl::default()).await,
+        ["--signal-cli", url] => serve(url.parse()?).await,
+        ["dev"] => {
+            let fake = FakeSignalCli::bind(DEV_URL.parse()?, P2.parse()?).await?;
+            println!("{}", fake.url());
+            serve(fake.url()).await
         }
-        Some(_) => Err(io::Error::other(
-            "usage: bitcoin-buddy [client <signal-number>]",
-        )),
+        ["client", number] => {
+            let signal = SignalCli::connect_as(DEV_URL.parse()?, number.parse()?).await?;
+            terminal::run(signal, P2.parse()?, BufReader::new(stdin()), stdout()).await?;
+            Ok(())
+        }
+        _ => Err(USAGE.into()),
     }
 }
 
-fn serve() -> io::Result<()> {
-    let mut hub = Hub::bind(SocketAddr::from(([127, 0, 0, 1], 8765)))?;
-    println!("{}", hub.local_addr());
-    hub.wait()
-}
-
-fn talk(number: &str) -> io::Result<()> {
-    let mut client = Client::connect(SocketAddr::from(([127, 0, 0, 1], 8765)))?;
-    client.register(number)?;
-    let stdin = io::stdin();
-    for line in stdin.lock().lines() {
-        let line = line?;
-        if line.is_empty() {
-            continue;
-        }
-        if let Some(reply) = client.send(&line)? {
-            println!("{reply}");
-        }
-    }
-    Ok(())
+async fn serve(url: LoopbackUrl) -> Result<(), Box<dyn Error>> {
+    let Err(err) = bot::serve(SignalCli::connect(url).await?).await;
+    Err(err.into())
 }

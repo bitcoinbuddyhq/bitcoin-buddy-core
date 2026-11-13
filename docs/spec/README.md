@@ -22,5 +22,5 @@ Each file includes a `## Seams` section: the public interfaces tests will exerci
 | [electrum plugin](electrum-plugin.md) | Electrum-specific integration and plugin-on behavior |
 | [referral](referral.md) | Referral commission allocation and quarterly referral payouts |
 | [minimum buy](minimum-buy.md) | The desk-wide default minimum buy |
-| [messaging](messaging.md) | Signal transport: the signal-cli loopback seam and the dev-hub seam |
+| [messaging](messaging.md) | Signal transport: the signal-cli loopback seam and the fake signal-cli seam |
 | [menu](menu.md) | Numbered P1 and P2 Signal menus |

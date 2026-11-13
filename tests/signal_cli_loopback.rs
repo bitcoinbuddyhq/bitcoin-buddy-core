@@ -1,0 +1,102 @@
+use std::error::Error;
+use std::io;
+use std::process::Stdio;
+use std::time::{Duration, Instant};
+
+use bitcoin_buddy::adapters::signal_cli::{LoopbackUrl, SignalCli};
+use bitcoin_buddy::dev::{FakeSignalCli, Sent};
+use bitcoin_buddy::domain::SignalNumber;
+use tokio::process::{Child, Command};
+use tokio::time::sleep;
+
+const P2: &str = "+910000000000";
+const P1: &str = "+910000000001";
+const PORT_WAIT: Duration = Duration::from_secs(10);
+const PORT_RETRY: Duration = Duration::from_millis(20);
+const CONNECT_WAIT: Duration = Duration::from_secs(4);
+
+fn bitcoin_buddy(args: &[&str]) -> io::Result<Child> {
+    Command::new(env!("CARGO_BIN_EXE_bitcoin-buddy"))
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+}
+
+async fn connections_within_wait(fake: &FakeSignalCli) -> usize {
+    let deadline = Instant::now() + CONNECT_WAIT;
+    while fake.connections() == 0 && Instant::now() < deadline {
+        sleep(PORT_RETRY).await;
+    }
+    fake.connections()
+}
+
+/// Ports 7583 and 7584 are shared with other test runs, and with a test here whose fake
+/// is still closing.
+async fn bind_pinned(url: &str) -> Result<FakeSignalCli, Box<dyn Error>> {
+    let url: LoopbackUrl = url.parse()?;
+    let deadline = Instant::now() + PORT_WAIT;
+    loop {
+        match FakeSignalCli::bind(url, P2.parse()?).await {
+            Err(err) if err.kind() == io::ErrorKind::AddrInUse && Instant::now() < deadline => {
+                sleep(PORT_RETRY).await;
+            }
+            bound => return Ok(bound?),
+        }
+    }
+}
+
+#[tokio::test]
+async fn with_no_override_the_bot_connects_to_the_fake_at_7583() -> Result<(), Box<dyn Error>> {
+    let fake = bind_pinned("tcp://127.0.0.1:7583").await?;
+
+    let _bot = bitcoin_buddy(&[])?;
+
+    assert_eq!(connections_within_wait(&fake).await, 1);
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_override_to_7584_connects_there_and_not_to_7583() -> Result<(), Box<dyn Error>> {
+    let at_7583 = bind_pinned("tcp://127.0.0.1:7583").await?;
+    let at_7584 = bind_pinned("tcp://127.0.0.1:7584").await?;
+
+    let _bot = bitcoin_buddy(&["--signal-cli", "tcp://127.0.0.1:7584"])?;
+
+    assert_eq!(
+        (
+            connections_within_wait(&at_7584).await,
+            at_7583.connections()
+        ),
+        (1, 0)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_fake_reads_one_before_two() -> Result<(), Box<dyn Error>> {
+    let (p2, p1): (SignalNumber, SignalNumber) = (P2.parse()?, P1.parse()?);
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let mut bot = SignalCli::connect(fake.url()).await?;
+
+    bot.send(&p1, "one").await?;
+    bot.send(&p1, "two").await?;
+
+    assert_eq!(
+        fake.sent(),
+        [
+            Sent {
+                from: p2.clone(),
+                to: p1.clone(),
+                body: "one".to_owned(),
+            },
+            Sent {
+                from: p2,
+                to: p1,
+                body: "two".to_owned(),
+            },
+        ]
+    );
+    Ok(())
+}

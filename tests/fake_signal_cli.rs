@@ -1,0 +1,62 @@
+use std::error::Error;
+use std::time::Duration;
+
+use bitcoin_buddy::adapters::signal_cli::SignalCli;
+use bitcoin_buddy::bot;
+use bitcoin_buddy::dev::{FakeSignalCli, terminal};
+use bitcoin_buddy::domain::SignalNumber;
+use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, duplex};
+use tokio::time::timeout;
+
+const P2: &str = "+910000000000";
+const P1: &str = "+910000000001";
+const SCREEN_WAIT: Duration = Duration::from_secs(4);
+
+const P1_MENU_THEN_BLANK_LINE: &str = "\
+1. Buy
+2. Check bitcoin price
+3. Purchases
+4. FAQ
+5. More
+0. Back to chat
+
+";
+
+#[tokio::test]
+async fn trade_from_a_p1_terminal_shows_the_p1_menu() -> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = tokio::spawn(bot::serve(SignalCli::connect(fake.url()).await?));
+    let p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
+    let (mut keyboard, stdin) = duplex(64);
+    let (stdout, mut screen) = duplex(1024);
+    let _terminal = tokio::spawn(terminal::run(p1, p2, BufReader::new(stdin), stdout));
+
+    keyboard.write_all(b"trade\n").await?;
+    drop(keyboard);
+
+    let mut shown = String::new();
+    timeout(SCREEN_WAIT, screen.read_to_string(&mut shown)).await??;
+    assert_eq!(shown, P1_MENU_THEN_BLANK_LINE);
+    Ok(())
+}
+
+#[tokio::test]
+async fn trade_posted_in_a_signal_group_chat_gets_no_reply() -> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = tokio::spawn(bot::serve(SignalCli::connect(fake.url()).await?));
+    let p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
+    let (mut keyboard, stdin) = duplex(64);
+    let (stdout, mut screen) = duplex(1024);
+    let _terminal = tokio::spawn(terminal::run(p1, p2, BufReader::new(stdin), stdout));
+
+    fake.post_in_signal_group_chat(&P1.parse()?, "trade");
+    keyboard.write_all(b"trade\n").await?;
+    drop(keyboard);
+
+    let mut shown = String::new();
+    timeout(SCREEN_WAIT, screen.read_to_string(&mut shown)).await??;
+    assert_eq!(shown, P1_MENU_THEN_BLANK_LINE);
+    Ok(())
+}
