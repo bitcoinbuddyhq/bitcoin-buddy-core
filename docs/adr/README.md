@@ -15,6 +15,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0057 — A slice follows the slices that create its givens](0057-a-slice-follows-the-slices-that-create-its-givens.md) — amended by [ADR-0060](0060-the-lot-ledger-seams-take-lot-events-as-input.md)
 - [ADR-0058 — A slice lands the screens that call it](0058-a-slice-lands-the-screens-that-call-it.md) — amended by [ADR-0060](0060-the-lot-ledger-seams-take-lot-events-as-input.md)
 - [ADR-0060 — The lot ledger's seams take lot events as input and land no screen](0060-the-lot-ledger-seams-take-lot-events-as-input.md)
+- [ADR-0062 — Give sats, fiat, fiat-per-bitcoin rates, and percents their own types](0062-give-sats-fiat-rates-and-percents-their-own-types.md)
 
 ## Inventory and settlement
 
