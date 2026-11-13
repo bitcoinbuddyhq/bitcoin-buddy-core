@@ -17,6 +17,8 @@ use crate::domain::SignalNumber;
 const ACCEPT_PAUSE: Duration = Duration::from_millis(50);
 const INVALID_REQUEST: (i64, &str) = (-32600, "Invalid request");
 const METHOD_NOT_FOUND: (i64, &str) = (-32601, "Method not found");
+/// signal-cli's answer to a send whose recipients are all not on Signal.
+const FAILED_TO_SEND: (i64, &str) = (-1, "Failed to send message");
 const GROUP_ID: &str = "R3JvdXA=";
 
 /// A running fake signal-cli. Dropping it stops the fake and closes every connection.
@@ -50,6 +52,9 @@ impl FakeSignalCli {
             sent: Vec::new(),
             timestamp: 0,
             connections: 0,
+            held: None,
+            left_signal: Vec::new(),
+            sent_off_signal: Vec::new(),
         }));
         let accept = tokio::spawn(accept_loop(listener, Arc::clone(&exchange)));
         Ok(Self {
@@ -77,6 +82,12 @@ impl FakeSignalCli {
         lock(&self.exchange).sent.clone()
     }
 
+    /// Every send to a number off Signal, one entry per recipient, in the order read.
+    #[must_use]
+    pub fn sent_off_signal(&self) -> Vec<Sent> {
+        lock(&self.exchange).sent_off_signal.clone()
+    }
+
     /// Deliver `body` from `from` to P2 as a message posted in a Signal group chat.
     pub fn post_in_signal_group_chat(&self, from: &SignalNumber, body: &str) {
         let mut exchange = lock(&self.exchange);
@@ -88,6 +99,25 @@ impl FakeSignalCli {
         });
         let p2 = exchange.p2.clone();
         exchange.deliver(from, &p2, &data_message);
+    }
+
+    /// Hold the answer to each send P2 makes, as a send on P2's phone waits on the network.
+    /// The fake still records the send and delivers its message.
+    pub fn hold_answers_to_p2_sends(&self) {
+        lock(&self.exchange).held.get_or_insert_with(Vec::new);
+    }
+
+    /// Write every held answer, oldest first, and stop holding.
+    pub fn answer_held_sends(&self) {
+        for (outbox, answer) in lock(&self.exchange).held.take().into_iter().flatten() {
+            let _ = outbox.send(answer);
+        }
+    }
+
+    /// Take `number` off Signal. A send to it then reaches no one, and is recorded apart
+    /// from the other sends.
+    pub fn leave_signal(&self, number: &SignalNumber) {
+        lock(&self.exchange).left_signal.push(number.clone());
     }
 }
 
@@ -105,6 +135,10 @@ struct Exchange {
     sent: Vec<Sent>,
     timestamp: u64,
     connections: usize,
+    /// Answers to P2's sends, with the connection each goes to, while the fake holds them.
+    held: Option<Vec<(UnboundedSender<String>, String)>>,
+    left_signal: Vec<SignalNumber>,
+    sent_off_signal: Vec<Sent>,
 }
 
 #[derive(Debug)]
@@ -179,7 +213,16 @@ impl Exchange {
                 json!({"jsonrpc": "2.0", "error": {"code": code, "message": message}, "id": id})
             }
         };
-        let _ = outbox.send(format!("{reply}\n"));
+        let reply = format!("{reply}\n");
+        let from_p2 = self.account(params).as_ref() == Some(&self.p2);
+        match &mut self.held {
+            Some(held) if from_p2 && request["method"] == "send" => {
+                held.push((outbox.clone(), reply));
+            }
+            _ => {
+                let _ = outbox.send(reply);
+            }
+        }
     }
 
     fn subscribe(
@@ -207,6 +250,18 @@ impl Exchange {
         }
         .ok_or(INVALID_REQUEST)?;
         let body = params["message"].as_str().ok_or(INVALID_REQUEST)?;
+        let (left_signal, recipients): (Vec<_>, Vec<_>) = recipients
+            .into_iter()
+            .partition(|to| self.left_signal.contains(to));
+        self.sent_off_signal
+            .extend(left_signal.iter().map(|to| Sent {
+                from: from.clone(),
+                to: to.clone(),
+                body: body.to_owned(),
+            }));
+        if recipients.is_empty() && !left_signal.is_empty() {
+            return Err(FAILED_TO_SEND);
+        }
         self.timestamp += 1;
         let data_message = json!({"timestamp": self.timestamp, "message": body});
         for to in recipients {

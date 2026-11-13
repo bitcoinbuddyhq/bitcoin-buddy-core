@@ -3,17 +3,19 @@ use std::io;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
-use bitcoin_buddy::adapters::signal_cli::{LoopbackUrl, SignalCli};
+use bitcoin_buddy::adapters::signal_cli::{Error as SignalCliError, LoopbackUrl, SignalCli};
 use bitcoin_buddy::dev::{FakeSignalCli, Sent};
 use bitcoin_buddy::domain::SignalNumber;
 use tokio::process::{Child, Command};
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 
 const P2: &str = "+910000000000";
 const P1: &str = "+910000000001";
+const P1_WHO_LEFT_SIGNAL: &str = "+910000000002";
 const PORT_WAIT: Duration = Duration::from_secs(10);
 const PORT_RETRY: Duration = Duration::from_millis(20);
 const CONNECT_WAIT: Duration = Duration::from_secs(4);
+const HOLD_WAIT: Duration = Duration::from_millis(500);
 
 fn bitcoin_buddy(args: &[&str]) -> io::Result<Child> {
     Command::new(env!("CARGO_BIN_EXE_bitcoin-buddy"))
@@ -97,6 +99,58 @@ async fn the_fake_reads_one_before_two() -> Result<(), Box<dyn Error>> {
                 body: "two".to_owned(),
             },
         ]
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_send_to_a_number_that_left_signal_is_rejected() -> Result<(), Box<dyn Error>> {
+    let (p2, left): (SignalNumber, SignalNumber) = (P2.parse()?, P1_WHO_LEFT_SIGNAL.parse()?);
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2).await?;
+    let mut bot = SignalCli::connect(fake.url()).await?;
+    fake.leave_signal(&left);
+
+    let rejection = match bot.send(&left, "one").await {
+        Err(SignalCliError::Rejected { code, message }) => Some((code, message)),
+        Ok(()) | Err(SignalCliError::Io(_)) => None,
+    };
+
+    assert_eq!(
+        (rejection, fake.sent()),
+        (Some((-1, "Failed to send message".to_owned())), vec![])
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_held_answer_keeps_p2s_send_waiting() -> Result<(), Box<dyn Error>> {
+    let (p2, p1): (SignalNumber, SignalNumber) = (P2.parse()?, P1.parse()?);
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let mut bot = SignalCli::connect(fake.url()).await?;
+    fake.hold_answers_to_p2_sends();
+    let mut send = Box::pin(bot.send(&p1, "one"));
+
+    let early = timeout(HOLD_WAIT, &mut send).await;
+    fake.answer_held_sends();
+    let waited = early.is_err();
+    let returned = match early {
+        Ok(answer) => answer.is_ok(),
+        Err(_) => timeout(CONNECT_WAIT, send)
+            .await
+            .is_ok_and(|answer| answer.is_ok()),
+    };
+
+    assert_eq!(
+        (waited, returned, fake.sent()),
+        (
+            true,
+            true,
+            vec![Sent {
+                from: p2,
+                to: P1.parse()?,
+                body: "one".to_owned(),
+            }]
+        )
     );
     Ok(())
 }
