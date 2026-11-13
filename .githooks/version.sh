@@ -111,6 +111,39 @@ rewrite_package_version() {
 	' "$src" >"$dst"
 }
 
+package_name_from_file() {
+	awk '
+		/^\[package\]/ { in_pkg = 1; next }
+		/^\[/ { in_pkg = 0 }
+		in_pkg && /^name[[:space:]]*=/ {
+			if (match($0, /"[^"]+"/)) {
+				print substr($0, RSTART + 1, RLENGTH - 2)
+				found = 1
+				exit
+			}
+		}
+		END { if (!found) exit 1 }
+	' "$1"
+}
+
+# Cargo.lock repeats the package version; a --locked build fails when it lags.
+rewrite_lock_version() {
+	src=$1
+	dst=$2
+	pkg=$3
+	new=$4
+	awk -v pkg="$pkg" -v new="$new" '
+		/^\[\[package\]\]/ { in_pkg = 0 }
+		$0 == "name = \"" pkg "\"" { in_pkg = 1 }
+		in_pkg && !done && /^version = / {
+			if (sub(/"[0-9]+\.[0-9]+\.[0-9]+"/, "\"" new "\""))
+				done = 1
+		}
+		{ print }
+		END { exit done ? 0 : 1 }
+	' "$src" >"$dst"
+}
+
 rewrite_subject_file() {
 	file=$1
 	ver=$2

@@ -56,4 +56,4 @@ Short summary.
 Optional one-sentence why.
 ```
 
-End every subject with `[vX.Y.Z]` from `Cargo.toml`, and with `[vX.Y.Z schema N]` once a schema version exists. The app version lives in `Cargo.toml` only. On a branch, the git hooks set that patch to one above the newer of `origin/main` and `main`, and rewrite the subject suffix to match. A rebase does not. When `main` later lands the same patch, the next commit sets the following one. A commit on `main` does not. Do not hand-edit the version. The PR title uses the version in `Cargo.toml`.
+End every subject with `[vX.Y.Z]` from `Cargo.toml`, and with `[vX.Y.Z schema N]` once a schema version exists. The app version lives in `Cargo.toml` only. On a branch, the git hooks set that patch to one above the newer of `origin/main` and `main`, copy it into the package's `Cargo.lock` entry, and rewrite the subject suffix to match. A rebase does not. When `main` later lands the same patch, the next commit sets the following one. A commit on `main` does not. Do not hand-edit the version. The PR title uses the version in `Cargo.toml`.

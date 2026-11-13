@@ -1,5 +1,5 @@
 #!/bin/sh
-# On a branch, set the package patch to one above main.
+# On a branch, set the package patch to one above main, and Cargo.lock to match.
 set -eu
 
 hook_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
@@ -15,23 +15,37 @@ fi
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 
+stage() {
+	mode=$(git ls-files -s -- "$1" | awk 'NR == 1 { print $1; exit }')
+	[ -n "$mode" ] || return 0
+	blob=$(git hash-object -w "$2")
+	git update-index --cacheinfo "$mode,$blob,$1"
+}
+
 git show :Cargo.toml >"$dir/index.toml"
 current=$(package_version_from_file "$dir/index.toml") || exit 0
-next=$(next_patch_above_main) || exit 0
+version=$current
 
-if ! version_lt "$current" "$next"; then
-	exit 0
+if next=$(next_patch_above_main) && version_lt "$current" "$next"; then
+	version=$next
+	rewrite_package_version "$dir/index.toml" "$dir/rewritten.toml" "$next"
+	stage Cargo.toml "$dir/rewritten.toml"
+	if [ -f Cargo.toml ] && rewrite_package_version Cargo.toml "$dir/worktree.toml" "$next"; then
+		cat "$dir/worktree.toml" >Cargo.toml
+	fi
 fi
 
-rewrite_package_version "$dir/index.toml" "$dir/rewritten.toml" "$next"
+pkg=$(package_name_from_file "$dir/index.toml") || exit 0
+git cat-file -e :Cargo.lock 2>/dev/null || exit 0
 
-mode=$(git ls-files -s -- Cargo.toml | awk 'NR == 1 { print $1; exit }')
-[ -n "$mode" ] || exit 0
-blob=$(git hash-object -w "$dir/rewritten.toml")
-git update-index --cacheinfo "$mode,$blob,Cargo.toml"
-
-if [ -f Cargo.toml ] && rewrite_package_version Cargo.toml "$dir/worktree.toml" "$next"; then
-	cat "$dir/worktree.toml" >Cargo.toml
+git show :Cargo.lock >"$dir/index.lock"
+if rewrite_lock_version "$dir/index.lock" "$dir/rewritten.lock" "$pkg" "$version" &&
+	! cmp -s "$dir/index.lock" "$dir/rewritten.lock"; then
+	stage Cargo.lock "$dir/rewritten.lock"
+fi
+if [ -f Cargo.lock ] && rewrite_lock_version Cargo.lock "$dir/worktree.lock" "$pkg" "$version" &&
+	! cmp -s Cargo.lock "$dir/worktree.lock"; then
+	cat "$dir/worktree.lock" >Cargo.lock
 fi
 
 exit 0
