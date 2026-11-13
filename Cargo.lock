@@ -186,7 +186,7 @@ dependencies = [
 
 [[package]]
 name = "bitcoin-buddy"
-version = "0.0.44"
+version = "0.0.45"
 dependencies = [
  "reqwest",
  "rusqlite",

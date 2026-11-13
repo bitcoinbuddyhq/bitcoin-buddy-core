@@ -42,6 +42,19 @@ Default execution environment after the first push. Origin (`bitcoinbuddyhq/bitc
 
 Repo: https://cursor.com/codebase/bitcoinbuddyhq/bitcoin-buddy-core
 
+## Claude Code
+
+`.claude/settings.json` holds only the hooks. On `SessionStart` and `SubagentStart` they run [`scripts/claude-cursor-rules.sh`](scripts/claude-cursor-rules.sh), which gives Claude the rules in `.cursor/rules/`. That script needs `jq` on the machine running Claude Code. Without it, the hook tells Claude to read the rule files itself. After changing the hook, run [`scripts/test-claude-cursor-rules.sh`](scripts/test-claude-cursor-rules.sh). Personal settings, such as plugin marketplaces, enabled plugins, and model choices, go in `.claude/settings.local.json`, which is ignored.
+
+A checkout with an untracked `.claude/settings.json` must move it aside before pulling, or git refuses the checkout:
+
+```sh
+mv -n .claude/settings.json .claude/settings.local.json
+git pull
+```
+
+If `.claude/settings.local.json` already exists, `mv -n` leaves both files. Merge them by hand, then delete `.claude/settings.json`.
+
 ## Guardrails
 
 - Work from this repo. Open `docs/inputs` only when the user explicitly asks for it.
