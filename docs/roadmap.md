@@ -109,7 +109,7 @@ Leave these until the code list above is done. The missing rules are not settled
 
 - Custody release, and a change of custody mode.
 - Recovery after P2 incapacity.
-- Plugin-on inventory-wallet balance (`inventory_wallet_balance`). It stays specified in [`electrum-plugin.md`](spec/electrum-plugin.md) and is not a seam until it is scheduled. It stays untested.
+- Plugin-on inventory-wallet balance. It stays specified in [`electrum-plugin.md`](spec/electrum-plugin.md) and is not a seam until it is scheduled. It stays untested.
 - P2-managed recurring buys (the predecessor's SIP): daily prepaid and installment confirm. The base premium is one fraction per P1. FAQ explains that P2 configures one when a P1 asks. The P1 menu does not configure it.
 - P2 creates, updates, deletes, and reads a group. P2 adds a P1 to a group and removes that P1 from it. A P1, including a P1C, may be in more than one group. Whether a deactivated P1 stays in a group is not settled.
 - P2 chooses groups to decide which P1s receive an offer, and which P1s receive an announcement.

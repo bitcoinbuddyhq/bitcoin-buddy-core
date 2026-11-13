@@ -116,9 +116,9 @@ The lot's lock and its P2-profit and referral-commission outcomes are specified 
 
 ## Seams
 
-### `open_sale`
+### Command: open a sale
 
-`bitcoin_buddy::application::sale::open_sale`
+A P1 names a fiat amount.
 
 The premium, the price, no spot, and a fiat amount above 50,000 run with Code item `price-sale`. A price below the base price runs with Code item `below-base-price`. Reserved fiat, the sale allocation, and a second name by the same P1 run with Code item `reserve-fiat`. The cases that start from a completed purchase run with Code item `confirm-fiat`, which confirms it ([roadmap](../roadmap.md)).
 
@@ -126,9 +126,9 @@ Given the worked lot and a P1 with base premium 4% and no completed purchase in 
 
 Standing alone on that lot, base premium 5%, no completed purchase in the 30 days, P1 names 4,860, and spot is 8,000,000 per bitcoin: the premium is 8%, the price is 8,640,000 per bitcoin, the sale allocation is 56,250 sats, and reserved fiat is 4,860. Standing alone, base premium 1%, completed purchases of 10,000 confirmed in the 30 days, P1 names 40,400, and spot is 8,000,000 per bitcoin: the premium is 1%, the price is 8,080,000 per bitcoin, the sale allocation is 500,000 sats, and reserved fiat is 40,400. Standing alone, P1 names 2,500, with base premium 4%, no completed purchase in the 30 days, and spot 8,000,000 per bitcoin. The trailing buy volume is 2,500. The premium is 7%. The price is 8,560,000 per bitcoin. The sale allocation is 29,205 sats. Reserved fiat is 2,500. The lot stays open. Standing alone on that lot, for that P1 with base premium 4% and spot 8,000,000 per bitcoin, a completed purchase of 10,000 confirmed at 2 October 15:00 is outside a sale of 46,480 that opens at 1 November 15:00, so the trailing buy volume stays 46,480, the premium is 3.75%, and the sale allocation is 560,000 sats; when that 10,000 purchase is confirmed at 2 October 15:01, it is inside that 1 November 15:00 sale, and the trailing buy volume is 56,480.
 
-### `open_sale` — oldest open lot
+### Command: open a sale — oldest open lot
 
-`bitcoin_buddy::application::sale::open_sale`
+A P1 names a fiat amount.
 
 This runs with Code item `reserve-fiat`. The cases that start from an external sale run with Code item `external-sale` ([roadmap](../roadmap.md)).
 
@@ -142,25 +142,25 @@ Standing alone, the worked lot has that external sale, recovered fiat 78,000. Th
 
 Standing alone, the worked lot is open with no recovered fiat. The newer lot has purchase cost 20,000, acquisition price 4,000,000 per bitcoin, base price 5,000,000 per bitcoin, and fiat account `p2-newer@fixture`. Its net sats are 500,000. Spot is 6,000,000 per bitcoin. When P1 names 2,500, the price is 6,420,000 per bitcoin, below the worked lot's base price. No sale opens on the worked lot. The sale opens on the newer lot. The premium is 7%. The sale allocation is 38,940 sats. Reserved fiat on the newer lot is 2,500. Reserved fiat on the worked lot stays 0.
 
-### `open_sale` — last sale allocation
+### Command: open a sale — last sale allocation
 
-`bitcoin_buddy::application::sale::open_sale`
+A P1 names a fiat amount.
 
 The open sale and its sale allocation run with Code item `external-sale`, which records the external sale they start from. Confirming that sale runs with Code item `confirm-fiat`. The lot closed at a loss runs with Code item `loss-close` ([roadmap](../roadmap.md)).
 
 Given a send-later external sale of 946,416 sats for 59,151 fiat, recovered fiat is 59,151 and saleable sats left are 120,250. When the P1C names 10,101, with base premium 5%, referral share 50%, custody mode custody, no completed purchase in the 30 days, and spot 8,000,000 per bitcoin, the result is an open sale with premium 5%, price 8,400,000 per bitcoin, fiat 10,101, and sale allocation 120,250 sats. Reserved fiat is 10,101, saleable sats are 0, and the lot stays open rather than closing at a loss. When another P1, with no open sale, names 2,500, no sale opens and the lot stays open. Given that sale confirmed, recovered fiat is 69,252 and the lot is closed at a loss. When the P1C names 10,101 again, no sale opens and the lot stays closed at a loss.
 
-### `open_sale` — oversized request
+### Command: open a sale — oversized request
 
-`bitcoin_buddy::application::sale::open_sale`
+A P1 names a fiat amount.
 
 This runs with Code item `oversized-request` ([roadmap](../roadmap.md)).
 
 Each case stands alone on the worked lot, with a P1 of base premium 4%, no completed purchase in the 30 days, and spot 8,000,000 per bitcoin. When P1 names 50,001, no sale opens. The maximum available is 50,000. When P1 names 80,001, no sale opens. The maximum available is 50,000. Reserved fiat stays 0. The lot stays open. With the open P1 sale of 46,480, when another P1, with the same base premium, no completed purchase, and no open sale, names 33,521, no sale opens. The maximum available is 33,520. Reserved fiat stays 46,480. The lot stays open. Given an external sale of 1,000,000 sats for 40,000 fiat, recovered fiat is 40,000 and saleable sats left are 66,666. When P1 names 40,000, no sale opens. The maximum available is 5,599. That amount floors to 66,654 sats, and before the floor it is within the 66,666 saleable sats. Recovered fiat stays 40,000. Reserved fiat stays 0. The lot stays open. When P1 names 5,600, no sale opens. 5,600 is above those saleable sats before the floor. The maximum available is 5,599. The multi-lot cases run with Code item `oversized-request`. The P1's base premium is 4%, with no completed purchase in the 30 days and no open sale. Standing alone, the worked lot is recorded first and has a send-later external sale of 975,000 sats for 78,000 fiat. Purchase cost left is 2,000 and saleable sats left are 91,666. A newer lot is open, with purchase cost 20,000, acquisition price 7,500,000 per bitcoin, base price 8,000,000 per bitcoin, net sats 266,666, and recovered fiat 0. Spot is 8,000,000 per bitcoin. When P1 names 25,000, no sale opens. On the worked lot, 2,000 has price 8,560,000 per bitcoin and is the purchase cost left. On the newer lot, 20,000 has price 8,320,000 per bitcoin and is the purchase cost. The maximum available is 20,000. Reserved fiat on both lots stays 0. Standing alone, the worked lot is recorded first, with no recovered fiat, purchase cost 80,000, and saleable sats 1,066,666. The newer lot has purchase cost 20,000, acquisition price 7,500,000 per bitcoin, base price 8,000,000 per bitcoin, and net sats 266,666, and a send-later external sale of 240,000 sats for 18,000 fiat. Recovered fiat is 18,000. Saleable sats left are 26,666. Purchase cost left is 2,000. Spot is 8,000,000 per bitcoin. When P1 names 50,001, no sale opens. On the worked lot, 50,000 has price 8,300,000 per bitcoin. On the newer lot, 2,000 has price 8,560,000 per bitcoin. The maximum available is 50,000. Reserved fiat on both lots stays 0. Standing alone, the worked lot is open with no recovered fiat and base price 8,000,000 per bitcoin. The newer lot has purchase cost 20,000, acquisition price 4,000,000 per bitcoin, base price 5,000,000 per bitcoin, and net sats 500,000. Spot is 6,000,000 per bitcoin. When P1 names 25,000, the highest price on the worked lot is 6,420,000 per bitcoin, below its base price, so that lot contributes none. On the newer lot, 20,000 has price 6,240,000 per bitcoin, at least its base price. The maximum available is 20,000. No sale opens. Reserved fiat on both lots stays 0.
 
-### `open_sale` — below the default minimum buy
+### Command: open a sale — below the default minimum buy
 
-`bitcoin_buddy::application::sale::open_sale`
+A P1 names a fiat amount.
 
 Each case below names its Code item ([roadmap](../roadmap.md)).
 
@@ -172,17 +172,17 @@ Naming 2,499 when the default minimum buy is 2,500 runs with Code item `default-
 
 The remainder cases run with Code item `final-sale`. An external sale of 795,720 sats for 79,572 fiat is recorded on the worked lot. Recovered fiat is 79,572 and saleable sats left are 270,946. When P1 names 428, no sale opens. It is not an oversized request. BB reports no maximum available. Reserved fiat stays 0. Recovered fiat stays 79,572. The lot stays open. With that external sale, when P1 names 400, no sale opens. It is not an oversized request. BB reports no maximum available. Reserved fiat stays 0. Recovered fiat stays 79,572. The lot stays open. With that external sale, when P1 names 1,000, the trailing buy volume is 1,000, the premium is 7%, and the price is 8,560,000 per bitcoin. 428 fiat is 5,000 sats. 428 is below the default minimum buy, so it is not the maximum available. No sale opens. It is not an oversized request. BB reports no maximum available. The named amount is not capped. Reserved fiat stays 0. Recovered fiat stays 79,572. The lot stays open.
 
-### `open_sale` — lot closing
+### Command: open a sale — lot closing
 
-`bitcoin_buddy::application::sale::open_sale`
+A P1 names a fiat amount.
 
 This runs with Code item `lot-closing` ([roadmap](../roadmap.md)).
 
 Given the open P1 sale of 46,480, when the P1C names 33,520, with base premium 5%, no completed purchase in the 30 days, and spot 10,000,000 per bitcoin, the result is an open sale with trailing buy volume 33,520, premium 4.75%, price 10,475,000 per bitcoin, fiat 33,520, and sale allocation 320,000 sats. Reserved fiat is 80,000. Recovered fiat is 0. The lot is closing. When another P1, with no open sale, names 2,500, no sale opens. Reserved fiat stays 80,000. Recovered fiat stays 0. The lot stays closing. Given a send-later external sale of 419,000 sats for 33,520 fiat, recovered fiat is 33,520, saleable sats left are 647,666, and the lot is open. When P1 names 46,480, with base premium 4%, no completed purchase in the 30 days, and spot 8,000,000 per bitcoin, the result is an open sale with trailing buy volume 46,480, premium 3.75%, price 8,300,000 per bitcoin, fiat 46,480, and sale allocation 560,000 sats. Reserved fiat is 46,480. Recovered fiat stays 33,520. The lot is closing. When another P1, with no open sale, names 2,500, no sale opens. Reserved fiat stays 46,480. Recovered fiat stays 33,520. The lot stays closing.
 
-### `open_sale` — locked lot
+### Command: open a sale — locked lot
 
-`bitcoin_buddy::application::sale::open_sale`
+A P1 names a fiat amount.
 
 This runs with Code item `lock-lot` ([roadmap](../roadmap.md)).
 

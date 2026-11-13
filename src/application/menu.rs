@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 #[derive(Debug, Default)]
-pub struct Menu {
+pub(super) struct Menu {
     screens: BTreeMap<String, Screen>,
 }
 
@@ -32,7 +32,7 @@ const BACK_REPLY: &str = "trade or buy opens the menu";
 
 impl Menu {
     #[must_use]
-    pub const fn new() -> Self {
+    pub(super) const fn new() -> Self {
         Self {
             screens: BTreeMap::new(),
         }
@@ -40,14 +40,14 @@ impl Menu {
 }
 
 #[must_use]
-pub fn dispatch(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static str> {
+pub(super) fn dispatch(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static str> {
     show_menu(menu, sender, text)
         .or_else(|| route_reply(menu, sender, text))
         .or_else(|| later_row(menu, sender, text))
 }
 
 #[must_use]
-pub fn show_menu(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static str> {
+fn show_menu(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static str> {
     is_wake(text).then(|| {
         menu.screens.insert(sender.to_owned(), Screen::Main);
         MAIN_MENU
@@ -55,7 +55,7 @@ pub fn show_menu(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static s
 }
 
 #[must_use]
-pub fn route_reply(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static str> {
+fn route_reply(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static str> {
     match (menu.screens.get(sender).copied(), text) {
         (Some(Screen::Main), "0") => {
             menu.screens.remove(sender);
@@ -70,7 +70,7 @@ pub fn route_reply(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static
 }
 
 #[must_use]
-pub fn later_row(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static str> {
+fn later_row(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static str> {
     match (menu.screens.get(sender).copied(), text) {
         (Some(Screen::More), "1" | "2") => Some(LATER_ON_MORE),
         (Some(Screen::Main | Screen::More) | None, _) => None,

@@ -6,13 +6,13 @@ P2 sets the default minimum buy. It is one fiat amount for the desk. Before P2 s
 
 P2 confirms a fiat amount. Every confirm, including the first, replaces the minimum only when no open sale exists, no offer that was not accepted and has not expired exists, and no lot is offered or open. The first such confirm replaces 1,000. Otherwise that confirm does not replace the minimum and does not change a default trade amount. A confirm below 1,000, or above the maximum buy, 50,000, does not replace the minimum and does not change a default trade amount.
 
-When the minimum rises, every recorded default trade amount below it becomes that new minimum, except a deactivated P1's amount, which stays. A recorded amount already at or above the new minimum stays. Lowering the minimum does not reduce a recorded amount. The worked confirms are the `set_default_minimum_buy` seam.
+When the minimum rises, every recorded default trade amount below it becomes that new minimum, except a deactivated P1's amount, which stays. A recorded amount already at or above the new minimum stays. Lowering the minimum does not reduce a recorded amount. The worked confirms are the set-the-default-minimum-buy seam.
 
 ## Seams
 
-### `set_default_minimum_buy`
+### Command: set the default minimum buy
 
-`bitcoin_buddy::application::minimum_buy::set_default_minimum_buy`
+P2 confirms the default minimum buy.
 
 This runs with Code item `default-minimum-buy` ([roadmap](../roadmap.md)).
 

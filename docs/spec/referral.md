@@ -20,9 +20,9 @@ When the referring P1 is in custody mode, the run adds the quarter's sats to the
 
 ## Seams
 
-### `acknowledge_payout` — referral commission at lock
+### Command: acknowledge a payout — referral commission at lock
 
-`bitcoin_buddy::application::payouts::acknowledge_payout`
+P2 acknowledges one payout broadcast.
 
 This runs with Code item `referral-at-lock` ([roadmap](../roadmap.md)).
 
@@ -34,9 +34,9 @@ Given that worked lot locked with an acquisition fee of 140,000 sats withheld fr
 
 Given a lot locked with gross profit sats 40,000, two P1C sales, and both referring P1s active and in custody mode, one sale has premium sats 60,000 and referral share 50%, and the other has premium sats 40,000 and referral share 50%. Referral commission sats are 24,000 and 16,000. P2 profit sats are 0. The same two sales with gross profit sats 40,001 leave referral commission sats 24,000 and 16,000, and P2 profit sats are 1. When the referring P1 of the 60,000-sat sale is deactivated before the lock, and gross profit sats are 40,000, that sale's referral commission sats are 0 and the other sale's are 20,000. P2 profit sats are 20,000.
 
-### `run_referral_payout`
+### Command: run the referral payout
 
-`bitcoin_buddy::application::referral::run_referral_payout`
+P2 runs the referral payout on the date each case names.
 
 The test waits until the code list is done ([roadmap](../roadmap.md)).
 

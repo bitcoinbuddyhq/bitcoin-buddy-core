@@ -1,4 +1,4 @@
-use bitcoin_buddy::application::menu::{Menu, dispatch, later_row, route_reply, show_menu};
+use bitcoin_buddy::application::Bb;
 
 const SENDER: &str = "+910000000001";
 
@@ -23,53 +23,45 @@ const BACK_REPLY: &str = "trade or buy opens the menu";
 
 #[test]
 fn wake_words_show_the_p1_main_menu() {
-    let mut menu = Menu::new();
-    assert_eq!(show_menu(&mut menu, SENDER, "trade"), Some(MAIN_MENU));
-    assert_eq!(show_menu(&mut menu, SENDER, "buy"), Some(MAIN_MENU));
-    assert_eq!(show_menu(&mut menu, SENDER, "TRADE"), Some(MAIN_MENU));
+    let mut bb = Bb::new();
+    assert_eq!(bb.receive(SENDER, "trade").reply(), Some(MAIN_MENU));
+    assert_eq!(bb.receive(SENDER, "buy").reply(), Some(MAIN_MENU));
+    assert_eq!(bb.receive(SENDER, "TRADE").reply(), Some(MAIN_MENU));
 }
 
 #[test]
 fn text_with_no_screen_gets_no_reply() {
-    let mut menu = Menu::new();
-    assert_eq!(show_menu(&mut menu, SENDER, "hello"), None);
+    let mut bb = Bb::new();
+    assert_eq!(bb.receive(SENDER, "hello").reply(), None);
 }
 
 #[test]
 fn back_on_the_p1_main_menu_returns_to_chat() {
-    let mut menu = Menu::new();
-    let _ = show_menu(&mut menu, SENDER, "trade");
-    assert_eq!(route_reply(&mut menu, SENDER, "0"), Some(BACK_REPLY));
-    assert_eq!(show_menu(&mut menu, SENDER, "hello"), None);
+    let mut bb = Bb::new();
+    let _ = bb.receive(SENDER, "trade");
+    assert_eq!(bb.receive(SENDER, "0").reply(), Some(BACK_REPLY));
+    assert_eq!(bb.receive(SENDER, "hello").reply(), None);
 }
 
 #[test]
 fn main_menu_more_shows_sell_and_refer() {
-    let mut menu = Menu::new();
-    let _ = show_menu(&mut menu, SENDER, "trade");
-    assert_eq!(route_reply(&mut menu, SENDER, "5"), Some(MORE_MENU));
+    let mut bb = Bb::new();
+    let _ = bb.receive(SENDER, "trade");
+    assert_eq!(bb.receive(SENDER, "5").reply(), Some(MORE_MENU));
 }
 
 #[test]
 fn more_sell_answers_later() {
-    let mut menu = Menu::new();
-    let _ = show_menu(&mut menu, SENDER, "trade");
-    let _ = route_reply(&mut menu, SENDER, "5");
-    assert_eq!(later_row(&mut menu, SENDER, "1"), Some(LATER_ON_MORE));
+    let mut bb = Bb::new();
+    let _ = bb.receive(SENDER, "trade");
+    let _ = bb.receive(SENDER, "5");
+    assert_eq!(bb.receive(SENDER, "1").reply(), Some(LATER_ON_MORE));
 }
 
 #[test]
 fn more_refer_a_friend_answers_later() {
-    let mut menu = Menu::new();
-    let _ = show_menu(&mut menu, SENDER, "trade");
-    let _ = route_reply(&mut menu, SENDER, "5");
-    assert_eq!(later_row(&mut menu, SENDER, "2"), Some(LATER_ON_MORE));
-}
-
-#[test]
-fn dispatch_tries_the_wake_word_then_the_route_then_the_later_row() {
-    let mut menu = Menu::new();
-    assert_eq!(dispatch(&mut menu, SENDER, "trade"), Some(MAIN_MENU));
-    assert_eq!(dispatch(&mut menu, SENDER, "5"), Some(MORE_MENU));
-    assert_eq!(dispatch(&mut menu, SENDER, "1"), Some(LATER_ON_MORE));
+    let mut bb = Bb::new();
+    let _ = bb.receive(SENDER, "trade");
+    let _ = bb.receive(SENDER, "5");
+    assert_eq!(bb.receive(SENDER, "2").reply(), Some(LATER_ON_MORE));
 }

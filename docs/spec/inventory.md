@@ -20,9 +20,9 @@ Seeded example, plugin off, offered: purchase cost 80,000, acquisition price 7,5
 
 ## Seams
 
-### `record_inventory_lot`
+### Command: record an inventory lot
 
-`bitcoin_buddy::application::inventory::record_inventory_lot`
+P2 confirms an inventory lot, offered or not.
 
 This runs with Code item `record-lot`. Whether that confirm sends offers runs with Code item `send-offers`, which has recorded P1s to send to ([roadmap](../roadmap.md)).
 

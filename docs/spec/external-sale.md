@@ -70,49 +70,49 @@ On the offered lot in [offer](offer.md), before any acceptance, send later for 9
 
 ## Seams
 
-### `record_external_sale` — send now
+### Command: record an external sale — send now
 
-`bitcoin_buddy::application::sale::record_external_sale`
+P2 records an external sale on one lot.
 
 The cases run with Code item `external-sale`, except these. The lot becoming closing, and a case that starts from a closing lot, run with Code item `lot-closing`. The lot becoming settlement pending runs with Code item `settlement-pending`. The cases after the P1 accepts run with Code item `accept-offer`. The payout batch runs with Code item `payout-batch`. The custody-reserve payout runs with Code item `custody-reserve-payout` ([roadmap](../roadmap.md)).
 
 Given the worked lot, P2 records send now, 50,000 sats, 4,000 fiat, no note, and recipient `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`. The price is 8,000,000 per bitcoin. Recovered fiat is 4,000. The next payout batch for that lot includes 50,000 sats to that recipient. The custody-reserve payout does not include those sats. The lot stays open. Send now with no recipient does not record. 80,001 fiat does not record. 1,066,667 sats do not record. With that open P1 sale reserving 46,480, send now for 50,000 sats and 50,000 fiat, with that recipient, does not record. Recovered fiat stays 0. Reserved fiat stays 46,480. Send now for 419,000 sats and 33,520 fiat, with that recipient, records. The price is 8,000,000 per bitcoin. Recovered fiat is 33,520. Reserved fiat stays 46,480. The lot is closing. Given the worked lot with the P1 sale and the P1C sale both open, reserved fiat 80,000, and the lot closing, 4,000 fiat does not record. On the offered lot in [offer](offer.md), before any acceptance, send now for 50,000 sats and 4,000 fiat, with that recipient, records. Recovered fiat is 4,000. The lot stays offered. On that fresh offered lot, send now for 1,000,000 sats and 80,000 fiat, with that recipient, records. The price is 8,000,000 per bitcoin. Recovered fiat is 80,000. The lot is settlement pending. Lock waits until P2 has acknowledged the payout broadcasts it owes. On that offered lot after the P1 accepts, reserved fiat 46,480 and the lot still offered, send now for 50,000 sats and 50,000 fiat, with that recipient, does not record. Recovered fiat stays 0. Reserved fiat stays 46,480. Send now for 419,000 sats and 33,520 fiat, with that recipient, records. The price is 8,000,000 per bitcoin. Recovered fiat is 33,520. Reserved fiat stays 46,480. The lot is closing.
 
-### `record_external_sale` — send later
+### Command: record an external sale — send later
 
-`bitcoin_buddy::application::sale::record_external_sale`
+P2 records an external sale on one lot.
 
 The cases run with Code item `external-sale`, except these. The lot becoming closing, and a case that starts from a closing lot, run with Code item `lot-closing`. The lot becoming settlement pending runs with Code item `settlement-pending`. The cases after the P1 accepts run with Code item `accept-offer`. The payout batch runs with Code item `payout-batch`. The custody-reserve payout runs with Code item `custody-reserve-payout` ([roadmap](../roadmap.md)).
 
 Given the worked lot, P2 records send later, 100,000 sats, 8,000 fiat, and no note. The price is 8,000,000 per bitcoin. Recovered fiat is 8,000. The sale allocation is 100,000 on that lot's custody-reserve payout, not in a payout batch. The lot stays open. 100,000 sats for 7,000 fiat records with a price of 7,000,000 per bitcoin, and recovered fiat is 7,000. 80,001 fiat does not record. 1,066,667 sats do not record. With that open P1 sale reserving 46,480, send later for 50,000 sats and 50,000 fiat does not record. Recovered fiat stays 0. Reserved fiat stays 46,480. Send later for 419,000 sats and 33,520 fiat records. The price is 8,000,000 per bitcoin. Recovered fiat is 33,520. Reserved fiat stays 46,480. The lot is closing. Given the worked lot with the P1 sale and the P1C sale both open, reserved fiat 80,000, and the lot closing, 4,000 fiat does not record. On the offered lot in [offer](offer.md), before any acceptance, send later for 50,000 sats and 4,000 fiat records. Recovered fiat is 4,000. The lot stays offered. On that fresh offered lot, send later for 1,000,000 sats and 80,000 fiat records. The price is 8,000,000 per bitcoin. Recovered fiat is 80,000. The lot is settlement pending. Lock waits until P2 has acknowledged the payout broadcasts it owes. On that offered lot after the P1 accepts, reserved fiat 46,480 and the lot still offered, send later for 50,000 sats and 50,000 fiat does not record. Recovered fiat stays 0. Reserved fiat stays 46,480. Send later for 419,000 sats and 33,520 fiat records. The price is 8,000,000 per bitcoin. Recovered fiat is 33,520. Reserved fiat stays 46,480. The lot is closing.
 
-### `record_external_sale` — final sale
+### Command: record an external sale — final sale
 
-`bitcoin_buddy::application::sale::record_external_sale`
+P2 records an external sale on one lot.
 
 This runs with Code item `final-sale`. The payout batch runs with Code item `payout-batch`. The custody-reserve payout runs with Code item `custody-reserve-payout` ([roadmap](../roadmap.md)).
 
 The default minimum buy is 1,000. Given an external sale of 795,720 sats for 79,572 fiat, recovered fiat is 79,572, saleable sats left are 270,946, and purchase cost left is 428. The lot is open. Each recording stands alone. Send later for 4,280 sats and 428 fiat, with no note, records. The price is 10,000,000 per bitcoin. Recovered fiat is 80,000. Reserved fiat stays 0. The sale allocation is 4,280 on that lot's custody-reserve payout, not in a payout batch. The lot is settlement pending. Send now for 4,280 sats and 428 fiat, with no note and recipient `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`, records. The price is 10,000,000 per bitcoin. Recovered fiat is 80,000. Reserved fiat stays 0. The next payout batch for that lot includes 4,280 sats to that recipient. The custody-reserve payout does not include those sats. The lot is settlement pending. 4,280 sats for 429 fiat does not record. Recovered fiat stays 79,572. Reserved fiat stays 0. The lot stays open. Send now with no recipient does not record. Send later for 4,000 sats and 400 fiat, with no note, records. The price is 10,000,000 per bitcoin. Recovered fiat is 79,972. Reserved fiat stays 0. The lot stays open. It is not a final sale.
 
-### `enter_acquisition_fee` — settlement pending
+### Command: enter the acquisition fee — settlement pending
 
-`bitcoin_buddy::application::inventory::enter_acquisition_fee`
+P2 enters one lot's acquisition fee.
 
 This runs with Code item `acquisition-fee` ([roadmap](../roadmap.md)).
 
 Given the offered lot and an external sale of 1,000,000 sats for 80,000 fiat, recovered fiat is 80,000 and the lot is settlement pending. When P2 enters 30,000 sats, the acquisition fee is 30,000 sats. Net sats stay 1,066,666. Recovered fiat stays 80,000. The lot stays settlement pending and is not locked.
 
-### `record_external_sale` — locked lot
+### Command: record an external sale — locked lot
 
-`bitcoin_buddy::application::sale::record_external_sale`
+P2 records an external sale on one lot.
 
 This runs with Code item `lock-lot` ([roadmap](../roadmap.md)).
 
 Given the worked lot locked, send now for 50,000 sats and 4,000 fiat, no note, and recipient `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` does not record. Recovered fiat stays 80,000. The lot stays locked.
 
-### `record_external_sale` — closed at a loss
+### Command: record an external sale — closed at a loss
 
-`bitcoin_buddy::application::sale::record_external_sale`
+P2 records an external sale on one lot.
 
 This runs with Code item `loss-close`. The end of the 24 hours runs with Code item `expire-offer` ([roadmap](../roadmap.md)).
 

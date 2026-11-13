@@ -6,7 +6,12 @@ P2 chooses who may participate, sets the sale terms, confirms fiat receipts, and
 
 Write the spec for a change before the code. `GLOSSARY.md` supplies the words; this directory supplies the behavior.
 
-Each file includes a `## Seams` section: the public interfaces tests will exercise. Tests are written only at seams listed there. Each block names the Code item or items its cases run with, by the item's name in the [roadmap](../roadmap.md#code).
+Each file includes a `## Seams` section. Tests are written only at seams listed there. Every seam enters BB through one of two entry points, so a block names a message or a command, never a module or a function ([ADR-0064](../adr/0064-seams-name-a-message-or-a-command.md)):
+
+- **Message.** A Signal message from a sender goes in. What comes out is the messages BB sends: the reply to that sender, and any send to another number.
+- **Command.** A command from a P1, P2, or the clock goes in. What comes out is its effects: what it records or returns, the messages it sends, and the calls BB makes at a boundary port, which that port's fake records. Read queries give the figures a case checks.
+
+A block's heading starts with Message or Command, then its name. The line under it says who sends what. A block may pin one effect across several commands. Its heading names that effect, and the line under it names each command. A read query is named by the figure or state it returns, in the words the spec uses for it, such as reserved fiat, saleable sats, or the lot's state. Each clock command does one job: offer expiry, sale expiry, a payout batch falling due, or the outbound queue releasing its next send. A clock in a case is what the clock port reads, and where that clock expires offers or a sale, makes a payout batch due, or releases a queued send, the case sends only that clock command. The lot ledger's seams send one more command, which appends one lot event ([ADR-0060](../adr/0060-the-lot-ledger-seams-take-lot-events-as-input.md)). No screen and no other seam sends it. A case may also act on a boundary directly, as a given or a check: a statement run on the database file, a fault at the persistence port, or a fixture that stands in for signal-cli. That act is not a third entry point. Each block names the Code item or items its cases run with, by the item's name in the [roadmap](../roadmap.md#code).
 
 ## Capability map
 

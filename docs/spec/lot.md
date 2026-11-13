@@ -56,7 +56,7 @@ P2 profit sats and referral commission sats are not replay figures. They need th
 
 An inventory lot is offered, open, closing, settlement pending, locked, or closed at a loss.
 
-An offered lot is on offer for 24 hours and is not open. It stays offered for those 24 hours. A cancellation in that time leaves it offered ([ADR-0043](../adr/0043-an-offered-lot-stays-offered-for-24-hours.md)). It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost. Offer expiry is 24 hours after the lot was offered ([ADR-0042](../adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md)). It does not release an open sale. At that clock, a closing lot stays closing when its open sales have not reached their own 24 hours. A sale that opened when the lot was offered is due at that same clock when the P1 has not marked I've paid. `expire_offers` does not release it. `expire_sale` releases that unmarked sale once. A sale the P1 has marked I've paid stays open. The lot stays closing when recovered fiat plus reserved fiat still equals the purchase cost. The lot is open when that sum is short of the purchase cost, including while another open sale is younger than 24 hours. A settlement-pending lot stays settlement pending. A lot closed at a loss stays closed at a loss. A locked lot stays locked. An acceptance after offer expiry does not open a sale. The worked cases are in [offer](offer.md).
+An offered lot is on offer for 24 hours and is not open. It stays offered for those 24 hours. A cancellation in that time leaves it offered ([ADR-0043](../adr/0043-an-offered-lot-stays-offered-for-24-hours.md)). It becomes closing when recovered fiat plus reserved fiat equals the purchase cost, and settlement pending when recovered fiat equals the purchase cost. Offer expiry is 24 hours after the lot was offered ([ADR-0042](../adr/0042-an-offer-and-an-open-sale-expire-after-24-hours.md)). It does not release an open sale. At that clock, a closing lot stays closing when its open sales have not reached their own 24 hours. A sale that opened when the lot was offered is due at that same clock when the P1 has not marked I've paid. The offer-expiry command does not release it. The sale-expiry command releases that unmarked sale once. A sale the P1 has marked I've paid stays open. The lot stays closing when recovered fiat plus reserved fiat still equals the purchase cost. The lot is open when that sum is short of the purchase cost, including while another open sale is younger than 24 hours. A settlement-pending lot stays settlement pending. A lot closed at a loss stays closed at a loss. A locked lot stays locked. An acceptance after offer expiry does not open a sale. The worked cases are in [offer](offer.md).
 
 An open lot accepts sales and external sales. A closing lot accepts neither when recovered fiat plus reserved fiat equals the purchase cost. A settlement-pending lot has recovered its purchase cost but still owes one or more payout acknowledgements. A locked lot has all required payouts acknowledged and cannot reopen.
 
@@ -72,7 +72,7 @@ Given a send-later external sale of 419,000 sats for 33,520 fiat, recovered fiat
 
 ## Acquisition fee
 
-P2 enters the acquisition fee, one total in sats, while the lot is closing, settlement pending, or closed at a loss. P2 enters it once ([ADR-0061](../adr/0061-enter-the-acquisition-fee-once-before-the-custody-reserve-payout.md)). A second entry does not record, and the fee entered first stays. With an acquisition fee of 30,000 sats entered, an entry of 140,000 sats does not record, and the acquisition fee stays 30,000. Net sats do not change. Up to that total is withheld from the sats left in the lot after the lot's sale allocations, payout-batch fees, and custody-reserve payout fee. When nothing is left, none of the total is withheld from the lot. The entered fee moves with that lot's custodial sats and send-later allocations to the custody reserve. The part not withheld from the lot still moves, from other inventory-wallet sats, including when some of the fee is withheld and when none of it is. With the plugin off, an entry before that payout is returned is in it. The entry records the fee and does not send the custody-reserve payout. The fee stays recorded. With the plugin on, `send_payout` sends that payout when it becomes due. With the plugin off, the manual payout is returned when it becomes due. An entry after that send does not record. With the plugin off, an entry after that custody-reserve payout is returned does not record. Referral commission sats come from the gross profit sats that remain. The entry in settlement pending is also possible when an external sale recovers the purchase cost directly ([ADR-0027](../adr/0027-the-acquisition-fee-can-be-entered-in-settlement-pending.md)).
+P2 enters the acquisition fee, one total in sats, while the lot is closing, settlement pending, or closed at a loss. P2 enters it once ([ADR-0061](../adr/0061-enter-the-acquisition-fee-once-before-the-custody-reserve-payout.md)). A second entry does not record, and the fee entered first stays. With an acquisition fee of 30,000 sats entered, an entry of 140,000 sats does not record, and the acquisition fee stays 30,000. Net sats do not change. Up to that total is withheld from the sats left in the lot after the lot's sale allocations, payout-batch fees, and custody-reserve payout fee. When nothing is left, none of the total is withheld from the lot. The entered fee moves with that lot's custodial sats and send-later allocations to the custody reserve. The part not withheld from the lot still moves, from other inventory-wallet sats, including when some of the fee is withheld and when none of it is. With the plugin off, an entry before that payout is returned is in it. The entry records the fee and does not send the custody-reserve payout. The fee stays recorded. With the plugin on, BB tells the daemon to send that payout when it becomes due. With the plugin off, the manual payout is returned when it becomes due. An entry after that send does not record. With the plugin off, an entry after that custody-reserve payout is returned does not record. Referral commission sats come from the gross profit sats that remain. The entry in settlement pending is also possible when an external sale recovers the purchase cost directly ([ADR-0027](../adr/0027-the-acquisition-fee-can-be-entered-in-settlement-pending.md)).
 
 When the lot has no sats left, the entered fee comes from other sats in the inventory wallet, is in the custody-reserve payout, and is negative gross profit sats on a loss close and on a recovered lot. An acquisition fee already entered stays if a cancellation or a sale expiry returns the lot to offered or to open.
 
@@ -133,21 +133,21 @@ Confirming the P1 receipt of 46,480 before that clock makes a completed purchase
 
 On the offered lot, both worked offers are accepted, the lot is closing, and the acquisition fee is 30,000 sats. Those sales are younger than 24 hours when the offer window ends, so the lot stays closing ([offer](offer.md)). A clock 24 hours after the P1 sale opened, and less than 24 hours after the P1C sale opened, expires the P1 sale. Reserved fiat is 33,520. Saleable sats are 666,666. The P1C allocation of 400,000 sats stays. The lot is open. The acquisition fee stays 30,000. The P1C sale stays open. A clock 24 hours after the P1C sale opened expires that sale. Reserved fiat is 0. Saleable sats are 1,066,666. The lot stays open. The acquisition fee stays 30,000.
 
-A sale that opened at the time the lot was offered is due on the offer window's clock. `expire_offers` does not release it. Given recovered fiat 33,520 from an external sale of 419,000 sats, and that P1 sale of 46,480 open from the offered time, `expire_offers` leaves the lot closing. Reserved fiat stays 46,480. `expire_sale` releases the sale once. Reserved fiat is 0. Recovered fiat stays 33,520. Saleable sats are 647,666. The lot is open. A later `expire_offers` leaves saleable sats at 647,666.
+A sale that opened at the time the lot was offered is due on the offer window's clock. The offer-expiry command does not release it. Given recovered fiat 33,520 from an external sale of 419,000 sats, and that P1 sale of 46,480 open from the offered time, the offer-expiry command leaves the lot closing. Reserved fiat stays 46,480. The sale-expiry command releases the sale once. Reserved fiat is 0. Recovered fiat stays 33,520. Saleable sats are 647,666. The lot is open. A later offer-expiry command leaves saleable sats at 647,666.
 
 ## Seams
 
-### `enter_acquisition_fee`
+### Command: enter the acquisition fee
 
-`bitcoin_buddy::application::inventory::enter_acquisition_fee`
+P2 enters one lot's acquisition fee.
 
-Entering the fee runs with Code item `acquisition-fee`. The case that starts from a returned custody-reserve payout runs with Code item `custody-reserve-payout`. The cases that start from a lot closed at a loss run with Code item `loss-close`, except the plugin-on case, which runs with `send_payout` in Code item `electrum-send` ([roadmap](../roadmap.md)).
+Entering the fee runs with Code item `acquisition-fee`. The case that starts from a returned custody-reserve payout runs with Code item `custody-reserve-payout`. The cases that start from a lot closed at a loss run with Code item `loss-close`, except the plugin-on case, which runs with the send-through-Electrum seam in Code item `electrum-send` ([roadmap](../roadmap.md)).
 
-Given both worked sales open and the lot closing, when P2 enters 30,000 sats, the acquisition fee is 30,000 sats, no payout is returned, the lot stays closing, and net sats stay 1,066,666. Given the Electrum plugin is off and the worked lot's custody-reserve payout has been returned as 320,000 sats with no acquisition fee and not yet acknowledged, when P2 enters 30,000 sats, the fee does not record. That returned custody-reserve payout stays 320,000 sats. Given the Electrum plugin is on, the lot is closed at a loss by send-now allocations of 946,416 sats and 120,250 sats, the entire net sats, with no custodial sats, no send-later allocation, and no reserve address. That payout batch is acknowledged. When P2 enters 30,000 sats, the acquisition fee is 30,000 sats, the daemon is not told to send, and no manual payout is returned. The lot stays closed at a loss. Standing alone, the Electrum plugin is off and that same lot has no reserve address. When P2 enters 30,000 sats, the call returns no payout. The adapter was not called. The lot stays closed at a loss. Standing alone, the lot is closed at a loss after the P1C confirmation, with custodial sats 120,250, a send-later allocation of 946,416 sats, and no acquisition fee entered. Its custody-reserve payout of 1,066,666 sats has been returned and acknowledged. When P2 enters 30,000 sats, the fee does not record. The payout stays 1,066,666 sats. No further custody-reserve payout is returned. The lot stays closed at a loss. Standing alone, both worked sales are open, the lot is closing, and an acquisition fee of 30,000 sats is entered. When P2 enters 140,000 sats, the fee does not record. The acquisition fee stays 30,000.
+Given both worked sales open and the lot closing, when P2 enters 30,000 sats, the acquisition fee is 30,000 sats, no payout is returned, the lot stays closing, and net sats stay 1,066,666. Given the Electrum plugin is off and the worked lot's custody-reserve payout has been returned as 320,000 sats with no acquisition fee and not yet acknowledged, when P2 enters 30,000 sats, the fee does not record. That returned custody-reserve payout stays 320,000 sats. Given the Electrum plugin is on, the lot is closed at a loss by send-now allocations of 946,416 sats and 120,250 sats, the entire net sats, with no custodial sats, no send-later allocation, and no reserve address. That payout batch is acknowledged. When P2 enters 30,000 sats, the acquisition fee is 30,000 sats, the daemon is not told to send, and no manual payout is returned. The lot stays closed at a loss. Standing alone, the Electrum plugin is off and that same lot has no reserve address. When P2 enters 30,000 sats, the command returns no payout. The adapter was not called. The lot stays closed at a loss. Standing alone, the lot is closed at a loss after the P1C confirmation, with custodial sats 120,250, a send-later allocation of 946,416 sats, and no acquisition fee entered. Its custody-reserve payout of 1,066,666 sats has been returned and acknowledged. When P2 enters 30,000 sats, the fee does not record. The payout stays 1,066,666 sats. No further custody-reserve payout is returned. The lot stays closed at a loss. Standing alone, both worked sales are open, the lot is closing, and an acquisition fee of 30,000 sats is entered. When P2 enters 140,000 sats, the fee does not record. The acquisition fee stays 30,000.
 
-### `cancel_sale`
+### Command: cancel a sale
 
-`bitcoin_buddy::application::sale::cancel_sale`
+P2, or the P1 whose open sale it is, cancels one open sale.
 
 This runs with Code item `cancel-sale` ([roadmap](../roadmap.md)).
 
@@ -155,9 +155,9 @@ Cancelling an open sale releases its reserved fiat and sale allocation. The P1 c
 
 Given a send-later external sale of 946,416 sats for 59,151 fiat and an open P1C sale of 10,101, cancelling that sale leaves reserved fiat 0, saleable sats 120,250, recovered fiat 59,151, and the lot open rather than closed at a loss.
 
-### `confirm_fiat`
+### Command: confirm fiat
 
-`bitcoin_buddy::application::payouts::confirm_fiat`
+P2 confirms fiat for one open sale.
 
 Counting the gross fiat as recovered fiat, and the lot becoming settlement pending, run with Code item `confirm-fiat`. No payout for the self-custody receipt runs with Code item `self-custody-no-payout`. No payout and no destination for the custody-mode receipt run with Code item `custody-mode-no-payout`. The loss close with no payout at confirmation runs with Code item `loss-close` ([roadmap](../roadmap.md)).
 
@@ -167,17 +167,17 @@ Given both worked sales open, the lot closing, and an acquisition fee of 30,000 
 
 Given a send-later external sale of 946,416 sats for 59,151 fiat and an open P1C sale of 10,101, confirming that sale leaves recovered fiat 69,252, saleable sats 0, custodial sats 120,250, and the lot closed at a loss. No payout and no destination are returned at confirmation, and referral commission sats are 0.
 
-### `acknowledge_payout`
+### Command: acknowledge a payout
 
-`bitcoin_buddy::application::payouts::acknowledge_payout`
+P2 acknowledges one payout broadcast.
 
 The lock runs with Code item `lock-lot`. P2 profit sats staying in the inventory wallet run with Code item `p2-profit-at-lock`. Referral commission sats at lock run with Code item `referral-at-lock`, in [referral](referral.md). A loss-closed lot staying closed at a loss runs with Code item `loss-close` ([roadmap](../roadmap.md)).
 
 A settlement-pending lot locks after every payout it owes is acknowledged. A loss-closed lot stays closed at a loss after the same acknowledgements. Given the worked lot locked with a payout-batch on-chain fee of 2,000 sats, a custody-reserve payout on-chain fee of 1,000 sats, and an acquisition fee of 30,000 sats withheld from the lot, gross profit sats are 153,666, referral commission sats are 49,500, and P2 profit sats are 104,166, and both remain in the inventory wallet. When P2 then records a later plugin-off lot with purchase cost 80,000, acquisition price 7,500,000 per bitcoin, base price 8,000,000 per bitcoin, and fiat account `p2-lot@fixture`, P2 profit sats on the locked lot stay 104,166, the later lot has 1,066,666 net sats, custodial sats stay 320,000, and there is no broadcast. The referral commission figures are the lock seam in [referral](referral.md).
 
-### `expire_sale`
+### Command: sale expiry
 
-`bitcoin_buddy::application::sale::expire_sale`
+The clock expires each open sale that is due at its time. It does not expire an offer.
 
 This runs with Code item `expire-sale` ([roadmap](../roadmap.md)).
 
@@ -189,15 +189,15 @@ Given both worked sales open, the lot closing, and an acquisition fee of 30,000 
 
 Given that P1 sale confirmed for 46,480 before the clock, a clock 24 hours after the sale opened leaves recovered fiat 46,480. The purchase does not expire.
 
-Given both worked offers accepted, the lot closing, and an acquisition fee of 30,000 sats, a clock 24 hours after the P1 sale opened and less than 24 hours after the P1C sale opened expires the P1 sale. Reserved fiat is 33,520. Saleable sats are 666,666. The P1C allocation of 400,000 sats stays. The lot is open. The acquisition fee stays 30,000. The P1C sale stays open. A clock 24 hours after the P1C sale opened expires that sale. Reserved fiat is 0. Saleable sats are 1,066,666. The lot stays open. The acquisition fee stays 30,000. Given the P1 sale opens at the time the lot was offered, and an external sale of 419,000 sats for 33,520 fiat has recovered 33,520, `expire_sale` at that clock releases that sale once. Reserved fiat is 0. Recovered fiat stays 33,520. Saleable sats are 647,666. The lot is open. Offer expiry does not release that allocation. Saleable sats stay 647,666.
+Given both worked offers accepted, the lot closing, and an acquisition fee of 30,000 sats, a clock 24 hours after the P1 sale opened and less than 24 hours after the P1C sale opened expires the P1 sale. Reserved fiat is 33,520. Saleable sats are 666,666. The P1C allocation of 400,000 sats stays. The lot is open. The acquisition fee stays 30,000. The P1C sale stays open. A clock 24 hours after the P1C sale opened expires that sale. Reserved fiat is 0. Saleable sats are 1,066,666. The lot stays open. The acquisition fee stays 30,000. Given the P1 sale opens at the time the lot was offered, and an external sale of 419,000 sats for 33,520 fiat has recovered 33,520, the sale-expiry command at that clock releases that sale once. Reserved fiat is 0. Recovered fiat stays 33,520. Saleable sats are 647,666. The lot is open. Offer expiry does not release that allocation. Saleable sats stay 647,666.
 
-### `Lot::replay` — recovered lot
+### Command: append a lot event — recovered lot
 
-`bitcoin_buddy::domain::lot::Lot::replay`
+Each lot event the case names is appended to one lot's lot ledger, one at a time, in order. Read queries give the lot's state and figures.
 
 This runs with Code item `lot-ledger` ([roadmap](../roadmap.md)).
 
-Each case passes the lot events it names, in its order, to `Lot::replay` or `Lot::append`. Those lot events are the input under test, not givens another slice creates ([ADR-0060](../adr/0060-the-lot-ledger-seams-take-lot-events-as-input.md)).
+Each case appends the lot events it names, in its order. Those lot events are the input under test, not givens another slice creates ([ADR-0060](../adr/0060-the-lot-ledger-seams-take-lot-events-as-input.md)).
 
 Given the Electrum plugin is off and the worked lot recorded with a purchase cost of 80,000, an acquisition price of 7,500,000 per bitcoin, a base price of 8,000,000 per bitcoin, and fiat account `p2-lot@fixture`, not offered, replay gives an open lot with net sats of 1,066,666. Purchase cost left is 80,000. Saleable sats are 1,066,666. Reserved fiat is 0. The lot has no recovered fiat. A sale opened for the P1 is appended with custody mode self-custody, price 8,300,000 per bitcoin, fiat 46,480, and sale allocation 560,000 sats. Reserved fiat is 46,480 and saleable sats are 506,666. Purchase cost left is 33,520. The lot stays open. A sale opened for the P1C is appended with custody mode custody, price 10,475,000 per bitcoin, fiat 33,520, and sale allocation 320,000 sats. Reserved fiat is 80,000. Recovered fiat is 0. The lot is closing. The acquisition fee of 30,000 sats is appended. The lot stays closing, and net sats stay 1,066,666. A fiat confirmation of the P1 receipt of 46,480 is appended. Recovered fiat is 46,480, reserved fiat is 33,520, saleable sats are 186,666, and the lot stays closing. A fiat confirmation of the P1C receipt of 33,520 is appended. Recovered fiat is 80,000, reserved fiat is 0, saleable sats are 186,666, custodial sats are 320,000, and the lot is settlement pending.
 
@@ -211,9 +211,9 @@ Standing alone, both worked sales opened and the acquisition fee of 30,000 sats 
 
 Given a recovered lot with 20,000 sats left after sale allocations and payout-batch fees and an acquisition fee of 30,000 sats, the acknowledgement of its custody-reserve payout with an on-chain fee of 1,000 sats is appended. Gross profit sats are −11,000.
 
-### `Lot::replay` — offered lot
+### Command: append a lot event — offered lot
 
-`bitcoin_buddy::domain::lot::Lot::replay`
+Each lot event the case names is appended to one lot's lot ledger, one at a time, in order. Read queries give the lot's state and figures.
 
 This runs with Code item `lot-ledger` ([roadmap](../roadmap.md)).
 
@@ -225,9 +225,9 @@ Standing alone, both offer acceptances and the acquisition fee of 30,000 sats ar
 
 Standing alone, the P1's offer acceptance is appended, and then an offer expiry 24 hours after the lot was offered and less than 24 hours after that sale opened. The P1 sale stays open. Reserved fiat stays 46,480. The lot is open.
 
-### `Lot::replay` — closed at a loss
+### Command: append a lot event — closed at a loss
 
-`bitcoin_buddy::domain::lot::Lot::replay`
+Each lot event the case names is appended to one lot's lot ledger, one at a time, in order. Read queries give the lot's state and figures.
 
 This runs with Code item `lot-ledger` ([roadmap](../roadmap.md)).
 
@@ -237,13 +237,13 @@ Standing alone, after that first send-later external sale, a sale opened for the
 
 Standing alone, a send-now external sale of 946,416 sats for 59,151 fiat to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` is appended, and then a send-now external sale of 120,250 sats for 4,810 fiat to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. Recovered fiat is 63,961. Saleable sats are 0. The lot is closed at a loss. There are no custodial sats. When the acquisition fee of 30,000 sats is appended, the custody-reserve payout is 30,000 sats. Those send-now allocations are not in it.
 
-### `Lot::append` — refused lot events
+### Command: append a lot event — refused
 
-`bitcoin_buddy::domain::lot::Lot::append`
+One lot event is appended after the lot events the case names, and the lot ledger accepts or refuses it.
 
 This runs with Code item `lot-ledger` ([roadmap](../roadmap.md)).
 
-`Lot::append` accepts or refuses one lot event against the lot's earlier lot events. A refused lot event is not appended, and the lot stays as it was.
+The lot ledger accepts or refuses one lot event against the lot's earlier lot events. A refused lot event is not appended, and the lot stays as it was.
 
 Given the worked lot recorded, a second lot recorded is refused.
 
@@ -277,7 +277,7 @@ Given the worked lot's custody-reserve payout returned as 320,000 sats with no a
 
 Given the worked lot's returned custody-reserve payout of 350,000 sats acknowledged with an on-chain fee of 1,000 sats, a second custody-reserve payout is refused.
 
-Given the Electrum plugin is on and `send_payout` has sent the custody-reserve payout of 350,000 sats to `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4`, a second custody-reserve payout sent is refused.
+Given the Electrum plugin is on and the custody-reserve payout of 350,000 sats to `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` has been sent, a second custody-reserve payout sent is refused.
 
 Given an open lot with a returned payout batch for a completed self-custody purchase of 50,000 sats, its acknowledgement with no on-chain fee is refused. That batch stays unacknowledged. No fee is recorded. The lot stays open.
 
@@ -287,15 +287,15 @@ Given an open lot whose completed self-custody purchase of 50,000 sats to `bc1qx
 
 Given the worked lot locked, a second acknowledgement of its payout batch of 560,000 sats with an on-chain fee of 2,000 sats is refused. Gross profit sats stay 153,666.
 
-### `LotLedger` — append-only and restart
+### Command: append a lot event — database file
 
-`bitcoin_buddy::adapters::lot_ledger::LotLedger`
+Lot events are appended to a lot ledger in a database file BB created. The case then acts on that file at the persistence boundary: a statement runs on it, an append stops before it completes, or BB opens it again.
 
 This runs with Code item `lot-ledger` ([roadmap](../roadmap.md)).
 
-`LotLedger` keeps each lot ledger in the SQLite file. It refuses what `Lot::append` refuses, in the same write.
+BB keeps each lot ledger in the SQLite file. BB refuses there what the lot ledger refuses, in the same write.
 
-Given the worked lot and the P1's open sale of 46,480 appended through `LotLedger` to a new database file BB created, a statement run on that file that changes that sale's fiat is refused. A statement that removes that lot event is refused. Replay still gives reserved fiat 46,480 and saleable sats 506,666.
+Given the worked lot and the P1's open sale of 46,480 appended to a new database file BB created, a statement run on that file that changes that sale's fiat is refused. A statement that removes that lot event is refused. Replay still gives reserved fiat 46,480 and saleable sats 506,666.
 
 With that sale open, an external sale of 50,000 sats for 50,000 fiat is refused. The lot ledger still holds only the lot recorded and that sale opened. Recovered fiat stays 0. Reserved fiat stays 46,480.
 
