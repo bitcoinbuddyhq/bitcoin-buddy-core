@@ -12,6 +12,8 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0039 — An external wallet builds and signs every transaction](0039-an-external-wallet-builds-and-signs-every-transaction.md)
 - [ADR-0041 — On-chain now, not on-chain only](0041-on-chain-now-not-on-chain-only.md)
 - [ADR-0056 — The dev hub follows the P1 menu](0056-the-dev-hub-follows-the-p1-menu.md)
+- [ADR-0057 — A slice follows the slices that create its givens](0057-a-slice-follows-the-slices-that-create-its-givens.md)
+- [ADR-0058 — A slice lands the screens that call it](0058-a-slice-lands-the-screens-that-call-it.md)
 
 ## Inventory and settlement
 

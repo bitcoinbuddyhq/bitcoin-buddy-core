@@ -1,8 +1,8 @@
 # Menu
 
-Signal menus are the only UI ([ADR-0038](../adr/0038-numbered-signal-menus.md)). A screen is a menu or a prompt. `trade` and `buy` are wake words. The match is case-insensitive. They open the P1 menu. They are not a sale.
+Signal menus are the only UI ([ADR-0038](../adr/0038-numbered-signal-menus.md)). A screen is a menu or a prompt. `trade` and `buy` are wake words. The match is case-insensitive. From a P1, they open the P1 menu. From P2, they are like any other message. They are not a sale.
 
-While no screen is open, a P1 message other than `trade` or `buy` gets no reply. Either wake word opens the P1 menu. During an open sale, either word shows that sale. A deactivated P1 and a Signal number that is not a P1 get no reply, as in [P1](p1.md).
+While no screen is open, a P1 message other than `trade` or `buy` gets no reply. From a P1, either wake word opens the P1 menu. During an open sale, either word shows that sale. A deactivated P1 and a Signal number that is neither P2 nor a P1 get no reply, as in [P1](p1.md).
 
 A menu lists numbered rows. The reply is a digit on that menu. `0` is Back, and on the P1 main menu it returns to chat. On an offer, Back does not accept, and nothing is reserved. The reply is `trade or buy opens the menu`. A digit that is not on the menu repeats it. On a P1 menu, text that is not a digit and not a wake word gets no reply, and the menu stays. On a P2 menu, that text repeats the menu.
 
@@ -22,7 +22,9 @@ After an introduction is named, the next screen is the referral share prompt. `0
 
 A row marked later stays on its menu and answers `later`. It does not open. The `(later)` on a row in these trees is that mark. It is not part of the reply. The reply is the screen in the seams. The lines drawn under Reports, Wallet, Phone, and the referral payout are that future screen. They are not reachable. SIP's schedule stays unsettled in [roadmap](../roadmap.md), so those lines are not a screen. The referral payout stays under Not scheduled ([referral](referral.md)).
 
-P2 uses Note to Self. `menu`, or any message while no screen is open, shows the P2 main menu. `menu` from any screen returns there.
+Until its Code item lands, a row's digit is a digit that is not on the menu, so it repeats the menu ([ADR-0058](../adr/0058-a-slice-lands-the-screens-that-call-it.md)).
+
+P2 uses Note to Self, because the bot runs as P2's own Signal account ([messaging](messaging.md)). `menu`, or any message while no screen is open, shows the P2 main menu. `menu` from any screen returns there.
 
 Buy shows five rows: `1` is 2,500, `2` is 5,000, `3` is 10,000, `4` is 25,000, and `5` is Other amount. These rows are not that P1's default trade amount.
 
@@ -233,7 +235,36 @@ Reports, Wallet, and Phone answer `later`. Status shows spot or that there is no
 
 ## Seams
 
-Code item 1 is the P1 menu with no open sale and no offer ([roadmap](../roadmap.md)). Its test is the wake words, the numbered rows, Back, a P1 later row, and no reply. It does not assert a price, a sale, an offer, a payout, or a P2 screen. The oversized-request Buy screen in `route_reply` runs with Code item 8. The other sale, offer, purchase, and price cases in these seams run with Code item 33, after the domain behavior they assert. The P2 screens in these seams run with Code item 38.
+Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058-a-slice-lands-the-screens-that-call-it.md)). A screen's cases run with the item this table names, or with a later item that creates a case's givens ([ADR-0057](../adr/0057-a-slice-follows-the-slices-that-create-its-givens.md), [roadmap](../roadmap.md)). The test for Code item `p1-menu` is the wake words, the numbered rows, Back, a P1 later row, and no reply. It does not assert a price, a sale, an offer, a payout, or a P2 screen.
+
+| Screen | Code item |
+|---|---|
+| P1 main menu, More, Back, a P1 later row, and no reply while no screen is open | `p1-menu` |
+| P2 main menu and `menu`, where a digit not on that menu repeats it; Inventory, its lot list, Record a lot, and Refresh; the lot comment's optional-field menu | `record-lot` |
+| P1s and Add, with the introduction menu and the welcome | `add-p1` |
+| P1s → Deactivate | `deactivate-p1` |
+| `reply_to_sender`: the P1 menu only for a recorded P1 who is not deactivated, the P2 menu still for P2, and no reply to any other number; a digit not on the P1 main menu repeats it | `no-reply` |
+| Buy, its amounts, and the price screen; no spot; below the default minimum buy; Check bitcoin price (`show_price`); FAQ | `price-sale` |
+| Buy: the price is below the base price | `below-base-price` |
+| Buy → Confirm, the address prompt, and the Pay screen; I've paid (`notify_fiat_sent`); the open-sale screen; the lot is not open; sats are not available for sale now; Open sales and its Note to Self alert; Desk and Status | `reserve-fiat` |
+| Inventory → External sale, with the note's optional-field menu; Lot sales | `external-sale` |
+| Buy: the maximum available | `oversized-request` |
+| P1s → Default trade amount | `default-trade-amount` |
+| P1s → List | `list-p1s` |
+| P1s → Announce, with the file's optional-field menu | `announce` |
+| The offers Record a lot sends for an offered lot, and the offer screen | `send-offers` |
+| Offer `1` Accept and its address prompt | `accept-offer` |
+| Desk → Default minimum buy | `default-minimum-buy` |
+| Buy: there is no maximum available | `final-sale` |
+| Open a lot → Acquisition fee | `acquisition-fee` |
+| Pay screen → Cancel, and Open sales → Cancel | `cancel-sale` |
+| Open sales → Confirm fiat, and Purchases (`list_purchases`) | `confirm-fiat` |
+| Payouts, Payout batches, and Open a lot → Pay now | `payout-batch` |
+| Payout batches → Acknowledge | `acknowledge-payout` |
+| Custody-reserve payouts, the reserve-address prompt, and Acknowledge on that row | `custody-reserve-payout` |
+| Inventory → Archive | `lock-lot` |
+
+A later row lands with the menu that holds it.
 
 The worked self-custody P1 is the one in [sale](sale.md): base premium 4%, self-custody, no completed purchase in the 30 days before the sale of fiat 46,480. That P1 is not `+910000000001`.
 
@@ -241,7 +272,7 @@ The worked self-custody P1 is the one in [sale](sale.md): base premium 4%, self-
 
 `bitcoin_buddy::application::menu::show_menu`
 
-The P1 menu with no open sale and no offer runs with Code item 1. A sale, an offer, purchases, and the price run with Code item 33. A P2 screen runs with Code item 38 ([roadmap](../roadmap.md)).
+Each screen runs with the Code item the table above names. Digit `9` on the P1 main menu runs with Code item `no-reply`. Two cases start from a later item's records. With the worked P1's open sale, the dropped offer runs with Code item `send-offers`, and the cancelled sale runs with Code item `cancel-sale` ([roadmap](../roadmap.md)).
 
 Given P1 `+910000000001`, display name `Ada`, and no open sale, `trade`, `buy`, and `TRADE` each show:
 
@@ -254,7 +285,7 @@ Given P1 `+910000000001`, display name `Ada`, and no open sale, `trade`, `buy`, 
 0. Back to chat
 ```
 
-Given the worked self-custody P1 and the open sale of fiat 46,480, `buy` shows that sale, and Buy is not on the screen. An offer to that P1 is dropped. It is not shown. The open sale stays the screen. That open sale's reserved fiat stays 46,480. When that sale is cancelled, there is no offer to show. While no screen is open, any other text gets no reply. `0` on the main menu replies `trade or buy opens the menu`.
+Given the worked self-custody P1 and the open sale of fiat 46,480, `buy` shows that sale, and Buy is not on the screen. An offer to that P1 is dropped. It is not shown. The open sale stays the screen. That open sale's reserved fiat stays 46,480. When that sale is cancelled, there is no offer to show. While no screen is open, any other text gets no reply. `0` on the main menu replies `trade or buy opens the menu`. Digit `9` on the P1 main menu repeats it.
 
 The welcome from adding Ada is `Ada`, then `trade` or `buy` opens the menu, and anything else stays a chat with P2.
 
@@ -271,20 +302,28 @@ Given P2 `+910000000000`, `menu` shows:
 6. Desk
 ```
 
-`menu` from Inventory returns to that main menu. Digit `9` on the main menu repeats it. On that menu, text that is not a digit and not `menu` repeats it.
+`menu` from Inventory returns to that main menu. Digit `9` on the main menu repeats it. On that menu, text that is not a digit and not `menu` repeats it. `trade` from P2 shows that main menu, not the P1 menu.
 
 ### `route_reply`
 
 `bitcoin_buddy::application::menu::route_reply`
 
-The P1 menu with no open sale and no offer runs with Code item 1. P1 main `5` shows More:
+The P1 menu with no open sale and no offer runs with Code item `p1-menu`. P1 main `5` shows More:
 
 ```
 1. Sell
 2. Refer a friend
 ```
 
-The oversized-request Buy screen runs with Code item 8. The other P1 sale, offer, and price screens, including the two-offered Buy notice, run with Code item 33. The P2 screens, including the Status givens and the optional-field menus, run with Code item 38 ([roadmap](../roadmap.md)).
+Each screen below runs with the Code item the table above names, except these cases, which start from a later item's records ([roadmap](../roadmap.md)):
+
+- Status: a case with an offer sent and not accepted runs with Code item `send-offers`, a case with an accepted offer with Code item `accept-offer`, a case with recovered fiat with Code item `external-sale`, and a case with a confirmed receipt with Code item `confirm-fiat`. A case with more than one of these runs with the latest. The other Status cases run with Code item `reserve-fiat`.
+- Buy: P2 Confirm fiat runs with Code item `confirm-fiat`. Cancel, before and after I've paid, and P2 Cancel run with Code item `cancel-sale`. A default minimum buy of 2,500 runs with Code item `default-minimum-buy`. The locked lot runs with Code item `lock-lot`. The offer that still accepts runs with Code item `accept-offer`.
+- Add and Default trade amount: a default minimum buy of `2500` runs with Code item `default-minimum-buy`.
+- Custody-reserve payouts: the plugin-on cases run with Code item `electrum-send`, the lock with Code item `lock-lot`, and the lot closed at a loss with Code item `loss-close`.
+- Acquisition fee: the lot closed at a loss runs with Code item `loss-close`, and its plugin-on case with Code item `electrum-send`.
+- Offer: the pay screen and I've paid after `accept_offer` run with Code item `accept-offer`. The offer on a lot closed at a loss runs with Code item `loss-close`.
+- The sale expiry runs with Code item `expire-sale`, and the offer expiry with Code item `expire-offer`.
 
 One reply moves one screen. P1 main `1` shows Buy. For Ada, on the worked lot with no spot, `1` is 2,500 and says there is no price. Confirm is not on the screen. No sale opens. `5` prompts for another amount. P1 main `2` shows Check bitcoin price. P1 main `4` shows FAQ, with `1` Premium, `2` Privacy, and `3` SIP. FAQ `1` shows that the premium is that P1's base premium plus the volume adjustment, and at least 1%. FAQ `3` shows that a SIP is a recurring buy, and that P2 configures it when the P1 asks. This screen does not configure one. No sale opens. P2 main `1` shows Open sales. P2 main `2` shows Payouts. P2 main `3` shows Inventory. P2 main `6` shows Desk. With no inventory lot, Status shows saleable sats 0, open-sale count 0, reserved fiat 0, and purchase cost left 0. With the worked lot offered and the P1's offer accepted, the lot stays offered, and Status shows saleable sats 506,666, open-sale count 1, reserved fiat 46,480, and purchase cost left 0. With both worked offers accepted and the lot closing, Status shows saleable sats 106,666, open-sale count 2, reserved fiat 80,000, and purchase cost left 0. With the worked lot open and no sale, saleable sats are 1,066,666, the open-sale count is 0, reserved fiat is 0, and purchase cost left is 80,000. With that lot recorded earlier than a newer open lot of purchase cost 20,000, net sats 266,666, and purchase cost left 20,000, the worked lot's purchase cost left is 80,000 and its saleable sats are 1,066,666. Status shows saleable sats 1,333,332 and purchase cost left 100,000. The open-sale count is 0. Reserved fiat is 0. With the open sale of fiat 46,480 on the worked lot, saleable sats are 506,666, the open-sale count is 1, reserved fiat is 46,480, and purchase cost left is 33,520. With the worked lot open, saleable sats 1,066,666, purchase cost left 80,000, and reserved fiat 0, and a newer offered lot of purchase cost 80,000, acquisition price 7,500,000 per bitcoin, and base price 8,000,000 per bitcoin whose offer the P1 has accepted, that offered lot stays offered, its saleable sats are 506,666, and its reserved fiat is 46,480. Status shows saleable sats 1,573,332, purchase cost left 80,000, open-sale count 1, and reserved fiat 46,480. With that offer sent and not accepted, Status shows saleable sats 1,066,666, open-sale count 0, reserved fiat 0, and purchase cost left 80,000. Standing alone, the worked lot has recovered fiat 78,000, saleable sats 91,666, and purchase cost left 2,000. A newer lot is open, with purchase cost 20,000, net sats 266,666, saleable sats 266,666, and purchase cost left 20,000. No open sale exists. Status shows saleable sats 358,332 and purchase cost left 22,000. The open-sale count is 0. Reserved fiat is 0. Standing alone, the worked lot has recovered fiat 78,000, saleable sats 91,666, and purchase cost left 2,000, and the newer open lot has saleable sats 266,666 and purchase cost left 20,000. P1 names 10,000. The sale opens on the newer lot. That open sale is the only one. That lot's saleable sats are 146,474, its reserved fiat is 10,000, and its purchase cost left is 10,000. The worked lot stays at saleable sats 91,666 and purchase cost left 2,000. Status shows saleable sats 238,140 and purchase cost left 12,000. The open-sale count is 1. Reserved fiat is 10,000. Standing alone, with those two open lots in that state and a third offered lot whose offer of 46,480 another P1 has accepted, so that offered lot stays offered with saleable sats 506,666 and reserved fiat 46,480, Status shows saleable sats 744,806, open-sale count 2, reserved fiat 56,480, and purchase cost left 12,000. With the worked lot offered and no acceptance, and no other lot, Status shows saleable sats 1,066,666, open-sale count 0, reserved fiat 0, and purchase cost left 0. With both worked offers accepted and both receipts confirmed, the lot is settlement pending and it is the only lot. Status shows saleable sats 106,666, open-sale count 0, reserved fiat 0, and purchase cost left 0. Standing alone, both worked offers are accepted, the lot is closing, and a newer open lot of purchase cost 20,000, net sats 266,666, saleable sats 266,666, and purchase cost left 20,000 has no open sale. Every open sale is on the closing lot. Status shows saleable sats 373,332 and purchase cost left 20,000. The open-sale count is 2. Reserved fiat is 80,000. Standing alone, the worked lot is open and was recorded earlier, with no open sale. A newer offered lot has purchase cost 80,000, acquisition price 7,500,000 per bitcoin, and base price 8,000,000 per bitcoin. Its accepted sale of 46,480 has been confirmed. That lot stays offered. Reserved fiat on it is 0. No open sale exists. Status shows saleable sats 1,066,666, open-sale count 0, reserved fiat 0, and purchase cost left 80,000. Standing alone, the worked lot is open with a sale of 46,480. Its saleable sats are 506,666, its reserved fiat is 46,480, and its purchase cost left is 33,520. A newer offered lot has purchase cost 80,000, acquisition price 7,500,000 per bitcoin, and base price 8,000,000 per bitcoin. Another P1 has accepted that offer. That offered lot stays offered. Its saleable sats are 506,666 and its reserved fiat is 46,480. Status shows saleable sats 1,013,332, purchase cost left 33,520, open-sale count 2, and reserved fiat 92,960. Standing alone, the worked lot is offered and a newer lot is offered, each with purchase cost 80,000, acquisition price 7,500,000 per bitcoin, and base price 8,000,000 per bitcoin. Neither offer has been accepted. No lot is open. Each lot's saleable sats are 1,066,666 and its reserved fiat is 0. Status shows saleable sats 2,133,332, open-sale count 0, reserved fiat 0, and purchase cost left 0. Standing alone, both worked offers are accepted, the allocations are 560,000 and 400,000 sats, and both receipts are confirmed. That offered lot is settlement pending. Its saleable sats are 106,666 and its reserved fiat is 0. A newer offered lot has purchase cost 80,000, acquisition price 7,500,000 per bitcoin, and base price 8,000,000 per bitcoin. Both of its offers are accepted, the allocations are 560,000 and 400,000 sats, and both receipts are confirmed. It is settlement pending. Its saleable sats are 106,666 and its reserved fiat is 0. No open sale exists. No lot is open. No lot is offered. Status shows saleable sats 213,332, open-sale count 0, reserved fiat 0, and purchase cost left 0. P2 main `5` answers `later`.
 
@@ -296,7 +335,7 @@ On that lot, with no spot, Other amount `46480` says there is no price. Confirm 
 
 With spot 6,000,000 per bitcoin, Other amount `46480` shows price 6,225,000 per bitcoin and says the price is below the base price. Confirm is not on the screen. No sale opens. Reserved fiat stays 0.
 
-With spot 8,000,000 per bitcoin, Other amount `50001` shows the maximum available 50,000. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, the worked lot is open with no recovered fiat and base price 8,000,000 per bitcoin. A newer lot is open, with purchase cost 20,000, acquisition price 4,000,000 per bitcoin, base price 5,000,000 per bitcoin, and net sats 500,000. Spot is 6,000,000 per bitcoin. Other amount `25000` shows the maximum available 20,000. Confirm is not on the screen. No sale opens. Reserved fiat on both lots stays 0. This screen runs with Code item 8.
+With spot 8,000,000 per bitcoin, Other amount `50001` shows the maximum available 50,000. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, the worked lot is open with no recovered fiat and base price 8,000,000 per bitcoin. A newer lot is open, with purchase cost 20,000, acquisition price 4,000,000 per bitcoin, base price 5,000,000 per bitcoin, and net sats 500,000. Spot is 6,000,000 per bitcoin. Other amount `25000` shows the maximum available 20,000. Confirm is not on the screen. No sale opens. Reserved fiat on both lots stays 0. This screen runs with Code item `oversized-request`.
 
 The default minimum buy is 1,000. With spot 8,000,000 per bitcoin, Other amount `999` says the amount is below the default minimum buy. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, Other amount `1000` shows fiat 1,000, premium 7%, price 8,560,000 per bitcoin, and Confirm. Confirm leads to the address prompt. The address prompt accepts `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. That address is the destination. `open_sale` is called with 1,000 and takes no destination. The open sale is fiat 1,000. Reserved fiat is 1,000. Standing alone, the default minimum buy is 2,500, the worked lot is open, and that P1 has no open sale. Other amount `2499` says the amount is below the default minimum buy. Confirm is not on the screen. No sale opens. Reserved fiat stays 0.
 
@@ -310,7 +349,7 @@ Opening the worked lot closed at a loss offers `1` Acquisition fee. Entering 30,
 
 Given the worked lot closing, the acquisition fee not yet entered, and the P1's completed self-custody purchase of 46,480 not yet in a payout batch, opening the lot shows `1` Acquisition fee and `2` Pay now. `2` asks for that payout batch. With the plugin off, BB returns the manual batch for that purchase, and the lot is then on Payouts `1`.
 
-This Payouts `1` row runs with Code item 38. Given the Electrum plugin is on and `send_payout` has sent an open lot's completed self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, whether Pay now or the clock seven calendar days after the lot was recorded, at the time of day it was recorded, sent it, Payouts `1` lists that batch. No manual payout is returned. Acknowledge calls `acknowledge_payout` and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. The lot stays open. Given the offered lot, before any acceptance, P2 uses Pay now before the seven calendar days, while the lot is offered, and `send_payout` sends a send-now external sale of 50,000 sats for 4,000 fiat to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`. The clock seven calendar days after the lot was recorded is after the 24 hours, and the lot is no longer offered, so that clock is not this send. The lot was recorded at the time it was offered. Payouts `1` lists that batch. Acknowledge calls `acknowledge_payout` and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. The lot stays offered. Recovered fiat stays 4,000. The offers are not expired. Given the worked lot closing after the P1 receipt of 46,480 is confirmed, recovered fiat is 46,480, reserved fiat is 33,520, and the P1C sale of 33,520 fiat stays open. That completed P1 purchase does not expire. P2 uses Pay now while that P1C sale's 24 hours have not ended, and `send_payout` sends the completed purchase of 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. Payouts `1` lists that batch. Acknowledge calls `acknowledge_payout` and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. Reserved fiat stays 33,520. The lot stays closing. It is not settlement pending and it is not locked. When that P1C sale's 24 hours end, that open sale expires, reserved fiat is 0, recovered fiat stays 46,480, and the lot is open. Standing alone, that batch was not acknowledged before the P1C sale expired. It is still on Payouts `1`. Acknowledging it then leaves the lot open. The seven-day send is after those 24 hours, so it is not this Pay now.
+This Payouts `1` row runs with Code item `electrum-send`, which sends with the plugin on. Given the Electrum plugin is on and `send_payout` has sent an open lot's completed self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, whether Pay now or the clock seven calendar days after the lot was recorded, at the time of day it was recorded, sent it, Payouts `1` lists that batch. No manual payout is returned. Acknowledge calls `acknowledge_payout` and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. The lot stays open. Given the offered lot, before any acceptance, P2 uses Pay now before the seven calendar days, while the lot is offered, and `send_payout` sends a send-now external sale of 50,000 sats for 4,000 fiat to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`. The clock seven calendar days after the lot was recorded is after the 24 hours, and the lot is no longer offered, so that clock is not this send. The lot was recorded at the time it was offered. Payouts `1` lists that batch. Acknowledge calls `acknowledge_payout` and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. The lot stays offered. Recovered fiat stays 4,000. The offers are not expired. Given the worked lot closing after the P1 receipt of 46,480 is confirmed, recovered fiat is 46,480, reserved fiat is 33,520, and the P1C sale of 33,520 fiat stays open. That completed P1 purchase does not expire. P2 uses Pay now while that P1C sale's 24 hours have not ended, and `send_payout` sends the completed purchase of 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. Payouts `1` lists that batch. Acknowledge calls `acknowledge_payout` and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. Reserved fiat stays 33,520. The lot stays closing. It is not settlement pending and it is not locked. When that P1C sale's 24 hours end, that open sale expires, reserved fiat is 0, recovered fiat stays 46,480, and the lot is open. Standing alone, that batch was not acknowledged before the P1C sale expired. It is still on Payouts `1`. Acknowledging it then leaves the lot open. The seven-day send is after those 24 hours, so it is not this Pay now.
 
 P2 Add, at the Signal-number prompt, accepts `+910000000001`. Before the default minimum buy is set, it is `1000`. Default trade amount `999` repeats the prompt and says the amount is below the default minimum buy, and does not record. Default trade amount `1000` records. Default trade amount `2499` records. When the default minimum buy is `2500`, default trade amount `2499` repeats the prompt and says the amount is below the default minimum buy, and does not record. Default trade amount `2500` records. Default trade amount `50001` repeats the prompt and shows `50000`, and does not record. Record a lot, at the purchase-cost prompt, accepts `80000`. Announce, at the message prompt, accepts `Desk note`.
 
@@ -328,7 +367,7 @@ Given the offered lot closed at a loss by send later of 946,416 sats for 59,151 
 
 `bitcoin_buddy::application::menu::later_row`
 
-A P1 later row with no open sale and no offer runs with Code item 1. More `1` and More `2` each reply:
+A P1 later row with no open sale and no offer runs with Code item `p1-menu`. More `1` and More `2` each reply:
 
 ```
 later
@@ -336,7 +375,7 @@ later
 2. Refer a friend
 ```
 
-A P2 later row runs with Code item 38 ([roadmap](../roadmap.md)).
+A P2 later row runs with the Code item that lands its menu in the table above ([roadmap](../roadmap.md)).
 
 Each of these replies `later` and shows the same menu: P1 Purchases `2` and `3`; P1 More `1` and `2`; Payout batch `2` Mark one paid and `3` Payment failed; Payouts `3` and `4`; Inventory `3`, `5`, and `8`; P1s `6`, `7`, and `8`; P2 main `5` Reports; Desk `3` Wallet and `4` Phone. The digit of each row stays. Reports, Wallet, Phone, the referral payout, and SIP do not open.
 
@@ -344,7 +383,7 @@ Each of these replies `later` and shows the same menu: P1 Purchases `2` and `3`;
 
 `bitcoin_buddy::application::menu::notify_fiat_sent`
 
-This runs with Code item 33 ([roadmap](../roadmap.md)).
+This runs with Code item `reserve-fiat`. The clock 24 hours after that sale opened runs with Code item `expire-sale` ([roadmap](../roadmap.md)).
 
 Given the worked self-custody P1's open sale of fiat 46,480, I've paid notifies P2 `+910000000000` of that sale. The sale stays open. Reserved fiat stays 46,480. A clock 24 hours after that sale opened leaves it open. Reserved fiat stays 46,480.
 
@@ -352,7 +391,7 @@ Given the worked self-custody P1's open sale of fiat 46,480, I've paid notifies 
 
 `bitcoin_buddy::application::menu::list_purchases`
 
-This runs with Code item 33 ([roadmap](../roadmap.md)).
+This runs with Code item `confirm-fiat` ([roadmap](../roadmap.md)).
 
 Given the worked self-custody P1 has no completed purchase, the screen says there are no purchases yet. Given that P1's one completed purchase of fiat 46,480 and 560,000 sats, the price is 8,300,000 per bitcoin. The first page shows that fiat, those sats, and that price. Next page shows no further purchase. The page holds ten. Given eleven completed purchases for that P1, newest first, with that purchase the newest, the first page shows ten, including fiat 46,480, 560,000 sats, and the price 8,300,000 per bitcoin. Next page shows the one remaining, and it does not show fiat 46,480.
 
@@ -360,6 +399,6 @@ Given the worked self-custody P1 has no completed purchase, the screen says ther
 
 `bitcoin_buddy::application::menu::show_price`
 
-This runs with Code item 33 ([roadmap](../roadmap.md)).
+This runs with Code item `price-sale` ([roadmap](../roadmap.md)).
 
 Given the worked self-custody P1, base premium 4%, no completed purchase in the 30 days, and spot 8,000,000 per bitcoin, the screen shows spot 8,000,000 per bitcoin, premium 7%, and price 8,560,000 per bitcoin. It has no Premium row. No sale opens. Reserved fiat stays 0. When the oracle has no spot, the screen says there is no price, and no sale opens.

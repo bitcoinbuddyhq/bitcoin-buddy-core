@@ -19,7 +19,7 @@ One check. `cargo test` runs every test that is not ignored. Stress tests are `#
 | `tests/*.rs` | Seam tests. Cargo builds each file as its own crate, so the test sees only the public interface. |
 | `src/` | The library. `bitcoin_buddy::domain` has no I/O. |
 
-`e2e` scenarios are seam tests that drive the dev hub over loopback TCP. Code item 2 adds them. There is no separate tree for them.
+`e2e` scenarios are seam tests that drive the dev hub over loopback TCP. The `dev-hub` Code item adds them. There is no separate tree for them.
 
 ## Conventions
 

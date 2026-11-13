@@ -68,7 +68,7 @@ With the plugin on, standing alone, the 30,000 was entered before the daemon sen
 
 `bitcoin_buddy::application::payouts::manual_payout_batch`
 
-This runs with Code item 24 ([roadmap](../roadmap.md)).
+This runs with Code item `payout-batch` ([roadmap](../roadmap.md)).
 
 A lot that was recorded on 1 March at 15:00, on the phone's local calendar, is not due at 8 March 14:59. It is due at 8 March 15:00. That local time exists once on 8 March. When that calendar springs forward or falls back on a day between those dates, the due time stays 15:00. The next automatic batch is due on 15 March at 15:00. The phone's timezone does not change. A lot that was recorded at 2:30, on a due date whose local clock skips from 2:00 to 3:00, is due at 3:00. A lot that was recorded at 1:30, on a due date whose local clock repeats the hour from 1:00 to 2:00, is due at the first 1:30. A clock at the first 1:29 returns no batch. A clock at the first 1:30 returns the batch.
 
@@ -78,7 +78,7 @@ Given the Electrum plugin is off, a recording Electrum adapter, and a clock seve
 
 `bitcoin_buddy::application::payouts::acknowledge_payout`
 
-This runs with Code item 26 ([roadmap](../roadmap.md)).
+This runs with Code item `acknowledge-payout`. The case that returns a custody-reserve payout runs with Code item `custody-reserve-payout`. The offer expiry at the 24 hours runs with Code item `expire-offer` ([roadmap](../roadmap.md)).
 
 This is the same function as the plugin-on seam. The call includes the on-chain fee P2 entered. When this call is the moment a custody-reserve payout becomes due, because the reserve address is already recorded, the call returns that manual payout to the recorded address.
 
@@ -88,7 +88,7 @@ Given the Electrum plugin is off, a recording Electrum adapter, an open inventor
 
 `bitcoin_buddy::application::payouts::acknowledge_payout`
 
-This runs with Code item 34 ([roadmap](../roadmap.md)).
+This runs with Code item `electrum-send`. The offer expiry at the 24 hours runs with Code item `expire-offer`. The sale expiry runs with Code item `expire-sale` ([roadmap](../roadmap.md)).
 
 This is the same function as the plugin-off seam. The call omits the on-chain fee argument. The recorded fee stays the one the daemon reported. An omitted fee does not record zero. An offered lot stays offered. Acknowledgement does not expire its offers and does not move the 24 hours. An open lot stays open. A closing lot stays closing. A settlement-pending lot's payout batch leaves it settlement pending while a custody-reserve payout is still owed. Acknowledging that custody-reserve payout locks the lot, and a further custody-reserve payout is not sent. A lot closed at a loss stays closed at a loss and does not lock.
 
@@ -98,7 +98,7 @@ Given the Electrum plugin is on and `send_payout` has sent an open lot's complet
 
 `bitcoin_buddy::application::payouts::custody_reserve_payout`
 
-This runs with Code item 28 ([roadmap](../roadmap.md)).
+This runs with Code item `custody-reserve-payout`. The lock after the acknowledgement with no acquisition fee runs with Code item `lock-lot` ([roadmap](../roadmap.md)).
 
 Given the Electrum plugin is off, a recording Electrum adapter, and the worked lot settlement pending before those seven calendar days, with an acquisition fee of 30,000 sats, custodial sats 320,000, and the P1's 560,000 sats not yet in a payout batch, without Pay now, that payout batch is not returned. When P2 gives the reserve address, the address is recorded, the result is no payout, and the adapter was not called. When that payout batch is acknowledged through `acknowledge_payout` with an on-chain fee of 2,000 sats, that call returns one custody-reserve payout of 350,000 sats to that address. The 560,000 is not in it. The lot stays settlement pending. The adapter was not called. With no address, the result is no payout. With no acquisition fee entered, and that payout batch acknowledged with an on-chain fee of 2,000 sats, the result is 320,000 sats. When P2 then enters an acquisition fee of 30,000 sats through `enter_acquisition_fee` before acknowledging that payout, that returned custody-reserve payout is 350,000 sats. Standing alone, with an acquisition fee of 140,000 sats, the result is 460,000 sats.
 
@@ -110,7 +110,7 @@ Given that offered lot, send now of 1,000,000 sats for 80,000 fiat to `bc1qar0sr
 
 `bitcoin_buddy::application::payouts::custody_reserve_payout`
 
-This runs with Code item 34 ([roadmap](../roadmap.md)).
+This runs with Code item `electrum-send` ([roadmap](../roadmap.md)).
 
 The call records the reserve address when the lot is settlement pending or closed at a loss and has custodial sats, a send-later allocation, or an entered acquisition fee. It returns no manual payout. An open lot, a closing lot, and a lot with none of those sources record no address, and the daemon is not told to send. When that call is the moment the custody-reserve payout becomes due, `send_payout` sends it then. When the lot has a source and the payout is not yet due, the address stays recorded and `send_payout` sends when it becomes due.
 
@@ -120,7 +120,7 @@ Given the Electrum plugin is on and the worked lot is settlement pending, with t
 
 `bitcoin_buddy::application::payouts::acknowledge_payout`
 
-This runs with Code item 29 ([roadmap](../roadmap.md)).
+This runs with Code item `lock-lot` ([roadmap](../roadmap.md)).
 
 Given the Electrum plugin is off, a recording Electrum adapter, and the worked lot's returned custody-reserve payout of 350,000 sats, when P2 acknowledges that broadcast with an on-chain fee of 1,000 sats, the fee is recorded, the lot locks, a further custody-reserve payout is not returned, and the adapter was not called. Given that payout returned as 320,000 sats with no acquisition fee, and P2 then enters 30,000 sats, the payout is 350,000 sats. Acknowledging it with an on-chain fee of 1,000 sats locks the lot. An acquisition fee does not enter after the lot locks. Acknowledging the payout batch of 560,000 sats with an on-chain fee of 2,000 sats leaves the lot settlement pending. The adapter was not called.
 
@@ -130,7 +130,7 @@ Given the offered lot's send-now sale of 1,000,000 sats for 80,000 fiat, with no
 
 `bitcoin_buddy::application::payouts::manual_payout_batch`
 
-This runs with Code item 32 ([roadmap](../roadmap.md)).
+This runs with Code item `loss-close` ([roadmap](../roadmap.md)).
 
 Given the Electrum plugin is off, a recording Electrum adapter, and a clock seven calendar days after the lot was recorded, at the time of day it was recorded, when the lot is closed at a loss with send-now allocations of 946,416 sats and 120,250 sats, the result is one manual payout batch paying both allocations, and the adapter was not called. When P2 enters an on-chain fee of 2,000 sats for that batch, the fee is recorded and P2 profit sats are −2,000. The lot stays closed at a loss.
 
@@ -138,7 +138,7 @@ Given the Electrum plugin is off, a recording Electrum adapter, and a clock seve
 
 `bitcoin_buddy::application::payouts::custody_reserve_payout`
 
-This runs with Code item 32 ([roadmap](../roadmap.md)).
+This runs with Code item `loss-close` ([roadmap](../roadmap.md)).
 
 Given the Electrum plugin is off and the lot is closed at a loss after the P1C confirmation in [lot](lot.md), with custodial sats 120,250, a send-later allocation of 946,416 sats, and an acquisition fee of 30,000 sats, when P2 gives the reserve address, the result is one custody-reserve payout of 1,096,666 sats. The adapter was not called. When P2 enters an on-chain fee of 1,000 sats, the fee is recorded, P2 profit sats are −31,000, gross profit sats are −31,000, and referral commission sats are 0. The lot stays closed at a loss and does not lock. Standing alone, the lot is closed at a loss by send-now allocations of 946,416 sats and 120,250 sats, the entire net sats, with an entered acquisition fee of 30,000 sats, no custodial sats, and no send-later allocation. None of that fee is withheld from the lot. That payout batch has been acknowledged. When P2 gives the reserve address, the result is one custody-reserve payout of 30,000 sats. Those send-now allocations are not in it. The 30,000 come from other inventory-wallet sats. The adapter was not called.
 
@@ -146,6 +146,6 @@ Given the Electrum plugin is off and the lot is closed at a loss after the P1C c
 
 `bitcoin_buddy::application::payouts::acknowledge_payout`
 
-This runs with Code item 35 ([roadmap](../roadmap.md)).
+This runs with Code item `uncovered-reserve-fee` ([roadmap](../roadmap.md)).
 
 Given the Electrum plugin is off and a recovered lot with custodial sats 500,000 and 500 sats left after sale allocations and payout-batch fees, when P2 acknowledges its custody-reserve payout of 500,000 sats to `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` with an on-chain fee of 1,000 sats, the payout stays 500,000 sats, gross profit sats are −500, P2 profit sats are −500, referral commission sats are 0, and the lot locks. The adapter was not called. Standing alone, an acquisition fee of 30,000 sats was entered before that payout was returned. The payout is 530,000 sats. Acknowledging it with an on-chain fee of 1,000 sats leaves gross profit sats −30,500, P2 profit sats −30,500, and referral commission sats 0. The lot locks. The adapter was not called. Given the Electrum plugin is on and the daemon has sent 530,000 sats because that 30,000 was entered before the send, and the daemon reported 1,000 sats, when P2 acknowledges and omits the fee argument, gross profit sats are −30,500, P2 profit sats are −30,500, referral commission sats are 0, and the lot locks. Standing alone, the daemon sent 500,000 sats because no acquisition fee had been entered, and reported 1,000 sats. Acknowledging that broadcast and omitting the fee argument leaves gross profit sats −500, P2 profit sats −500, and referral commission sats 0. The lot locks. Entering 30,000 after that send does not record. The payout stays 500,000 sats. No further custody-reserve payout is sent.

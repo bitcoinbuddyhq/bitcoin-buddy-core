@@ -91,7 +91,7 @@ A sale that opened at the time the lot was offered is due on the offer window's 
 
 `bitcoin_buddy::application::inventory::enter_acquisition_fee`
 
-Entering the fee runs with Code item 19. `send_payout` with the plugin on runs with Code item 34 ([roadmap](../roadmap.md)).
+Entering the fee runs with Code item `acquisition-fee`. The case that starts from a returned custody-reserve payout runs with Code item `custody-reserve-payout`. The cases that start from a lot closed at a loss run with Code item `loss-close`, except the plugin-on case, which runs with `send_payout` in Code item `electrum-send` ([roadmap](../roadmap.md)).
 
 Given both worked sales open and the lot closing, when P2 enters 30,000 sats, the acquisition fee is 30,000 sats, no payout is returned, the lot stays closing, and net sats stay 1,066,666. Given the Electrum plugin is off and the worked lot's custody-reserve payout has been returned as 320,000 sats with no acquisition fee and not yet acknowledged, when P2 enters 30,000 sats, the acquisition fee is 30,000 sats and that returned custody-reserve payout is 350,000 sats. Given the Electrum plugin is on, the lot is closed at a loss by send-now allocations of 946,416 sats and 120,250 sats, the entire net sats, with no custodial sats, no send-later allocation, and no reserve address. That payout batch is acknowledged. When P2 enters 30,000 sats, the acquisition fee is 30,000 sats, the daemon is not told to send, and no manual payout is returned. The lot stays closed at a loss. Standing alone, the Electrum plugin is off and that same lot has no reserve address. When P2 enters 30,000 sats, the call returns no payout. The adapter was not called. The lot stays closed at a loss. Standing alone, the lot is closed at a loss after the P1C confirmation, with custodial sats 120,250, a send-later allocation of 946,416 sats, and no acquisition fee entered. Its custody-reserve payout of 1,066,666 sats has been returned and acknowledged. When P2 enters 30,000 sats, the fee does not record. The payout stays 1,066,666 sats. No further custody-reserve payout is returned. The lot stays closed at a loss.
 
@@ -99,7 +99,7 @@ Given both worked sales open and the lot closing, when P2 enters 30,000 sats, th
 
 `bitcoin_buddy::application::sale::cancel_sale`
 
-This runs with Code item 20 ([roadmap](../roadmap.md)).
+This runs with Code item `cancel-sale` ([roadmap](../roadmap.md)).
 
 Cancelling an open sale releases its reserved fiat and sale allocation. The P1 can cancel that P1's open sale before I've paid. After I've paid, the P1's cancel leaves the sale open. Given both worked sales open, the lot closing, and an acquisition fee of 30,000 sats, cancelling the P1 sale leaves reserved fiat 33,520, recovered fiat 0, saleable sats 746,666, the lot open, the acquisition fee at 30,000, and net sats at 1,066,666. The offered case is in [offer](offer.md). Given the worked lot and the open P1 sale of 46,480, with no I've paid, the P1's cancel leaves reserved fiat 0, saleable sats 1,066,666, recovered fiat 0, and the lot open. There is no open sale. After I've paid, the P1's cancel leaves the sale open. Reserved fiat stays 46,480.
 
@@ -109,7 +109,7 @@ Given a send-later external sale of 946,416 sats for 59,151 fiat and an open P1C
 
 `bitcoin_buddy::application::payouts::confirm_fiat`
 
-Counting the gross fiat as recovered fiat runs with Code item 21. The lot becoming settlement pending runs with Code item 22. No payout for the self-custody receipt runs with Code item 25. No payout and no destination for the custody-mode receipt run with Code item 27. The loss close with no payout at confirmation runs with Code item 32 ([roadmap](../roadmap.md)).
+Counting the gross fiat as recovered fiat, and the lot becoming settlement pending, run with Code item `confirm-fiat`. No payout for the self-custody receipt runs with Code item `self-custody-no-payout`. No payout and no destination for the custody-mode receipt run with Code item `custody-mode-no-payout`. The loss close with no payout at confirmation runs with Code item `loss-close` ([roadmap](../roadmap.md)).
 
 Confirming a sale releases its reserved fiat and counts its gross fiat as recovered fiat. Custodial sats include a purchase only once P2 has confirmed the fiat, and only in custody mode. That sale allocation is not profit. A send-later allocation is not custodial sats. When recovered fiat reaches the purchase cost, the lot becomes settlement pending and is not locked by confirmation. A loss close has no payout at confirmation; its later payouts are in [payouts](payouts.md).
 
@@ -121,7 +121,7 @@ Given a send-later external sale of 946,416 sats for 59,151 fiat and an open P1C
 
 `bitcoin_buddy::application::payouts::acknowledge_payout`
 
-The lock runs with Code item 29. P2 profit sats staying in the inventory wallet run with Code item 30. Referral commission sats at lock run with Code item 31, in [referral](referral.md). A loss-closed lot staying closed at a loss runs with Code item 32 ([roadmap](../roadmap.md)).
+The lock runs with Code item `lock-lot`. P2 profit sats staying in the inventory wallet run with Code item `p2-profit-at-lock`. Referral commission sats at lock run with Code item `referral-at-lock`, in [referral](referral.md). A loss-closed lot staying closed at a loss runs with Code item `loss-close` ([roadmap](../roadmap.md)).
 
 A settlement-pending lot locks after every payout it owes is acknowledged. A loss-closed lot stays closed at a loss after the same acknowledgements. Given the worked lot locked with a payout-batch on-chain fee of 2,000 sats, a custody-reserve payout on-chain fee of 1,000 sats, and an acquisition fee of 30,000 sats withheld from the lot, gross profit sats are 153,666, referral commission sats are 49,500, and P2 profit sats are 104,166, and both remain in the inventory wallet. When P2 then records a later plugin-off lot with purchase cost 80,000, acquisition price 7,500,000 per bitcoin, base price 8,000,000 per bitcoin, and fiat account `p2-lot@fixture`, P2 profit sats on the locked lot stay 104,166, the later lot has 1,066,666 net sats, custodial sats stay 320,000, and there is no broadcast. The referral commission figures are the lock seam in [referral](referral.md).
 
@@ -129,7 +129,7 @@ A settlement-pending lot locks after every payout it owes is acknowledged. A los
 
 `bitcoin_buddy::application::sale::expire_sale`
 
-This runs with Code item 40 ([roadmap](../roadmap.md)).
+This runs with Code item `expire-sale` ([roadmap](../roadmap.md)).
 
 An open sale expires 24 hours after it opens when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. The release matches a cancellation. A completed purchase does not expire.
 

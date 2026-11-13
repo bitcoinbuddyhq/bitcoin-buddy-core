@@ -52,23 +52,23 @@ The offered lot, send later of 1,000,000 sats for 80,000 fiat, is locked after t
 
 `bitcoin_buddy::application::sale::send_offers`
 
-This runs with Code item 16 ([roadmap](../roadmap.md)).
+This runs with Code item `send-offers` ([roadmap](../roadmap.md)).
 
-P2's confirm of that offered lot is this send. Confirming a lot that is not offered sends none. Given that confirm, spot 10,000,000 per bitcoin, a P1 with base premium 4%, no completed purchase in the 30 days, and default trade amount 46,480, a P1C with base premium 5%, no completed purchase in the 30 days, and default trade amount 33,520, and one deactivated P1, the result is two offers, 15 seconds apart, each carrying screenshot `rate.png`. The P1 offer shows base price 8,000,000 per bitcoin and price 8,300,000 per bitcoin, and it is 560,000 sats. The P1C offer shows base price 8,000,000 per bitcoin and price 8,380,000 per bitcoin, and it is 400,000 sats. Nothing is reserved. The deactivated P1 is not among the offers. Given the P1 has an open sale of fiat 46,480 on another lot, that confirm drops that P1's offer. It is not sent. That open sale's reserved fiat stays 46,480. The P1C offer is sent. Given that P1's offer is on the outbound queue and that P1 then opens a sale of fiat 46,480 on another open lot, the queued offer is removed before it is sent. It is not kept. That open sale's reserved fiat stays 46,480. Standing alone, that confirm for a P1 with base premium 5%, no completed purchase in the 30 days, and default trade amount 10,000 sends an offer at price 8,400,000 per bitcoin. The trailing buy volume is 10,000. The premium is 5%. The sats are 119,047. The division before the floor is above 119,047. Nothing is reserved. This offer runs with Code item 16.
+P2's confirm of that offered lot is this send. Confirming a lot that is not offered sends none. Given that confirm, spot 10,000,000 per bitcoin, a P1 with base premium 4%, no completed purchase in the 30 days, and default trade amount 46,480, a P1C with base premium 5%, no completed purchase in the 30 days, and default trade amount 33,520, and one deactivated P1, the result is two offers, 15 seconds apart, each carrying screenshot `rate.png`. The P1 offer shows base price 8,000,000 per bitcoin and price 8,300,000 per bitcoin, and it is 560,000 sats. The P1C offer shows base price 8,000,000 per bitcoin and price 8,380,000 per bitcoin, and it is 400,000 sats. Nothing is reserved. The deactivated P1 is not among the offers. Given the P1 has an open sale of fiat 46,480 on another lot, that confirm drops that P1's offer. It is not sent. That open sale's reserved fiat stays 46,480. The P1C offer is sent. Given that P1's offer is on the outbound queue and that P1 then opens a sale of fiat 46,480 on another open lot, the queued offer is removed before it is sent. It is not kept. That open sale's reserved fiat stays 46,480. Standing alone, that confirm for a P1 with base premium 5%, no completed purchase in the 30 days, and default trade amount 10,000 sends an offer at price 8,400,000 per bitcoin. The trailing buy volume is 10,000. The premium is 5%. The sats are 119,047. The division before the floor is above 119,047. Nothing is reserved. This offer runs with Code item `send-offers`.
 
 ### `accept_offer`
 
 `bitcoin_buddy::application::sale::accept_offer`
 
-This runs with Code item 7 ([roadmap](../roadmap.md)).
+This runs with Code item `accept-offer` ([roadmap](../roadmap.md)).
 
-Given the P1 offer above, when that P1 accepts, the result is an open sale on the offered lot with fiat 46,480 and sale allocation 560,000 sats. Reserved fiat is 46,480. The lot stays offered. A second acceptance by that P1 does not open another sale. When the P1C accepts, reserved fiat is 80,000 and the lot is closing. A further acceptance does not open a sale. Given that P1 offer sent, and then an external sale of 1,000,000 sats for 40,000 fiat on that lot, the price is 4,000,000 per bitcoin, recovered fiat is 40,000, and saleable sats left are 66,666. When the P1 accepts, the acceptance does not open a sale. Recovered fiat stays 40,000. Reserved fiat stays 0. Given that P1 already has an open sale of fiat 46,480 on another open lot, that P1's offer on this offered lot is already dropped. It is not kept. An acceptance does not open a sale. That open sale's reserved fiat stays 46,480. The offered lot's reserved fiat stays 0. Standing alone, the offered lot is confirmed for a P1 with base premium 5%, no completed purchase in the 30 days, and default trade amount 10,000. The offer is price 8,400,000 per bitcoin and 119,047 sats. An external sale of 947,619 sats for 40,000 fiat records. Recovered fiat is 40,000. Saleable sats left are 119,047. The lot stays offered. When that P1 accepts, the sale opens with fiat 10,000 and sale allocation 119,047 sats. Reserved fiat is 10,000. Saleable sats are 0. The lot stays offered. This acceptance runs with Code item 7.
+Given the P1 offer above, when that P1 accepts, the result is an open sale on the offered lot with fiat 46,480 and sale allocation 560,000 sats. Reserved fiat is 46,480. The lot stays offered. A second acceptance by that P1 does not open another sale. When the P1C accepts, reserved fiat is 80,000 and the lot is closing. A further acceptance does not open a sale. Given that P1 offer sent, and then an external sale of 1,000,000 sats for 40,000 fiat on that lot, the price is 4,000,000 per bitcoin, recovered fiat is 40,000, and saleable sats left are 66,666. When the P1 accepts, the acceptance does not open a sale. Recovered fiat stays 40,000. Reserved fiat stays 0. Given that P1 already has an open sale of fiat 46,480 on another open lot, that P1's offer on this offered lot is already dropped. It is not kept. An acceptance does not open a sale. That open sale's reserved fiat stays 46,480. The offered lot's reserved fiat stays 0. Standing alone, the offered lot is confirmed for a P1 with base premium 5%, no completed purchase in the 30 days, and default trade amount 10,000. The offer is price 8,400,000 per bitcoin and 119,047 sats. An external sale of 947,619 sats for 40,000 fiat records. Recovered fiat is 40,000. Saleable sats left are 119,047. The lot stays offered. When that P1 accepts, the sale opens with fiat 10,000 and sale allocation 119,047 sats. Reserved fiat is 10,000. Saleable sats are 0. The lot stays offered. This acceptance runs with Code item `accept-offer`.
 
 ### `cancel_sale` — offered lot stays offered
 
 `bitcoin_buddy::application::sale::cancel_sale`
 
-This runs with Code item 20 ([roadmap](../roadmap.md)).
+This runs with Code item `cancel-sale`. The end of the 24 hours runs with Code item `expire-offer` ([roadmap](../roadmap.md)).
 
 Given the P1 offer accepted, reserved fiat 46,480, and the lot offered, cancelling that sale before the 24 hours end leaves reserved fiat 0 and the lot offered. When the P1C accepts, reserved fiat is 33,520 and the lot stays offered. Given both worked offers accepted, the lot closing, and an acquisition fee of 30,000 sats entered, when the P1 sale is cancelled before the 24 hours end, reserved fiat is 33,520, the lot is offered, and the acquisition fee stays 30,000. When the 24 hours end, recovered fiat is 0 and the lot is open. An acceptance then does not open a sale.
 
@@ -76,7 +76,7 @@ Given the P1 offer accepted, reserved fiat 46,480, and the lot offered, cancelli
 
 `bitcoin_buddy::application::payouts::confirm_fiat`
 
-Counting the receipts as recovered fiat runs with Code item 21. The lot becoming settlement pending runs with Code item 22. No payout for the self-custody receipt runs with Code item 25. No payout and no destination for the custody-mode receipt run with Code item 27 ([roadmap](../roadmap.md)).
+Counting the receipts as recovered fiat, and the lot becoming settlement pending, run with Code item `confirm-fiat`. No payout for the self-custody receipt runs with Code item `self-custody-no-payout`. No payout and no destination for the custody-mode receipt run with Code item `custody-mode-no-payout`. The end of the 24 hours runs with Code item `expire-offer` ([roadmap](../roadmap.md)).
 
 Given both worked offers accepted and the lot closing, confirming the P1 receipt of 46,480 returns no payout, and confirming the P1C receipt of 33,520 returns no payout and no destination. Recovered fiat is 80,000. The lot is settlement pending. Lock waits until P2 has acknowledged the payout broadcasts it owes. When the 24 hours end, the lot stays settlement pending.
 
@@ -84,7 +84,7 @@ Given both worked offers accepted and the lot closing, confirming the P1 receipt
 
 `bitcoin_buddy::application::sale::send_offers`
 
-This runs with Code item 32 ([roadmap](../roadmap.md)).
+This runs with Code item `loss-close` ([roadmap](../roadmap.md)).
 
 Given the offered lot closed at a loss by send later of 946,416 sats for 59,151 fiat and send later of 120,250 sats for 4,810 fiat, recovered fiat is 63,961 and saleable sats are 0. The result is no offers.
 
@@ -92,7 +92,7 @@ Given the offered lot closed at a loss by send later of 946,416 sats for 59,151 
 
 `bitcoin_buddy::application::sale::accept_offer`
 
-This runs with Code item 32 ([roadmap](../roadmap.md)).
+This runs with Code item `loss-close`. The end of the 24 hours runs with Code item `expire-offer` ([roadmap](../roadmap.md)).
 
 Given that closed lot, and the P1 offer sent before the close, when the P1 accepts, the acceptance does not open a sale. Recovered fiat stays 63,961. Reserved fiat stays 0. The lot stays closed at a loss. When the 24 hours end, the offers expire and the lot stays closed at a loss.
 
@@ -100,7 +100,7 @@ Given that closed lot, and the P1 offer sent before the close, when the P1 accep
 
 `bitcoin_buddy::application::sale::expire_offers`
 
-This runs with Code item 39 ([roadmap](../roadmap.md)).
+This runs with Code item `expire-offer`. The case that starts from `expire_sale` having released the sale runs with Code item `expire-sale` ([roadmap](../roadmap.md)).
 
 Given the offered lot and no acceptance, a clock 24 hours after the lot was offered expires the offers. Reserved fiat is 0. Recovered fiat is 0. The lot is open. When the P1 accepts, the acceptance does not open a sale.
 

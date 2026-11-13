@@ -20,7 +20,7 @@ With the plugin on, BB tells the local Electrum daemon to send each due payout. 
 
 `bitcoin_buddy::application::payouts::send_payout`
 
-This runs with Code item 34 ([roadmap](../roadmap.md)).
+This runs with Code item `electrum-send` ([roadmap](../roadmap.md)).
 
 Given the Electrum plugin is on and a fixture daemon that reports an on-chain fee of 2,000 sats, when an open lot has one completed self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` due seven calendar days after the lot was recorded, at the time of day it was recorded, the daemon is told to send that output, the recorded fee is 2,000 sats, P2 is not asked for a fee, no seed is read, and the lot stays open. No manual payout is returned. When P2 acknowledges that batch, that call is `acknowledge_payout` in [payouts](payouts.md). It omits the fee argument. The lot stays open. Given a clock before those seven calendar days, when P2 asks for that lot's payout batch, the daemon is told to send that output, the recorded fee is 2,000 sats, and no manual payout is returned. Before those seven calendar days, a send-now external sale of 50,000 sats to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` records. A clock seven calendar days after the lot was recorded, at the time of day it was recorded, tells the daemon to send that send-now output only. The 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` are not sent again. When Pay now and the clock seven calendar days after the lot was recorded, at the time of day it was recorded, take those sats together, the daemon is told to send them once. A second Pay now does not send them again.
 
