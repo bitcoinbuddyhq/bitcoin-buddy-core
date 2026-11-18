@@ -9,7 +9,7 @@ The person who runs one BB instance and is the bitcoin counterparty for its trus
 _Avoid_: operator, seller, admin
 
 **P1**:
-A person who buys bitcoin from P2. A P1 may introduce another person to P2.
+A person P2 has added who buys bitcoin from P2, including one who has not bought from P2 yet. A P1 may introduce another person to P2.
 _Avoid_: buyer, customer, whitelist, contact
 
 **P1C**:
