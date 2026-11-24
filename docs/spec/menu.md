@@ -13,7 +13,7 @@ trade or buy opens the menu
 
 On an offer, Back does not accept, and nothing is reserved. The reply is `trade or buy opens the menu`. A digit that is not on the menu repeats it. On a P1 menu, text that is not a digit and not a wake word gets no reply, and the menu stays. On a P2 menu, that text repeats the menu.
 
-A prompt asks for one field: a fiat amount, a count of sats, a mainnet address, a Signal number, a display name, a nickname, a base premium, a referral share, a message, a file, a note, a screenshot, a reserve address, or an on-chain fee. The next message is that field. `0` goes back one screen. A value the prompt rejects repeats the prompt.
+A prompt asks for one field: a fiat amount, a count of sats, a mainnet address, a Signal number, a display name, a nickname, a base premium, a referral share, a message, a file, a note, a screenshot, a reserve address, an on-chain fee, or a backup key. The next message is that field. `0` goes back one screen. A value the prompt rejects repeats the prompt.
 
 The lot comment, the external-sale note, the announcement file, and the introduction are each this menu before that prompt ([ADR-0053](../adr/0053-an-optional-field-skips-from-a-menu-row.md)):
 
@@ -227,14 +227,15 @@ The welcome sent when P2 adds a P1 is the display name, then: `trade` or `buy` o
       4. Withdraw — address, amount, fee
       0. Go back
    4. Phone (later)
-      1. Backups
-         1. Take a backup
-         2. List, and send one to Note to Self
-         0. Go back
-      2. Analytics export
-      3. Update signal-cli
-      4. Info
-      5. Electrum on or off
+      1. Analytics export
+      2. Update signal-cli
+      3. Info
+      4. Electrum on or off
+      0. Go back
+   5. Backups — the backup key and the backup holder, or that either is not set
+      1. Backup key — prompts for an age public key
+      2. Backup holder — prompts for a Signal number
+      3. Back up now
       0. Go back
    0. Go back
 ```
@@ -259,6 +260,8 @@ P1s Add prompts, in this order, for the Signal number, the display name, the nic
 
 Reports, Wallet, and Phone answer `To be implemented.`. Status shows spot or that there is no spot, saleable sats, the open-sale count, reserved fiat, and purchase cost left. It has no uptime line and no SIP line. Status does not store a named amount, including across a restart. Two P1s naming amounts does not give Status an amount of its own, and a named amount that opens no sale leaves the lot Status already shows. Purchase cost left is the sum of every open lot's purchase cost left, and 0 when no lot is open ([ADR-0052](../adr/0052-status-sums-purchase-cost-left-across-open-lots.md)). The open-sale count is the count of open sales across all lots, the same count as Open sales `(n)`, including a sale on an offered lot or a closing lot. Saleable sats and reserved fiat are the sums across the Status lot set: when at least one lot is open, that set is every open lot plus every offered or closing lot that has an open sale; when no lot is open and at least one open sale exists, that set is every lot that has an open sale; when no lot is open and no open sale exists, that set is every offered lot when at least one lot is offered, and otherwise every settlement-pending, locked, and loss-closed lot. An open lot with no open sale stays in that set, including when open sales are on more than one lot ([ADR-0052](../adr/0052-status-sums-purchase-cost-left-across-open-lots.md)). With no inventory lot, saleable sats, the open-sale count, reserved fiat, and purchase cost left are 0. The worked Status cases are in the reply-on-an-open-screen seam. Default minimum buy prompts for the fiat amount ([set the default minimum buy](minimum-buy.md)). A confirm below 1,000 repeats that prompt, says the amount is below the default minimum buy, and does not replace the minimum. A confirm above 50,000 repeats that prompt, shows 50,000, and does not replace the minimum. An out-of-range confirm shows those words when an open sale, an offer that was not accepted and has not expired, or an offered or open lot would also block it. A confirm inside that range, while an open sale exists, an offer that was not accepted and has not expired exists, or a lot is offered or open, repeats that prompt and says each of those that is present. It does not replace the minimum. The words are: there is an open sale; an offer has not been accepted and has not expired; a lot is offered; a lot is open.
 
+Desk `5` is Backups. It shows the backup key and the backup holder, or says that either is not set ([backup](backup.md)). Backups `1` prompts for an age public key. A value that is not one, or that BB cannot encrypt to, repeats the prompt. A value that holds `AGE-SECRET-KEY-` is a secret key. It repeats the prompt with the reply in the seams, and BB records no key. An age public key sends the set-the-backup-key command. The reply is `Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.` Backups `2` prompts for a Signal number. P2's own number repeats the prompt with the reply in the seams. Another Signal number sends the set-the-backup-holder command. The reply is `Backup holder set. Turn off disappearing messages in that chat.` Backups `3` sends the back-up-now command, and the reply is `Backing up now.` When the backup key or the backup holder is not set, the reply is the reminder that names it ([backup](backup.md)), and no backup falls due.
+
 ## Seams
 
 Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058-a-slice-lands-the-screens-that-call-it.md)). A screen's cases run with the item this table names, or with a later item that creates a case's givens ([ADR-0057](../adr/0057-a-slice-follows-the-slices-that-create-its-givens.md), [roadmap](../roadmap.md)). The test for Code item `p1-menu` is the wake words, the numbered rows, Back, a P1 later row, and no reply. It does not assert a price, a sale, an offer, a payout, or a P2 screen.
@@ -268,11 +271,12 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | P1 main menu, More, Back, a P1 later row, and no reply while no screen is open | `p1-menu` |
 | P2 main menu and `menu`, where a digit not on that menu repeats it; Inventory, its lot list, Record a lot, and Refresh; the lot comment's optional-field menu | `record-lot` |
 | P1s and Add, with the introduction menu and the welcome | `add-p1` |
+| Desk, and Desk → Backups with its two prompts and Back up now | `backup` |
 | P1s → Deactivate | `deactivate-p1` |
 | No reply: the P1 menu only for a recorded P1 who is not deactivated, the P2 menu still for P2, and no reply to any other number; a digit not on the P1 main menu repeats it | `no-reply` |
 | Buy, its amounts, and the price screen; no spot; below the default minimum buy; Check bitcoin price; FAQ | `price-sale` |
 | Buy: the price is below the base price | `below-base-price` |
-| Buy → Confirm, the address prompt, and the Pay screen; I've paid; the open-sale screen; the lot is not open; sats are not available for sale now; Open sales and its Note to Self alert; Desk and Status | `reserve-fiat` |
+| Buy → Confirm, the address prompt, and the Pay screen; I've paid; the open-sale screen; the lot is not open; sats are not available for sale now; Open sales and its Note to Self alert; Desk → Status | `reserve-fiat` |
 | Inventory → External sale, with the note's optional-field menu; Lot sales | `external-sale` |
 | Buy: the maximum available | `oversized-request` |
 | P1s → Default trade amount | `default-trade-amount` |
@@ -398,6 +402,8 @@ Default minimum buy prompts for the fiat amount. Confirming `999` repeats that p
 Given that P1 offer sent, and then an external sale of 1,000,000 sats for 40,000 fiat on that lot, recovered fiat is 40,000 and saleable sats left are 66,666. `1` says the fiat or the sats do not fit, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. The lot stays offered. Recovered fiat stays 40,000. Reserved fiat stays 0.
 
 Given the offered lot closed at a loss by send later of 946,416 sats for 59,151 fiat and send later of 120,250 sats for 4,810 fiat, recovered fiat is 63,961 and saleable sats are 0. The P1 offer was sent before that close. `1` says the lot is closed at a loss, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. The lot stays closed at a loss. Recovered fiat stays 63,961. Reserved fiat stays 0. When the 24 hours end, the offers expire and the lot stays closed at a loss.
+
+Given no backup key and no backup holder, Desk `5` says that neither is set. Backups `1` prompts for an age public key. `age1notakey` repeats the prompt, and BB records no key. The three lines of a key file that `age-keygen` writes, which start with `# created:`, then `# public key:` and a public key, then a line that starts with `AGE-SECRET-KEY-1`, repeat the prompt with `That is a secret key. Delete that message, and make a new key pair.` BB records no key. The public key of a key pair the case holds replies `Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.` and records that key. Given P2 `+910000000000`, Backups `2` and `+910000000000` repeat the prompt with `The backup holder must be another number.` and record no backup holder. `+910000000005` replies `Backup holder set. Turn off disappearing messages in that chat.` and records that backup holder. Desk `5` then shows that key and `+910000000005`. Backups `3` replies `Backing up now.` Given no backup key and no backup holder, Backups `3` replies `No backup sent. Set the backup key and the backup holder in Desk → Backups.`
 
 ### Message: later row
 

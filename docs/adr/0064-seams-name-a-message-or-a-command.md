@@ -1,3 +1,7 @@
+---
+status: amended by ADR-0065
+---
+
 # Seams name a message or a command
 
 Spec seams named module paths and functions before the code existed, so a refactor that kept every behavior still rewrote specs and tests. Every seam now enters BB through one of two entry points: a Signal message, answered by the messages BB sends, or a command from a P1, P2, or the clock, answered by its effects, with read queries for the figures. A screen or the clock sends the same command a seam test sends, so tests and production share one path and the command entry point is not the second interface [ADR-0058](0058-a-slice-lands-the-screens-that-call-it.md) rejected. The one exception is the command that appends a lot event, which only the lot ledger's seams send. Each clock command does one job because [offer](../spec/offer.md) and [lot](../spec/lot.md) pin a case where offer expiry leaves open a sale that sale expiry releases at the same time.

@@ -17,7 +17,8 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0060 — The lot ledger's seams take lot events as input and land no screen](0060-the-lot-ledger-seams-take-lot-events-as-input.md) — amended by [ADR-0064](0064-seams-name-a-message-or-a-command.md)
 - [ADR-0062 — Give sats, fiat, fiat-per-bitcoin rates, and percents their own types](0062-give-sats-fiat-rates-and-percents-their-own-types.md)
 - [ADR-0063 — Development runs the bot against a fake signal-cli](0063-development-runs-the-bot-against-a-fake-signal-cli.md)
-- [ADR-0064 — Seams name a message or a command](0064-seams-name-a-message-or-a-command.md)
+- [ADR-0064 — Seams name a message or a command](0064-seams-name-a-message-or-a-command.md) — amended by [ADR-0065](0065-send-backups-to-a-backup-holder.md)
+- [ADR-0065 — Send each backup to a backup holder, encrypted to an age public key](0065-send-backups-to-a-backup-holder.md)
 
 ## Inventory and settlement
 

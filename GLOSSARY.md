@@ -294,3 +294,17 @@ P2 has acknowledged every required payout broadcast of a settlement-pending lot.
 
 **Closed at loss**:
 The lot has no saleable sats and no open sale before P2 recovers its purchase cost.
+
+## Backups
+
+**Backup**:
+An encrypted copy of BB's whole database that BB sends to the backup holder.
+_Avoid_: export, snapshot
+
+**Backup key**:
+The public key BB encrypts each new backup to. P2 keeps its secret key away from the phone and gives it to BB only to restore.
+_Avoid_: passphrase, password
+
+**Backup holder**:
+The Signal number, other than P2's own, that BB sends each backup to.
+_Avoid_: backup contact, custodian

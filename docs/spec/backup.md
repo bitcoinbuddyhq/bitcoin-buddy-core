@@ -1,0 +1,103 @@
+# Backup
+
+This file owns backups, the backup key, the backup holder, and restore. The Backups screens are in [menu](menu.md). How a backup leaves through signal-cli is in [messaging](messaging.md).
+
+## Backup
+
+BB keeps every record in its one SQLite database ([ADR-0003](../adr/0003-phone-stack.md)): each lot ledger, each P1, the default minimum buy, the backup key, and the backup holder. `bitcoin-buddy` and `bitcoin-buddy restore` keep that database as `bitcoin-buddy.db`, with its `-wal` and `-shm` files, in the folder that `--data` names. Without `--data`, that folder is `~/.bitcoin-buddy`.
+
+A backup is a copy of that whole database with every change committed before BB makes the backup, including a change that WAL mode still holds outside the main file. It is encrypted to the backup key ([ADR-0065](../adr/0065-send-backups-to-a-backup-holder.md)), so the file's first line is `age-encryption.org/v1`. BB sends it to the backup holder, with body `Backup` and file `bitcoin-buddy-backup.age`. BB makes the copy in memory, writes no unencrypted copy to a file, and never stores the encrypted file in the database.
+
+BB makes a backup when one falls due. A backup falling due is a clock command ([spec](README.md)), and its send leaves on the outbound queue ([messaging](messaging.md)). When the backup key or the backup holder is not set, BB makes a reminder in its place. A reminder is a message to P2 in Note to Self, with no file. It is one of these:
+
+```
+No backup sent. Set the backup key and the backup holder in Desk → Backups.
+```
+
+```
+No backup sent. Set the backup key in Desk → Backups.
+```
+
+```
+No backup sent. Set the backup holder in Desk → Backups.
+```
+
+A backup or a reminder is sent once signal-cli accepts its send. BB records each sent one with the time BB made it. A change is a lot event, a P1 record, the default minimum buy, the backup key, or the backup holder that BB writes.
+
+A backup falls due in three cases:
+
+- One hour after the first change since BB made the latest sent backup or reminder. Until one has been sent, every change counts.
+- At once, when P2 sets the backup key or the backup holder, or asks for a backup.
+- Seven days after BB made the latest sent backup or reminder.
+
+A backup that is due stays due until a backup or a reminder is sent. While one waits for signal-cli's answer, no other falls due. When signal-cli rejects one, it falls due again one hour after BB made it, and each try makes a new file. For a rejected backup, BB also sends P2 this in Note to Self:
+
+```
+The backup did not reach the backup holder. BB tries again in an hour.
+```
+
+P2 asks for a backup with the back-up-now command, from Desk → Backups ([menu](menu.md)). It also makes a backup fall due at once while BB waits to try again.
+
+BB keeps no backup's send across a restart. After BB restarts, and after a restore, a backup that is due falls due at once.
+
+Signal deletes a backup when P2's chat with the backup holder has disappearing messages on. Once signal-cli accepts a backup, BB reads that chat's timer ([messaging](messaging.md)). When it is on, BB sends P2 this in Note to Self:
+
+```
+Backup sent, but Signal may delete it. Turn off disappearing messages in the backup holder's chat.
+```
+
+## Backup key
+
+The backup key is an age public key that BB can encrypt to, which starts with `age1` ([ADR-0065](../adr/0065-send-backups-to-a-backup-holder.md)). BB keeps it in the database, so a restored database keeps it. P2 keeps its secret key away from the phone, and checks it by opening a backup with age on another device. BB keeps no secret key, and uses one only to restore.
+
+The set-the-backup-key command, which P2 sends from Desk → Backups ([menu](menu.md)), replaces the backup key. A backup BB already sent stays encrypted to the key it was sent with.
+
+## Backup holder
+
+The backup holder is a Signal number other than P2's own, so each backup reaches another phone ([ADR-0065](../adr/0065-send-backups-to-a-backup-holder.md)). It may be a P1's. BB keeps it in the database. The set-the-backup-holder command, which P2 sends from Desk → Backups, replaces it.
+
+## Restore
+
+P2 gets a backup file from the backup holder. `bitcoin-buddy restore` and a backup file reads the secret key on stdin. Where the folder is missing, or holds no `bitcoin-buddy.db`, `bitcoin-buddy.db-wal`, or `bitcoin-buddy.db-shm`, restore decrypts the backup, installs it as `bitcoin-buddy.db`, and exits with status 0. `bitcoin-buddy` started next opens that database, and its lot events replay to the same state and figures ([lot](lot.md)).
+
+Restore never changes a database that is there. Where the folder holds any of those files, restore exits with status 1, leaves them as they were, and says on stderr to stop `bitcoin-buddy`, move the folder aside, and restore again. A folder moved aside keeps its file names, so BB can still open it.
+
+Restore also exits with status 1, and writes a message on stderr, when the secret key does not open the backup, or when the decrypted file is not a BB database. It then installs nothing.
+
+## Seams
+
+### Command: a backup falling due
+
+The clock sends the backup-due command. P2 sends the set-the-backup-key, set-the-backup-holder, and back-up-now commands. A backup's send leaves on the outbound queue.
+
+This runs with Code item `backup` ([roadmap](../roadmap.md#code)).
+
+Given a backup key whose secret key the case holds, backup holder `+910000000005` with that chat's timer off, and a backup made at 1 March 14:00 and sent, P2 records the worked lot ([inventory](inventory.md)) at 1 March 15:00. From before 15:00, a second connection on the database file holds a read transaction open, so no checkpoint moves the worked lot into the main file. The backup-due command at 1 March 15:59 queues nothing. At 1 March 16:00, it queues one send to `+910000000005`, with body `Backup` and file `bitcoin-buddy-backup.age`. That file's first line is `age-encryption.org/v1`. The file holds neither `SQLite format 3` nor `p2-lot@fixture`. BB's folder then holds no file but `bitcoin-buddy.db`, `bitcoin-buddy.db-wal`, and `bitcoin-buddy.db-shm`. Restored with that secret key, the file gives the worked lot open, with net sats 1,066,666 and purchase cost left 80,000. Once signal-cli accepts that send, the backup-due command at 1 March 17:00 queues nothing. With no change after that, it queues nothing at 8 March 15:59, and one backup at 8 March 16:00.
+
+Standing alone, P2 also records a second lot at 1 March 15:30: purchase cost 20,000, acquisition price 7,500,000 per bitcoin, base price 8,000,000 per bitcoin, and fiat account `p2-lot@fixture`, with no comment. At 1 March 16:00, the backup-due command queues one send, not two. Restored, that file gives the worked lot as above and the second lot open, with net sats 266,666 and purchase cost left 20,000.
+
+Standing alone, the 16:00 backup waits on the outbound queue behind another send. P2 records the second lot at 1 March 16:01, and signal-cli accepts the backup at 1 March 16:02. Restored, that file gives the worked lot and not the second lot. The backup-due command at 1 March 17:00 queues nothing. At 1 March 17:01, it queues one backup, and restored, that file gives both lots.
+
+Standing alone, that chat's timer is one day. Once signal-cli accepts the 16:00 backup, BB sends P2, in Note to Self, `Backup sent, but Signal may delete it. Turn off disappearing messages in the backup holder's chat.` With the timer off, BB does not.
+
+Standing alone, `+910000000005` is off Signal, so signal-cli rejects the 16:00 send. BB sends P2, in Note to Self, `The backup did not reach the backup holder. BB tries again in an hour.` P2 records the second lot at 1 March 16:30. The backup-due command at 1 March 16:59 queues nothing. At 1 March 17:00, it queues one backup, and restored, that file gives both lots. Standing alone from that rejection, P2 asks for a backup at 1 March 16:20, and the command at 1 March 16:20 queues one backup.
+
+Standing alone, P2 asks for a backup at 1 March 15:20. The backup-due command at 1 March 15:20 queues one backup, and restored, that file gives the worked lot. Once signal-cli accepts it, the command at 1 March 16:00 queues nothing.
+
+Standing alone, the fake holds its answer to the 16:00 send, and BB stops before the fake answers. With BB started again, the backup-due command at 1 March 16:30 queues one backup.
+
+Given a new database, with no backup key and no backup holder, the backup-due command at 1 March 14:00 queues nothing. P2 records the worked lot at 1 March 15:00. The command at 1 March 15:59 queues nothing. At 1 March 16:00, it queues one send to P2, in Note to Self, with no file and body `No backup sent. Set the backup key and the backup holder in Desk → Backups.` Once signal-cli accepts it, the command at 1 March 17:00 queues nothing. Standing alone, P2 sets a backup key at 1 March 13:00, and the reminder for that is sent. The 16:00 body is `No backup sent. Set the backup holder in Desk → Backups.` Standing alone, P2 sets backup holder `+910000000005` at 1 March 13:00 instead, and the reminder for that is sent. The 16:00 body is `No backup sent. Set the backup key in Desk → Backups.`
+
+Given backup holder `+910000000005`, no backup key, and a reminder made at 1 March 14:00 and sent, P2 sets the backup key at 1 March 15:10. The backup-due command at 1 March 15:10 queues one backup to `+910000000005`. Once it is sent, P2 sets another backup key at 1 March 15:20, and the command at 1 March 15:20 queues one backup. The new key's secret key restores that file, and the first key's secret key does not. Once it is sent, P2 sets backup holder `+910000000006` at 1 March 15:30, and the command at 1 March 15:30 queues one backup to `+910000000006`.
+
+### Command: restore a backup
+
+P2 runs `bitcoin-buddy restore` with a backup file and gives the secret key on stdin.
+
+This runs with Code item `backup` ([roadmap](../roadmap.md#code)).
+
+Given `bitcoin-buddy-backup.age` from the first case above and an empty folder, `bitcoin-buddy restore bitcoin-buddy-backup.age`, with `--data` naming that folder and that secret key on stdin, exits with status 0. `bitcoin-buddy` started next with that `--data` has the worked lot open, with net sats 1,066,666 and purchase cost left 80,000. Desk → Backups shows the key that file was encrypted to, and backup holder `+910000000005`. The backup-due command at 2 March 10:00 queues one backup to `+910000000005`. Once signal-cli accepts it, the command at 2 March 11:00 queues nothing.
+
+With a secret key from another key pair, restore exits with status 1, and `bitcoin-buddy` started next has no inventory lot. A file encrypted to the backup key that is not a BB database also exits with status 1, and `bitcoin-buddy` started next has no inventory lot.
+
+Given a folder whose desk has no lot but the second lot above, where BB was killed right after P2 recorded it, so `bitcoin-buddy.db-wal` holds that lot and `bitcoin-buddy.db` does not, restore of `bitcoin-buddy-backup.age` with that secret key exits with status 1, and both files are unchanged. That folder is moved aside to a new name. The same restore, with the same `--data`, then exits with status 0. `bitcoin-buddy` started next with that `--data` has the worked lot and not the second lot. `bitcoin-buddy` started with `--data` naming the moved folder has the second lot and not the worked lot.
