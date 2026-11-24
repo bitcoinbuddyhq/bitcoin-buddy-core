@@ -44,4 +44,4 @@ fi
 # rust-toolchain.toml selects the compiler, rustfmt, and clippy.
 rustup show
 cargo fetch --locked
-cargo build --locked --all-targets
+cargo build --locked --workspace --all-targets

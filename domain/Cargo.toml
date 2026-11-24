@@ -1,0 +1,7 @@
+[package]
+name = "bitcoin-buddy-domain"
+edition = "2024"
+description = "Inventory, custody, and pricing"
+
+[lints]
+workspace = true

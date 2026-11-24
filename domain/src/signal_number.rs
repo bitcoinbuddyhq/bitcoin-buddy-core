@@ -1,5 +1,7 @@
-use std::fmt;
-use std::str::FromStr;
+use alloc::borrow::ToOwned;
+use alloc::string::String;
+use core::fmt;
+use core::str::FromStr;
 
 /// The E.164 number Signal uses for a person.
 ///
@@ -51,4 +53,4 @@ impl fmt::Display for SignalNumberError {
     }
 }
 
-impl std::error::Error for SignalNumberError {}
+impl core::error::Error for SignalNumberError {}

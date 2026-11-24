@@ -1,0 +1,12 @@
+//! Inventory, custody, and pricing. No I/O.
+//!
+//! `no_std` and no dependencies leave no I/O to call. `extern crate std` or a
+//! dependency would bring it back.
+
+#![no_std]
+
+extern crate alloc;
+
+mod signal_number;
+
+pub use signal_number::{SignalNumber, SignalNumberError};

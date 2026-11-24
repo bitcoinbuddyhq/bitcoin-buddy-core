@@ -5,10 +5,10 @@
 Run from the repo root:
 
 ```sh
-cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
 ```
 
-One check. `cargo test` runs every test that is not ignored. Stress tests are `#[ignore]` and run only with `cargo test -- --ignored`. `cargo test` with no tests exits 0. That pass is not a finished slice. What the pull request includes is the Check step in [`AGENTS.md`](../AGENTS.md).
+One check. `cargo test --workspace` runs every test that is not ignored. Stress tests are `#[ignore]` and run only with `cargo test --workspace -- --ignored`. `cargo test` with no tests exits 0. That pass is not a finished slice. What the pull request includes is the Check step in [`AGENTS.md`](../AGENTS.md).
 
 `.cursor/environment.json` installs the Rust toolchain on Cursor Cloud. Locally, `rust-toolchain.toml` selects the same compiler, and `rustup show` installs it.
 
@@ -18,7 +18,8 @@ One check. `cargo test` runs every test that is not ignored. Stress tests are `#
 |------|-------|
 | `tests/*.rs` | Seam tests. Cargo builds each file as its own crate, so the test sees only the public interface. |
 | `tests/seam_cases.rs` | Checks the case data in [`docs/spec/cases/`](../docs/spec/cases/) against its spec. It runs no case. The slice that builds a case runs it from that data. |
-| `src/` | The library. `bitcoin_buddy::domain` has no I/O. |
+| `src/` | The library. |
+| `domain/` | The `bitcoin_buddy::domain` crate. It has no I/O. |
 
 `e2e` scenarios are seam tests that run the bot against the fake signal-cli over loopback TCP, through `bitcoin_buddy::adapters::signal_cli`. The `signal-cli` Code item adds them. There is no separate tree for them.
 
