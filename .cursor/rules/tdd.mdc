@@ -15,6 +15,6 @@ Read `GLOSSARY.md`. Write the ADR when the Decisions step in [`AGENTS.md`](../..
 
 - One observable behavior per test, named for the behavior in `GLOSSARY.md` terms — what, not how.
 - Arrange, act, assert: set up with fixtures or seeded data, act once through the seam, one logical assertion.
-- Assert behavior through the public interface. Expected values are literals from the spec — never recomputed the way the implementation computes them.
+- Assert behavior through the public interface. Expected values are literals from the spec, or read from its case file and not copied — never recomputed the way the implementation computes them.
 - Coverage follows the Code list. Each seam block names the Code item or items its cases run with. Write every case that names this item. A block that names no Code item is not covered. Edge cases only when the spec names them.
 - Mock only at system boundaries: Signal transport, price oracle, clock, persistence, Electrum RPC.

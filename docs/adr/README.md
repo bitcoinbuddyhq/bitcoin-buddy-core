@@ -19,6 +19,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0063 — Development runs the bot against a fake signal-cli](0063-development-runs-the-bot-against-a-fake-signal-cli.md)
 - [ADR-0064 — Seams name a message or a command](0064-seams-name-a-message-or-a-command.md) — amended by [ADR-0065](0065-send-backups-to-a-backup-holder.md)
 - [ADR-0065 — Send each backup to a backup holder, encrypted to an age public key](0065-send-backups-to-a-backup-holder.md)
+- [ADR-0068 — Worked figures live once, in seam case data](0068-worked-figures-live-once-in-seam-case-data.md)
 
 ## Inventory and settlement
 

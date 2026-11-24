@@ -1,0 +1,494 @@
+[party.p1]
+signal_number = "+910000000011"
+custody_mode = "self-custody"
+base_premium = "4%"
+default_trade_amount = 46_480
+payout_address = "xy2k"
+
+[party.p1c]
+signal_number = "+910000000012"
+custody_mode = "custody"
+base_premium = "5%"
+default_trade_amount = 33_520
+introduced_by = "p1"
+referral_share = "50%"
+
+[address]
+xy2k = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
+ar0s = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
+reserve_address = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+
+[terms.worked]
+purchase_cost = 80_000
+acquisition_price = 7_500_000
+base_price = 8_000_000
+fiat_account = "p2-lot@fixture"
+
+[root.desk]
+electrum_plugin = "off"
+clock = "2026-11-01 15:00"
+
+[root.desk_plugin_on]
+electrum_plugin = "on"
+clock = "2026-11-01 15:00"
+deposit_address = "xy2k"
+
+[act.record_worked_lot]
+kind = "record an inventory lot"
+terms = "worked"
+
+[act.record_offered_lot]
+kind = "record an inventory lot"
+terms = "worked"
+offered = true
+
+[act.add_p1]
+kind = "add a P1"
+party = "p1"
+
+[act.add_p1c]
+kind = "add a P1"
+party = "p1c"
+
+[act.release_p1c_offer]
+kind = "release the next queued send"
+at = "15s after record_offered_lot"
+
+[act.p1_opens_sale]
+kind = "open a sale"
+p1 = "p1"
+fiat = 46_480
+spot = 8_000_000
+price = 8_300_000
+sats = 560_000
+
+[act.p1c_opens_sale]
+kind = "open a sale"
+p1 = "p1c"
+at = "1h after p1_opens_sale"
+fiat = 33_520
+spot = 10_000_000
+price = 10_475_000
+sats = 320_000
+
+[act.p1c_opens_sale_for_rest]
+kind = "open a sale"
+p1 = "p1c"
+fiat = 10_101
+spot = 8_000_000
+price = 8_400_000
+sats = 120_250
+
+[act.accept_p1_offer]
+kind = "accept an offer"
+p1 = "p1"
+at = "1h after record_offered_lot"
+fiat = 46_480
+price = 8_300_000
+sats = 560_000
+
+[act.accept_p1_offer_at_offering]
+kind = "accept an offer"
+p1 = "p1"
+at = "0h after record_offered_lot"
+fiat = 46_480
+price = 8_300_000
+sats = 560_000
+
+[act.accept_p1c_offer]
+kind = "accept an offer"
+p1 = "p1c"
+at = "2h after record_offered_lot"
+fiat = 33_520
+price = 8_380_000
+sats = 400_000
+
+[act.p1_marks_paid]
+kind = "I've paid"
+sale = "p1_opens_sale"
+
+[act.cancel_p1_sale]
+kind = "cancel a sale"
+sale = "p1_opens_sale"
+by = "P2"
+
+[act.p1_cancels_p1_sale]
+kind = "cancel a sale"
+sale = "p1_opens_sale"
+by = "P1"
+
+[act.cancel_p1_offer_sale]
+kind = "cancel a sale"
+sale = "accept_p1_offer"
+by = "P2"
+
+[act.cancel_p1c_rest_sale]
+kind = "cancel a sale"
+sale = "p1c_opens_sale_for_rest"
+by = "P2"
+
+[act.confirm_p1]
+kind = "confirm fiat"
+sale = "p1_opens_sale"
+
+[act.confirm_p1c]
+kind = "confirm fiat"
+sale = "p1c_opens_sale"
+
+[act.confirm_p1c_rest]
+kind = "confirm fiat"
+sale = "p1c_opens_sale_for_rest"
+
+[act.p1_sale_expiry]
+kind = "sale expiry"
+sales = ["p1_opens_sale"]
+at = "24h after p1_opens_sale"
+
+[act.early_p1_sale_expiry]
+kind = "sale expiry"
+sales = ["p1_opens_sale"]
+at = "23h after p1_opens_sale"
+
+[act.both_sales_expiry]
+kind = "sale expiry"
+sales = ["p1_opens_sale", "p1c_opens_sale"]
+at = "24h after p1c_opens_sale"
+
+[act.p1_offer_sale_expiry]
+kind = "sale expiry"
+sales = ["accept_p1_offer"]
+at = "24h after accept_p1_offer"
+
+[act.p1c_offer_sale_expiry]
+kind = "sale expiry"
+sales = ["accept_p1c_offer"]
+at = "24h after accept_p1c_offer"
+
+[act.p1_sale_at_offering_expiry]
+kind = "sale expiry"
+sales = ["accept_p1_offer_at_offering"]
+at = "24h after accept_p1_offer_at_offering"
+
+[act.offer_expiry]
+kind = "offer expiry"
+at = "24h after record_offered_lot"
+
+[act.enter_acquisition_fee]
+kind = "enter the acquisition fee"
+sats = 30_000
+
+[act.enter_other_acquisition_fee]
+kind = "enter the acquisition fee"
+sats = 140_000
+
+[act.send_later_most]
+kind = "record an external sale"
+sats = 946_416
+fiat = 59_151
+send = "later"
+
+[act.send_later_rest]
+kind = "record an external sale"
+sats = 120_250
+fiat = 4_810
+send = "later"
+
+[act.send_later_part]
+kind = "record an external sale"
+sats = 419_000
+fiat = 33_520
+send = "later"
+
+[act.send_now_most]
+kind = "record an external sale"
+sats = 946_416
+fiat = 59_151
+send = { now = "ar0s" }
+
+[act.send_now_rest]
+kind = "record an external sale"
+sats = 120_250
+fiat = 4_810
+send = { now = "xy2k" }
+
+[act.give_reserve_address]
+kind = "give the reserve address"
+address = "reserve_address"
+
+[act.p1_payout_batch]
+kind = "payout batch due"
+allocations = ["p1_opens_sale"]
+at = "7 days after record_worked_lot"
+
+[act.p1_payout_batch_sent]
+kind = "payout batch due"
+allocations = ["p1_opens_sale"]
+at = "7 days after record_worked_lot"
+signed = { txid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", onchain_fee = 2_000 }
+
+[act.sent_out_payout_batch]
+kind = "payout batch due"
+allocations = ["send_now_most", "send_now_rest"]
+at = "7 days after record_worked_lot"
+
+[act.sent_out_payout_batch_sent]
+kind = "payout batch due"
+allocations = ["send_now_most", "send_now_rest"]
+at = "7 days after record_worked_lot"
+signed = { txid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", onchain_fee = 2_000 }
+
+[act.acknowledge_p1_payout_batch]
+kind = "acknowledge a payout"
+payout = "p1_payout_batch"
+onchain_fee = 2_000
+
+[act.acknowledge_sent_p1_payout_batch]
+kind = "acknowledge a payout"
+payout = "p1_payout_batch_sent"
+
+[act.acknowledge_sent_out_payout_batch]
+kind = "acknowledge a payout"
+payout = "sent_out_payout_batch"
+onchain_fee = 2_000
+
+[act.acknowledge_sent_out_payout_batch_sent]
+kind = "acknowledge a payout"
+payout = "sent_out_payout_batch_sent"
+
+[act.custody_reserve_payout]
+kind = "custody-reserve payout"
+
+[act.custody_reserve_payout_sent]
+kind = "custody-reserve payout"
+signed = { txid = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", onchain_fee = 1_000 }
+
+[act.acknowledge_custody_reserve_payout]
+kind = "acknowledge a payout"
+payout = "custody_reserve_payout"
+onchain_fee = 1_000
+
+[act.acknowledge_sent_custody_reserve_payout]
+kind = "acknowledge a payout"
+payout = "custody_reserve_payout_sent"
+
+[given.recorded]
+from = "desk"
+acts = ["record_worked_lot"]
+read = { lot = "open", net_sats = 1_066_666, purchase_cost_left = 80_000, saleable_sats = 1_066_666, reserved_fiat = 0, recovered_fiat = 0 }
+
+[given.p1_sale_open]
+from = "recorded"
+acts = ["add_p1", "p1_opens_sale"]
+read = { lot = "open", reserved_fiat = 46_480, saleable_sats = 506_666, purchase_cost_left = 33_520, sales = { p1_opens_sale = "open" } }
+
+[given.both_sales_open]
+from = "p1_sale_open"
+acts = ["add_p1c", "p1c_opens_sale"]
+item = "lot-closing"
+read = { lot = "closing", reserved_fiat = 80_000, recovered_fiat = 0 }
+
+[given.both_open_with_fee]
+from = "both_sales_open"
+acts = ["enter_acquisition_fee"]
+read = { lot = "closing", net_sats = 1_066_666, acquisition_fee = 30_000 }
+
+[given.p1_confirmed]
+from = "both_open_with_fee"
+acts = ["confirm_p1"]
+read = { lot = "closing", recovered_fiat = 46_480, reserved_fiat = 33_520, saleable_sats = 186_666 }
+
+[given.settlement_pending]
+from = "p1_confirmed"
+acts = ["confirm_p1c"]
+read = { lot = "settlement pending", recovered_fiat = 80_000, reserved_fiat = 0, saleable_sats = 186_666, custodial_sats = 320_000 }
+
+[given.p1_payout_batch_acknowledged]
+from = "settlement_pending"
+acts = ["p1_payout_batch", "give_reserve_address", "acknowledge_p1_payout_batch"]
+read = { custody_reserve_payout = 350_000 }
+
+[given.custody_reserve_payout_returned]
+from = "p1_payout_batch_acknowledged"
+acts = ["custody_reserve_payout"]
+read = { lot = "settlement pending" }
+
+[given.locked]
+from = "custody_reserve_payout_returned"
+acts = ["acknowledge_custody_reserve_payout"]
+item = "lock-lot"
+read = { lot = "locked", gross_profit_sats = 153_666, reserved_fiat = 0, recovered_fiat = 80_000, p2_profit_sats = 104_166, referral_commission_sats = 49_500 }
+
+[given.nofee_custody_reserve_payout_returned]
+from = "both_sales_open"
+acts = ["confirm_p1", "confirm_p1c", "p1_payout_batch", "give_reserve_address", "acknowledge_p1_payout_batch", "custody_reserve_payout"]
+read = { custody_reserve_payout = 320_000 }
+
+[given.p1_paid]
+from = "p1_sale_open"
+acts = ["p1_marks_paid"]
+read = { reserved_fiat = 46_480, recovered_fiat = 0, sales = { p1_opens_sale = "open" } }
+
+[given.p1_sale_confirmed]
+from = "p1_sale_open"
+acts = ["confirm_p1"]
+read = { recovered_fiat = 46_480, sales = { p1_opens_sale = "completed purchase" } }
+
+[given.p1_sale_expired]
+from = "p1_sale_open"
+acts = ["p1_sale_expiry"]
+read = { lot = "open", reserved_fiat = 0, saleable_sats = 1_066_666, recovered_fiat = 0, sales = { p1_opens_sale = "expired" } }
+
+[given.p1_cancelled_p1c_open]
+from = "both_open_with_fee"
+acts = ["cancel_p1_sale"]
+read = { lot = "open", reserved_fiat = 33_520, recovered_fiat = 0, saleable_sats = 746_666, acquisition_fee = 30_000, net_sats = 1_066_666 }
+
+[given.p1_expired_p1c_open]
+from = "both_open_with_fee"
+acts = ["p1_sale_expiry"]
+read = { lot = "open", reserved_fiat = 33_520, saleable_sats = 746_666, acquisition_fee = 30_000, sales = { p1_opens_sale = "expired", p1c_opens_sale = "open" } }
+
+[given.both_expired]
+from = "both_open_with_fee"
+acts = ["both_sales_expiry"]
+read = { lot = "open", reserved_fiat = 0, saleable_sats = 1_066_666, acquisition_fee = 30_000 }
+
+[given.on_both_sales_open]
+from = "desk_plugin_on"
+acts = ["record_worked_lot", "add_p1", "p1_opens_sale", "add_p1c", "p1c_opens_sale"]
+item = "lot-closing"
+
+[given.on_settlement_pending]
+from = "on_both_sales_open"
+acts = ["enter_acquisition_fee", "confirm_p1", "confirm_p1c"]
+
+[given.on_p1_payout_batch_sent]
+from = "on_settlement_pending"
+acts = ["p1_payout_batch_sent"]
+read = { lot = "settlement pending", transactions = { p1_payout_batch_sent = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" } }
+
+[given.on_custody_reserve_payout_sent]
+from = "on_p1_payout_batch_sent"
+acts = ["acknowledge_sent_p1_payout_batch", "give_reserve_address", "custody_reserve_payout_sent"]
+read = { custody_reserve_payout = 350_000, transactions = { custody_reserve_payout_sent = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc" } }
+
+[given.on_locked]
+from = "on_custody_reserve_payout_sent"
+acts = ["acknowledge_sent_custody_reserve_payout"]
+read = { lot = "locked" }
+
+[given.send_later_most_recorded]
+from = "recorded"
+acts = ["send_later_most"]
+read = { lot = "open", recovered_fiat = 59_151, saleable_sats = 120_250 }
+
+[given.send_later_all]
+from = "send_later_most_recorded"
+acts = ["send_later_rest"]
+item = "loss-close"
+read = { lot = "closed at a loss", recovered_fiat = 63_961, reserved_fiat = 0, saleable_sats = 0 }
+
+[given.p1c_holds_rest]
+from = "send_later_most_recorded"
+acts = ["add_p1c", "p1c_opens_sale_for_rest"]
+read = { lot = "open", reserved_fiat = 10_101, saleable_sats = 0 }
+
+[given.p1c_rest_confirmed]
+from = "p1c_holds_rest"
+acts = ["confirm_p1c_rest"]
+item = "loss-close"
+read = { lot = "closed at a loss", recovered_fiat = 69_252, saleable_sats = 0, custodial_sats = 120_250, referral_commission_sats = 0 }
+
+[given.loss_reserve_given]
+from = "p1c_rest_confirmed"
+acts = ["enter_acquisition_fee", "give_reserve_address"]
+read = { custody_reserve_payout = 1_096_666 }
+
+[given.loss_acknowledged]
+from = "loss_reserve_given"
+acts = ["custody_reserve_payout", "acknowledge_custody_reserve_payout"]
+read = { lot = "closed at a loss", gross_profit_sats = -31_000 }
+
+[given.loss_nofee_custody_reserve_payout_acknowledged]
+from = "p1c_rest_confirmed"
+acts = ["give_reserve_address", "custody_reserve_payout", "acknowledge_custody_reserve_payout"]
+read = { lot = "closed at a loss", custody_reserve_payout = 1_066_666 }
+
+[given.sent_out]
+from = "recorded"
+acts = ["send_now_most", "send_now_rest"]
+item = "loss-close"
+read = { lot = "closed at a loss", recovered_fiat = 63_961, saleable_sats = 0, custodial_sats = 0 }
+
+[given.sent_out_fee_entered]
+from = "sent_out"
+acts = ["enter_acquisition_fee"]
+read = { custody_reserve_payout = 30_000 }
+
+[given.sent_out_with_fee]
+from = "sent_out"
+acts = ["sent_out_payout_batch", "acknowledge_sent_out_payout_batch", "enter_acquisition_fee"]
+read = { lot = "closed at a loss" }
+
+[given.on_sent_out_with_fee]
+from = "desk_plugin_on"
+acts = ["record_worked_lot", "send_now_most", "send_now_rest", "sent_out_payout_batch_sent", "acknowledge_sent_out_payout_batch_sent", "enter_acquisition_fee"]
+read = { lot = "closed at a loss", acquisition_fee = 30_000, custodial_sats = 0 }
+
+[given.offered]
+from = "desk"
+acts = ["add_p1", "add_p1c", "record_offered_lot"]
+
+[given.p1_offer_accepted]
+from = "offered"
+acts = ["release_p1c_offer", "accept_p1_offer"]
+read = { lot = "offered", reserved_fiat = 46_480 }
+
+[given.both_offers_accepted]
+from = "p1_offer_accepted"
+acts = ["accept_p1c_offer"]
+read = { lot = "closing", reserved_fiat = 80_000 }
+
+[given.both_offers_accepted_with_fee]
+from = "both_offers_accepted"
+acts = ["enter_acquisition_fee"]
+read = { lot = "closing", acquisition_fee = 30_000 }
+
+[given.offer_window_ended_closing]
+from = "both_offers_accepted_with_fee"
+acts = ["offer_expiry"]
+read = { lot = "closing", reserved_fiat = 80_000, recovered_fiat = 0, acquisition_fee = 30_000 }
+
+[given.offered_p1_expired]
+from = "offer_window_ended_closing"
+acts = ["p1_offer_sale_expiry"]
+read = { lot = "open", reserved_fiat = 33_520, saleable_sats = 666_666, acquisition_fee = 30_000, sales = { accept_p1c_offer = "open" } }
+
+[given.offered_both_expired]
+from = "offered_p1_expired"
+acts = ["p1c_offer_sale_expiry"]
+read = { lot = "open", reserved_fiat = 0, saleable_sats = 1_066_666, acquisition_fee = 30_000 }
+
+[given.offered_p1_cancelled]
+from = "both_offers_accepted_with_fee"
+acts = ["cancel_p1_offer_sale"]
+read = { lot = "offered", reserved_fiat = 33_520, acquisition_fee = 30_000 }
+
+[given.offered_p1_cancelled_offer_expired]
+from = "offered_p1_cancelled"
+acts = ["offer_expiry"]
+read = { lot = "open", recovered_fiat = 0, reserved_fiat = 33_520, saleable_sats = 666_666 }
+
+[given.p1_offer_accepted_offer_expired]
+from = "p1_offer_accepted"
+acts = ["offer_expiry"]
+read = { lot = "open", reserved_fiat = 46_480, sales = { accept_p1_offer = "open" } }
+
+[given.offered_sale_at_offering_closing]
+from = "offered"
+acts = ["accept_p1_offer_at_offering", "send_later_part"]
+
+[given.offered_sale_at_offering_released]
+from = "offered_sale_at_offering_closing"
+acts = ["offer_expiry", "p1_sale_at_offering_expiry"]
+read = { lot = "open", reserved_fiat = 0, recovered_fiat = 33_520, saleable_sats = 647_666 }

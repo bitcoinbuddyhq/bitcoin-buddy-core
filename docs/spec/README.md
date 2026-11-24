@@ -6,7 +6,7 @@ P2 chooses who may participate, sets the sale terms, confirms fiat receipts, and
 
 Write the spec for a change before the code. `GLOSSARY.md` supplies the words; this directory supplies the behavior.
 
-Each file includes a `## Seams` section. Tests are written only at seams listed there. Every seam enters BB through one of two entry points, so a block names a message or a command, never a module or a function ([ADR-0064](../adr/0064-seams-name-a-message-or-a-command.md)):
+Each file includes a `## Seams` section. Tests are written only at seams listed there. A file with a case file in [`cases/`](cases/) keeps its worked figures and each block's cases there. Every seam enters BB through one of two entry points, so a block names a message or a command, never a module or a function ([ADR-0064](../adr/0064-seams-name-a-message-or-a-command.md)):
 
 - **Message.** A Signal message from a sender goes in. What comes out is the messages BB sends: the reply to that sender, and any send to another number.
 - **Command.** A command from a P1, P2, or the clock goes in. What comes out is its effects: what it records or returns, the messages it sends, and the calls BB makes at a boundary port, which that port's fake records. Read queries give the figures a case checks.

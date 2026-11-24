@@ -1,0 +1,288 @@
+[root.desk_new_file]
+electrum_plugin = "off"
+clock = "2026-11-01 15:00"
+new_database_file = true
+
+[act.external_sale_over_purchase_cost]
+kind = "record an external sale"
+fiat = 80_001
+sats = 1_000
+send = "later"
+
+[act.external_sale_over_saleable_sats]
+kind = "record an external sale"
+sats = 1_066_667
+fiat = 1_000
+send = "later"
+
+[act.external_sale_over_purchase_cost_left]
+kind = "record an external sale"
+sats = 50_000
+fiat = 50_000
+send = "later"
+
+[act.low_remainder_external_sale]
+kind = "record an external sale"
+sats = 484_666
+fiat = 33_520
+send = "later"
+
+[act.accept_p1_offer_late]
+kind = "accept an offer"
+p1 = "p1"
+fiat = 46_480
+price = 8_300_000
+sats = 560_000
+
+[act.record_later_lot]
+kind = "record an inventory lot"
+terms = "worked"
+
+[act.p1_opens_small_sale]
+kind = "open a sale"
+p1 = "p1"
+fiat = 4_280
+price = 8_560_000
+sats = 50_000
+
+[act.confirm_small_sale]
+kind = "confirm fiat"
+sale = "p1_opens_small_sale"
+
+[act.small_payout_batch]
+kind = "payout batch due"
+allocations = ["p1_opens_small_sale"]
+
+[act.small_payout_batch_sent]
+kind = "payout batch due"
+allocations = ["p1_opens_small_sale"]
+signed = { txid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", onchain_fee = 2_000 }
+
+[act.acknowledge_small_payout_batch]
+kind = "acknowledge a payout"
+payout = "small_payout_batch"
+
+[act.acknowledge_small_payout_batch_sent_with_fee]
+kind = "acknowledge a payout"
+payout = "small_payout_batch_sent"
+onchain_fee = 9_999
+
+[act.change_sale_fiat]
+kind = "run a statement"
+on = "p1_opens_sale"
+change = "fiat"
+
+[act.remove_sale_event]
+kind = "run a statement"
+on = "p1_opens_sale"
+change = "remove"
+
+[act.interrupt_p1c_sale]
+kind = "interrupt an append"
+act = "p1c_opens_sale"
+
+[act.reopen_file]
+kind = "reopen the file"
+
+[given.p1_cancelled_by_p1]
+from = "p1_sale_open"
+acts = ["p1_cancels_p1_sale"]
+read = { lot = "open", reserved_fiat = 0, saleable_sats = 1_066_666, recovered_fiat = 0 }
+
+[given.p1c_rest_cancelled]
+from = "p1c_holds_rest"
+acts = ["cancel_p1c_rest_sale"]
+read = { lot = "open", reserved_fiat = 0, saleable_sats = 120_250, recovered_fiat = 59_151 }
+
+[given.later_lot_recorded]
+from = "locked"
+acts = ["record_later_lot"]
+read = { p2_profit_sats = 104_166, custodial_sats = 320_000 }
+read_lot = { record_later_lot = { net_sats = 1_066_666 } }
+
+[given.low_remainder_locked]
+from = "p1_sale_open"
+acts = ["low_remainder_external_sale", "confirm_p1", "p1_payout_batch", "acknowledge_p1_payout_batch", "enter_acquisition_fee", "give_reserve_address", "custody_reserve_payout", "acknowledge_custody_reserve_payout"]
+item = "lock-lot"
+read = { lot = "locked", gross_profit_sats = -11_000, p2_profit_sats = -11_000, referral_commission_sats = 0 }
+
+[given.nofee_locked]
+from = "nofee_custody_reserve_payout_returned"
+acts = ["acknowledge_custody_reserve_payout"]
+item = "lock-lot"
+read = { lot = "locked" }
+
+[given.on_nofee_custody_reserve_payout_sent]
+from = "on_both_sales_open"
+acts = ["confirm_p1", "confirm_p1c", "p1_payout_batch_sent", "acknowledge_sent_p1_payout_batch", "give_reserve_address", "custody_reserve_payout_sent"]
+read = { custody_reserve_payout = 320_000 }
+
+[given.offer_expired]
+from = "offered"
+acts = ["offer_expiry"]
+
+[given.batch_returned_reserve_given]
+from = "settlement_pending"
+acts = ["p1_payout_batch", "give_reserve_address"]
+
+[given.small_batch_returned]
+from = "recorded"
+acts = ["add_p1", "p1_opens_small_sale", "confirm_small_sale", "small_payout_batch"]
+read = { lot = "open", onchain_fees = { small_payout_batch = "none" } }
+
+[given.on_small_batch_sent]
+from = "desk_plugin_on"
+acts = ["record_worked_lot", "add_p1", "p1_opens_small_sale", "confirm_small_sale", "small_payout_batch_sent"]
+read = { lot = "open", onchain_fees = { small_payout_batch_sent = 2_000 } }
+
+[given.file_p1_sale_open]
+from = "desk_new_file"
+acts = ["record_worked_lot", "add_p1", "p1_opens_sale"]
+read = { reserved_fiat = 46_480, saleable_sats = 506_666, recovered_fiat = 0 }
+
+[given.file_settlement_pending]
+from = "file_p1_sale_open"
+acts = ["add_p1c", "p1c_opens_sale", "enter_acquisition_fee", "confirm_p1", "confirm_p1c"]
+read = { lot = "settlement pending", recovered_fiat = 80_000, reserved_fiat = 0, saleable_sats = 186_666, custodial_sats = 320_000 }
+
+[[block]]
+heading = "Command: enter the acquisition fee"
+case = [
+  { reach = "both_open_with_fee", returns = "nothing" },
+  { refuse = "enter_acquisition_fee", given = "nofee_custody_reserve_payout_returned" },
+  { reach = "on_sent_out_with_fee", returns = "nothing", electrum = "not told to send" },
+  { reach = "sent_out_with_fee", returns = "nothing", electrum = "not called" },
+  { refuse = "enter_acquisition_fee", given = "loss_nofee_custody_reserve_payout_acknowledged", returns = "nothing" },
+  { refuse = "enter_other_acquisition_fee", given = "both_open_with_fee" },
+]
+
+[[block]]
+heading = "Command: cancel a sale"
+case = [
+  { reach = "p1_cancelled_p1c_open" },
+  { reach = "p1_cancelled_by_p1" },
+  { leave = "p1_cancels_p1_sale", given = "p1_paid" },
+  { reach = "p1c_rest_cancelled" },
+]
+
+[[block]]
+heading = "Command: confirm fiat"
+case = [
+  { reach = "p1_confirmed", electrum = "not called" },
+  { reach = "p1_confirmed", returns = "nothing", item = "self-custody-no-payout" },
+  { reach = "settlement_pending", electrum = "not called" },
+  { reach = "settlement_pending", returns = "nothing", item = "custody-mode-no-payout" },
+  { reach = "p1c_rest_confirmed", returns = "nothing" },
+]
+
+[[block]]
+heading = "Command: acknowledge a payout"
+case = [
+  { reach = "locked" },
+  { reach = "locked", item = "referral-at-lock" },
+  { reach = "later_lot_recorded", electrum = "not called", item = "p2-profit-at-lock" },
+  { reach = "low_remainder_locked", item = "p2-profit-at-lock" },
+  { reach = "low_remainder_locked", item = "referral-at-lock" },
+  { reach = "loss_acknowledged" },
+]
+
+[[block]]
+heading = "Command: sale expiry"
+case = [
+  { leave = "early_p1_sale_expiry", given = "p1_sale_open" },
+  { reach = "p1_sale_expired" },
+  { leave = "p1_sale_expiry", given = "p1_paid" },
+  { reach = "p1_expired_p1c_open" },
+  { reach = "both_expired" },
+  { leave = "p1_sale_expiry", given = "p1_sale_confirmed" },
+  { reach = "offered_p1_expired" },
+  { reach = "offered_both_expired" },
+  { reach = "offered_sale_at_offering_released" },
+  { leave = "offer_expiry", given = "offered_sale_at_offering_released" },
+]
+
+[[block]]
+heading = "Command: append a lot event — recovered lot"
+case = [
+  { reach = "recorded" },
+  { reach = "p1_sale_open" },
+  { reach = "both_sales_open" },
+  { reach = "both_open_with_fee" },
+  { reach = "p1_confirmed" },
+  { reach = "settlement_pending" },
+  { reach = "p1_payout_batch_acknowledged" },
+  { reach = "custody_reserve_payout_returned" },
+  { reach = "locked" },
+  { reach = "nofee_custody_reserve_payout_returned" },
+  { reach = "on_p1_payout_batch_sent" },
+  { reach = "on_custody_reserve_payout_sent" },
+  { reach = "on_locked" },
+  { reach = "p1_cancelled_p1c_open" },
+  { reach = "p1_expired_p1c_open" },
+  { reach = "low_remainder_locked" },
+]
+
+[[block]]
+heading = "Command: append a lot event — offered lot"
+case = [
+  { reach = "p1_offer_accepted" },
+  { reach = "both_offers_accepted" },
+  { reach = "both_offers_accepted_with_fee" },
+  { reach = "offer_window_ended_closing" },
+  { reach = "offered_p1_expired" },
+  { reach = "offered_p1_cancelled" },
+  { reach = "offered_p1_cancelled_offer_expired" },
+  { reach = "p1_offer_accepted_offer_expired" },
+]
+
+[[block]]
+heading = "Command: append a lot event — closed at a loss"
+case = [
+  { reach = "send_later_most_recorded" },
+  { reach = "send_later_all" },
+  { reach = "p1c_holds_rest" },
+  { reach = "p1c_rest_confirmed" },
+  { reach = "loss_reserve_given" },
+  { reach = "loss_acknowledged" },
+  { reach = "sent_out" },
+  { reach = "sent_out_fee_entered" },
+]
+
+[[block]]
+heading = "Command: append a lot event — refused"
+case = [
+  { refuse = "record_worked_lot", given = "recorded" },
+  { refuse = "external_sale_over_purchase_cost", given = "recorded" },
+  { refuse = "external_sale_over_saleable_sats", given = "recorded" },
+  { refuse = "p1_opens_sale", given = "locked" },
+  { refuse = "accept_p1_offer_late", given = "offer_expired" },
+  { refuse = "offer_expiry", given = "offer_expired" },
+  { refuse = "early_p1_sale_expiry", given = "p1_sale_open" },
+  { refuse = "p1_sale_expiry", given = "p1_paid" },
+  { refuse = "p1_sale_expiry", given = "p1_sale_confirmed" },
+  { refuse = "p1_cancels_p1_sale", given = "p1_paid" },
+  { refuse = "enter_other_acquisition_fee", given = "both_open_with_fee" },
+  { refuse = "enter_acquisition_fee", given = "nofee_custody_reserve_payout_returned" },
+  { refuse = "enter_acquisition_fee", given = "on_nofee_custody_reserve_payout_sent" },
+  { refuse = "enter_acquisition_fee", given = "nofee_locked" },
+  { refuse = "give_reserve_address", given = "sent_out" },
+  { refuse = "custody_reserve_payout", given = "batch_returned_reserve_given" },
+  { refuse = "give_reserve_address", given = "batch_returned_reserve_given" },
+  { refuse = "custody_reserve_payout", given = "nofee_custody_reserve_payout_returned" },
+  { refuse = "custody_reserve_payout", given = "locked" },
+  { refuse = "custody_reserve_payout_sent", given = "on_custody_reserve_payout_sent" },
+  { refuse = "acknowledge_small_payout_batch", given = "small_batch_returned" },
+  { refuse = "acknowledge_small_payout_batch_sent_with_fee", given = "on_small_batch_sent" },
+  { refuse = "small_payout_batch", given = "small_batch_returned" },
+  { refuse = "acknowledge_p1_payout_batch", given = "locked" },
+]
+
+[[block]]
+heading = "Command: append a lot event — database file"
+case = [
+  { refuse = "change_sale_fiat", given = "file_p1_sale_open" },
+  { refuse = "remove_sale_event", given = "file_p1_sale_open" },
+  { refuse = "external_sale_over_purchase_cost_left", given = "file_p1_sale_open", ledger_holds_only_the_givens = true },
+  { leave = "interrupt_p1c_sale", given = "file_p1_sale_open" },
+  { leave = "reopen_file", given = "file_settlement_pending" },
+]

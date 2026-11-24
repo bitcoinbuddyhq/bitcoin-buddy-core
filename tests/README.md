@@ -17,6 +17,7 @@ One check. `cargo test` runs every test that is not ignored. Stress tests are `#
 | Path | Holds |
 |------|-------|
 | `tests/*.rs` | Seam tests. Cargo builds each file as its own crate, so the test sees only the public interface. |
+| `tests/seam_cases.rs` | Checks the case data in [`docs/spec/cases/`](../docs/spec/cases/) against its spec. It runs no case. The slice that builds a case runs it from that data. |
 | `src/` | The library. `bitcoin_buddy::domain` has no I/O. |
 
 `e2e` scenarios are seam tests that run the bot against the fake signal-cli over loopback TCP, through `bitcoin_buddy::adapters::signal_cli`. The `signal-cli` Code item adds them. There is no separate tree for them.
@@ -25,5 +26,5 @@ One check. `cargo test` runs every test that is not ignored. Stress tests are `#
 
 - Fakes exist only for the boundaries named in [`tdd.mdc`](../.cursor/rules/tdd.mdc): Signal transport, price oracle, clock, persistence, Electrum RPC. Everything else runs real. Ports live in `bitcoin_buddy::ports`. The Signal transport fake is the fake signal-cli in `bitcoin_buddy::dev`. It stands at the wire, so the signal-cli adapter runs real.
 - Seeded data only. No live phone numbers, tokens, or live paths; seeded fixture numbers only ([`safety-privacy.mdc`](../.cursor/rules/safety-privacy.mdc)).
-- Expected values are literals from the spec, never recomputed.
+- Expected values are literals from the spec, or read from its case file, never recomputed.
 - Fake signal-cli tests bind `tcp://127.0.0.1:0`, read the bound port, and wait for replies with a timeout, so the suite neither collides nor hangs. The two `signal_cli_loopback` cases that pin `7583` and `7584` retry a busy port for 10 seconds, and fail if another process keeps it. `8765` is the dev default only.
