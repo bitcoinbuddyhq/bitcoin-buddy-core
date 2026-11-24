@@ -24,7 +24,7 @@ impl Bb {
 
     pub fn receive(&mut self, sender: &str, text: &str) -> Outbox {
         Outbox {
-            reply: menu::dispatch(&mut self.menu, sender, text).map(str::to_owned),
+            reply: menu::dispatch(&mut self.menu, sender, text.trim()).map(str::to_owned),
         }
     }
 }

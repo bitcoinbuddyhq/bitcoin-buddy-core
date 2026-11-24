@@ -1,6 +1,6 @@
 # An optional field skips from a menu row
 
-`0` is Back on every screen. The lot comment, the external-sale note, the announcement file, and the introduction are optional, so those fields cannot use `0` to skip. Each one is a menu with `1` Enter, `2` Skip, and `0` Back. Enter opens the prompt, and `0` on that prompt returns to the menu. Skip leaves the field empty. The screens are specified in [menu](../spec/menu.md).
+`0` is Back on every screen. The lot comment, the external-sale note, the announcement file, and the introduction are optional, so those fields cannot use `0` to skip. Each one is a menu with `1` Enter, `2` Skip, and `0` Go back. Enter opens the prompt, and `0` on that prompt returns to the menu. Skip leaves the field empty. The screens are specified in [menu](../spec/menu.md).
 
 ## Considered options
 

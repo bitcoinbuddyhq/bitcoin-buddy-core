@@ -2,9 +2,10 @@
 //! `bitcoin-buddy client` is a terminal on that fake.
 
 use std::error::Error;
+use std::io;
 use std::process::ExitCode;
 
-use bitcoin_buddy::adapters::signal_cli::{LoopbackUrl, SignalCli};
+use bitcoin_buddy::adapters::signal_cli::{self, LoopbackUrl, SignalCli};
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeSignalCli, terminal};
 use tokio::io::{BufReader, stdin, stdout};
@@ -38,12 +39,30 @@ async fn run() -> Result<(), Box<dyn Error>> {
         [] => serve(LoopbackUrl::default()).await,
         ["--signal-cli", url] => serve(url.parse()?).await,
         ["dev"] => {
-            let fake = FakeSignalCli::bind(DEV_URL.parse()?, P2.parse()?).await?;
+            let fake = match FakeSignalCli::bind(DEV_URL.parse()?, P2.parse()?).await {
+                Err(err) if err.kind() == io::ErrorKind::AddrInUse => {
+                    return Err(format!(
+                        "{DEV_URL} is in use: another `bitcoin-buddy dev` may be running"
+                    )
+                    .into());
+                }
+                bound => bound?,
+            };
             println!("{}", fake.url());
             serve(fake.url()).await
         }
         ["client", number] => {
-            let signal = SignalCli::connect_as(DEV_URL.parse()?, number.parse()?).await?;
+            let signal = match SignalCli::connect_as(DEV_URL.parse()?, number.parse()?).await {
+                Err(signal_cli::Error::Io(err))
+                    if err.kind() == io::ErrorKind::ConnectionRefused =>
+                {
+                    return Err(format!(
+                        "nothing listens at {DEV_URL}: start `bitcoin-buddy dev` first"
+                    )
+                    .into());
+                }
+                connected => connected?,
+            };
             terminal::run(signal, P2.parse()?, BufReader::new(stdin()), stdout()).await?;
             Ok(())
         }

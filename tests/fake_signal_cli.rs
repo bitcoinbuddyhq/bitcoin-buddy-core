@@ -33,12 +33,14 @@ const P1_MENU: &str = "\
 
 const MORE_MENU: &str = "\
 1. Sell
-2. Refer a friend";
+2. Refer a friend
+0. Go back";
 
-const LATER_ON_MORE: &str = "\
-later
+const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
+To be implemented.
 1. Sell
-2. Refer a friend";
+2. Refer a friend
+0. Go back";
 
 async fn next_body(signal: &mut SignalCli) -> Result<String, Box<dyn Error>> {
     Ok(timeout(SCREEN_WAIT, signal.receive()).await??.body)
@@ -99,7 +101,7 @@ async fn messages_that_reach_p2_while_a_send_waits_are_answered_in_order()
     fake.answer_held_sends();
 
     let replies = [next_body(&mut p1).await?, next_body(&mut p1).await?];
-    assert_eq!(replies, [MORE_MENU, LATER_ON_MORE]);
+    assert_eq!(replies, [MORE_MENU, TO_BE_IMPLEMENTED_ON_MORE]);
     Ok(())
 }
 

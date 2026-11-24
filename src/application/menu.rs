@@ -21,14 +21,27 @@ const MAIN_MENU: &str = "\
 
 const MORE_MENU: &str = "\
 1. Sell
-2. Refer a friend";
+2. Refer a friend
+0. Go back";
 
-const LATER_ON_MORE: &str = "\
-later
+const TO_BE_IMPLEMENTED_ON_MAIN: &str = "\
+To be implemented.
+1. Buy
+2. Check bitcoin price
+3. Purchases
+4. FAQ
+5. More
+0. Back to chat";
+
+const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
+To be implemented.
 1. Sell
-2. Refer a friend";
+2. Refer a friend
+0. Go back";
 
-const BACK_REPLY: &str = "trade or buy opens the menu";
+const BACK_REPLY: &str = "\
+Thanks for securing generational wealth.
+trade or buy opens the menu";
 
 impl Menu {
     #[must_use]
@@ -41,9 +54,7 @@ impl Menu {
 
 #[must_use]
 pub(super) fn dispatch(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static str> {
-    show_menu(menu, sender, text)
-        .or_else(|| route_reply(menu, sender, text))
-        .or_else(|| later_row(menu, sender, text))
+    show_menu(menu, sender, text).or_else(|| route_reply(menu, sender, text))
 }
 
 #[must_use]
@@ -61,18 +72,17 @@ fn route_reply(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static str
             menu.screens.remove(sender);
             Some(BACK_REPLY)
         }
+        (Some(Screen::Main), "1" | "2" | "3" | "4") => Some(TO_BE_IMPLEMENTED_ON_MAIN),
         (Some(Screen::Main), "5") => {
             menu.screens.insert(sender.to_owned(), Screen::More);
             Some(MORE_MENU)
         }
-        (Some(Screen::Main | Screen::More) | None, _) => None,
-    }
-}
-
-#[must_use]
-fn later_row(menu: &mut Menu, sender: &str, text: &str) -> Option<&'static str> {
-    match (menu.screens.get(sender).copied(), text) {
-        (Some(Screen::More), "1" | "2") => Some(LATER_ON_MORE),
+        (Some(Screen::More), "0") => {
+            menu.screens.insert(sender.to_owned(), Screen::Main);
+            Some(MAIN_MENU)
+        }
+        (Some(Screen::More), "1" | "2") => Some(TO_BE_IMPLEMENTED_ON_MORE),
+        (Some(Screen::More), "3" | "4" | "5" | "6" | "7" | "8" | "9") => Some(MORE_MENU),
         (Some(Screen::Main | Screen::More) | None, _) => None,
     }
 }
