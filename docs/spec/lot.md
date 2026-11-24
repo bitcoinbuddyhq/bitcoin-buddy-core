@@ -9,6 +9,7 @@ Each inventory lot has one lot ledger. It holds the lot's lot events in append o
 A lot event is one of these:
 
 - The lot recorded ([inventory](inventory.md)).
+- The lot restored, from Code item `backup` ([backup](backup.md#restore)). It makes the lot a restored lot and changes no state and no figure. The lot ledger accepts it in every state.
 - A sale opened, by a sale a P1 opens ([sale](sale.md)) or by an offer acceptance ([offer](offer.md)). It keeps the sale's fiat, sats, price, and the P1's custody mode from when it opens.
 - I've paid for one sale.
 - A cancellation of one sale, by P2 or by the P1.
@@ -18,9 +19,9 @@ A lot event is one of these:
 - An offer expiry.
 - The acquisition fee entered.
 - The reserve address given ([payouts](payouts.md)).
-- A payout batch returned, with the Electrum plugin off, or sent, with it on. A sent payout batch keeps the on-chain fee the daemon reported ([electrum plugin](electrum-plugin.md)).
-- A custody-reserve payout returned or sent the same way. It carries no amount. Its amount is the replay figure. It stays fixed once the payout is returned or sent, because that happens only once the lot is settlement pending or closed at a loss, where no sale, external sale, or fiat confirmation can follow, and the lot ledger then refuses an acquisition fee.
-- A payout acknowledgement, with the on-chain fee P2 entered when the plugin is off.
+- A payout batch returned, with the Electrum plugin off or for a restored lot, or sent, with it on ([payouts](payouts.md#restored-lot)). A sent payout batch carries the signed payout transaction, its txid, and the on-chain fee the daemon reported. It is appended before that transaction is broadcast ([electrum plugin](electrum-plugin.md)).
+- A custody-reserve payout returned or sent the same way. It carries no amount of its own. Its amount is the replay figure, and a sent one's transaction pays that figure. It stays fixed once the payout is returned or sent, because that happens only once the lot is settlement pending or closed at a loss, where no sale, external sale, or fiat confirmation can follow, and the lot ledger then refuses an acquisition fee.
+- A payout acknowledgement, with the on-chain fee P2 entered when the payout was returned.
 
 Each lot event carries the time it was appended. Sending an offer is not a lot event.
 
@@ -205,7 +206,7 @@ The payout batch of the P1's 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kk
 
 Standing alone, with no acquisition fee appended, that payout batch acknowledged with an on-chain fee of 2,000 sats, and that custody-reserve payout returned and appended, the custody-reserve payout is 320,000 sats. The acquisition fee of 30,000 sats is then refused, and the payout stays 320,000 sats.
 
-Given the Electrum plugin is on and the worked lot settlement pending, the payout batch of 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` is sent and appended with the on-chain fee of 2,000 sats the daemon reported. The lot stays settlement pending. Its acknowledgement with no on-chain fee is appended. The reserve address `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` is appended. The acquisition fee of 30,000 sats is already in the lot ledger, so the custody-reserve payout sent is 350,000 sats. That send is appended with the on-chain fee of 1,000 sats the daemon reported. Its acknowledgement with no on-chain fee is appended. The lot is locked.
+Given the Electrum plugin is on and the worked lot settlement pending, the payout batch of 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` is sent and appended with its signed transaction, txid `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`, and the on-chain fee of 2,000 sats the daemon reported. That batch's recorded transaction is `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`. The lot stays settlement pending. Its acknowledgement with no on-chain fee is appended. The reserve address `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` is appended. The acquisition fee of 30,000 sats is already in the lot ledger, so the custody-reserve payout sent is 350,000 sats. That send is appended with its signed transaction, txid `cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc`, and the on-chain fee of 1,000 sats the daemon reported. The custody-reserve payout's recorded transaction is `cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc`. Its acknowledgement with no on-chain fee is appended. The lot is locked.
 
 Standing alone, both worked sales opened and the acquisition fee of 30,000 sats are appended to the worked lot. A cancellation of the P1 sale is appended. Reserved fiat is 33,520, recovered fiat is 0, saleable sats are 746,666, and the lot is open. The acquisition fee stays 30,000, and net sats stay 1,066,666. Standing alone, with those same lot events and no cancellation, a sale expiry of the P1 sale is appended 24 hours after it opened and less than 24 hours after the P1C sale opened. Reserved fiat is 33,520. Saleable sats are 746,666. The lot is open.
 

@@ -308,3 +308,6 @@ _Avoid_: passphrase, password
 **Backup holder**:
 The Signal number, other than P2's own, that BB sends each backup to.
 _Avoid_: backup contact, custodian
+
+**Restored lot**:
+An inventory lot that a backup held when P2 restored it.
