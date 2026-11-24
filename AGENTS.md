@@ -14,6 +14,7 @@ A "what is X?" answer is one defining sentence, then stop. [`.cursor/rules/voice
 | [`docs/adr/`](docs/adr/) | Why a hard-to-reverse choice was made. |
 | [`docs/spec/`](docs/spec/) | What the product does — behavior, flows, copy. |
 | [`docs/future.md`](docs/future.md) | Later behavior. Not in the current specify or code lists. |
+| [`ISSUE.md`](ISSUE.md) | Open questions to settle later. Each names the Code item that needs the answer. |
 
 Open `docs/inputs` only when the user explicitly asks for it. [`.cursor/rules/inputs.mdc`](.cursor/rules/inputs.mdc).
 
