@@ -6,6 +6,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 
 - [ADR-0001 — Keep custody with P2 outside BB](0001-keep-custody-with-p2.md)
 - [ADR-0003 — Run BB on one phone](0003-phone-stack.md)
+- [ADR-0072 — The bot runs as P2's own Signal account](0072-the-bot-runs-as-p2s-own-signal-account.md)
 - [ADR-0004 — Settle on-chain, not Lightning](0004-settle-on-chain.md)
 - [ADR-0038 — Numbered Signal menus](0038-numbered-signal-menus.md)
 - [ADR-0053 — An optional field skips from a menu row](0053-an-optional-field-skips-from-a-menu-row.md)
