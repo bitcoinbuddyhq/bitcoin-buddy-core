@@ -1,6 +1,6 @@
 # External sale
 
-P2 records an external sale on one lot: sats, fiat, an optional note, and send now or send later ([ADR-0022](../adr/0022-p2-chooses-send-now-or-send-later.md)). An external sale is not a sale. It does not open a sale. Its price is that fiat for those sats, as fiat per bitcoin, kept from when it is recorded ([ADR-0023](../adr/0023-an-external-sale-keeps-its-price.md)). Spot is not that price. A price below the base price still records. Fiat is recovered when recorded. Fiat above the purchase cost left after recovered fiat and reserved fiat does not record. A closing lot has none left, so an external sale does not record there. Sats above saleable sats do not record.
+P2 records an external sale on one lot: sats, fiat, an optional note, and send now or send later. P2 chooses for each one, rather than every external sale joining the weekly payout batch or every one joining the custody-reserve payout. An external sale is not a sale, because it has no P1. It does not open a sale. Its price is that fiat for those sats, as fiat per bitcoin, kept from when it is recorded. Spot is not that price, because it would not match the fiat and sats P2 already took. A price below the base price still records, because the external sale records fiat already received. Fiat is recovered when recorded. Fiat above the purchase cost left after recovered fiat and reserved fiat does not record, so that recovered fiat and reserved fiat together stay within the purchase cost. A closing lot has none left, so an external sale does not record there. Sats above saleable sats do not record.
 
 The worked lot is the open, plugin-off lot in [sale](sale.md). Each recording below stands alone on that lot. Purchase cost 80,000. Saleable sats 1,066,666. Base price 8,000,000 per bitcoin. No note.
 
@@ -14,7 +14,7 @@ Seeded: 50,000 sats for 4,000 fiat, recipient `bc1qar0srrr7xfkvy5l643lydnw9re59g
 
 ## Send later
 
-P2 gives no recipient. The sale allocation leaves on the custody-reserve payout that lot owes before it locks, together with custodial sats and the entered acquisition fee, including when the lot is closed at a loss and none of that fee is withheld from the lot ([ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)). It is not in a payout batch.
+P2 gives no recipient. The sale allocation leaves on the custody-reserve payout that lot owes before it locks, together with custodial sats and the entered acquisition fee, including when the lot is closed at a loss and none of that fee is withheld from the lot. It is not in a payout batch.
 
 Seeded: 100,000 sats for 8,000 fiat. The price is 8,000,000 per bitcoin. Recovered fiat is 8,000. The sale allocation is 100,000 on that custody-reserve payout. The lot stays open.
 
@@ -26,7 +26,7 @@ That lot with the P1 sale and the P1C sale from [sale](sale.md) both open: reser
 
 ## Final sale
 
-The final sale is the external sale for the purchase cost left after recovered fiat and reserved fiat when that remainder is below the default minimum buy ([ADR-0032](../adr/0032-a-final-sale-is-an-external-sale.md)). The default minimum buy is 1,000. P2 records that exact fiat. A sale a P1 opens does not take it ([sale](sale.md)). Fiat above that remainder does not record. An external sale for less than the remainder is not a final sale. Send now asks for a recipient. Send later does not. Each recording stands alone.
+The final sale is the external sale for the purchase cost left after recovered fiat and reserved fiat when that remainder is below the default minimum buy. The default minimum buy is 1,000. P2 records that exact fiat, so the lot still recovers its purchase cost exactly. That remainder is below the amount P2 accepts for a sale a P1 opens. A sale a P1 opens does not take it ([sale](sale.md)). Fiat above that remainder does not record. An external sale for less than the remainder is not a final sale. Send now asks for a recipient. Send later does not. Each recording stands alone.
 
 Given an external sale of 795,720 sats for 79,572 fiat, recovered fiat is 79,572, saleable sats left are 270,946, and purchase cost left is 428. The lot is open.
 
@@ -40,13 +40,13 @@ Send later for 4,000 sats and 400 fiat, with no note, records. The price is 10,0
 
 ## Offered lot
 
-The offered lot in [offer](offer.md), before any acceptance, can record an external sale. Each recording stands alone. 50,000 sats for 4,000 fiat records. Recovered fiat is 4,000. The lot stays offered. 1,000,000 sats for 80,000 fiat records. The price is 8,000,000 per bitcoin. Recovered fiat is 80,000. The lot is settlement pending ([ADR-0024](../adr/0024-an-offered-lot-becomes-settlement-pending-when-recovered.md)). P2 enters the acquisition fee in settlement pending, below ([ADR-0027](../adr/0027-the-acquisition-fee-can-be-entered-in-settlement-pending.md)). Lock waits until P2 has acknowledged the payout broadcasts it owes.
+The offered lot in [offer](offer.md), before any acceptance, can record an external sale. Each recording stands alone. 50,000 sats for 4,000 fiat records. Recovered fiat is 4,000. The lot stays offered. 1,000,000 sats for 80,000 fiat records. The price is 8,000,000 per bitcoin. Recovered fiat is 80,000. The lot is settlement pending. P2 enters the acquisition fee in settlement pending, below. Lock waits until P2 has acknowledged the payout broadcasts it owes.
 
 That offered lot after the P1 accepts: reserved fiat 46,480, sale allocation 560,000 sats, and the lot is still offered. 50,000 sats for 50,000 fiat does not record. Recovered fiat stays 0. Reserved fiat stays 46,480. 419,000 sats for 33,520 fiat records. The price is 8,000,000 per bitcoin. Recovered fiat is 33,520. Reserved fiat stays 46,480. The lot is closing.
 
 ## Acquisition fee in settlement pending
 
-The offered lot above, after an external sale of 1,000,000 sats for 80,000 fiat, is settlement pending. P2 enters an acquisition fee of 30,000 sats ([ADR-0027](../adr/0027-the-acquisition-fee-can-be-entered-in-settlement-pending.md)). Net sats stay 1,066,666. That total is withheld before referral commission sats. Recovered fiat stays 80,000. The lot stays settlement pending and is not locked. The closing entry is in [lot](lot.md).
+The offered lot above, after an external sale of 1,000,000 sats for 80,000 fiat, is settlement pending. P2 enters an acquisition fee of 30,000 sats. Net sats stay 1,066,666. That total is withheld before referral commission sats. Recovered fiat stays 80,000. The lot stays settlement pending and is not locked. The closing entry is in [lot](lot.md).
 
 ## Locked lot
 
@@ -56,7 +56,7 @@ Given the worked lot locked, send now for 50,000 sats and 4,000 fiat, no note, a
 
 ## Closed at a loss
 
-Recording an external sale that takes the last saleable sats, for fiat short of the purchase cost left, closes the lot at a loss when no open sale remains ([ADR-0009](../adr/0009-saleable-sats-exclude-sale-allocations.md), [ADR-0036](../adr/0036-a-loss-close-pays-what-it-owes-from-the-inventory-wallet.md)). The lot does not lock. It is not settlement pending. It cannot reopen. P2 can enter the acquisition fee here. An acquisition fee already entered stays. When nothing remains in the lot, the entered acquisition fee comes from other sats in the inventory wallet and leaves on the custody-reserve payout ([lot](lot.md)). A further external sale does not record. The unrecovered purchase cost is not a final sale. The open-sale case is in [sale](sale.md). The payouts are in [payouts](payouts.md). The offered lot is below.
+Recording an external sale that takes the last saleable sats, for fiat short of the purchase cost left, closes the lot at a loss when no open sale remains. The lot does not lock. It is not settlement pending. It cannot reopen. P2 can enter the acquisition fee here. An acquisition fee already entered stays. When nothing remains in the lot, the entered acquisition fee comes from other sats in the inventory wallet and leaves on the custody-reserve payout ([lot](lot.md)). A further external sale does not record. The unrecovered purchase cost is not a final sale. The open-sale case is in [sale](sale.md). The payouts are in [payouts](payouts.md). The offered lot is below.
 
 Given the worked lot, send later for 946,416 sats and 59,151 fiat, with no note, records. The price is 6,250,000 per bitcoin, below the base price. Recovered fiat is 59,151. Saleable sats left are 120,250. The lot stays open.
 

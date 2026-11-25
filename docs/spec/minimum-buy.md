@@ -2,9 +2,9 @@
 
 ## Set the default minimum buy
 
-P2 sets the default minimum buy. It is one fiat amount for the desk. Before P2 sets it, it is 1,000, and P2 cannot set it below 1,000 ([ADR-0044](../adr/0044-the-default-minimum-buy-starts-at-1000.md)). Opening a sale is not part of this.
+P2 sets the default minimum buy. It is one fiat amount for the desk. Before P2 sets it, it is 1,000, and P2 cannot set it below 1,000. Opening a sale is not part of this.
 
-P2 confirms a fiat amount. Every confirm, including the first, replaces the minimum only when no open sale exists, no offer that was not accepted and has not expired exists, and no lot is offered or open. The first such confirm replaces 1,000. Otherwise that confirm does not replace the minimum and does not change a default trade amount. A confirm below 1,000, or above the maximum buy, 50,000, does not replace the minimum and does not change a default trade amount.
+P2 confirms a fiat amount. Every confirm, including the first, replaces the minimum only when no open sale exists, no offer that was not accepted and has not expired exists, and no lot is offered or open, because a sale, an offer, or a lot still for sale would have the amount changed under it. The first such confirm replaces 1,000. Otherwise that confirm does not replace the minimum and does not change a default trade amount. A confirm below 1,000, or above the maximum buy, 50,000, does not replace the minimum and does not change a default trade amount.
 
 When the minimum rises, every recorded default trade amount below it becomes that new minimum, except a deactivated P1's amount, which stays. A recorded amount already at or above the new minimum stays. Lowering the minimum does not reduce a recorded amount. The worked confirms are the set-the-default-minimum-buy seam.
 

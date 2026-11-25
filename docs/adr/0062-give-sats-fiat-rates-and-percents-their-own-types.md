@@ -1,6 +1,6 @@
 # Give sats, fiat, fiat-per-bitcoin rates, and percents their own types
 
-The specs divide fiat by a fiat-per-bitcoin rate and floor the result to a whole sat, compare that division before the floor ([ADR-0046](0046-floor-a-sales-sats-and-compare-before-the-floor.md)), mark spot up by a premium, and let gross profit sats go negative. When every figure is a bare integer, passing sats where fiat belongs compiles, and each Code item that does this arithmetic writes its own floor. BB gives each kind of figure its own type in `bitcoin_buddy::domain::money`, and only that module converts one money type into another or rounds, so each rounding the specs state is written once.
+The specs divide fiat by a fiat-per-bitcoin rate and floor the result to a whole sat, compare that division before the floor ([sale](../spec/sale.md#p1-opens-a-sale)), mark spot up by a premium, and let gross profit sats go negative. When every figure is a bare integer, passing sats where fiat belongs compiles, and each Code item that does this arithmetic writes its own floor. BB gives each kind of figure its own type in `bitcoin_buddy::domain::money`, and only that module converts one money type into another or rounds, so each rounding the specs state is written once.
 
 ## Types
 

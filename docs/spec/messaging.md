@@ -44,7 +44,7 @@ With Code item `signal-cli`, seeded P2 `+910000000000` is connected to a fake at
 
 A terminal, or a P1's own connection, subscribed as a Signal number on the fake signal-cli sends messages to P2. The bot, connected to the same fake, answers each one through BB.
 
-The first four cases run with Code item `signal-cli`, after Code item `p1-menu` ([ADR-0056](../adr/0056-the-dev-hub-follows-the-p1-menu.md), [ADR-0063](../adr/0063-development-runs-the-bot-against-a-fake-signal-cli.md), [roadmap](../roadmap.md#code)). Do not test it before then. The later cases run with Code items `record-lot`, `add-p1`, `no-reply`, and `price-sale`, as each one names.
+The first four cases run with Code item `signal-cli`, after Code item `p1-menu`, whose menu is the first reply a terminal can check. A later place in the Code list would leave that menu with no way to use it by hand until then ([ADR-0063](../adr/0063-development-runs-the-bot-against-a-fake-signal-cli.md), [roadmap](../roadmap.md#code)). Do not test it before Code item `signal-cli`. The later cases run with Code items `record-lot`, `add-p1`, `no-reply`, and `price-sale`, as each one names.
 
 Given a fake at `tcp://127.0.0.1:0` with P2 `+910000000000` and the bot connected to it, a terminal subscribed as `+910000000001` types `trade`, a send to P2, and its input ends. Within 4 seconds, the terminal's screen reads exactly the P1 menu that wake word shows ([menu](menu.md)), then a blank line, and nothing more, because the terminal has stopped:
 

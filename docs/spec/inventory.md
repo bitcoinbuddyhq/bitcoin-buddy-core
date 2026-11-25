@@ -6,9 +6,9 @@ P2 records an inventory lot from inventory. Adding a P1 is not part of this.
 
 P2 enters the purchase cost, the acquisition price, the base price, and the fiat account, then chooses whether the lot is offered. If the lot is offered, P2 gives a screenshot of the base price. A comment is optional. P2 confirms. The acquisition fee is not entered here. P1 never sees the acquisition price, and P1 never sees the lot's net sats. A P1 still sees the sats in their own sale.
 
-The purchase cost is the fiat P2 paid, at the acquisition price. The net sats are that fiat divided by the acquisition price, and the result is floored to a whole sat. The base price and the acquisition fee stand outside the purchase cost. Sales and external sales recover the purchase cost.
+The purchase cost is the fiat P2 paid, at the acquisition price. The net sats are that fiat divided by the acquisition price, and the result is floored to a whole sat. The base price and the acquisition fee stand outside the purchase cost. Folding the fee into it would not change the sats that referral commission sats are taken from. Sales and external sales recover the purchase cost. Recovering the base price times the net sats would recover a different fiat sum from the fiat P2 paid.
 
-BB does not store the inventory wallet's seed. With the Electrum plugin off, those net sats have already arrived in the inventory wallet, and BB shows no deposit address. With the plugin on, BB shows a deposit address of that wallet, and the net sats are what P2 will send there. BB does not wait for them to arrive.
+BB does not store the inventory wallet's seed. With the Electrum plugin off, P2 settles by hand, so those net sats have already arrived in the inventory wallet, and BB shows no deposit address. With the plugin on, BB shows a deposit address of that wallet, and the net sats are what P2 will send there. BB does not wait for them to arrive, because recording the lot would then wait on the chain.
 
 On confirm, a lot that is not offered is open, and that confirm sends no offer. An offered lot is on offer for 24 hours, and that confirm sends offers as specified in [offer](offer.md). Its lifecycle and accounting are in [lot](lot.md). An offered lot's window is in [offer](offer.md).
 
