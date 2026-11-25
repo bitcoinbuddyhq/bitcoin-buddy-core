@@ -28,6 +28,8 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0066 — Record the signed payout transaction before it is broadcast](0066-record-the-signed-payout-transaction-before-it-is-broadcast.md)
 - [ADR-0067 — A restored lot pays by hand](0067-a-restored-lot-pays-by-hand.md)
 - [ADR-0059 — Store each inventory lot as an append-only lot ledger](0059-store-each-inventory-lot-as-an-append-only-lot-ledger.md)
+- [ADR-0073 — Keep each lot event as one JSON row](0073-keep-each-lot-event-as-one-json-row.md)
+- [ADR-0074 — Name a P1 in a lot event by BB's own id](0074-name-a-p1-in-a-lot-event-by-fss-own-id.md)
 
 ## Superseded
 

@@ -1,0 +1,483 @@
+//! An inventory lot, read by replay of its lot ledger.
+
+use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::string::String;
+
+use crate::P1Id;
+use crate::money::{Fiat, FiatPerBitcoin, Sats, SignedSats};
+
+/// An inventory lot, by the order the lots were recorded in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LotId(pub u32);
+
+/// A lot event, by its place in the append order of every lot's lot events.
+///
+/// It also names the sale, external sale, or payout that lot event made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct LotEventId(pub u32);
+
+/// When a lot event was appended, in milliseconds since the Unix epoch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Time(pub i64);
+
+impl Time {
+    const fn is_24_hours_after(self, start: Self) -> bool {
+        self.0.saturating_sub(start.0) >= 24 * 60 * 60 * 1000
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LotEvent {
+    Recorded(Recorded),
+    SaleOpened(SaleOpened),
+    IvePaid {
+        sale: LotEventId,
+    },
+    Cancellation {
+        sale: LotEventId,
+        by: CancelledBy,
+    },
+    SaleExpiry {
+        sale: LotEventId,
+    },
+    FiatConfirmation {
+        sale: LotEventId,
+    },
+    ExternalSale(ExternalSale),
+    OfferExpiry,
+    AcquisitionFee {
+        sats: Sats,
+    },
+    ReserveAddress {
+        address: String,
+    },
+    PayoutBatch {
+        allocations: BTreeSet<LotEventId>,
+        sent: Option<PayoutTransaction>,
+    },
+    CustodyReservePayout {
+        sent: Option<PayoutTransaction>,
+    },
+    PayoutAcknowledgement {
+        payout: LotEventId,
+        onchain_fee: Option<Sats>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Recorded {
+    pub purchase_cost: Fiat,
+    pub acquisition_price: FiatPerBitcoin,
+    pub base_price: FiatPerBitcoin,
+    pub fiat_account: String,
+    pub offered: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SaleOpened {
+    pub opened_by: OpenedBy,
+    pub p1: P1Id,
+    pub custody_mode: CustodyMode,
+    pub fiat: Fiat,
+    pub sats: Sats,
+    pub price: FiatPerBitcoin,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpenedBy {
+    P1,
+    OfferAcceptance,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CustodyMode {
+    Custody,
+    SelfCustody,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CancelledBy {
+    P1,
+    P2,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExternalSale {
+    pub fiat: Fiat,
+    pub sats: Sats,
+    pub send: Sending,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Sending {
+    Now { recipient: String },
+    Later,
+}
+
+/// What a sent payout carries. A returned payout has none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PayoutTransaction {
+    pub signed: String,
+    pub txid: String,
+    pub onchain_fee: Sats,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LotState {
+    Offered,
+    Open,
+    Closing,
+    SettlementPending,
+    Locked,
+    ClosedAtLoss,
+}
+
+/// The lot ledger refuses a lot event.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Refused;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SaleState {
+    Open { marked_paid: bool },
+    CompletedPurchase,
+    Cancelled,
+    Expired,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Sale {
+    opened: SaleOpened,
+    opened_at: Time,
+    state: SaleState,
+}
+
+impl Sale {
+    const fn is_open(&self) -> bool {
+        matches!(self.state, SaleState::Open { .. })
+    }
+
+    fn is_completed_purchase(&self) -> bool {
+        self.state == SaleState::CompletedPurchase
+    }
+
+    fn is_purchase_in(&self, mode: CustodyMode) -> bool {
+        self.is_completed_purchase() && self.opened.custody_mode == mode
+    }
+
+    fn is_marked_paid(&self) -> bool {
+        self.state == SaleState::Open { marked_paid: true }
+    }
+
+    fn cancel(&mut self, by: CancelledBy) -> Result<(), Refused> {
+        accept_if(by == CancelledBy::P2 || !self.is_marked_paid())?;
+        self.state = SaleState::Cancelled;
+        Ok(())
+    }
+
+    fn expire(&mut self, at: Time) -> Result<(), Refused> {
+        accept_if(!self.is_marked_paid() && at.is_24_hours_after(self.opened_at))?;
+        self.state = SaleState::Expired;
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Payout {
+    transaction: Option<PayoutTransaction>,
+    onchain_fee: Option<Sats>,
+    acknowledged: bool,
+}
+
+impl Payout {
+    fn new(transaction: Option<PayoutTransaction>) -> Self {
+        Self {
+            onchain_fee: transaction.as_ref().map(|sent| sent.onchain_fee),
+            transaction,
+            acknowledged: false,
+        }
+    }
+
+    /// The on-chain fee, once P2 entered it or the daemon reported it.
+    #[must_use]
+    pub const fn onchain_fee(&self) -> Option<Sats> {
+        self.onchain_fee
+    }
+
+    /// The payout transaction of a sent payout.
+    #[must_use]
+    pub const fn transaction(&self) -> Option<&PayoutTransaction> {
+        self.transaction.as_ref()
+    }
+
+    fn acknowledge(&mut self, entered: Option<Sats>) -> Result<(), Refused> {
+        accept_if(!self.acknowledged && entered.is_some() == self.transaction.is_none())?;
+        self.acknowledged = true;
+        self.onchain_fee = self.onchain_fee.or(entered);
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Lot {
+    recorded: Recorded,
+    on_offer_since: Option<Time>,
+    sales: BTreeMap<LotEventId, Sale>,
+    external_sales: BTreeMap<LotEventId, ExternalSale>,
+    acquisition_fee: Option<Sats>,
+    reserve_address: Option<String>,
+    payouts: BTreeMap<LotEventId, Payout>,
+    in_payout_batches: BTreeSet<LotEventId>,
+    custody_reserve_payout: bool,
+}
+
+impl Lot {
+    /// The lot after one more lot event. Replay is this over a lot ledger, from none.
+    ///
+    /// # Errors
+    ///
+    /// The lot ledger refuses the lot event.
+    pub fn after(
+        lot: Option<Self>,
+        id: LotEventId,
+        at: Time,
+        event: LotEvent,
+    ) -> Result<Self, Refused> {
+        match (lot, event) {
+            (None, LotEvent::Recorded(recorded)) => Ok(Self {
+                on_offer_since: recorded.offered.then_some(at),
+                recorded,
+                sales: BTreeMap::new(),
+                external_sales: BTreeMap::new(),
+                acquisition_fee: None,
+                reserve_address: None,
+                payouts: BTreeMap::new(),
+                in_payout_batches: BTreeSet::new(),
+                custody_reserve_payout: false,
+            }),
+            (None, _) => Err(Refused),
+            (Some(mut lot), event) => {
+                lot.accept(id, at, event)?;
+                Ok(lot)
+            }
+        }
+    }
+
+    fn accept(&mut self, id: LotEventId, at: Time, event: LotEvent) -> Result<(), Refused> {
+        use LotState::{ClosedAtLoss, Closing, Offered, Open, SettlementPending};
+        match event {
+            LotEvent::Recorded(_) => return Err(Refused),
+            LotEvent::SaleOpened(opened) => {
+                let takes = match opened.opened_by {
+                    OpenedBy::P1 => self.is_in(&[Open]),
+                    OpenedBy::OfferAcceptance => {
+                        self.is_in(&[Offered]) && !self.is_offer_expiry_due(at)
+                    }
+                };
+                accept_if(takes && self.fits(opened.fiat, opened.sats))?;
+                let sale = Sale {
+                    opened,
+                    opened_at: at,
+                    state: SaleState::Open { marked_paid: false },
+                };
+                self.sales.insert(id, sale);
+            }
+            LotEvent::IvePaid { sale } => {
+                self.open_sale(sale)?.state = SaleState::Open { marked_paid: true };
+            }
+            LotEvent::Cancellation { sale, by } => self.open_sale(sale)?.cancel(by)?,
+            LotEvent::SaleExpiry { sale } => self.open_sale(sale)?.expire(at)?,
+            LotEvent::FiatConfirmation { sale } => {
+                self.open_sale(sale)?.state = SaleState::CompletedPurchase;
+            }
+            LotEvent::ExternalSale(sale) => {
+                accept_if(
+                    self.is_in(&[Offered, Open])
+                        && self.fits(sale.fiat, sale.sats)
+                        && !matches!(&sale.send, Sending::Now { recipient } if recipient.is_empty()),
+                )?;
+                self.external_sales.insert(id, sale);
+            }
+            LotEvent::OfferExpiry => {
+                accept_if(self.is_offer_expiry_due(at))?;
+                self.on_offer_since = None;
+            }
+            LotEvent::AcquisitionFee { sats } => {
+                accept_if(
+                    self.is_in(&[Closing, SettlementPending, ClosedAtLoss])
+                        && self.acquisition_fee.is_none()
+                        && !self.custody_reserve_payout,
+                )?;
+                self.acquisition_fee = Some(sats);
+            }
+            LotEvent::ReserveAddress { address } => {
+                accept_if(
+                    !address.is_empty()
+                        && self.is_in(&[SettlementPending, ClosedAtLoss])
+                        && self.reserve_address.is_none()
+                        && self.owes_custody_reserve_payout(),
+                )?;
+                self.reserve_address = Some(address);
+            }
+            LotEvent::PayoutBatch { allocations, sent } => {
+                let unpaid = &self.allocations_a_batch_pays() - &self.in_payout_batches;
+                accept_if(!allocations.is_empty() && allocations.is_subset(&unpaid))?;
+                self.in_payout_batches.extend(allocations);
+                self.payouts.insert(id, Payout::new(sent));
+            }
+            LotEvent::CustodyReservePayout { sent } => {
+                accept_if(
+                    !self.custody_reserve_payout
+                        && self.reserve_address.is_some()
+                        && self.payouts_acknowledged(),
+                )?;
+                self.custody_reserve_payout = true;
+                self.payouts.insert(id, Payout::new(sent));
+            }
+            LotEvent::PayoutAcknowledgement {
+                payout,
+                onchain_fee,
+            } => {
+                let payout = self.payouts.get_mut(&payout).ok_or(Refused)?;
+                payout.acknowledge(onchain_fee)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn is_in(&self, states: &[LotState]) -> bool {
+        states.contains(&self.state())
+    }
+
+    fn is_offer_expiry_due(&self, at: Time) -> bool {
+        let since = self.on_offer_since;
+        since.is_some_and(|since| at.is_24_hours_after(since))
+    }
+
+    fn fits(&self, fiat: Fiat, sats: Sats) -> bool {
+        fiat <= self.purchase_cost_left() && Sats::default() < sats && sats <= self.saleable_sats()
+    }
+
+    fn open_sale(&mut self, id: LotEventId) -> Result<&mut Sale, Refused> {
+        let sale = self.sales.get_mut(&id).filter(|sale| sale.is_open());
+        sale.ok_or(Refused)
+    }
+
+    fn allocations_a_batch_pays(&self) -> BTreeSet<LotEventId> {
+        let self_custody = |sale: &Sale| sale.is_purchase_in(CustodyMode::SelfCustody);
+        let purchases = self.sales.iter().filter(|(_, sale)| self_custody(sale));
+        let external = self.external_sales.iter();
+        let send_now = external.filter(|(_, sale)| sale.send != Sending::Later);
+        let ids = purchases
+            .map(|(id, _)| id)
+            .chain(send_now.map(|(id, _)| id));
+        ids.copied().collect()
+    }
+
+    /// Every payout batch the lot owes, and the custody-reserve payout once it is made.
+    fn payouts_acknowledged(&self) -> bool {
+        self.allocations_a_batch_pays() == self.in_payout_batches
+            && self.payouts.values().all(|payout| payout.acknowledged)
+    }
+
+    fn owes_custody_reserve_payout(&self) -> bool {
+        self.custody_reserve_payout_sats() > Sats::default()
+    }
+
+    #[must_use]
+    pub fn state(&self) -> LotState {
+        let open_sale = self.sales.values().any(Sale::is_open);
+        if self.recovered_fiat() == self.recorded.purchase_cost {
+            let made = self.custody_reserve_payout || !self.owes_custody_reserve_payout();
+            if made && self.payouts_acknowledged() {
+                LotState::Locked
+            } else {
+                LotState::SettlementPending
+            }
+        } else if self.saleable_sats() == Sats::default() && !open_sale {
+            LotState::ClosedAtLoss
+        } else if self.purchase_cost_left() == Fiat::default() {
+            LotState::Closing
+        } else if self.on_offer_since.is_some() {
+            LotState::Offered
+        } else {
+            LotState::Open
+        }
+    }
+
+    #[must_use]
+    pub fn sale_state(&self, id: LotEventId) -> Option<SaleState> {
+        Some(self.sales.get(&id)?.state)
+    }
+
+    #[must_use]
+    pub fn payout(&self, id: LotEventId) -> Option<&Payout> {
+        self.payouts.get(&id)
+    }
+
+    #[must_use]
+    pub fn net_sats(&self) -> Sats {
+        let recorded = &self.recorded;
+        recorded.purchase_cost.sats_at(recorded.acquisition_price)
+    }
+
+    #[must_use]
+    pub fn saleable_sats(&self) -> Sats {
+        let holds = |sale: &&Sale| sale.is_open() || sale.is_completed_purchase();
+        let sales = self.sales.values().filter(holds);
+        let sales = sales.map(|sale| sale.opened.sats);
+        let external = self.external_sales.values().map(|sale| sale.sats);
+        self.net_sats() - sales.chain(external).sum()
+    }
+
+    #[must_use]
+    pub fn purchase_cost_left(&self) -> Fiat {
+        self.recorded.purchase_cost - self.recovered_fiat() - self.reserved_fiat()
+    }
+
+    #[must_use]
+    pub fn recovered_fiat(&self) -> Fiat {
+        let sales = self.sales.values();
+        let purchases = sales.filter(|sale| sale.is_completed_purchase());
+        let external = self.external_sales.values().map(|sale| sale.fiat);
+        purchases.map(|sale| sale.opened.fiat).chain(external).sum()
+    }
+
+    #[must_use]
+    pub fn reserved_fiat(&self) -> Fiat {
+        let open = self.sales.values().filter(|sale| sale.is_open());
+        open.map(|sale| sale.opened.fiat).sum()
+    }
+
+    #[must_use]
+    pub fn custodial_sats(&self) -> Sats {
+        let sales = self.sales.values();
+        let purchases = sales.filter(|sale| sale.is_purchase_in(CustodyMode::Custody));
+        purchases.map(|sale| sale.opened.sats).sum()
+    }
+
+    #[must_use]
+    pub const fn acquisition_fee(&self) -> Option<Sats> {
+        self.acquisition_fee
+    }
+
+    /// The sats the custody-reserve payout moves, without its on-chain fee.
+    #[must_use]
+    pub fn custody_reserve_payout_sats(&self) -> Sats {
+        let external = self.external_sales.values();
+        let send_later = external.filter(|sale| sale.send == Sending::Later);
+        let allocations = send_later.map(|sale| sale.sats);
+        let moved = allocations.chain(self.acquisition_fee);
+        moved.chain([self.custodial_sats()]).sum()
+    }
+
+    #[must_use]
+    pub fn gross_profit_sats(&self) -> SignedSats {
+        let onchain_fees = self.payouts.values().filter_map(Payout::onchain_fee);
+        let spent = onchain_fees.chain(self.acquisition_fee).sum();
+        self.saleable_sats().less(spent)
+    }
+}
+
+fn accept_if(accepted: bool) -> Result<(), Refused> {
+    accepted.then_some(()).ok_or(Refused)
+}

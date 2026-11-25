@@ -4,4 +4,4 @@ The scaffold, the first domain-modeling slice, and the stack decision are done. 
 
 Project check, setup, and layout: [`tests/README.md`](../tests/README.md).
 
-**Next:** `lot-ledger`: Store each inventory lot as an append-only lot ledger. Specified in [`lot.md`](spec/lot.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).
+**Next:** `record-lot`: Record an inventory lot. Specified in [`inventory.md`](spec/inventory.md), [`menu.md`](spec/menu.md), [`messaging.md`](spec/messaging.md), and [`lot.md`](spec/lot.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).

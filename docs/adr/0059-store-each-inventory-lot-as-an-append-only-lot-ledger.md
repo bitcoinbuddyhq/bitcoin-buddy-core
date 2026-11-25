@@ -11,4 +11,4 @@ A stored lot figure can drift from what happened, and an update erases the value
 
 ## Consequences
 
-SQLite triggers on the lot event table refuse an update or delete, so a statement run on a database file BB created cannot change a lot event. A statement that drops those triggers is outside that guarantee.
+SQLite triggers on the lot event table refuse an update or delete, so a statement run on a database file BB created cannot change a lot event. They also refuse an insert anywhere but after the last lot event, because `REPLACE` removes a row and fires no delete trigger. A statement that drops those triggers is outside that guarantee.

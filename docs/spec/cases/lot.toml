@@ -3,6 +3,45 @@ electrum_plugin = "off"
 clock = "2026-11-01 15:00"
 new_database_file = true
 
+[root.desk_kept_file]
+rows = [
+  { at = 1_793_545_200_000, kind = "lot recorded", fields = '''{"purchase_cost":80000,"acquisition_price":[7500000,100000000],"base_price":[8000000,100000000],"fiat_account":"p2-lot@fixture","offered":true}''' },
+  { at = 1_793_548_800_000, kind = "sale opened", fields = '''{"by":"offer acceptance","p1":1,"custody_mode":"self-custody","fiat":46480,"sats":560000,"price":[8300000,100000000]}''' },
+  { at = 1_793_548_800_000, kind = "cancellation", fields = '''{"sale":1,"by":"P1"}''' },
+  { at = 1_793_552_400_000, kind = "sale opened", fields = '''{"by":"offer acceptance","p1":2,"custody_mode":"custody","fiat":33520,"sats":400000,"price":[8380000,100000000]}''' },
+  { at = 1_793_631_600_000, kind = "offer expiry", fields = '''{}''' },
+  { at = 1_793_638_800_000, kind = "sale expiry", fields = '''{"sale":3}''' },
+  { at = 1_793_638_800_000, kind = "sale opened", fields = '''{"by":"P1","p1":2,"custody_mode":"custody","fiat":33520,"sats":320000,"price":[10475000,100000000]}''' },
+  { at = 1_793_638_800_000, kind = "cancellation", fields = '''{"sale":6,"by":"P2"}''' },
+  { at = 1_793_638_800_000, kind = "sale opened", fields = '''{"by":"P1","p1":1,"custody_mode":"self-custody","fiat":46480,"sats":560000,"price":[8300000,100000000]}''' },
+  { at = 1_793_638_800_000, kind = "I've paid", fields = '''{"sale":8}''' },
+  { at = 1_793_638_800_000, kind = "fiat confirmation", fields = '''{"sale":8}''' },
+  { at = 1_793_638_800_000, kind = "external sale", fields = '''{"fiat":4000,"sats":50000,"send":{"now":"bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"}}''' },
+  { at = 1_793_638_800_000, kind = "external sale", fields = '''{"fiat":8000,"sats":100000,"send":"later"}''' },
+  { at = 1_793_638_800_000, kind = "sale opened", fields = '''{"by":"P1","p1":2,"custody_mode":"custody","fiat":21520,"sats":205441,"price":[10475000,100000000]}''' },
+  { at = 1_793_638_800_000, kind = "acquisition fee", fields = '''{"sats":30000}''' },
+  { at = 1_793_638_800_000, kind = "fiat confirmation", fields = '''{"sale":13}''' },
+  { at = 1_794_150_000_000, kind = "payout batch", fields = '''{"allocations":[8],"sent":null}''' },
+  { at = 1_794_150_000_000, kind = "payout acknowledgement", fields = '''{"payout":16,"onchain_fee":2000}''' },
+  { at = 1_794_150_000_000, kind = "payout batch", fields = '''{"allocations":[11],"sent":{"signed":"02000000","txid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","onchain_fee":1500}}''' },
+  { at = 1_794_150_000_000, kind = "payout acknowledgement", fields = '''{"payout":18,"onchain_fee":null}''' },
+  { at = 1_794_150_000_000, kind = "reserve address", fields = '''{"address":"bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"}''' },
+  { at = 1_794_150_000_000, kind = "custody-reserve payout", fields = '''{"sent":{"signed":"02000000","txid":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","onchain_fee":1000}}''' },
+  { at = 1_794_150_000_000, kind = "payout acknowledgement", fields = '''{"payout":21,"onchain_fee":null}''' },
+]
+
+[root.desk_missing_field]
+rows = [
+  { at = 1_793_545_200_000, kind = "lot recorded", fields = '''{"purchase_cost":80000,"acquisition_price":[7500000,100000000],"base_price":[8000000,100000000],"fiat_account":"p2-lot@fixture","offered":true}''' },
+  { at = 1_793_545_200_000, kind = "reserve address", fields = '''{"destination":"bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"}''' },
+]
+
+[root.desk_refused_row]
+rows = [
+  { at = 1_793_545_200_000, kind = "lot recorded", fields = '''{"purchase_cost":80000,"acquisition_price":[7500000,100000000],"base_price":[8000000,100000000],"fiat_account":"p2-lot@fixture","offered":true}''' },
+  { at = 1_793_545_200_000, kind = "lot recorded", fields = '''{"purchase_cost":80000,"acquisition_price":[7500000,100000000],"base_price":[8000000,100000000],"fiat_account":"p2-lot@fixture","offered":true}''' },
+]
+
 [act.external_sale_over_purchase_cost]
 kind = "record an external sale"
 fiat = 80_001
@@ -21,6 +60,28 @@ sats = 50_000
 fiat = 50_000
 send = "later"
 
+[act.external_sale_for_no_sats]
+kind = "record an external sale"
+sats = 0
+fiat = 4_000
+send = "later"
+
+[act.send_now_to_no_address]
+kind = "record an external sale"
+sats = 50_000
+fiat = 4_000
+send = { now = "none" }
+
+[act.give_no_reserve_address]
+kind = "give the reserve address"
+address = "none"
+
+[act.external_sale_for_no_fiat]
+kind = "record an external sale"
+sats = 1_000
+fiat = 0
+send = "later"
+
 [act.low_remainder_external_sale]
 kind = "record an external sale"
 sats = 484_666
@@ -30,6 +91,37 @@ send = "later"
 [act.accept_p1_offer_late]
 kind = "accept an offer"
 p1 = "p1"
+fiat = 46_480
+price = 8_300_000
+sats = 560_000
+
+[act.early_offer_expiry]
+kind = "offer expiry"
+at = "23h after record_offered_lot"
+
+[act.send_now_whole]
+kind = "record an external sale"
+sats = 1_000_000
+fiat = 80_000
+send = { now = "ar0s" }
+
+[act.send_now_payout_batch]
+kind = "payout batch due"
+allocations = ["send_now_whole"]
+
+[act.acknowledge_send_now_payout_batch]
+kind = "acknowledge a payout"
+payout = "send_now_payout_batch"
+onchain_fee = 2_000
+
+[act.empty_payout_batch]
+kind = "payout batch due"
+allocations = []
+
+[act.accept_p1_offer_when_expiry_is_due]
+kind = "accept an offer"
+p1 = "p1"
+at = "24h after record_offered_lot"
 fiat = 46_480
 price = 8_300_000
 sats = 560_000
@@ -89,6 +181,11 @@ from = "p1_sale_open"
 acts = ["p1_cancels_p1_sale"]
 read = { lot = "open", reserved_fiat = 0, saleable_sats = 1_066_666, recovered_fiat = 0 }
 
+[given.p1_paid_cancelled]
+from = "p1_paid"
+acts = ["cancel_p1_sale"]
+read = { lot = "open", reserved_fiat = 0, saleable_sats = 1_066_666, recovered_fiat = 0 }
+
 [given.p1c_rest_cancelled]
 from = "p1c_holds_rest"
 acts = ["cancel_p1c_rest_sale"]
@@ -121,6 +218,20 @@ read = { custody_reserve_payout = 320_000 }
 from = "offered"
 acts = ["offer_expiry"]
 
+[given.send_now_recovered]
+from = "offered"
+acts = ["send_now_whole"]
+read = { lot = "settlement pending", recovered_fiat = 80_000 }
+
+[given.send_now_locked]
+from = "send_now_recovered"
+acts = ["send_now_payout_batch", "acknowledge_send_now_payout_batch"]
+read = { lot = "locked" }
+
+[given.reserve_given]
+from = "settlement_pending"
+acts = ["give_reserve_address"]
+
 [given.batch_returned_reserve_given]
 from = "settlement_pending"
 acts = ["p1_payout_batch", "give_reserve_address"]
@@ -144,6 +255,19 @@ read = { reserved_fiat = 46_480, saleable_sats = 506_666, recovered_fiat = 0 }
 from = "file_p1_sale_open"
 acts = ["add_p1c", "p1c_opens_sale", "enter_acquisition_fee", "confirm_p1", "confirm_p1c"]
 read = { lot = "settlement pending", recovered_fiat = 80_000, reserved_fiat = 0, saleable_sats = 186_666, custodial_sats = 320_000 }
+
+[given.kept_file]
+from = "desk_kept_file"
+acts = []
+read = { lot = "locked", net_sats = 1_066_666, saleable_sats = 151_225, recovered_fiat = 80_000, reserved_fiat = 0, custodial_sats = 205_441, acquisition_fee = 30_000, custody_reserve_payout = 335_441, gross_profit_sats = 116_725 }
+
+[given.missing_field]
+from = "desk_missing_field"
+acts = []
+
+[given.refused_row]
+from = "desk_refused_row"
+acts = []
 
 [[block]]
 heading = "Command: enter the acquisition fee"
@@ -219,6 +343,7 @@ case = [
   { reach = "on_locked" },
   { reach = "p1_cancelled_p1c_open" },
   { reach = "p1_expired_p1c_open" },
+  { reach = "p1_paid_cancelled" },
   { reach = "low_remainder_locked" },
 ]
 
@@ -233,6 +358,9 @@ case = [
   { reach = "offered_p1_cancelled" },
   { reach = "offered_p1_cancelled_offer_expired" },
   { reach = "p1_offer_accepted_offer_expired" },
+  { reach = "offered_sale_at_offering_released" },
+  { reach = "send_now_recovered" },
+  { reach = "send_now_locked" },
 ]
 
 [[block]]
@@ -254,18 +382,30 @@ case = [
   { refuse = "record_worked_lot", given = "recorded" },
   { refuse = "external_sale_over_purchase_cost", given = "recorded" },
   { refuse = "external_sale_over_saleable_sats", given = "recorded" },
+  { refuse = "external_sale_for_no_sats", given = "recorded" },
+  { refuse = "send_now_to_no_address", given = "recorded" },
+  { refuse = "external_sale_for_no_fiat", given = "locked" },
   { refuse = "p1_opens_sale", given = "locked" },
+  { refuse = "p1_opens_sale", given = "offered" },
+  { refuse = "accept_p1_offer_when_expiry_is_due", given = "offered" },
   { refuse = "accept_p1_offer_late", given = "offer_expired" },
+  { refuse = "early_offer_expiry", given = "offered" },
   { refuse = "offer_expiry", given = "offer_expired" },
   { refuse = "early_p1_sale_expiry", given = "p1_sale_open" },
   { refuse = "p1_sale_expiry", given = "p1_paid" },
   { refuse = "p1_sale_expiry", given = "p1_sale_confirmed" },
+  { refuse = "confirm_p1", given = "p1_sale_expired" },
   { refuse = "p1_cancels_p1_sale", given = "p1_paid" },
+  { refuse = "enter_acquisition_fee", given = "recorded" },
   { refuse = "enter_other_acquisition_fee", given = "both_open_with_fee" },
   { refuse = "enter_acquisition_fee", given = "nofee_custody_reserve_payout_returned" },
   { refuse = "enter_acquisition_fee", given = "on_nofee_custody_reserve_payout_sent" },
   { refuse = "enter_acquisition_fee", given = "nofee_locked" },
+  { refuse = "give_reserve_address", given = "both_open_with_fee" },
   { refuse = "give_reserve_address", given = "sent_out" },
+  { refuse = "give_no_reserve_address", given = "settlement_pending" },
+  { refuse = "custody_reserve_payout", given = "p1c_rest_confirmed" },
+  { refuse = "custody_reserve_payout", given = "reserve_given" },
   { refuse = "custody_reserve_payout", given = "batch_returned_reserve_given" },
   { refuse = "give_reserve_address", given = "batch_returned_reserve_given" },
   { refuse = "custody_reserve_payout", given = "nofee_custody_reserve_payout_returned" },
@@ -273,6 +413,8 @@ case = [
   { refuse = "custody_reserve_payout_sent", given = "on_custody_reserve_payout_sent" },
   { refuse = "acknowledge_small_payout_batch", given = "small_batch_returned" },
   { refuse = "acknowledge_small_payout_batch_sent_with_fee", given = "on_small_batch_sent" },
+  { refuse = "empty_payout_batch", given = "recorded" },
+  { refuse = "p1_payout_batch", given = "p1_sale_open" },
   { refuse = "small_payout_batch", given = "small_batch_returned" },
   { refuse = "acknowledge_p1_payout_batch", given = "locked" },
 ]
@@ -285,6 +427,9 @@ case = [
   { refuse = "external_sale_over_purchase_cost_left", given = "file_p1_sale_open", ledger_holds_only_the_givens = true },
   { leave = "interrupt_p1c_sale", given = "file_p1_sale_open" },
   { leave = "reopen_file", given = "file_settlement_pending" },
+  { reach = "kept_file" },
+  { unreadable = 1, given = "missing_field" },
+  { unreadable = 1, given = "refused_row" },
 ]
 
 [[block]]

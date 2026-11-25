@@ -1,4 +1,5 @@
 [party.p1]
+id = 1
 signal_number = "+910000000011"
 custody_mode = "self-custody"
 base_premium = "4%"
@@ -6,6 +7,7 @@ default_trade_amount = 46_480
 payout_address = "xy2k"
 
 [party.p1c]
+id = 2
 signal_number = "+910000000012"
 custody_mode = "custody"
 base_premium = "5%"
@@ -17,6 +19,7 @@ referral_share = "50%"
 xy2k = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
 ar0s = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
 reserve_address = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+none = ""
 
 [terms.worked]
 purchase_cost = 80_000
@@ -375,7 +378,7 @@ read = { custody_reserve_payout = 350_000, transactions = { custody_reserve_payo
 [given.on_locked]
 from = "on_custody_reserve_payout_sent"
 acts = ["acknowledge_sent_custody_reserve_payout"]
-read = { lot = "locked" }
+read = { lot = "locked", onchain_fees = { p1_payout_batch_sent = 2_000, custody_reserve_payout_sent = 1_000 } }
 
 [given.send_later_most_recorded]
 from = "recorded"
@@ -391,7 +394,7 @@ read = { lot = "closed at a loss", recovered_fiat = 63_961, reserved_fiat = 0, s
 [given.p1c_holds_rest]
 from = "send_later_most_recorded"
 acts = ["add_p1c", "p1c_opens_sale_for_rest"]
-read = { lot = "open", reserved_fiat = 10_101, saleable_sats = 0 }
+read = { lot = "open", reserved_fiat = 10_101, saleable_sats = 0, custodial_sats = 0 }
 
 [given.p1c_rest_confirmed]
 from = "p1c_holds_rest"

@@ -10,7 +10,7 @@ A lot event is one of these:
 
 - The lot recorded ([inventory](inventory.md)).
 - The lot restored, from Code item `backup` ([backup](backup.md#restore)). It makes the lot a restored lot and changes no state and no figure. The lot ledger accepts it in every state.
-- A sale opened, by a sale a P1 opens ([sale](sale.md)) or by an offer acceptance ([offer](offer.md)). It keeps the sale's fiat, sats, price, and the P1's custody mode from when it opens.
+- A sale opened, by a sale a P1 opens ([sale](sale.md)) or by an offer acceptance ([offer](offer.md)). It names the P1 by BB's own id ([ADR-0074](../adr/0074-name-a-p1-in-a-lot-event-by-fss-own-id.md)), and keeps the sale's fiat, sats, price, and the P1's custody mode from when it opens.
 - I've paid for one sale.
 - A cancellation of one sale, by P2 or by the P1.
 - A sale expiry of one sale.
@@ -31,7 +31,7 @@ The lot ledger keeps these guarantees after every lot event it accepts or refuse
 
 1. An appended lot event is never changed or removed. In a database file BB created, a statement that tries to change or remove one is refused. A statement that drops that guard is outside this guarantee ([ADR-0059](../adr/0059-store-each-inventory-lot-as-an-append-only-lot-ledger.md)).
 2. The same lot events replay to the same state and figures. Opening the database file again changes none of the lot's lot events, state, or figures. Replay of the lot events up to any one of them gives the state and figures BB showed at that point.
-3. Order is append order, not a clock reading.
+3. Order is append order, not a clock reading. It is one order over the lot events of every lot, because [referral](referral.md) reads which of two lots' fiat confirmations came after the other.
 4. An append is checked against every earlier lot event of that lot in the same write. A refused append, and an append that does not complete, leave the lot ledger, the state, and the figures unchanged.
 5. The lot's sale allocations together are never more than its net sats.
 6. Recovered fiat plus reserved fiat is never more than the purchase cost.
@@ -39,18 +39,20 @@ The lot ledger keeps these guarantees after every lot event it accepts or refuse
 
 The lot ledger refuses a lot event the lot's own lot events do not accept, under these rules. A link names the file that states the rule. A rule with no link is stated here:
 
+- a lot event before the lot is recorded
 - a second lot recorded
-- fiat above the purchase cost left, or sats above the saleable sats ([sale](sale.md), [offer](offer.md), [external sale](external-sale.md))
-- a sale a P1 opens on a lot that is not open, or an offer acceptance on a lot that is not offered
-- a lot event naming a sale that is not open
+- fiat above the purchase cost left, sats above the saleable sats, or 0 sats ([sale](sale.md), [offer](offer.md), [external sale](external-sale.md))
+- a sale a P1 opens on a lot that is not open, an offer acceptance on a lot that is not offered or once its offer expiry is due ([offer](offer.md)), or an external sale on a lot that is neither open nor offered ([external sale](external-sale.md))
+- a lot event naming a sale that is not open, or an acknowledgement naming no payout of the lot
 - a sale expiry before it is due or after I've paid, or a P1's cancellation after I've paid ([Sale expiry](#sale-expiry))
 - an offer expiry before it is due, or a second offer expiry
 - an acquisition fee outside closing, settlement pending, and closed at a loss, a second one, or one after the custody-reserve payout is returned or sent ([Acquisition fee](#acquisition-fee))
+- a send-now external sale with no recipient address ([external sale](external-sale.md)), or no reserve address given ([payouts](payouts.md))
 - a reserve address or a custody-reserve payout the payout rules do not allow ([payouts](payouts.md))
 - a second reserve address, or a second custody-reserve payout
 - an acknowledgement of a returned payout with no on-chain fee, or of a sent payout with one ([payouts](payouts.md))
 - a second acknowledgement of one payout
-- a sale allocation in a second payout batch ([payouts](payouts.md))
+- a payout batch with no sale allocation, with one that no payout batch pays, or with one already in a payout batch ([payouts](payouts.md))
 
 Rules that need another lot, a P1's record, spot, or the default minimum buy are not the lot ledger's. Their Code items check them before the append. They are pricing, including a price at least the base price and the division before the floor ([sale](sale.md)), the default minimum buy ([minimum buy](minimum-buy.md)), the maximum buy, one open sale per P1, an offer that was dropped ([offer](offer.md)), and the oldest open lot.
 
@@ -203,19 +205,19 @@ The lot ledger accepts or refuses one lot event against the lot's earlier lot ev
 
 ### Command: append a lot event — database file
 
-Lot events are appended to a lot ledger in a database file BB created. The case then acts on that file at the persistence boundary: a statement runs on it, an append stops before it completes, or BB opens it again.
+Lot events are appended to a lot ledger in a database file BB created. The case then acts on that file at the persistence boundary: a statement runs on it, an append stops before it completes, or BB opens it again. One case starts from a file that already holds lot events.
 
 This runs with Code item `lot-ledger` ([roadmap](../roadmap.md)).
 
-BB keeps each lot ledger in the SQLite file. BB refuses there what the lot ledger refuses, in the same write.
+BB keeps each lot ledger in the SQLite file. BB refuses there what the lot ledger refuses, in the same write. BB reads a stored lot event as it was stored ([ADR-0073](../adr/0073-keep-each-lot-event-as-one-json-row.md)). BB names one it cannot read by its lot and place, and shows none of its fields, because P2 may share that error.
 
 ### Command: append a lot event — any sequence
 
-A random sequence of lot events is appended to one lot's lot ledger, one at a time, in order, and BB opens the database file again at random points in it. Read queries give the lot's state and figures.
+A random sequence of lot events is appended to one lot's lot ledger, one at a time, in order. Other lots are recorded, and BB opens the database file again, at random points in it. Read queries give the lot's state and figures.
 
 This runs with Code item `lot-ledger`. The lot restored joins the sequences with Code item `backup` ([roadmap](../roadmap.md)).
 
-After each lot event, accepted or refused, guarantees 4, 5, 6, and 7 of the [lot ledger](#lot-ledger) hold. Each time BB opens the database file again, guarantee 2 holds. Opening it after every lot event would hide an append that never committed, so a sequence has several lot events between two openings.
+After each lot event, accepted or refused, guarantees 3, 4, 5, 6, and 7 of the [lot ledger](#lot-ledger) hold. Each time BB opens the database file again, guarantee 2 holds. Opening it after every lot event would hide an append that never committed, so a sequence has several lot events between two openings.
 
 ### Command: any sequence of commands
 

@@ -1,0 +1,198 @@
+//! A lot event as the kind and fields its row keeps. A row is never rewritten, so a key keeps its
+//! meaning, and a later key is one that older rows leave out.
+
+use serde_json::{Map, Value, json};
+
+use crate::domain::P1Id;
+use crate::domain::lot::{
+    CancelledBy, CustodyMode, ExternalSale, LotEvent, LotEventId, OpenedBy, PayoutTransaction,
+    Recorded, SaleOpened, Sending,
+};
+use crate::domain::money::{Fiat, FiatPerBitcoin, Sats};
+
+pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
+    let (kind, fields) = match event {
+        LotEvent::Recorded(lot) => {
+            let fields = json!({
+                "purchase_cost": lot.purchase_cost.get(),
+                "acquisition_price": rate(lot.acquisition_price),
+                "base_price": rate(lot.base_price),
+                "fiat_account": lot.fiat_account,
+                "offered": lot.offered,
+            });
+            ("lot recorded", fields)
+        }
+        LotEvent::SaleOpened(sale) => {
+            let fields = json!({
+                "by": match sale.opened_by {
+                    OpenedBy::P1 => "P1",
+                    OpenedBy::OfferAcceptance => "offer acceptance",
+                },
+                "p1": sale.p1.0,
+                "custody_mode": match sale.custody_mode {
+                    CustodyMode::Custody => "custody",
+                    CustodyMode::SelfCustody => "self-custody",
+                },
+                "fiat": sale.fiat.get(),
+                "sats": sale.sats.get(),
+                "price": rate(sale.price),
+            });
+            ("sale opened", fields)
+        }
+        LotEvent::IvePaid { sale } => ("I've paid", json!({ "sale": sale.0 })),
+        LotEvent::Cancellation { sale, by } => {
+            let by = match by {
+                CancelledBy::P1 => "P1",
+                CancelledBy::P2 => "P2",
+            };
+            ("cancellation", json!({ "sale": sale.0, "by": by }))
+        }
+        LotEvent::SaleExpiry { sale } => ("sale expiry", json!({ "sale": sale.0 })),
+        LotEvent::FiatConfirmation { sale } => ("fiat confirmation", json!({ "sale": sale.0 })),
+        LotEvent::ExternalSale(sale) => {
+            let fields = json!({
+                "fiat": sale.fiat.get(),
+                "sats": sale.sats.get(),
+                "send": match &sale.send {
+                    Sending::Now { recipient } => json!({ "now": recipient }),
+                    Sending::Later => json!("later"),
+                },
+            });
+            ("external sale", fields)
+        }
+        LotEvent::OfferExpiry => ("offer expiry", json!({})),
+        LotEvent::AcquisitionFee { sats } => ("acquisition fee", json!({ "sats": sats.get() })),
+        LotEvent::ReserveAddress { address } => ("reserve address", json!({ "address": address })),
+        LotEvent::PayoutBatch { allocations, sent } => {
+            let allocations: Vec<_> = allocations.iter().map(|id| id.0).collect();
+            let sent = sent.as_ref().map(transaction);
+            (
+                "payout batch",
+                json!({ "allocations": allocations, "sent": sent }),
+            )
+        }
+        LotEvent::CustodyReservePayout { sent } => {
+            let sent = sent.as_ref().map(transaction);
+            ("custody-reserve payout", json!({ "sent": sent }))
+        }
+        LotEvent::PayoutAcknowledgement {
+            payout,
+            onchain_fee,
+        } => {
+            let fields = json!({ "payout": payout.0, "onchain_fee": onchain_fee.map(Sats::get) });
+            ("payout acknowledgement", fields)
+        }
+    };
+    (kind, fields.to_string())
+}
+
+fn rate(rate: FiatPerBitcoin) -> Value {
+    let (fiat, sats) = rate.ratio();
+    json!([fiat.get(), sats.get()])
+}
+
+fn transaction(transaction: &PayoutTransaction) -> Value {
+    json!({
+        "signed": transaction.signed,
+        "txid": transaction.txid,
+        "onchain_fee": transaction.onchain_fee.get(),
+    })
+}
+
+pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
+    let row: Map<String, Value> = serde_json::from_str(fields).ok()?;
+    let number = |key| row.get(key)?.as_u64();
+    let text = |key| Some(row.get(key)?.as_str()?.to_owned());
+    let sats = |key| number(key).map(Sats::from);
+    let fiat = |key| number(key).map(Fiat::from);
+    let rate = |key| {
+        let (fiat, sats) = serde_json::from_value::<(u64, u64)>(row.get(key)?.clone()).ok()?;
+        FiatPerBitcoin::new(fiat.into(), sats.into()).ok()
+    };
+    let small = |key| u32::try_from(number(key)?).ok();
+    let id = |key| small(key).map(LotEventId);
+    let transaction = || match row.get("sent")? {
+        Value::Null => Some(None),
+        sent => signed(sent).map(Some),
+    };
+    Some(match kind {
+        "lot recorded" => LotEvent::Recorded(Recorded {
+            purchase_cost: fiat("purchase_cost")?,
+            acquisition_price: rate("acquisition_price")?,
+            base_price: rate("base_price")?,
+            fiat_account: text("fiat_account")?,
+            offered: row.get("offered")?.as_bool()?,
+        }),
+        "sale opened" => LotEvent::SaleOpened(SaleOpened {
+            opened_by: match row.get("by")?.as_str()? {
+                "P1" => OpenedBy::P1,
+                "offer acceptance" => OpenedBy::OfferAcceptance,
+                _ => return None,
+            },
+            p1: P1Id(small("p1")?),
+            custody_mode: match row.get("custody_mode")?.as_str()? {
+                "custody" => CustodyMode::Custody,
+                "self-custody" => CustodyMode::SelfCustody,
+                _ => return None,
+            },
+            fiat: fiat("fiat")?,
+            sats: sats("sats")?,
+            price: rate("price")?,
+        }),
+        "I've paid" => LotEvent::IvePaid { sale: id("sale")? },
+        "cancellation" => LotEvent::Cancellation {
+            sale: id("sale")?,
+            by: match row.get("by")?.as_str()? {
+                "P1" => CancelledBy::P1,
+                "P2" => CancelledBy::P2,
+                _ => return None,
+            },
+        },
+        "sale expiry" => LotEvent::SaleExpiry { sale: id("sale")? },
+        "fiat confirmation" => LotEvent::FiatConfirmation { sale: id("sale")? },
+        "external sale" => LotEvent::ExternalSale(ExternalSale {
+            fiat: fiat("fiat")?,
+            sats: sats("sats")?,
+            send: match row.get("send")? {
+                Value::String(send) if send == "later" => Sending::Later,
+                send => Sending::Now {
+                    recipient: send.get("now")?.as_str()?.to_owned(),
+                },
+            },
+        }),
+        "offer expiry" => LotEvent::OfferExpiry,
+        "acquisition fee" => LotEvent::AcquisitionFee {
+            sats: sats("sats")?,
+        },
+        "reserve address" => LotEvent::ReserveAddress {
+            address: text("address")?,
+        },
+        "payout batch" => LotEvent::PayoutBatch {
+            allocations: serde_json::from_value::<Vec<u32>>(row.get("allocations")?.clone())
+                .ok()?
+                .into_iter()
+                .map(LotEventId)
+                .collect(),
+            sent: transaction()?,
+        },
+        "custody-reserve payout" => LotEvent::CustodyReservePayout {
+            sent: transaction()?,
+        },
+        "payout acknowledgement" => LotEvent::PayoutAcknowledgement {
+            payout: id("payout")?,
+            onchain_fee: match row.get("onchain_fee")? {
+                Value::Null => None,
+                _ => Some(sats("onchain_fee")?),
+            },
+        },
+        _ => return None,
+    })
+}
+
+fn signed(sent: &Value) -> Option<PayoutTransaction> {
+    Some(PayoutTransaction {
+        signed: sent.get("signed")?.as_str()?.to_owned(),
+        txid: sent.get("txid")?.as_str()?.to_owned(),
+        onchain_fee: sent.get("onchain_fee")?.as_u64()?.into(),
+    })
+}
