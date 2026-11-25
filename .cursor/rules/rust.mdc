@@ -18,4 +18,4 @@ Source: [microsoft/rust-guidelines](https://github.com/microsoft/rust-guidelines
 Not adopted. [`tdd.mdc`](tdd.mdc) and [`tests/README.md`](../../tests/README.md) already name the seam:
 
 - `M-MOCKABLE-SYSCALLS`, and the test-only enum branch of `M-DI-HIERARCHY`. Fakes exist only for the five ports.
-- `M-TAUTOLOGICAL-TESTS`. A seam asserts the literal in the spec or its case file. It does not recompute that value, and it does not replace the literal with a property.
+- `M-TAUTOLOGICAL-TESTS`. A seam asserts the literal in the spec or its case file. It does not recompute that value, and a property replaces no literal. A property test runs next to the literals ([`tdd.mdc`](tdd.mdc)), and it does not recompute a figure the way the code does.

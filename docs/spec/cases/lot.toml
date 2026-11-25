@@ -286,3 +286,11 @@ case = [
   { leave = "interrupt_p1c_sale", given = "file_p1_sale_open" },
   { leave = "reopen_file", given = "file_settlement_pending" },
 ]
+
+[[block]]
+heading = "Command: append a lot event — any sequence"
+case = []
+
+[[block]]
+heading = "Command: any sequence of commands"
+case = []

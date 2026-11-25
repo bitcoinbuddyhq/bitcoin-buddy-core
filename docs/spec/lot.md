@@ -27,12 +27,15 @@ Each lot event carries the time it was appended. Sending an offer is not a lot e
 
 Replay reads no clock, spot, or Electrum daemon. An offer expiry or a sale expiry changes the lot only once its lot event is appended. A time check compares the times the lot events carry.
 
-The lot ledger keeps these guarantees:
+The lot ledger keeps these guarantees after every lot event it accepts or refuses:
 
 1. An appended lot event is never changed or removed. In a database file BB created, a statement that tries to change or remove one is refused. A statement that drops that guard is outside this guarantee ([ADR-0059](../adr/0059-store-each-inventory-lot-as-an-append-only-lot-ledger.md)).
-2. The same lot events replay to the same state and figures, including after BB restarts. Replay of the lot events up to any one of them gives the state and figures BB showed at that point.
+2. The same lot events replay to the same state and figures. Opening the database file again changes none of the lot's lot events, state, or figures. Replay of the lot events up to any one of them gives the state and figures BB showed at that point.
 3. Order is append order, not a clock reading.
-4. An append is checked against every earlier lot event of that lot in the same write. A refused append, and an append that does not complete, leave the lot ledger unchanged.
+4. An append is checked against every earlier lot event of that lot in the same write. A refused append, and an append that does not complete, leave the lot ledger, the state, and the figures unchanged.
+5. The lot's sale allocations together are never more than its net sats.
+6. Recovered fiat plus reserved fiat is never more than the purchase cost.
+7. Each sale allocation is in at most one payout batch ([payouts](payouts.md)).
 
 The lot ledger refuses a lot event the lot's own lot events do not accept, under these rules. A link names the file that states the rule. A rule with no link is stated here:
 
@@ -205,3 +208,19 @@ Lot events are appended to a lot ledger in a database file BB created. The case 
 This runs with Code item `lot-ledger` ([roadmap](../roadmap.md)).
 
 BB keeps each lot ledger in the SQLite file. BB refuses there what the lot ledger refuses, in the same write.
+
+### Command: append a lot event — any sequence
+
+A random sequence of lot events is appended to one lot's lot ledger, one at a time, in order, and BB opens the database file again at random points in it. Read queries give the lot's state and figures.
+
+This runs with Code item `lot-ledger`. The lot restored joins the sequences with Code item `backup` ([roadmap](../roadmap.md)).
+
+After each lot event, accepted or refused, guarantees 4, 5, 6, and 7 of the [lot ledger](#lot-ledger) hold. Each time BB opens the database file again, guarantee 2 holds. Opening it after every lot event would hide an append that never committed, so a sequence has several lot events between two openings.
+
+### Command: any sequence of commands
+
+P1, P2, and the clock send a random sequence of the commands below, and BB stops and starts again on the same database file at random points in it. Read queries give each lot's state and figures.
+
+Each command joins the sequences with its Code item ([roadmap](../roadmap.md)): recording an inventory lot with `record-lot`, opening a sale and I've paid with `reserve-fiat`, recording an external sale with `external-sale`, accepting an offer with `accept-offer`, entering the acquisition fee with `acquisition-fee`, cancelling a sale with `cancel-sale`, confirming fiat with `confirm-fiat`, Pay now, a payout batch falling due, and the retry of due payouts with `payout-batch`, acknowledging a payout with `acknowledge-payout`, giving the reserve address with `custody-reserve-payout`, the plugin-on payouts with `electrum-send`, offer expiry with `expire-offer`, and sale expiry with `expire-sale`.
+
+After each command, recorded or not, guarantees 4, 5, 6, and 7 of the [lot ledger](#lot-ledger) hold for each lot. After each start, guarantees 1, 5, 6, and 7 hold for each lot. For guarantee 1, the lot events from before the stop come first, unchanged and in the same order. A start can append more ([clock](clock.md)). Guarantees 5 and 6 are checked from Code item `reserve-fiat`, and guarantee 7 from `payout-batch`.

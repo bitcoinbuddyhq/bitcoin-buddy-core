@@ -17,4 +17,8 @@ Read `GLOSSARY.md`. Write the ADR when the Decisions step in [`AGENTS.md`](../..
 - Arrange, act, assert: set up with fixtures or seeded data, act once through the seam, one logical assertion.
 - Assert behavior through the public interface. Expected values are literals from the spec, or read from its case file and not copied — never recomputed the way the implementation computes them.
 - Coverage follows the Code list. Each seam block names the Code item or items its cases run with. Write every case that names this item. A block that names no Code item is not covered. Edge cases only when the spec names them.
+- A seam block that states rules for random sequences gets one property test per rule. The test acts many times, and checks its rule where the block says. It runs next to the literals and replaces none. Every case still runs.
+- A property compares one read query with another, or with the inputs the test sent. It does not recompute a figure the way the code does.
+- A property's failing output comes from a code mistake that breaks its rule and passes every literal.
+- A failing property prints its seed and its shortest failing sequence, and the seed replays it. The fix keeps that sequence as a fixed case in that block's case file, with literals worked out from the spec.
 - Mock only at system boundaries: Signal transport, price oracle, clock, persistence, Electrum RPC.

@@ -15,4 +15,5 @@
 - `returns = "nothing"` expects no payout and no destination from the case's act.
 - `electrum` expects the case's act not to call the adapter, or not to tell the daemon to send.
 - `ledger_holds_only_the_givens = true` expects the case's act to append no lot event.
+- A block for random sequences starts with no case. A sequence that broke one of its rules is kept there as a case.
 - `item` names a later Code item than the acts need. A read whose item is later than the case's is not expected.
