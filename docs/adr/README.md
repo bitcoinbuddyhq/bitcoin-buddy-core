@@ -20,6 +20,8 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0064 — Seams name a message or a command](0064-seams-name-a-message-or-a-command.md) — amended by [ADR-0065](0065-send-backups-to-a-backup-holder.md)
 - [ADR-0065 — Send each backup to a backup holder, encrypted to an age public key](0065-send-backups-to-a-backup-holder.md)
 - [ADR-0068 — Worked figures live once, in seam case data](0068-worked-figures-live-once-in-seam-case-data.md)
+- [ADR-0069 — A screen survives a restart](0069-a-screen-survives-a-restart.md)
+- [ADR-0070 — One clock driver reads what is due from the records](0070-one-clock-driver-reads-what-is-due-from-the-records.md)
 
 ## Inventory and settlement
 
@@ -68,6 +70,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0045 — A P1 has at most one open sale](0045-a-p1-has-at-most-one-open-sale.md)
 - [ADR-0046 — Floor a sale's sats and compare the division before the floor](0046-floor-a-sales-sats-and-compare-before-the-floor.md)
 - [ADR-0051 — Acceptance compares an offer's stored sats](0051-acceptance-compares-an-offers-stored-sats.md)
+- [ADR-0071 — A sale opens only at the price the P1 last saw](0071-a-sale-opens-only-at-the-price-the-p1-last-saw.md)
 - [ADR-0052 — Status sums purchase cost left across open lots](0052-status-sums-purchase-cost-left-across-open-lots.md)
 - [ADR-0047 — Buy uses the oldest open lot the amount fits](0047-buy-uses-the-oldest-open-lot-the-amount-fits.md)
 

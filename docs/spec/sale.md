@@ -26,6 +26,10 @@ Base premium 5%, no completed purchase in the 30 days, P1 names 4,860, spot 8,00
 
 Base premium 1%, completed purchases of 10,000 confirmed in the 30 days, P1 names 40,400, spot 8,000,000 per bitcoin. The trailing buy volume is 50,400. The premium is 1%. The price is 8,080,000 per bitcoin. The sale allocation is 500,000 sats. Reserved fiat is 40,400. The lot stays open.
 
+## Spot
+
+BB keeps the last spot it fetched, with the time it fetched it, in its database ([backup](backup.md)). When a screen or a command needs spot, and none is kept or the kept one is at least 5 minutes old, BB fetches a new one. When that fetch gives none, BB uses the kept one until it is more than 65 minutes old. After that, or with none kept, the oracle has no spot. Outside the spot seam, the spot a case gives is the one BB keeps.
+
 ## A worked lot
 
 The open, plugin-off lot in [inventory](inventory.md). One P1 has base premium 4% and custody mode self-custody. One P1C, introduced by that P1, has base premium 5%, referral share 50%, and custody mode custody. Neither has a completed purchase in the 30 days before these sales open. Each price is that sale's spot marked up by that P1's premium. The premium amount is the price minus the base price. Each sale keeps its fiat and its sats from when it opens. There is no price when the oracle has no spot. Outside this model: spot with no premium, which drops the premium P2 runs the desk to earn; the purchase cost as the sale rate, which folds the loss path into the price; a per-P1 base price. An offer is priced from the lot's base price, in [offer](offer.md).
@@ -115,6 +119,14 @@ Closing, acquisition-fee entry, cancellation, sale expiry, fiat confirmation, se
 The lot's lock and its P2-profit and referral-commission outcomes are specified in [lot](lot.md) and [referral](referral.md). A locked lot rejects a new sale; the locked-lot seam remains below.
 
 ## Seams
+
+### Message: spot
+
+A P1 opens Check bitcoin price ([menu](menu.md)). The price oracle fake gives the spot a case sets, or none, and counts the fetches.
+
+This runs with Code item `price-sale` ([roadmap](../roadmap.md)).
+
+Given a price oracle at 8,000,000 per bitcoin, Check bitcoin price shows spot 8,000,000 per bitcoin, and the fake counts one fetch. The oracle moves to 10,000,000 per bitcoin. 4 minutes 59 seconds after that fetch, the screen shows 8,000,000 per bitcoin, and the fake counts one fetch. 5 minutes after it, the screen shows 10,000,000 per bitcoin, and the fake counts two. Standing alone, the oracle gives no spot after the first fetch. 65 minutes after it, the screen shows 8,000,000 per bitcoin. 65 minutes and 1 second after it, the screen says there is no price. Standing alone, BB stops and starts again, and 1 minute after the first fetch the screen shows 8,000,000 per bitcoin, and the fake counts one fetch.
 
 ### Command: open a sale
 

@@ -4,7 +4,7 @@ This file owns backups, the backup key, the backup holder, and restore. The Back
 
 ## Backup
 
-BB keeps every record in its one SQLite database ([ADR-0003](../adr/0003-phone-stack.md)): each lot ledger, each P1, the default minimum buy, the backup key, and the backup holder. `bitcoin-buddy` and `bitcoin-buddy restore` keep that database as `bitcoin-buddy.db`, with its `-wal` and `-shm` files, in the folder that `--data` names. Without `--data`, that folder is `~/.bitcoin-buddy`.
+BB keeps every record in its one SQLite database ([ADR-0003](../adr/0003-phone-stack.md)): each lot ledger, each P1, the default minimum buy, the backup key, the backup holder, the last spot ([sale](sale.md)), and each sender's screen ([menu](menu.md#restart)). `bitcoin-buddy` and `bitcoin-buddy restore` keep that database as `bitcoin-buddy.db`, with its `-wal` and `-shm` files, in the folder that `--data` names. Without `--data`, that folder is `~/.bitcoin-buddy`.
 
 A backup is a copy of that whole database with every change committed before BB makes the backup, including a change that WAL mode still holds outside the main file. It is encrypted to the backup key ([ADR-0065](../adr/0065-send-backups-to-a-backup-holder.md)), so the file's first line is `age-encryption.org/v1`. BB sends it to the backup holder, with body `Backup` and file `bitcoin-buddy-backup.age`. BB makes the copy in memory, writes no unencrypted copy to a file, and never stores the encrypted file in the database.
 
@@ -22,7 +22,7 @@ No backup sent. Set the backup key in Desk → Backups.
 No backup sent. Set the backup holder in Desk → Backups.
 ```
 
-A backup or a reminder is sent once signal-cli accepts its send. BB records each sent one with the time BB made it. A change is a lot event, a P1 record, the default minimum buy, the backup key, or the backup holder that BB writes.
+A backup or a reminder is sent once signal-cli accepts its send. BB records each sent one with the time BB made it. A change is a lot event, a P1 record, the default minimum buy, the backup key, or the backup holder that BB writes. A spot and a screen are not.
 
 A backup falls due in three cases:
 
@@ -64,6 +64,8 @@ Restore never changes a database that is there. Where the folder holds any of th
 
 Restore also exits with status 1, and writes a message on stderr, when the secret key does not open the backup, or when the decrypted file is not a BB database. It then installs nothing.
 
+Restore closes every screen in the backup ([ADR-0069](../adr/0069-a-screen-survives-a-restart.md)).
+
 ## Seams
 
 ### Command: a backup falling due
@@ -103,3 +105,5 @@ Standing alone, P2 has added `+910000000001` with the values the add-a-P1 seam i
 With a secret key from another key pair, restore exits with status 1, and `bitcoin-buddy` started next has no inventory lot. A file encrypted to the backup key that is not a BB database also exits with status 1, and `bitcoin-buddy` started next has no inventory lot.
 
 Given a folder whose desk has no lot but the second lot above, where BB was killed right after P2 recorded it, so `bitcoin-buddy.db-wal` holds that lot and `bitcoin-buddy.db` does not, restore of `bitcoin-buddy-backup.age` with that secret key exits with status 1, and both files are unchanged. That folder is moved aside to a new name. The same restore, with the same `--data`, then exits with status 0. `bitcoin-buddy` started next with that `--data` has the worked lot and not the second lot. `bitcoin-buddy` started with `--data` naming the moved folder has the second lot and not the worked lot.
+
+Standing alone, P2 has added `+910000000001` with the values the add-a-P1 seam in [p1](p1.md) gives that number, and that P1 is on More when that backup is made. `bitcoin-buddy` started next on the restored folder gives that P1's `1` no reply. `trade` shows the P1 menu ([menu](menu.md)).

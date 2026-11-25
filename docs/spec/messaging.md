@@ -22,7 +22,7 @@ From Code item `record-lot`, a send from P2 to P2 reaches P2's other connections
 
 From Code item `backup`, each entry in a `send`'s `attachments` is a data URI that names its file, and the fake records each file's name and bytes with that send. The fake keeps a timer for each number, 0 until a test sets it, and `listContacts` with a number reports it as `messageExpirationTime`.
 
-From Code item `price-sale`, `bitcoin-buddy dev --spot` and a spot in fiat per bitcoin runs the bot with a fixed-spot fake at the price oracle port, a boundary where [`tests/README.md`](../../tests/README.md) allows a fake ([ADR-0058](../adr/0058-a-slice-lands-the-screens-that-call-it.md)). Without it, there is no spot.
+From Code item `price-sale`, `bitcoin-buddy dev --spot` and a spot in fiat per bitcoin runs the bot with a fixed-spot fake at the price oracle port, a boundary where [`tests/README.md`](../../tests/README.md) allows a fake ([ADR-0058](../adr/0058-a-slice-lands-the-screens-that-call-it.md)). Without it, the price oracle gives none.
 
 ## Seams
 
@@ -85,6 +85,8 @@ With Code item `signal-cli`, the same fake and bot, the fake holds its answers t
 Those four cases hold only before Code item `no-reply`, while the bot answers any number and no P1 has been added.
 
 With Code item `record-lot`, a terminal subscribed as `+910000000000` sends `menu` to P2, in Note to Self, and gets the P2 main menu ([menu](menu.md)).
+
+With Code item `record-lot`, the fake holds its answers to P2's sends. A connection subscribed as `+910000000001` sends `trade` to P2 and receives the P1 menu above, and BB stops. The fake then stops holding answers. After BB starts again on the same database file, within 4 seconds that connection receives the P1 menu again. It sends `5` and receives exactly the `1. Sell` screen above. Two seconds later, BB stops and starts again, and that connection receives nothing within 2 seconds. From Code item `no-reply`, P2 first adds `+910000000001`, with the values the add-a-P1 seam in [p1](p1.md) gives that number.
 
 With Code item `add-p1`, that P2 terminal adds `+910000000001` through P1s → Add, with the values the add-a-P1 seam in [p1](p1.md) gives that number. A terminal already subscribed as `+910000000001` receives the welcome from adding Ada ([menu](menu.md)). Standing alone, a terminal that subscribes as `+910000000001` only after that add receives that welcome as its first message.
 
