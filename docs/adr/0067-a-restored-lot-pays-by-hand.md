@@ -10,4 +10,4 @@ A backup can be older than a payout P2 already made, so a restored lot can show 
 
 ## Consequences
 
-This amends [ADR-0037](0037-p2-enters-the-on-chain-fee-only-when-electrum-is-off.md). With the plugin on, P2 enters the on-chain fee of a restored lot's returned payout. A restored lot never goes back to Electrum. A lot recorded after the restore uses it.
+With the plugin on, P2 enters the on-chain fee of a restored lot's returned payout ([payouts](../spec/payouts.md#restored-lot)). A restored lot never goes back to Electrum. A lot recorded after the restore uses it.
