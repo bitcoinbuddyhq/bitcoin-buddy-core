@@ -74,11 +74,11 @@ impl P1Screen {
         }
     }
 
-    fn from_stored(name: &str) -> Self {
+    fn from_stored(name: &str) -> Option<Self> {
         match name {
-            "P1 main" => Self::Main,
-            "More" => Self::More,
-            _ => panic!("BB reads only the screens it wrote, and `{name}` is not a P1 screen"),
+            "P1 main" => Some(Self::Main),
+            "More" => Some(Self::More),
+            _ => None,
         }
     }
 }
@@ -90,10 +90,10 @@ impl P2Screen {
         }
     }
 
-    fn from_stored(name: &str) -> Self {
+    fn from_stored(name: &str) -> Option<Self> {
         match name {
-            "P2 main" => Self::Main,
-            _ => panic!("BB reads only the screens it wrote, and `{name}` is not a P2 screen"),
+            "P2 main" => Some(Self::Main),
+            _ => None,
         }
     }
 }
@@ -102,14 +102,14 @@ impl P2Screen {
 pub(super) fn answer(sender: &Sender, stored: Option<&str>, text: &str) -> Answer {
     match sender {
         Sender::P2(_) => {
-            let (screen, reply) = p2(stored.map(P2Screen::from_stored), text);
+            let (screen, reply) = p2(stored.and_then(P2Screen::from_stored), text);
             Answer {
                 screen: Some(screen.stored()),
                 reply: Some(reply),
             }
         }
         Sender::Other(_) => {
-            let (screen, reply) = p1(stored.map(P1Screen::from_stored), text);
+            let (screen, reply) = p1(stored.and_then(P1Screen::from_stored), text);
             Answer {
                 screen: screen.map(P1Screen::stored),
                 reply,

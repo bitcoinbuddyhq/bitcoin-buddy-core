@@ -40,6 +40,15 @@ const P2_MAIN_MENU_THEN_BLANK_LINE: &str = "\
 
 ";
 
+const TO_BE_IMPLEMENTED_ON_P2_MAIN: &str = "\
+To be implemented.
+1. Open sales (0)
+2. Payouts (0)
+3. Inventory
+4. P1s
+5. Reports
+6. Desk";
+
 const P1_MENU: &str = "\
 1. Buy
 2. Check bitcoin price
@@ -221,6 +230,27 @@ async fn a_message_p2_sent_another_number_from_p2s_phone_gets_no_reply()
     let mut shown = String::new();
     timeout(SCREEN_WAIT, screen.read_to_string(&mut shown)).await??;
     assert_eq!(shown, P2_MAIN_MENU_THEN_BLANK_LINE);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_data_message_from_p2s_own_number_gets_no_reply_and_leaves_p2s_screen()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let mut note_to_self = SignalCli::connect_as(fake.url(), p2.clone()).await?;
+    note_to_self.send(&p2, "menu").await?;
+    next_body(&mut note_to_self).await?;
+
+    fake.deliver_data_message_from_p2s_own_number("trade");
+    note_to_self.send(&p2, "5").await?;
+
+    assert_eq!(
+        next_body(&mut note_to_self).await?,
+        TO_BE_IMPLEMENTED_ON_P2_MAIN
+    );
     Ok(())
 }
 

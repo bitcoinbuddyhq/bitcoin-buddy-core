@@ -282,6 +282,8 @@ BB keeps one screen for each sender in its database ([backup](backup.md)), with 
 
 A digit means the row its sender was shown. When that row's record no longer allows what the row does, BB records nothing and shows the list as it is now.
 
+BB reads a stored screen it does not know, such as one a later BB wrote, as no screen, and tells no one.
+
 BB writes the screen in one write with what the message did, and then sends the reply. An offer opens its screen in one write before BB sends it. When BB stops before signal-cli answers a reply, BB sends that reply again when it starts. BB sends no other reply again.
 
 ## Seams
@@ -523,9 +525,9 @@ Given the worked self-custody P1, base premium 4%, no completed purchase in the 
 
 BB stops and starts again on the same database file. Then a P1 or P2 sends a message.
 
-From Code item `p2-menu`, a screen survives a restart, and the cases on More and no screen run with it. Each other case runs with the Code item the table above names for its screen, except where it names one ([roadmap](../roadmap.md)).
+From Code item `p2-menu`, a screen survives a restart, and the cases on More, no screen, and a stored screen BB does not know run with it. Each other case runs with the Code item the table above names for its screen, except where it names one ([roadmap](../roadmap.md)).
 
-Given P1 `+910000000001` on More, `1` replies `To be implemented.` and shows More. Given P1 `+910000000001` with no screen, `1` gets no reply. Given P2 with no screen, `1` shows the P2 main menu. Given P2 on the main menu, `5` replies `To be implemented.` and shows it. Given P1 `+910000000001` on More, P2 on the main menu, and then `0` from `+910000000002` on the P1 main menu, `1` from `+910000000001` replies `To be implemented.` and shows More, `1` from P2 replies `To be implemented.` and shows the P2 main menu, and `1` from `+910000000002` gets no reply.
+Given P1 `+910000000001` on More, `1` replies `To be implemented.` and shows More. Given P1 `+910000000001` with no screen, `1` gets no reply. Given P2 with no screen, `1` shows the P2 main menu. Given P1 `+910000000001` with the stored screen `not a screen`, which BB does not know, `1` gets no reply. Given P2 with that stored screen, `1` shows the P2 main menu. Given P2 on the main menu, `5` replies `To be implemented.` and shows it. Given P1 `+910000000001` on More, P2 on the main menu, and then `0` from `+910000000002` on the P1 main menu, `1` from `+910000000001` replies `To be implemented.` and shows More, `1` from P2 replies `To be implemented.` and shows the P2 main menu, and `1` from `+910000000002` gets no reply.
 
 Given P2 at Record a lot's acquisition-price prompt, with the purchase cost `80000` entered, no lot is recorded. `7500000` prompts for the base price. `8000000`, then fiat account `p2-lot@fixture`, not offered, Skip, and confirm record the worked lot, with purchase cost 80,000 and net sats 1,066,666. Standing alone, P2 is at the confirm of that lot as an offered lot, with screenshot `rate.png`. Confirm records one offered lot, with net sats 1,066,666 and screenshot `rate.png`. Standing alone, a fault at the persistence port stops BB right after the write that records that lot. The next message, `1`, records no second lot.
 

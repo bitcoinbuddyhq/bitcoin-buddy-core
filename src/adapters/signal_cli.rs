@@ -56,7 +56,8 @@ impl fmt::Display for LoopbackUrl {
     }
 }
 
-/// A message signal-cli delivered: a data message, or one P2 wrote in Note to Self.
+/// A message signal-cli delivered: a data message from another number, or one P2 wrote in
+/// Note to Self.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Message {
     pub sender: Sender,
@@ -224,10 +225,14 @@ fn message(line: &Value) -> Option<Message> {
     if line.get("method")? != "receive" {
         return None;
     }
-    let envelope = line.pointer("/params/result/envelope")?;
+    let result = line.pointer("/params/result")?;
+    let envelope = result.get("envelope")?;
     let source: SignalNumber = envelope.get("sourceNumber")?.as_str()?.parse().ok()?;
     if let Some(data_message) = envelope.get("dataMessage") {
-        if data_message.get("groupInfo").is_some() {
+        // Another linked device of the account can send a data message from its own number.
+        let from_own_number =
+            result.get("account").and_then(Value::as_str) == Some(source.as_str());
+        if from_own_number || data_message.get("groupInfo").is_some() {
             return None;
         }
         return Some(Message {

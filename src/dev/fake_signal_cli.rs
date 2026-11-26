@@ -111,6 +111,16 @@ impl FakeSignalCli {
         exchange.deliver(&p2, &p2, "syncMessage", &sync_message, None);
     }
 
+    /// Deliver `body` to P2's connections as a data message from P2's own number. It is not
+    /// a send the fake read, so the fake records none.
+    pub fn deliver_data_message_from_p2s_own_number(&self, body: &str) {
+        let mut exchange = lock(&self.exchange);
+        exchange.timestamp += 1;
+        let data_message = json!({"timestamp": exchange.timestamp, "message": body});
+        let p2 = exchange.p2.clone();
+        exchange.deliver(&p2, &p2, "dataMessage", &data_message, None);
+    }
+
     /// Hold the answer to each send P2 makes, as a send on P2's phone waits on the network.
     /// The fake still records the send and delivers its message.
     pub fn hold_answers_to_p2_sends(&self) {
