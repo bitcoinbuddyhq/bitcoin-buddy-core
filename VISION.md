@@ -44,7 +44,7 @@ For one P2: helping 30 people in their circle retire early, without burning out.
 - **Primer before the first buy.** A P1 reads P2's primer on volatility, time horizon, and sizing before their first sale opens, whether through Buy or by accepting an offer.
 - **Crashes through P2's words.** In a crash, P2 reaches the circle through announcements and replies. BB adds no position view and no ranking of whom to call.
 - **FOMO reaches P2.** The maximum buy caps one sale. On an oversized request, the P1 still sees the maximum available, and P2 is also alerted, so P2 can talk it through with that P1.
-- **Exits.** When a P1 wants to sell, P2 first helps them understand the current FUD so they do not panic. If the P1 still insists, P2 helps them sell it somewhere else. A custody-mode P1 first moves their custodial sats to self-custody. P2 does not buy it back.
+- **Exits.** When a P1 wants to sell, P2 first helps them understand the current FUD so they do not panic. If the P1 still insists, P2 helps them sell it somewhere else. A custody-mode P1 first moves their custodial sats to self-custody. Whenever a P1 asks for their sats, P2 releases them. P2 never holds them back to make a point. P2 does not buy it back.
 - **A named successor.** P2 names a trusted person who can recover custodial sats and return them to P1s if P2 is incapacitated. That recovery happens outside BB, which holds no keys and moves no sats for it.
 - **Tax reports.** BB helps P2 make tax reports.
 
@@ -59,4 +59,4 @@ Lightning is not a non-goal. It is a payment mode BB can add later, alongside on
 
 ## Sustainability
 
-To be figured out. Options: an OpenSats grant, donations through Geyser, or selling BB as micro SaaS to bitcoin communities around the world. In each, every P2 still runs their own instance.
+To be figured out. Options: an OpenSats grant, donations through Geyser, or selling BB as self-hosted micro SaaS to bitcoin communities around the world. In each, every P2 still runs their own instance.
