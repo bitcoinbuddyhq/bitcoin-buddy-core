@@ -291,7 +291,8 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | Screen | Code item |
 |---|---|
 | P1 main menu, More, Back, a P1 later row, and no reply while no screen is open | `p1-menu` |
-| P2 main menu and `menu`, where a digit not on that menu repeats it; Inventory, its lot list, Record a lot, and Refresh; the lot comment's optional-field menu | `record-lot` |
+| P2 main menu and `menu`, where a digit not on that menu repeats it | `p2-menu` |
+| Inventory, its lot list, Record a lot, and Refresh; the lot comment's optional-field menu | `record-lot` |
 | P1s and Add, with the introduction menu and the welcome | `add-p1` |
 | Desk, and Desk → Backups with its two prompts and Back up now | `backup` |
 | P1s → Deactivate | `deactivate-p1` |
@@ -460,6 +461,18 @@ P1 main `1` with a space before it or after it replies the same.
 
 A P2 later row runs with the Code item that lands its menu in the table above ([roadmap](../roadmap.md)).
 
+With Code item `p2-menu`, P2 main `5` replies this, and each of `1`, `2`, `3`, `4`, and `6` does until its Code item lands:
+
+```
+To be implemented.
+1. Open sales (0)
+2. Payouts (0)
+3. Inventory
+4. P1s
+5. Reports
+6. Desk
+```
+
 Each of these replies `To be implemented.` and shows the same menu: P1 Purchases `2` and `3`; P1 More `1` and `2`; Payout batch `2` Mark one paid and `3` Payment failed; Payouts `3` and `4`; Inventory `3`, `5`, and `8`; P1s `6`, `7`, and `8`; P2 main `5` Reports; Desk `3` Wallet and `4` Phone. The digit of each row stays. Reports, Wallet, Phone, the referral payout, and SIP do not open.
 
 ### Command: I've paid
@@ -510,9 +523,9 @@ Given the worked self-custody P1, base premium 4%, no completed purchase in the 
 
 BB stops and starts again on the same database file. Then a P1 or P2 sends a message.
 
-From Code item `record-lot`, a screen survives a restart, and the cases on More and no screen run with it. Each other case runs with the Code item the table above names for its screen, except where it names one ([roadmap](../roadmap.md)).
+From Code item `p2-menu`, a screen survives a restart, and the cases on More and no screen run with it. Each other case runs with the Code item the table above names for its screen, except where it names one ([roadmap](../roadmap.md)).
 
-Given P1 `+910000000001` on More, `1` replies `To be implemented.` and shows More. Given P1 `+910000000001` with no screen, `1` gets no reply. Given P2 with no screen, `1` shows the P2 main menu.
+Given P1 `+910000000001` on More, `1` replies `To be implemented.` and shows More. Given P1 `+910000000001` with no screen, `1` gets no reply. Given P2 with no screen, `1` shows the P2 main menu. Given P2 on the main menu, `5` replies `To be implemented.` and shows it. Given P1 `+910000000001` on More, P2 on the main menu, and then `0` from `+910000000002` on the P1 main menu, `1` from `+910000000001` replies `To be implemented.` and shows More, `1` from P2 replies `To be implemented.` and shows the P2 main menu, and `1` from `+910000000002` gets no reply.
 
 Given P2 at Record a lot's acquisition-price prompt, with the purchase cost `80000` entered, no lot is recorded. `7500000` prompts for the base price. `8000000`, then fiat account `p2-lot@fixture`, not offered, Skip, and confirm record the worked lot, with purchase cost 80,000 and net sats 1,066,666. Standing alone, P2 is at the confirm of that lot as an offered lot, with screenshot `rate.png`. Confirm records one offered lot, with net sats 1,066,666 and screenshot `rate.png`. Standing alone, a fault at the persistence port stops BB right after the write that records that lot. The next message, `1`, records no second lot.
 

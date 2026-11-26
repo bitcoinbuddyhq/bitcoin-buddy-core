@@ -1,17 +1,24 @@
+mod support;
+
+use std::convert::Infallible;
 use std::error::Error;
 use std::time::Duration;
 
 use bitcoin_buddy::adapters::signal_cli::SignalCli;
+use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeSignalCli, Sent, terminal};
 use bitcoin_buddy::domain::SignalNumber;
+use support::Folder;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, duplex};
-use tokio::time::timeout;
+use tokio::task::JoinHandle;
+use tokio::time::{sleep, timeout};
 
 const P2: &str = "+910000000000";
 const P1: &str = "+910000000001";
 const P1_WHO_LEAVES_SIGNAL: &str = "+910000000002";
 const SCREEN_WAIT: Duration = Duration::from_secs(4);
+const QUIET: Duration = Duration::from_secs(2);
 
 const P1_MENU_THEN_BLANK_LINE: &str = "\
 1. Buy
@@ -20,6 +27,16 @@ const P1_MENU_THEN_BLANK_LINE: &str = "\
 4. FAQ
 5. More
 0. Back to chat
+
+";
+
+const P2_MAIN_MENU_THEN_BLANK_LINE: &str = "\
+1. Open sales (0)
+2. Payouts (0)
+3. Inventory
+4. P1s
+5. Reports
+6. Desk
 
 ";
 
@@ -42,6 +59,19 @@ To be implemented.
 2. Refer a friend
 0. Go back";
 
+type Bot = JoinHandle<Result<Infallible, bot::Error>>;
+
+async fn start(fake: &FakeSignalCli, folder: &Folder) -> Result<Bot, Box<dyn Error>> {
+    let bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    let signal = SignalCli::connect(fake.url()).await?;
+    Ok(tokio::spawn(bot::serve(signal, bb)))
+}
+
+async fn stop(bot: Bot) {
+    bot.abort();
+    let _ = bot.await;
+}
+
 async fn next_body(signal: &mut SignalCli) -> Result<String, Box<dyn Error>> {
     Ok(timeout(SCREEN_WAIT, signal.receive()).await??.body)
 }
@@ -49,8 +79,9 @@ async fn next_body(signal: &mut SignalCli) -> Result<String, Box<dyn Error>> {
 #[tokio::test]
 async fn trade_from_a_p1_terminal_shows_the_p1_menu() -> Result<(), Box<dyn Error>> {
     let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
-    let _bot = tokio::spawn(bot::serve(SignalCli::connect(fake.url()).await?));
+    let _bot = start(&fake, &folder).await?;
     let p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     let (mut keyboard, stdin) = duplex(64);
     let (stdout, mut screen) = duplex(1024);
@@ -68,8 +99,9 @@ async fn trade_from_a_p1_terminal_shows_the_p1_menu() -> Result<(), Box<dyn Erro
 #[tokio::test]
 async fn trade_posted_in_a_signal_group_chat_gets_no_reply() -> Result<(), Box<dyn Error>> {
     let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
-    let _bot = tokio::spawn(bot::serve(SignalCli::connect(fake.url()).await?));
+    let _bot = start(&fake, &folder).await?;
     let p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     let (mut keyboard, stdin) = duplex(64);
     let (stdout, mut screen) = duplex(1024);
@@ -89,8 +121,9 @@ async fn trade_posted_in_a_signal_group_chat_gets_no_reply() -> Result<(), Box<d
 async fn messages_that_reach_p2_while_a_send_waits_are_answered_in_order()
 -> Result<(), Box<dyn Error>> {
     let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
-    let _bot = tokio::spawn(bot::serve(SignalCli::connect(fake.url()).await?));
+    let _bot = start(&fake, &folder).await?;
     let mut p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     fake.hold_answers_to_p2_sends();
     p1.send(&p2, "trade").await?;
@@ -108,8 +141,9 @@ async fn messages_that_reach_p2_while_a_send_waits_are_answered_in_order()
 #[tokio::test]
 async fn a_rejected_send_does_not_stop_the_bot() -> Result<(), Box<dyn Error>> {
     let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
-    let _bot = tokio::spawn(bot::serve(SignalCli::connect(fake.url()).await?));
+    let _bot = start(&fake, &folder).await?;
     let mut p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     let leaver: SignalNumber = P1_WHO_LEAVES_SIGNAL.parse()?;
     let mut p1_who_leaves = SignalCli::connect_as(fake.url(), leaver.clone()).await?;
@@ -133,6 +167,89 @@ async fn a_rejected_send_does_not_stop_the_bot() -> Result<(), Box<dyn Error>> {
             }],
             MORE_MENU
         )
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn menu_from_a_p2_terminal_in_note_to_self_shows_the_p2_main_menu()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let note_to_self = SignalCli::connect_as(fake.url(), p2.clone()).await?;
+    let (mut keyboard, stdin) = duplex(64);
+    let (stdout, mut screen) = duplex(1024);
+    let _terminal = tokio::spawn(terminal::run(
+        note_to_self,
+        p2,
+        BufReader::new(stdin),
+        stdout,
+    ));
+
+    keyboard.write_all(b"menu\n").await?;
+    drop(keyboard);
+
+    let mut shown = String::new();
+    timeout(SCREEN_WAIT, screen.read_to_string(&mut shown)).await??;
+    assert_eq!(shown, P2_MAIN_MENU_THEN_BLANK_LINE);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_message_p2_sent_another_number_from_p2s_phone_gets_no_reply()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let note_to_self = SignalCli::connect_as(fake.url(), p2.clone()).await?;
+    let (mut keyboard, stdin) = duplex(64);
+    let (stdout, mut screen) = duplex(1024);
+    let _terminal = tokio::spawn(terminal::run(
+        note_to_self,
+        p2,
+        BufReader::new(stdin),
+        stdout,
+    ));
+
+    fake.send_from_p2s_phone(&P1.parse()?, "1");
+    keyboard.write_all(b"menu\n").await?;
+    drop(keyboard);
+
+    let mut shown = String::new();
+    timeout(SCREEN_WAIT, screen.read_to_string(&mut shown)).await??;
+    assert_eq!(shown, P2_MAIN_MENU_THEN_BLANK_LINE);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_reply_signal_cli_had_not_answered_is_sent_again_after_a_restart()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let bot = start(&fake, &folder).await?;
+    let mut p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
+    fake.hold_answers_to_p2_sends();
+    p1.send(&p2, "trade").await?;
+    next_body(&mut p1).await?;
+    stop(bot).await;
+    fake.answer_held_sends();
+
+    let bot = start(&fake, &folder).await?;
+    let again = next_body(&mut p1).await?;
+    p1.send(&p2, "5").await?;
+    let more = next_body(&mut p1).await?;
+    sleep(QUIET).await;
+    stop(bot).await;
+    let _bot = start(&fake, &folder).await?;
+    let nothing_more = timeout(QUIET, p1.receive()).await.is_err();
+
+    assert_eq!(
+        (again.as_str(), more.as_str(), nothing_more),
+        (P1_MENU, MORE_MENU, true)
     );
     Ok(())
 }

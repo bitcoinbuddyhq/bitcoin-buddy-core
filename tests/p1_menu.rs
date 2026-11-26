@@ -1,4 +1,8 @@
-use bitcoin_buddy::application::{Bb, Outbox};
+mod support;
+
+use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::domain::Sender;
+use support::Folder;
 
 const SENDER: &str = "+910000000001";
 
@@ -34,101 +38,125 @@ const BACK_REPLY: &str = "\
 Thanks for securing generational wealth.
 trade or buy opens the menu";
 
+fn open(folder: &Folder) -> Bb {
+    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+}
+
+fn send(bb: &mut Bb, text: &str) -> Option<String> {
+    let p1 = Sender::Other(SENDER.parse().unwrap());
+    let reply = bb.receive(&p1, text).unwrap();
+    reply.map(|reply| reply.body().to_owned())
+}
+
 #[test]
 fn wake_words_show_the_p1_main_menu() {
-    let mut bb = Bb::new();
-    assert_eq!(bb.receive(SENDER, "trade").reply(), Some(MAIN_MENU));
-    assert_eq!(bb.receive(SENDER, "buy").reply(), Some(MAIN_MENU));
-    assert_eq!(bb.receive(SENDER, "TRADE").reply(), Some(MAIN_MENU));
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    assert_eq!(send(&mut bb, "trade").as_deref(), Some(MAIN_MENU));
+    assert_eq!(send(&mut bb, "buy").as_deref(), Some(MAIN_MENU));
+    assert_eq!(send(&mut bb, "TRADE").as_deref(), Some(MAIN_MENU));
 }
 
 #[test]
 fn text_with_no_screen_gets_no_reply() {
-    let mut bb = Bb::new();
-    assert_eq!(bb.receive(SENDER, "hello").reply(), None);
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    assert_eq!(send(&mut bb, "hello"), None);
 }
 
 #[test]
 fn back_on_the_p1_main_menu_returns_to_chat() {
-    let mut bb = Bb::new();
-    let _ = bb.receive(SENDER, "trade");
-    assert_eq!(bb.receive(SENDER, "0").reply(), Some(BACK_REPLY));
-    assert_eq!(bb.receive(SENDER, "hello").reply(), None);
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    send(&mut bb, "trade");
+    assert_eq!(send(&mut bb, "0").as_deref(), Some(BACK_REPLY));
+    assert_eq!(send(&mut bb, "hello"), None);
 }
 
 #[test]
 fn main_menu_more_shows_sell_and_refer() {
-    let mut bb = Bb::new();
-    let _ = bb.receive(SENDER, "trade");
-    assert_eq!(bb.receive(SENDER, "5").reply(), Some(MORE_MENU));
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    send(&mut bb, "trade");
+    assert_eq!(send(&mut bb, "5").as_deref(), Some(MORE_MENU));
 }
 
 #[test]
 fn back_on_more_shows_the_p1_main_menu() {
-    let mut bb = Bb::new();
-    let _ = bb.receive(SENDER, "trade");
-    let _ = bb.receive(SENDER, "5");
-    let outboxes = [bb.receive(SENDER, "0"), bb.receive(SENDER, "1")];
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    send(&mut bb, "trade");
+    send(&mut bb, "5");
+    let replies = [send(&mut bb, "0"), send(&mut bb, "1")];
     assert_eq!(
-        outboxes.each_ref().map(Outbox::reply),
+        replies.each_ref().map(Option::as_deref),
         [Some(MAIN_MENU), Some(TO_BE_IMPLEMENTED_ON_MAIN)]
     );
 }
 
 #[test]
 fn main_menu_rows_before_their_code_items_answer_to_be_implemented() {
-    let mut bb = Bb::new();
-    let _ = bb.receive(SENDER, "trade");
-    let outboxes = ["1", "2", "3", "4"].map(|digit| bb.receive(SENDER, digit));
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    send(&mut bb, "trade");
+    let replies = ["1", "2", "3", "4"].map(|digit| send(&mut bb, digit));
     assert_eq!(
-        outboxes.each_ref().map(Outbox::reply),
+        replies.each_ref().map(Option::as_deref),
         [Some(TO_BE_IMPLEMENTED_ON_MAIN); 4]
     );
 }
 
 #[test]
 fn more_sell_answers_to_be_implemented() {
-    let mut bb = Bb::new();
-    let _ = bb.receive(SENDER, "trade");
-    let _ = bb.receive(SENDER, "5");
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    send(&mut bb, "trade");
+    send(&mut bb, "5");
     assert_eq!(
-        bb.receive(SENDER, "1").reply(),
+        send(&mut bb, "1").as_deref(),
         Some(TO_BE_IMPLEMENTED_ON_MORE)
     );
 }
 
 #[test]
 fn more_refer_a_friend_answers_to_be_implemented() {
-    let mut bb = Bb::new();
-    let _ = bb.receive(SENDER, "trade");
-    let _ = bb.receive(SENDER, "5");
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    send(&mut bb, "trade");
+    send(&mut bb, "5");
     assert_eq!(
-        bb.receive(SENDER, "2").reply(),
+        send(&mut bb, "2").as_deref(),
         Some(TO_BE_IMPLEMENTED_ON_MORE)
     );
 }
 
 #[test]
 fn wake_words_ignore_spaces_and_line_breaks_around_them() {
-    let outboxes = [" trade", "trade ", "trade\n"].map(|text| Bb::new().receive(SENDER, text));
-    assert_eq!(outboxes.each_ref().map(Outbox::reply), [Some(MAIN_MENU); 3]);
+    let replies =
+        [" trade", "trade ", "trade\n"].map(|text| send(&mut open(&Folder::fresh()), text));
+    assert_eq!(
+        replies.each_ref().map(Option::as_deref),
+        [Some(MAIN_MENU); 3]
+    );
 }
 
 #[test]
 fn a_digit_with_spaces_around_it_answers_like_the_digit() {
-    let mut bb = Bb::new();
-    let _ = bb.receive(SENDER, "trade");
-    let outboxes = [" 1", "1 "].map(|text| bb.receive(SENDER, text));
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    send(&mut bb, "trade");
+    let replies = [" 1", "1 "].map(|text| send(&mut bb, text));
     assert_eq!(
-        outboxes.each_ref().map(Outbox::reply),
+        replies.each_ref().map(Option::as_deref),
         [Some(TO_BE_IMPLEMENTED_ON_MAIN); 2]
     );
 }
 
 #[test]
 fn a_digit_not_on_more_repeats_more() {
-    let mut bb = Bb::new();
-    let _ = bb.receive(SENDER, "trade");
-    let _ = bb.receive(SENDER, "5");
-    assert_eq!(bb.receive(SENDER, "9").reply(), Some(MORE_MENU));
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    send(&mut bb, "trade");
+    send(&mut bb, "5");
+    assert_eq!(send(&mut bb, "9").as_deref(), Some(MORE_MENU));
 }

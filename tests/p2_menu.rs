@@ -1,0 +1,94 @@
+mod support;
+
+use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::domain::Sender;
+use support::Folder;
+
+const P2: &str = "+910000000000";
+
+const P2_MAIN_MENU: &str = "\
+1. Open sales (0)
+2. Payouts (0)
+3. Inventory
+4. P1s
+5. Reports
+6. Desk";
+
+const TO_BE_IMPLEMENTED_ON_P2_MAIN: &str = "\
+To be implemented.
+1. Open sales (0)
+2. Payouts (0)
+3. Inventory
+4. P1s
+5. Reports
+6. Desk";
+
+fn open(folder: &Folder) -> Bb {
+    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+}
+
+fn send(bb: &mut Bb, text: &str) -> Option<String> {
+    let p2 = Sender::P2(P2.parse().unwrap());
+    let reply = bb.receive(&p2, text).unwrap();
+    reply.map(|reply| reply.body().to_owned())
+}
+
+#[test]
+fn menu_from_p2_shows_the_p2_main_menu() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    assert_eq!(send(&mut bb, "menu").as_deref(), Some(P2_MAIN_MENU));
+}
+
+#[test]
+fn any_message_from_p2_with_no_screen_shows_the_p2_main_menu() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    assert_eq!(send(&mut bb, "hello").as_deref(), Some(P2_MAIN_MENU));
+}
+
+#[test]
+fn a_digit_not_on_the_p2_main_menu_repeats_it() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    send(&mut bb, "menu");
+    assert_eq!(send(&mut bb, "9").as_deref(), Some(P2_MAIN_MENU));
+}
+
+#[test]
+fn text_on_the_p2_main_menu_repeats_it() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    send(&mut bb, "menu");
+    assert_eq!(send(&mut bb, "hello").as_deref(), Some(P2_MAIN_MENU));
+}
+
+#[test]
+fn trade_from_p2_shows_the_p2_main_menu() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    assert_eq!(send(&mut bb, "trade").as_deref(), Some(P2_MAIN_MENU));
+}
+
+#[test]
+fn p2_main_reports_answers_to_be_implemented() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    send(&mut bb, "menu");
+    assert_eq!(
+        send(&mut bb, "5").as_deref(),
+        Some(TO_BE_IMPLEMENTED_ON_P2_MAIN)
+    );
+}
+
+#[test]
+fn p2_main_rows_before_their_code_items_answer_to_be_implemented() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    send(&mut bb, "menu");
+    let replies = ["1", "2", "3", "4", "6"].map(|digit| send(&mut bb, digit));
+    assert_eq!(
+        replies.each_ref().map(Option::as_deref),
+        [Some(TO_BE_IMPLEMENTED_ON_P2_MAIN); 5]
+    );
+}

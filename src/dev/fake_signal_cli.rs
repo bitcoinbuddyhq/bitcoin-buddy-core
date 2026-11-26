@@ -98,7 +98,17 @@ impl FakeSignalCli {
             "groupInfo": {"groupId": GROUP_ID, "type": "DELIVER"},
         });
         let p2 = exchange.p2.clone();
-        exchange.deliver(from, &p2, &data_message);
+        exchange.deliver(from, &p2, "dataMessage", &data_message, None);
+    }
+
+    /// Deliver `body`, which P2 sent `to` from P2's phone, to P2's connections. It is not a
+    /// send the fake read, so the fake records none.
+    pub fn send_from_p2s_phone(&self, to: &SignalNumber, body: &str) {
+        let mut exchange = lock(&self.exchange);
+        exchange.timestamp += 1;
+        let sync_message = exchange.sent_message(to, body);
+        let p2 = exchange.p2.clone();
+        exchange.deliver(&p2, &p2, "syncMessage", &sync_message, None);
     }
 
     /// Hold the answer to each send P2 makes, as a send on P2's phone waits on the network.
@@ -202,7 +212,7 @@ impl Exchange {
         let params = &request["params"];
         let answer = match request["method"].as_str() {
             Some("subscribeReceive") => self.subscribe(params, outbox, subscriptions),
-            Some("send") => self.send(params),
+            Some("send") => self.send(params, outbox),
             Some(_) => Err(METHOD_NOT_FOUND),
             None => Err(INVALID_REQUEST),
         };
@@ -242,7 +252,7 @@ impl Exchange {
         Ok(json!(id))
     }
 
-    fn send(&mut self, params: &Value) -> Answer {
+    fn send(&mut self, params: &Value, outbox: &UnboundedSender<String>) -> Answer {
         let from = self.account(params).ok_or(INVALID_REQUEST)?;
         let recipients = match &params["recipient"] {
             Value::Array(recipients) => recipients.iter().map(number).collect(),
@@ -263,9 +273,14 @@ impl Exchange {
             return Err(FAILED_TO_SEND);
         }
         self.timestamp += 1;
-        let data_message = json!({"timestamp": self.timestamp, "message": body});
         for to in recipients {
-            self.deliver(&from, &to, &data_message);
+            if to == from {
+                let sync_message = self.sent_message(&to, body);
+                self.deliver(&from, &to, "syncMessage", &sync_message, Some(outbox));
+            } else {
+                let data_message = json!({"timestamp": self.timestamp, "message": body});
+                self.deliver(&from, &to, "dataMessage", &data_message, None);
+            }
             self.sent.push(Sent {
                 from: from.clone(),
                 to,
@@ -275,12 +290,38 @@ impl Exchange {
         Ok(json!({"timestamp": self.timestamp}))
     }
 
-    fn deliver(&mut self, from: &SignalNumber, to: &SignalNumber, data_message: &Value) {
+    fn sent_message(&self, to: &SignalNumber, body: &str) -> Value {
+        json!({
+            "sentMessage": {
+                "destination": to.as_str(),
+                "destinationNumber": to.as_str(),
+                "timestamp": self.timestamp,
+                "message": body,
+            },
+        })
+    }
+
+    fn deliver(
+        &mut self,
+        from: &SignalNumber,
+        to: &SignalNumber,
+        kind: &str,
+        message: &Value,
+        skip: Option<&UnboundedSender<String>>,
+    ) {
+        let envelope = json!({
+            "source": from.as_str(),
+            "sourceNumber": from.as_str(),
+            "sourceDevice": 1,
+            "timestamp": self.timestamp,
+            kind: message,
+        });
         self.subscriptions.retain(|subscription| {
             subscription.account != *to
+                || skip.is_some_and(|skip| subscription.outbox.same_channel(skip))
                 || subscription
                     .outbox
-                    .send(receive(subscription.id, from, to, data_message))
+                    .send(receive(subscription.id, to, &envelope))
                     .is_ok()
         });
     }
@@ -297,27 +338,13 @@ fn number(value: &Value) -> Option<SignalNumber> {
     value.as_str()?.parse().ok()
 }
 
-fn receive(
-    subscription: u64,
-    from: &SignalNumber,
-    to: &SignalNumber,
-    data_message: &Value,
-) -> String {
+fn receive(subscription: u64, to: &SignalNumber, envelope: &Value) -> String {
     let notification = json!({
         "jsonrpc": "2.0",
         "method": "receive",
         "params": {
             "subscription": subscription,
-            "result": {
-                "envelope": {
-                    "source": from.as_str(),
-                    "sourceNumber": from.as_str(),
-                    "sourceDevice": 1,
-                    "timestamp": data_message["timestamp"],
-                    "dataMessage": data_message,
-                },
-                "account": to.as_str(),
-            },
+            "result": {"envelope": envelope, "account": to.as_str()},
         },
     });
     format!("{notification}\n")

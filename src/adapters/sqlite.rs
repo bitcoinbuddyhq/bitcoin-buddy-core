@@ -1,12 +1,14 @@
-//! The one SQLite file. It keeps each lot ledger.
+//! The one SQLite file. It keeps each lot ledger, each sender's screen, and the reply signal-cli
+//! has not answered.
 
 mod lot_event;
 
 use std::fmt;
 use std::path::Path;
 
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
 
+use crate::domain::SignalNumber;
 use crate::domain::lot::{Lot, LotEvent, LotEventId, LotId, Refused, Time};
 
 /// `REPLACE` removes a row and fires no delete trigger, so an insert that could conflict is refused.
@@ -28,6 +30,15 @@ CREATE TRIGGER IF NOT EXISTS lot_event_is_never_changed BEFORE UPDATE ON lot_eve
 BEGIN SELECT RAISE(ABORT, 'a lot event is never changed'); END;
 CREATE TRIGGER IF NOT EXISTS lot_event_is_never_removed BEFORE DELETE ON lot_event
 BEGIN SELECT RAISE(ABORT, 'a lot event is never removed'); END;
+CREATE TABLE IF NOT EXISTS screen (
+    sender TEXT PRIMARY KEY NOT NULL,
+    screen TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS unanswered_reply (
+    only INTEGER PRIMARY KEY CHECK (only = 1),
+    recipient TEXT NOT NULL,
+    body TEXT NOT NULL
+) STRICT;
 ";
 
 type Appended = (LotEventId, Time, LotEvent);
@@ -35,6 +46,11 @@ type Appended = (LotEventId, Time, LotEvent);
 #[derive(Debug)]
 pub struct Database {
     connection: Connection,
+}
+
+#[derive(Debug)]
+pub(crate) struct Write<'db> {
+    transaction: Transaction<'db>,
 }
 
 impl Database {
@@ -101,6 +117,73 @@ impl Database {
     pub fn lot_at(&self, lot: LotId, last: LotEventId) -> Result<Option<Lot>, Error> {
         let events = self.lot_events(lot)?.into_iter();
         replay(lot, events.take_while(|(place, ..)| *place <= last))
+    }
+
+    pub(crate) fn write(&mut self) -> Result<Write<'_>, Error> {
+        let transaction = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        Ok(Write { transaction })
+    }
+
+    pub(crate) fn screen(&self, sender: &SignalNumber) -> Result<Option<String>, Error> {
+        let screen = self.connection.query_row(
+            "SELECT screen FROM screen WHERE sender = ?1",
+            (sender.as_str(),),
+            |row| row.get(0),
+        );
+        Ok(screen.optional()?)
+    }
+
+    pub(crate) fn unanswered_reply(&self) -> Result<Option<(SignalNumber, String)>, Error> {
+        let select = "SELECT recipient, body FROM unanswered_reply";
+        let read = |row: &Row<'_>| <(String, String)>::try_from(row);
+        let reply = self.connection.query_row(select, (), read);
+        Ok(reply.optional()?.map(|(recipient, body)| {
+            let recipient = recipient
+                .parse()
+                .expect("BB reads only the replies it wrote");
+            (recipient, body)
+        }))
+    }
+
+    pub(crate) fn answered(&mut self) -> Result<(), Error> {
+        self.connection
+            .execute("DELETE FROM unanswered_reply", ())?;
+        Ok(())
+    }
+}
+
+impl Write<'_> {
+    pub(crate) fn screen(
+        &mut self,
+        sender: &SignalNumber,
+        screen: Option<&str>,
+    ) -> Result<(), Error> {
+        match screen {
+            Some(screen) => self.transaction.execute(
+                "INSERT INTO screen (sender, screen) VALUES (?1, ?2)
+                ON CONFLICT (sender) DO UPDATE SET screen = excluded.screen",
+                (sender.as_str(), screen),
+            )?,
+            None => self
+                .transaction
+                .execute("DELETE FROM screen WHERE sender = ?1", (sender.as_str(),))?,
+        };
+        Ok(())
+    }
+
+    pub(crate) fn reply(&mut self, to: &SignalNumber, body: &str) -> Result<(), Error> {
+        self.transaction.execute(
+            "INSERT INTO unanswered_reply (only, recipient, body) VALUES (1, ?1, ?2)
+            ON CONFLICT (only) DO UPDATE SET recipient = excluded.recipient, body = excluded.body",
+            (to.as_str(), body),
+        )?;
+        Ok(())
+    }
+
+    pub(crate) fn commit(self) -> Result<(), Error> {
+        Ok(self.transaction.commit()?)
     }
 }
 

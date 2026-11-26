@@ -1,3 +1,5 @@
+mod support;
+
 use std::error::Error;
 use std::io;
 use std::process::Stdio;
@@ -6,6 +8,7 @@ use std::time::{Duration, Instant};
 use bitcoin_buddy::adapters::signal_cli::{Error as SignalCliError, LoopbackUrl, SignalCli};
 use bitcoin_buddy::dev::{FakeSignalCli, Sent};
 use bitcoin_buddy::domain::SignalNumber;
+use support::Folder;
 use tokio::process::{Child, Command};
 use tokio::time::{sleep, timeout};
 
@@ -17,9 +20,10 @@ const PORT_RETRY: Duration = Duration::from_millis(20);
 const CONNECT_WAIT: Duration = Duration::from_secs(4);
 const HOLD_WAIT: Duration = Duration::from_millis(500);
 
-fn bitcoin_buddy(args: &[&str]) -> io::Result<Child> {
+fn bitcoin_buddy(home: &Folder, args: &[&str]) -> io::Result<Child> {
     Command::new(env!("CARGO_BIN_EXE_bitcoin-buddy"))
         .args(args)
+        .env("HOME", home.path())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .kill_on_drop(true)
@@ -51,9 +55,10 @@ async fn bind_pinned(url: &str) -> Result<FakeSignalCli, Box<dyn Error>> {
 
 #[tokio::test]
 async fn with_no_override_the_bot_connects_to_the_fake_at_7583() -> Result<(), Box<dyn Error>> {
+    let home = Folder::fresh();
     let fake = bind_pinned("tcp://127.0.0.1:7583").await?;
 
-    let _bot = bitcoin_buddy(&[])?;
+    let _bot = bitcoin_buddy(&home, &[])?;
 
     assert_eq!(connections_within_wait(&fake).await, 1);
     Ok(())
@@ -61,10 +66,11 @@ async fn with_no_override_the_bot_connects_to_the_fake_at_7583() -> Result<(), B
 
 #[tokio::test]
 async fn an_override_to_7584_connects_there_and_not_to_7583() -> Result<(), Box<dyn Error>> {
+    let home = Folder::fresh();
     let at_7583 = bind_pinned("tcp://127.0.0.1:7583").await?;
     let at_7584 = bind_pinned("tcp://127.0.0.1:7584").await?;
 
-    let _bot = bitcoin_buddy(&["--signal-cli", "tcp://127.0.0.1:7584"])?;
+    let _bot = bitcoin_buddy(&home, &["--signal-cli", "tcp://127.0.0.1:7584"])?;
 
     assert_eq!(
         (

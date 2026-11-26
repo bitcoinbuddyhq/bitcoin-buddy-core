@@ -18,6 +18,7 @@ One check. `cargo test --workspace` runs every test that is not ignored. Stress 
 |------|-------|
 | `tests/*.rs` | Seam tests. Cargo builds each file as its own crate, so the test sees only the public interface. |
 | `tests/seam_cases.rs` | Checks the case data in [`docs/spec/cases/`](../docs/spec/cases/) against its spec. It runs no case. The slice that builds a case runs it from that data. |
+| `tests/support/` | A new folder for a seam test's database file, removed when the test ends. A `bitcoin-buddy` binary that a test runs gets one as its home folder. |
 | `src/` | The library. |
 | `domain/` | The `bitcoin_buddy::domain` crate. It has no I/O. |
 

@@ -73,42 +73,43 @@ The P1 menu is first. signal-cli on loopback and its fake follow it ([ADR-0063](
 1. `p1-menu`: P1 menu with no open sale and no offer. Specified in [`menu.md`](spec/menu.md).
 2. `signal-cli`: signal-cli on loopback, and the fake signal-cli that stands in for it in development and the seam tests. Specified in [`messaging.md`](spec/messaging.md). See [ADR-0063](adr/0063-development-runs-the-bot-against-a-fake-signal-cli.md).
 3. `lot-ledger`: Store each inventory lot as an append-only lot ledger. It lands no screen, an exception to ADR-0058 that ADR-0060 records. Specified in [`lot.md`](spec/lot.md). See [ADR-0059](adr/0059-store-each-inventory-lot-as-an-append-only-lot-ledger.md) and [ADR-0060](adr/0060-the-lot-ledger-seams-take-lot-events-as-input.md).
-4. `record-lot`: Record an inventory lot. The P2 main menu lands with it, and from it a screen survives a restart. Specified in [`inventory.md`](spec/inventory.md), [`menu.md`](spec/menu.md), [`messaging.md`](spec/messaging.md), and [`lot.md`](spec/lot.md). See [ADR-0038](adr/0038-numbered-signal-menus.md) and [ADR-0069](adr/0069-a-screen-survives-a-restart.md).
-5. `add-p1`: Add a P1. The outbound queue and the clock driver land with it, and the fake signal-cli delivers its sends. Specified in [`p1.md`](spec/p1.md), [`menu.md`](spec/menu.md), [`messaging.md`](spec/messaging.md), and [`clock.md`](spec/clock.md). See [ADR-0070](adr/0070-one-clock-driver-reads-what-is-due-from-the-records.md).
-6. `backup`: Back up the database to the backup holder, encrypted to the backup key, and restore a backup on a phone. Desk and its Backups row land with it. Specified in [`backup.md`](spec/backup.md), [`menu.md`](spec/menu.md), [`messaging.md`](spec/messaging.md), [`clock.md`](spec/clock.md), and [`lot.md`](spec/lot.md). See [ADR-0065](adr/0065-send-backups-to-a-backup-holder.md) and [ADR-0067](adr/0067-a-restored-lot-pays-by-hand.md).
-7. `deactivate-p1`: Deactivate a P1 only when that P1 has no open sale. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
-8. `no-reply`: Give no reply to a deactivated P1 or to a Signal number that is neither P2 nor a P1. Specified in [`p1.md`](spec/p1.md), [`messaging.md`](spec/messaging.md), and [`menu.md`](spec/menu.md).
-9. `price-sale`: Price a sale a P1 opens. The price oracle port and its fixed-spot fake land with it. Specified in [`sale.md`](spec/sale.md), [`menu.md`](spec/menu.md), and [`messaging.md`](spec/messaging.md).
-10. `below-base-price`: Refuse a price below the lot's base price. Specified in [`sale.md`](spec/sale.md) and [`menu.md`](spec/menu.md).
-11. `reserve-fiat`: Reserve fiat and take the sale allocation for an open sale. Specified in [`sale.md`](spec/sale.md), [`p1.md`](spec/p1.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
-12. `external-sale`: Record an external sale as send now or send later. Specified in [`external-sale.md`](spec/external-sale.md), [`sale.md`](spec/sale.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
-13. `lot-closing`: Move the lot to closing. Specified in [`lot.md`](spec/lot.md), [`sale.md`](spec/sale.md), and [`external-sale.md`](spec/external-sale.md).
-14. `settlement-pending`: Move the lot to settlement pending when the purchase cost is recovered. Specified in [`lot.md`](spec/lot.md) and [`external-sale.md`](spec/external-sale.md).
-15. `oversized-request`: Reject an oversized request. Specified in [`sale.md`](spec/sale.md) and [`menu.md`](spec/menu.md).
-16. `default-trade-amount`: Set one P1's default trade amount. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
-17. `list-p1s`: List P1s. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
-18. `announce`: Announce to every P1 who is not deactivated. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
-19. `send-offers`: Confirming an offered lot sends offers. Specified in [`offer.md`](spec/offer.md), [`menu.md`](spec/menu.md), and [`inventory.md`](spec/inventory.md).
-20. `accept-offer`: Accept an offer. Specified in [`offer.md`](spec/offer.md), [`p1.md`](spec/p1.md), [`external-sale.md`](spec/external-sale.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
-21. `default-minimum-buy`: Set the default minimum buy. Specified in [`minimum-buy.md`](spec/minimum-buy.md), [`p1.md`](spec/p1.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
-22. `final-sale`: Allow a final sale below the default minimum buy. Specified in [`external-sale.md`](spec/external-sale.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
-23. `acquisition-fee`: Enter the acquisition fee. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), and [`menu.md`](spec/menu.md).
-24. `cancel-sale`: During an offered lot's first 24 hours, a cancellation leaves the lot offered. Specified in [`offer.md`](spec/offer.md), [`lot.md`](spec/lot.md), and [`menu.md`](spec/menu.md).
-25. `confirm-fiat`: Confirm fiat. Specified in [`lot.md`](spec/lot.md), [`offer.md`](spec/offer.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
-26. `payout-batch`: Return a weekly plugin-off manual payout batch. Specified in [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`menu.md`](spec/menu.md), [`clock.md`](spec/clock.md), and [`lot.md`](spec/lot.md).
-27. `self-custody-no-payout`: Return no payout when confirming fiat for a self-custody purchase. Specified in [`lot.md`](spec/lot.md) and [`offer.md`](spec/offer.md).
-28. `acknowledge-payout`: Acknowledge a payout broadcast. Specified in [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
-29. `custody-mode-no-payout`: Return no payout and no destination when confirming fiat for a custody-mode purchase. Specified in [`lot.md`](spec/lot.md) and [`offer.md`](spec/offer.md).
-30. `custody-reserve-payout`: Return one custody-reserve payout. Specified in [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), and [`menu.md`](spec/menu.md).
-31. `lock-lot`: Lock the lot once every required payout broadcast is acknowledged. Specified in [`lot.md`](spec/lot.md), [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
-32. `p2-profit-at-lock`: Leave P2 profit sats out of a later inventory lot. Specified in [`lot.md`](spec/lot.md).
-33. `referral-at-lock`: Leave referral commission sats in the inventory wallet at lock. Specified in [`referral.md`](spec/referral.md) and [`lot.md`](spec/lot.md).
-34. `loss-close`: Close the lot at a loss. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`offer.md`](spec/offer.md), [`payouts.md`](spec/payouts.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
-35. `electrum-send`: With the Electrum plugin on, send the payout through the local Electrum daemon. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md), [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md). See [ADR-0039](adr/0039-an-external-wallet-builds-and-signs-every-transaction.md), [ADR-0066](adr/0066-record-the-signed-payout-transaction-before-it-is-broadcast.md), and [ADR-0067](adr/0067-a-restored-lot-pays-by-hand.md).
-36. `uncovered-reserve-fee`: On a recovered lot, pay an uncovered custody-reserve payout fee from other inventory-wallet sats. Specified in [`payouts.md`](spec/payouts.md).
-37. `on-device-check`: On-device check on P2's phone. Local only. It first settles whether the bot answers a sender signal-cli knows only by UUID.
-38. `expire-offer`: Expire an offer that was not accepted. Specified in [`offer.md`](spec/offer.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md).
-39. `expire-sale`: Expire an open sale when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. Specified in [`lot.md`](spec/lot.md), [`sale.md`](spec/sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), [`offer.md`](spec/offer.md), and [`clock.md`](spec/clock.md).
+4. `p2-menu`: P2 main menu in Note to Self. From it a screen survives a restart. Specified in [`menu.md`](spec/menu.md) and [`messaging.md`](spec/messaging.md). See [ADR-0038](adr/0038-numbered-signal-menus.md) and [ADR-0069](adr/0069-a-screen-survives-a-restart.md).
+5. `record-lot`: Record an inventory lot. Inventory lands with it. Specified in [`inventory.md`](spec/inventory.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
+6. `add-p1`: Add a P1. The outbound queue and the clock driver land with it, and the fake signal-cli delivers its sends. Specified in [`p1.md`](spec/p1.md), [`menu.md`](spec/menu.md), [`messaging.md`](spec/messaging.md), and [`clock.md`](spec/clock.md). See [ADR-0070](adr/0070-one-clock-driver-reads-what-is-due-from-the-records.md).
+7. `backup`: Back up the database to the backup holder, encrypted to the backup key, and restore a backup on a phone. Desk and its Backups row land with it. Specified in [`backup.md`](spec/backup.md), [`menu.md`](spec/menu.md), [`messaging.md`](spec/messaging.md), [`clock.md`](spec/clock.md), and [`lot.md`](spec/lot.md). See [ADR-0065](adr/0065-send-backups-to-a-backup-holder.md) and [ADR-0067](adr/0067-a-restored-lot-pays-by-hand.md).
+8. `deactivate-p1`: Deactivate a P1 only when that P1 has no open sale. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
+9. `no-reply`: Give no reply to a deactivated P1 or to a Signal number that is neither P2 nor a P1. Specified in [`p1.md`](spec/p1.md), [`messaging.md`](spec/messaging.md), and [`menu.md`](spec/menu.md).
+10. `price-sale`: Price a sale a P1 opens. The price oracle port and its fixed-spot fake land with it. Specified in [`sale.md`](spec/sale.md), [`menu.md`](spec/menu.md), and [`messaging.md`](spec/messaging.md).
+11. `below-base-price`: Refuse a price below the lot's base price. Specified in [`sale.md`](spec/sale.md) and [`menu.md`](spec/menu.md).
+12. `reserve-fiat`: Reserve fiat and take the sale allocation for an open sale. Specified in [`sale.md`](spec/sale.md), [`p1.md`](spec/p1.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
+13. `external-sale`: Record an external sale as send now or send later. Specified in [`external-sale.md`](spec/external-sale.md), [`sale.md`](spec/sale.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
+14. `lot-closing`: Move the lot to closing. Specified in [`lot.md`](spec/lot.md), [`sale.md`](spec/sale.md), and [`external-sale.md`](spec/external-sale.md).
+15. `settlement-pending`: Move the lot to settlement pending when the purchase cost is recovered. Specified in [`lot.md`](spec/lot.md) and [`external-sale.md`](spec/external-sale.md).
+16. `oversized-request`: Reject an oversized request. Specified in [`sale.md`](spec/sale.md) and [`menu.md`](spec/menu.md).
+17. `default-trade-amount`: Set one P1's default trade amount. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
+18. `list-p1s`: List P1s. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
+19. `announce`: Announce to every P1 who is not deactivated. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
+20. `send-offers`: Confirming an offered lot sends offers. Specified in [`offer.md`](spec/offer.md), [`menu.md`](spec/menu.md), and [`inventory.md`](spec/inventory.md).
+21. `accept-offer`: Accept an offer. Specified in [`offer.md`](spec/offer.md), [`p1.md`](spec/p1.md), [`external-sale.md`](spec/external-sale.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
+22. `default-minimum-buy`: Set the default minimum buy. Specified in [`minimum-buy.md`](spec/minimum-buy.md), [`p1.md`](spec/p1.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
+23. `final-sale`: Allow a final sale below the default minimum buy. Specified in [`external-sale.md`](spec/external-sale.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
+24. `acquisition-fee`: Enter the acquisition fee. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), and [`menu.md`](spec/menu.md).
+25. `cancel-sale`: During an offered lot's first 24 hours, a cancellation leaves the lot offered. Specified in [`offer.md`](spec/offer.md), [`lot.md`](spec/lot.md), and [`menu.md`](spec/menu.md).
+26. `confirm-fiat`: Confirm fiat. Specified in [`lot.md`](spec/lot.md), [`offer.md`](spec/offer.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
+27. `payout-batch`: Return a weekly plugin-off manual payout batch. Specified in [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`menu.md`](spec/menu.md), [`clock.md`](spec/clock.md), and [`lot.md`](spec/lot.md).
+28. `self-custody-no-payout`: Return no payout when confirming fiat for a self-custody purchase. Specified in [`lot.md`](spec/lot.md) and [`offer.md`](spec/offer.md).
+29. `acknowledge-payout`: Acknowledge a payout broadcast. Specified in [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
+30. `custody-mode-no-payout`: Return no payout and no destination when confirming fiat for a custody-mode purchase. Specified in [`lot.md`](spec/lot.md) and [`offer.md`](spec/offer.md).
+31. `custody-reserve-payout`: Return one custody-reserve payout. Specified in [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), and [`menu.md`](spec/menu.md).
+32. `lock-lot`: Lock the lot once every required payout broadcast is acknowledged. Specified in [`lot.md`](spec/lot.md), [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
+33. `p2-profit-at-lock`: Leave P2 profit sats out of a later inventory lot. Specified in [`lot.md`](spec/lot.md).
+34. `referral-at-lock`: Leave referral commission sats in the inventory wallet at lock. Specified in [`referral.md`](spec/referral.md) and [`lot.md`](spec/lot.md).
+35. `loss-close`: Close the lot at a loss. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`offer.md`](spec/offer.md), [`payouts.md`](spec/payouts.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
+36. `electrum-send`: With the Electrum plugin on, send the payout through the local Electrum daemon. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md), [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md). See [ADR-0039](adr/0039-an-external-wallet-builds-and-signs-every-transaction.md), [ADR-0066](adr/0066-record-the-signed-payout-transaction-before-it-is-broadcast.md), and [ADR-0067](adr/0067-a-restored-lot-pays-by-hand.md).
+37. `uncovered-reserve-fee`: On a recovered lot, pay an uncovered custody-reserve payout fee from other inventory-wallet sats. Specified in [`payouts.md`](spec/payouts.md).
+38. `on-device-check`: On-device check on P2's phone. Local only. It first settles whether the bot answers a sender signal-cli knows only by UUID.
+39. `expire-offer`: Expire an offer that was not accepted. Specified in [`offer.md`](spec/offer.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md).
+40. `expire-sale`: Expire an open sale when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. Specified in [`lot.md`](spec/lot.md), [`sale.md`](spec/sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), [`offer.md`](spec/offer.md), and [`clock.md`](spec/clock.md).
 
 ## Not scheduled
 

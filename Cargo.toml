@@ -1,6 +1,6 @@
 [package]
 name = "bitcoin-buddy"
-version = "0.0.62"
+version = "0.0.63"
 edition = "2024"
 description = "Signal-native friend-mediated bitcoin desk"
 readme = "README.md"

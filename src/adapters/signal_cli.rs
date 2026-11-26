@@ -11,7 +11,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::domain::SignalNumber;
+use crate::domain::{Sender, SignalNumber};
 
 /// `tcp://`, a loopback IP, and a port. The default is `tcp://127.0.0.1:7583`.
 ///
@@ -56,10 +56,10 @@ impl fmt::Display for LoopbackUrl {
     }
 }
 
-/// A data message signal-cli delivered.
+/// A message signal-cli delivered: a data message, or one P2 wrote in Note to Self.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Message {
-    pub sender: SignalNumber,
+    pub sender: Sender,
     pub body: String,
 }
 
@@ -160,7 +160,7 @@ impl SignalCli {
         self.request("send", params).await
     }
 
-    /// The next data message to this connection's account.
+    /// The next message to this connection's account.
     ///
     /// Cancel-safe, so a `select!` can wait on it beside another source.
     ///
@@ -225,12 +225,22 @@ fn message(line: &Value) -> Option<Message> {
         return None;
     }
     let envelope = line.pointer("/params/result/envelope")?;
-    let data_message = envelope.get("dataMessage")?;
-    if data_message.get("groupInfo").is_some() {
+    let source: SignalNumber = envelope.get("sourceNumber")?.as_str()?.parse().ok()?;
+    if let Some(data_message) = envelope.get("dataMessage") {
+        if data_message.get("groupInfo").is_some() {
+            return None;
+        }
+        return Some(Message {
+            sender: Sender::Other(source),
+            body: data_message.get("message")?.as_str()?.to_owned(),
+        });
+    }
+    let sent_message = envelope.pointer("/syncMessage/sentMessage")?;
+    if sent_message.get("destinationNumber")?.as_str()? != source.as_str() {
         return None;
     }
     Some(Message {
-        sender: envelope.get("sourceNumber")?.as_str()?.parse().ok()?,
-        body: data_message.get("message")?.as_str()?.to_owned(),
+        sender: Sender::P2(source),
+        body: sent_message.get("message")?.as_str()?.to_owned(),
     })
 }
