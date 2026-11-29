@@ -18,7 +18,7 @@ One clock driver sends every clock command, one at a time ([ADR-0070](../adr/007
 
 Retry-due-payouts, not row 4, takes a payout batch that fell due while BB was stopped.
 
-At start, the due clock commands go before BB answers a message. Sale expiry is the exception. The driver sends none until one minute after signal-cli's latest answer to `subscribeReceive`. So BB first answers an I've paid, a cancel, or P2's Confirm fiat that waited at Signal. An I've paid sent after the 24 hours and answered by then also holds the sale, and P2 can cancel it.
+At start, BB first answers each message the bot had read and BB had not answered when BB stopped ([messaging](messaging.md)). Then the due clock commands go before BB answers a new message. Sale expiry is the exception. The driver sends none until one minute after signal-cli's latest answer to `subscribeReceive`. So BB first answers an I've paid, a cancel, or P2's Confirm fiat that waited at Signal. An I've paid sent after the 24 hours and answered by then also holds the sale, and P2 can cancel it.
 
 A clock command records what it did to one lot in one write. When BB stops before that write, the command is still due when BB starts. When BB stops after it, the command is not due. So each is recorded once across a restart, however many times it is sent. A message, a backup, or a broadcast that had no answer when BB stopped goes again ([messaging](messaging.md), [backup](backup.md), [electrum plugin](electrum-plugin.md#restart)).
 
@@ -37,6 +37,8 @@ With Code item `payout-batch`, given the Electrum plugin is off, a lot that was 
 With Code item `expire-offer`, given the offered lot in [offer](offer.md) and no acceptance, BB stops 23 hours after the lot was offered and starts 30 hours after it. Before BB answers a message, both offers are expired, reserved fiat is 0, recovered fiat is 0, and the lot is open. The P1's `1` on that offer, which waited at Signal, says the offer has expired. No sale opens. Standing alone, BB does not stop, no message arrives, and the clock moves from 23 hours 59 minutes to 24 hours after the lot was offered. Both offers are expired, and the lot is open.
 
 With Code item `expire-sale`, given the worked lot and the open P1 sale of 46,480, with no I've paid, BB stops 23 hours after that sale opened and starts 25 hours after it. 59 seconds after signal-cli answers `subscribeReceive`, the sale is open and reserved fiat is 46,480. One minute after that answer, the sale is expired. Reserved fiat is 0. Saleable sats are 1,066,666. The lot stays open. Standing alone, the P1's I've paid waited at Signal. One minute after that answer, the sale is open and reserved fiat stays 46,480.
+
+With Code item `expire-sale`, given that sale again, the fake holds its answers to P2's sends to `+910000000000`, and P2 sends `menu`. 23 hours 59 minutes after that sale opened, that P1 sends `1`, I've paid, and BB stops. BB starts 25 hours after that sale opened. The sale is marked I've paid before any clock command is sent. One minute after signal-cli answers `subscribeReceive`, the sale is open and reserved fiat is 46,480.
 
 With Code item `expire-sale`, given that sale again, a fault at the persistence port stops BB right after the write that appends its sale expiry, and BB starts again. One minute after signal-cli answers `subscribeReceive`, the lot ledger holds one sale expiry of that sale. Reserved fiat is 0. Saleable sats are 1,066,666. The outbound queue releases one message about it to that P1 and one to P2.
 

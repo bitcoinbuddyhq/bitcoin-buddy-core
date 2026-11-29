@@ -2,22 +2,7 @@
 
 Open questions to settle later.
 
-## 1. Which Signal numbers does Add reject?
-
-Settle this before Code item `add-p1`.
-
-`+91000000` is accepted as a Signal number. It has the shape that [messaging](docs/spec/messaging.md) states, `+`, then 1 to 15 digits, the first not `0`. It is too short for India. [P1](docs/spec/p1.md) does not say which Signal numbers Add rejects.
-
-Proposal:
-
-- `SignalNumber` keeps checking the shape only. The signal-cli adapter drops a message whose sender does not parse, so a country rule there could drop a P1's messages.
-- The Add prompt checks the length. A number that starts with `+91` has exactly 10 more digits. Any other number gets the shape check only. A rejected value repeats the prompt, as [menu](docs/spec/menu.md) states.
-- The check is length only. Every seeded number has a `0` after `+91`, so a check for real Indian mobile numbers would reject them all.
-
-Not settled:
-
-- Whether a P1's number can be outside India.
-- Whether Add's confirm shows the whole number. No format check catches a wrong digit in a number of the right length.
+A settled item is removed. The others keep their numbers.
 
 ## 2. What does an acquisition fee of 0 do?
 
@@ -58,34 +43,6 @@ Not settled:
 
 - Whether the lot ledger refuses it, as it refuses 0 sats.
 
-## 6. Which rejected sends does BB send again?
-
-Settle this before Code item `add-p1`, whose outbound queue drops a send on any rejection.
-
-BB drops a reply that signal-cli rejects, and that sender's screen has already moved ([menu](docs/spec/menu.md)). In signal-cli 0.14.5's source, a send that failed on the network gets the JSON-RPC error `-1`, `Failed to send message`, as a send to a number that is not on Signal does. A rate limit gets `-5`. So a P1 whose reply was lost to a network failure is on a screen that P1 has not seen, and that P1's next digit is a row on it. A restart keeps that screen and does not send the reply again. From Code item `record-lot`, the lost reply can be the one to Record a lot's confirm. The lot is recorded and P2 is on Inventory, where a repeated `1` starts Record a lot again, and a second confirm records a second lot that P2 cannot remove. [Messaging](docs/spec/messaging.md) says a send leaves the outbound queue on a rejection, so a welcome or an offer is lost the same way.
-
-Proposal: BB drops a send only when the number is not on Signal. It keeps a send that failed on the network or on a rate limit.
-
-Not settled:
-
-- How BB tells a network failure from a number that is not on Signal. Both get `-1`. The error's `data` may name each recipient's failure, and its shape is not checked.
-- When BB sends a kept reply again. Today only a start does.
-- What that sender's next message does while the reply is kept. Read on the new screen, its reply takes the kept reply's place.
-- How a case runs it. The fake signal-cli cannot fail a send on the network.
-
-## 7. What happens to a message BB has read and not yet answered when BB stops?
-
-Settle this before Code item `add-p1`, whose fake signal-cli holds a send until its recipient subscribes.
-
-A message that reaches P2 while the bot waits for the answer to a send is kept in memory until that send is answered ([messaging](docs/spec/messaging.md)). In signal-cli 0.14.5's source, signal-cli acknowledges a message to Signal once it has stored it, before it gives it to the bot. So when BB stops while a send waits, each message it had read and not answered is lost. Its sender gets no reply, and that sender's screen stays as it was. At a start, the bot subscribes before it sends the unanswered reply again ([menu](docs/spec/menu.md#restart)), so that send is one where this happens.
-
-Proposal: at a start, the bot sends the unanswered reply again before it subscribes, so a message that arrives during that send waits at Signal.
-
-Not settled:
-
-- The same loss while any other send waits. Whether BB keeps a message it has read until it has answered it.
-- How a case runs the proposal. Until Code item `add-p1`, the fake signal-cli drops a send to a number with no subscribed connection.
-
 ## 8. Refuse a second bot in the same data directory
 
 Settle this before Code item `on-device-check`.
@@ -98,16 +55,6 @@ Proposal: BB takes an exclusive file lock in the data directory before it subscr
 
 Whether the bot also reads the screen inside its write remains open.
 
-## 9. Does every screen show fiat as `Rs.` in Indian grouping?
-
-Settle this before Code item `add-p1`, whose default-trade-amount prompt is the next screen that shows a fiat amount.
-
-Inventory, a lot's screen, and Record a lot's confirm show fiat as `Rs. 75,00,000` ([menu](docs/spec/menu.md)). Every other screen the specs pin shows the amount alone, grouped in thousands, as in `Your sale of 46,480 expired.`
-
-Not settled:
-
-- Whether every screen shows fiat as Inventory does.
-
 ## 10. Does Record a lot refuse a base price of 1?
 
 Settle this before Code item `below-base-price`.
@@ -117,16 +64,6 @@ The base-price prompt accepts `1`. The confirm shows `Base price: Rs. 1 per bitc
 Not settled:
 
 - Whether the base-price prompt repeats on `1`.
-
-## 11. Does a rejected value say why?
-
-Settle this before Code item `add-p1`, whose Add has the next prompts that reject a value.
-
-[Menu](docs/spec/menu.md) says a value the prompt rejects repeats the prompt. Most prompts give no reason. A text or a PDF at the screenshot prompt gets the prompt again, with nothing above it. The default-trade-amount prompts already say why they reject.
-
-Not settled:
-
-- Whether every rejected value shows one generic line above the prompt, or each prompt shows its own reason.
 
 ## 12. Does BB check that signal-cli holds the screenshot?
 

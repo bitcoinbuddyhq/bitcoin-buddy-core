@@ -58,7 +58,7 @@ The backup holder is a Signal number other than P2's own, so each backup reaches
 
 ## Restore
 
-P2 gets a backup file from the backup holder. `bitcoin-buddy restore` and a backup file reads the secret key on stdin. Where the folder is missing, or holds no `bitcoin-buddy.db`, `bitcoin-buddy.db-wal`, or `bitcoin-buddy.db-shm`, restore decrypts the backup, appends the lot restored to each lot ledger in it ([lot](lot.md)), empties its outbound queue ([messaging](messaging.md)), installs it as `bitcoin-buddy.db`, and exits with status 0. What a restored lot does about payouts is in [payouts](payouts.md#restored-lot). `bitcoin-buddy` started next opens that database, and its lot events replay to the same state and figures ([lot](lot.md)).
+P2 gets a backup file from the backup holder. `bitcoin-buddy restore` and a backup file reads the secret key on stdin. Where the folder is missing, or holds no `bitcoin-buddy.db`, `bitcoin-buddy.db-wal`, or `bitcoin-buddy.db-shm`, restore decrypts the backup, appends the lot restored to each lot ledger in it ([lot](lot.md)), empties its outbound queue and drops each message BB had read and not answered ([messaging](messaging.md)), installs it as `bitcoin-buddy.db`, and exits with status 0. What a restored lot does about payouts is in [payouts](payouts.md#restored-lot). `bitcoin-buddy` started next opens that database, and its lot events replay to the same state and figures ([lot](lot.md)).
 
 Restore never changes a database that is there. Where the folder holds any of those files, restore exits with status 1, leaves them as they were, and says on stderr to stop `bitcoin-buddy`, move the folder aside, and restore again. A folder moved aside keeps its file names, so BB can still open it.
 
@@ -100,7 +100,7 @@ This runs with Code item `backup` ([roadmap](../roadmap.md#code)).
 
 Given `bitcoin-buddy-backup.age` from the first case above and an empty folder, `bitcoin-buddy restore bitcoin-buddy-backup.age`, with `--data` naming that folder and that secret key on stdin, exits with status 0. `bitcoin-buddy` started next with that `--data` has the worked lot open, with net sats 1,066,666 and purchase cost left 80,000. The worked lot is a restored lot. Desk → Backups shows the key that file was encrypted to, and backup holder `+910000000005`. The backup-due command at 2 March 10:00 queues one backup to `+910000000005`. Once signal-cli accepts it, the command at 2 March 11:00 queues nothing.
 
-Standing alone, P2 has added `+910000000001` with the values the add-a-P1 seam in [p1](p1.md) gives that number, and that welcome waits on the outbound queue behind another send when the backup is made. `bitcoin-buddy` started next on the restored folder has that P1 and sends no welcome.
+Standing alone, P2 has added `+910000000001` with the values the add-a-P1 seam in [p1](p1.md) gives that number, and that welcome waits on the outbound queue behind another send when the backup is made. `bitcoin-buddy` started next on the restored folder has that P1 and sends no welcome. Standing alone, a `menu` from P2 that BB had read and not answered when the backup was made gets no reply from `bitcoin-buddy` started next on the restored folder.
 
 With a secret key from another key pair, restore exits with status 1, and `bitcoin-buddy` started next has no inventory lot. A file encrypted to the backup key that is not a BB database also exits with status 1, and `bitcoin-buddy` started next has no inventory lot.
 
