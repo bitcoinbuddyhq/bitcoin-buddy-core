@@ -35,6 +35,8 @@ Proposal: both commands carry it, and the sale opened keeps it with self-custody
 
 ## 5. Does the lot ledger refuse a sale of 0 fiat?
 
+**Review severity** Medium
+
 Settle this before Code item `reserve-fiat`.
 
 The lot ledger accepts a sale of 0 fiat. It reserves no fiat, so the lot can lock while that sale is open, and its fiat confirmation then returns the lot to settlement pending. [Lot](docs/spec/lot.md) says a locked lot stays locked. No sale a P1 opens and no offer has 0 fiat, because their Code items check the default minimum buy before the append.
@@ -61,8 +63,34 @@ Not settled:
 
 ## 12. Does BB check that signal-cli holds the screenshot?
 
+**Review severity** Medium
+
 Settle this before Code item `send-offers`, whose offers carry the screenshot.
 
 signal-cli logs a failed attachment download and carries on, and the message still gives that file an id (signal-cli 0.14.5, `AttachmentHelper.downloadAttachment`, `MessageEnvelope.Attachment.from`). BB keeps that id ([ADR-0077](docs/adr/0077-an-offered-lot-keeps-signal-clis-id-for-its-screenshot.md)), so P2 can confirm an offered lot whose screenshot signal-cli never saved. Each offer's send would then fail.
 
 Proposal: the bot asks signal-cli for each file with `getAttachment` when the message arrives, and gives BB only the files it holds. A screenshot whose download failed then repeats the prompt.
+
+## 13. How does BB restrict access to P2's Signal RPC?
+
+**Review severity** Critical
+
+Settle this before Code item `on-device-check`.
+
+The documented phone setup exposes Signal RPC on unauthenticated loopback TCP. Another app on P2's phone that can reach the port can receive messages from P2's personal account and send as P2. The phone setup needs an RPC channel that other apps cannot access. [Messaging](docs/spec/messaging.md) · [ADR 0072](docs/adr/0072-the-bot-runs-as-p2s-own-signal-account.md) · [Android security guidance](https://developer.android.com/privacy-and-security/security-tips#ip-networking)
+
+## 14. Does signal-cli keep message bodies out of stdout on P2's phone?
+
+**Review severity** Medium
+
+Settle this before Code item `on-device-check`.
+
+By default, signal-cli prints decrypted message bodies to stdout after BB subscribes, including conversations outside BB. The documented launch now uses `--no-receive-stdout`. Verify on P2's phone that messages still reach BB and the daemon keeps their bodies out of stdout. [Messaging](docs/spec/messaging.md) · [signal-cli daemon options](https://github.com/AsamK/signal-cli/blob/v0.14.5/man/signal-cli.1.adoc#daemon)
+
+## 15. Which Java runtime and native library does P2's phone need?
+
+**Review severity** High
+
+Settle this before Code item `on-device-check`.
+
+signal-cli 0.14.5 requires Java 25 or later and a compatible native `libsignal-client` library. Its JVM distribution bundles the Linux library for x86_64. If P2's Debian proot runs on aarch64, provide a compatible Linux aarch64 library. Verify the daemon starts and BB can subscribe with the installed runtime and library on P2's phone. [Messaging](docs/spec/messaging.md) · [signal-cli requirements](https://github.com/AsamK/signal-cli/blob/v0.14.5/README.md#installation) · [Native library guide](https://github.com/AsamK/signal-cli/wiki/Provide-native-lib-for-libsignal)
