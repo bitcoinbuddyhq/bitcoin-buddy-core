@@ -24,7 +24,7 @@ pub async fn serve(mut signal: SignalCli, mut bb: Bb) -> Result<Infallible, Erro
             }
         }
         let message = signal.receive().await?;
-        unanswered = bb.receive(&message.sender, &message.body)?;
+        unanswered = bb.receive(&message)?;
     }
 }
 

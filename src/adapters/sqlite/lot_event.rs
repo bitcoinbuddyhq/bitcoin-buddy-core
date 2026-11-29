@@ -3,12 +3,12 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::domain::P1Id;
 use crate::domain::lot::{
-    CancelledBy, CustodyMode, ExternalSale, LotEvent, LotEventId, OpenedBy, PayoutTransaction,
-    Recorded, SaleOpened, Sending,
+    CancelledBy, CustodyMode, ExternalSale, LotEvent, LotEventId, Offering, OpenedBy,
+    PayoutTransaction, Recorded, SaleOpened, Screenshot, Sending,
 };
 use crate::domain::money::{Fiat, FiatPerBitcoin, Sats};
+use crate::domain::{File, P1Id};
 
 pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
     let (kind, fields) = match event {
@@ -19,8 +19,16 @@ pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
                 "acquisition_price": rate(lot.acquisition_price),
                 "base_price": rate(lot.base_price),
                 "fiat_account": lot.fiat_account,
-                "offered": lot.offered,
+                "offered": lot.offering != Offering::NotOffered,
             });
+            if let Offering::Offered(screenshot) = &lot.offering {
+                let file = screenshot.file();
+                fields["screenshot"] = json!({
+                    "id": file.id,
+                    "file_name": file.name,
+                    "content_type": file.content_type,
+                });
+            }
             if let Some(comment) = &lot.comment {
                 fields["comment"] = json!(comment);
             }
@@ -130,7 +138,11 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
                 acquisition_price,
                 base_price: rate("base_price")?,
                 fiat_account: text("fiat_account")?,
-                offered: row.get("offered")?.as_bool()?,
+                offering: match (row.get("offered")?.as_bool()?, row.get("screenshot")) {
+                    (false, _) => Offering::NotOffered,
+                    (true, None) => Offering::OfferedBeforeScreenshots,
+                    (true, Some(screenshot)) => Offering::Offered(self::screenshot(screenshot)?),
+                },
                 comment: text("comment"),
             })
         }
@@ -198,6 +210,16 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
         },
         _ => return None,
     })
+}
+
+fn screenshot(fields: &Value) -> Option<Screenshot> {
+    let text = |key| Some(fields.get(key)?.as_str()?.to_owned());
+    let file = File {
+        id: text("id")?,
+        name: text("file_name")?,
+        content_type: text("content_type")?,
+    };
+    Screenshot::try_from(&file).ok()
 }
 
 fn signed(sent: &Value) -> Option<PayoutTransaction> {

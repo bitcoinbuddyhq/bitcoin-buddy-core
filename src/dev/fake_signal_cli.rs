@@ -106,8 +106,23 @@ impl FakeSignalCli {
     pub fn send_from_p2s_phone(&self, to: &SignalNumber, body: &str) {
         let mut exchange = lock(&self.exchange);
         exchange.timestamp += 1;
-        let sync_message = exchange.sent_message(to, body);
+        let sync_message = exchange.sent_message(to, Some(body));
         let p2 = exchange.p2.clone();
+        exchange.deliver(&p2, &p2, "syncMessage", &sync_message, None);
+    }
+
+    pub fn send_file_in_note_to_self_from_p2s_phone(
+        &self,
+        id: &str,
+        filename: Option<&str>,
+        content_type: &str,
+    ) {
+        let mut exchange = lock(&self.exchange);
+        exchange.timestamp += 1;
+        let p2 = exchange.p2.clone();
+        let mut sync_message = exchange.sent_message(&p2, None);
+        sync_message["sentMessage"]["attachments"] =
+            json!([{"id": id, "filename": filename, "contentType": content_type}]);
         exchange.deliver(&p2, &p2, "syncMessage", &sync_message, None);
     }
 
@@ -285,7 +300,7 @@ impl Exchange {
         self.timestamp += 1;
         for to in recipients {
             if to == from {
-                let sync_message = self.sent_message(&to, body);
+                let sync_message = self.sent_message(&to, Some(body));
                 self.deliver(&from, &to, "syncMessage", &sync_message, Some(outbox));
             } else {
                 let data_message = json!({"timestamp": self.timestamp, "message": body});
@@ -300,7 +315,8 @@ impl Exchange {
         Ok(json!({"timestamp": self.timestamp}))
     }
 
-    fn sent_message(&self, to: &SignalNumber, body: &str) -> Value {
+    /// `"message"` is null for `None`, as signal-cli gives a message with no text.
+    fn sent_message(&self, to: &SignalNumber, body: Option<&str>) -> Value {
         json!({
             "sentMessage": {
                 "destination": to.as_str(),

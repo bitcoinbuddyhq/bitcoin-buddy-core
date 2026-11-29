@@ -107,3 +107,31 @@ Inventory, a lot's screen, and Record a lot's confirm show fiat as `Rs. 75,00,00
 Not settled:
 
 - Whether every screen shows fiat as Inventory does.
+
+## 10. Does Record a lot refuse a base price of 1?
+
+Settle this before Code item `below-base-price`.
+
+The base-price prompt accepts `1`. The confirm shows `Base price: Rs. 1 per bitcoin`, and confirm stores it. A sale is refused only when its price is below that base price, so a base price of 1 refuses almost none. Edit the base price does not work yet.
+
+Not settled:
+
+- Whether the base-price prompt repeats on `1`.
+
+## 11. Does a rejected value say why?
+
+Settle this before Code item `add-p1`, whose Add has the next prompts that reject a value.
+
+[Menu](docs/spec/menu.md) says a value the prompt rejects repeats the prompt. Most prompts give no reason. A text or a PDF at the screenshot prompt gets the prompt again, with nothing above it. The default-trade-amount prompts already say why they reject.
+
+Not settled:
+
+- Whether every rejected value shows one generic line above the prompt, or each prompt shows its own reason.
+
+## 12. Does BB check that signal-cli holds the screenshot?
+
+Settle this before Code item `send-offers`, whose offers carry the screenshot.
+
+signal-cli logs a failed attachment download and carries on, and the message still gives that file an id (signal-cli 0.14.5, `AttachmentHelper.downloadAttachment`, `MessageEnvelope.Attachment.from`). BB keeps that id ([ADR-0077](docs/adr/0077-an-offered-lot-keeps-signal-clis-id-for-its-screenshot.md)), so P2 can confirm an offered lot whose screenshot signal-cli never saved. Each offer's send would then fail.
+
+Proposal: the bot asks signal-cli for each file with `getAttachment` when the message arrives, and gives BB only the files it holds. A screenshot whose download failed then repeats the prompt.

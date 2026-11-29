@@ -3,7 +3,8 @@ use serde_json::{Map, Value, json};
 use super::to_be_implemented;
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::record_lot;
-use crate::domain::lot::{Lot, LotId, LotState, Recorded};
+use crate::domain::File;
+use crate::domain::lot::{self, Lot, LotId, LotState, Offering, Recorded};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
 
 const ROWS: &str = "\
@@ -29,6 +30,8 @@ const OFFERED_MENU: &str = "\
 2. No
 0. Go back";
 
+const SCREENSHOT_PROMPT: &str = "5/7 Send a screenshot of the base price.";
+
 const COMMENT_MENU: &str = "\
 6/7 Add a comment? You can skip it.
 1. Enter
@@ -43,7 +46,7 @@ enum State {
     List,
     LotNumber,
     Lot(LotId),
-    RecordALot(Step),
+    RecordALot(Box<Step>),
 }
 
 enum Above {
@@ -81,21 +84,27 @@ struct Terms {
 }
 
 #[derive(Debug)]
+struct Draft {
+    terms: Terms,
+    offered: Option<lot::Screenshot>,
+}
+
+#[derive(Debug)]
 enum Step {
     NetSats,
     AcquisitionPrice(Sats),
     BasePrice(Acquired),
     FiatAccount(Acquired, FiatPerBitcoin),
     Offered(Terms),
-    CommentMenu(Terms),
-    Comment(Terms),
-    Confirm(Terms, Option<String>),
+    Screenshot(Terms),
+    CommentMenu(Draft),
+    Comment(Draft),
+    Confirm(Draft, Option<String>),
 }
 
 enum Next {
     List,
     Step(Step),
-    NotImplemented(Step),
     Record(Recorded),
 }
 
@@ -165,11 +174,12 @@ impl Screen {
     pub(super) fn answer(
         self,
         text: &str,
+        files: &[File],
         write: &mut Write<'_>,
     ) -> Result<Option<(Self, String)>, Error> {
         let (above, state) = match (self.0, text) {
             (State::List, "0") => return Ok(None),
-            (State::List, "1") => (None, State::RecordALot(Step::NetSats)),
+            (State::List, "1") => (None, State::RecordALot(Box::new(Step::NetSats))),
             (State::List, "2") => match write.lots()?.as_slice() {
                 [] => (Some(Above::NoLotToOpen), State::List),
                 [(only, _)] => (None, State::Lot(*only)),
@@ -185,12 +195,9 @@ impl Screen {
                 (Some(Above::ToBeImplemented), State::Lot(lot))
             }
             (state @ (State::List | State::Lot(_)), _) => (None, state),
-            (State::RecordALot(step), _) => match step.answer(text) {
+            (State::RecordALot(step), _) => match step.answer(text, files) {
                 Next::List => (None, State::List),
-                Next::Step(step) => (None, State::RecordALot(step)),
-                Next::NotImplemented(step) => {
-                    (Some(Above::ToBeImplemented), State::RecordALot(step))
-                }
+                Next::Step(step) => (None, State::RecordALot(Box::new(step))),
                 Next::Record(recorded) => {
                     let lot = record_lot(write, recorded)?;
                     (Some(Above::Recorded(lot)), State::List)
@@ -221,14 +228,14 @@ impl Screen {
             ("Inventory", _) => State::List,
             ("Open a lot", _) => State::LotNumber,
             (_, Some(lot)) => State::Lot(LotId(lot.parse().ok()?)),
-            (_, None) => State::RecordALot(Step::from_stored(stored)?),
+            (_, None) => State::RecordALot(Box::new(Step::from_stored(stored)?)),
         };
         Some(Self(state))
     }
 }
 
 impl Step {
-    fn answer(self, text: &str) -> Next {
+    fn answer(self, text: &str, files: &[File]) -> Next {
         Next::Step(match (self, text) {
             (Self::NetSats, "0") => return Next::List,
             (Self::NetSats, _) => match number(text) {
@@ -246,33 +253,50 @@ impl Step {
                 None => Self::BasePrice(acquired),
             },
             (Self::FiatAccount(acquired, _), "0") => Self::BasePrice(acquired),
+            (step @ (Self::FiatAccount(..) | Self::Comment(_)), "") => step,
             (Self::FiatAccount(acquired, base_price), _) => Self::Offered(Terms {
                 acquired,
                 base_price,
                 fiat_account: text.to_owned(),
             }),
             (Self::Offered(terms), "0") => Self::FiatAccount(terms.acquired, terms.base_price),
-            (Self::Offered(terms), "1") => return Next::NotImplemented(Self::Offered(terms)),
-            (Self::Offered(terms), "2") | (Self::Comment(terms) | Self::Confirm(terms, _), "0") => {
-                Self::CommentMenu(terms)
+            (Self::Offered(terms), "1") => Self::Screenshot(terms),
+            (Self::Offered(terms), "2") => Self::CommentMenu(Draft {
+                terms,
+                offered: None,
+            }),
+            (Self::Offered(terms), _) | (Self::Screenshot(terms), "0") => Self::Offered(terms),
+            (Self::Screenshot(terms), _) => {
+                let image = files.iter().find_map(|file| file.try_into().ok());
+                match image {
+                    Some(screenshot) => Self::CommentMenu(Draft {
+                        terms,
+                        offered: Some(screenshot),
+                    }),
+                    None => Self::Screenshot(terms),
+                }
             }
-            (Self::Offered(terms), _) | (Self::CommentMenu(terms), "0") => Self::Offered(terms),
-            (Self::CommentMenu(terms), "1") => Self::Comment(terms),
-            (Self::CommentMenu(terms), "2") => Self::Confirm(terms, None),
-            (Self::CommentMenu(terms), _) => Self::CommentMenu(terms),
-            (Self::Comment(terms), _) => Self::Confirm(terms, Some(text.to_owned())),
-            (Self::Confirm(terms, comment), "1") => {
+            (Self::CommentMenu(draft), "0") => match draft.offered {
+                None => Self::Offered(draft.terms),
+                Some(_) => Self::Screenshot(draft.terms),
+            },
+            (Self::CommentMenu(draft), "1") => Self::Comment(draft),
+            (Self::CommentMenu(draft), "2") => Self::Confirm(draft, None),
+            (Self::CommentMenu(draft), _)
+            | (Self::Comment(draft) | Self::Confirm(draft, _), "0") => Self::CommentMenu(draft),
+            (Self::Comment(draft), _) => Self::Confirm(draft, Some(text.to_owned())),
+            (Self::Confirm(Draft { terms, offered }, comment), "1") => {
                 return Next::Record(Recorded {
                     net_sats: terms.acquired.net_sats,
                     purchase_cost: terms.acquired.purchase_cost,
                     acquisition_price: terms.acquired.acquisition_price,
                     base_price: terms.base_price,
                     fiat_account: terms.fiat_account,
-                    offered: false,
+                    offering: offered.map_or(Offering::NotOffered, Offering::Offered),
                     comment,
                 });
             }
-            (Self::Confirm(terms, comment), _) => Self::Confirm(terms, comment),
+            (Self::Confirm(draft, comment), _) => Self::Confirm(draft, comment),
         })
     }
 
@@ -285,9 +309,10 @@ impl Step {
             Self::BasePrice(_) => "3/7 Enter the base price per bitcoin, like 95,00,000.",
             Self::FiatAccount(..) => FIAT_ACCOUNT_PROMPT,
             Self::Offered(_) => OFFERED_MENU,
+            Self::Screenshot(_) => SCREENSHOT_PROMPT,
             Self::CommentMenu(_) => COMMENT_MENU,
             Self::Comment(_) => "6/7 Enter the comment.",
-            Self::Confirm(terms, comment) => return confirm(terms, comment.as_deref()),
+            Self::Confirm(draft, comment) => return confirm(draft, comment.as_deref()),
         };
         fixed.to_owned()
     }
@@ -310,6 +335,18 @@ impl Step {
             entered["fiat_account"] = json!(terms.fiat_account);
             entered
         };
+        let draft = |draft: &Draft| {
+            let mut entered = terms(&draft.terms);
+            if let Some(screenshot) = &draft.offered {
+                let file = screenshot.file();
+                entered["screenshot"] = json!({
+                    "id": file.id,
+                    "file_name": file.name,
+                    "content_type": file.content_type,
+                });
+            }
+            entered
+        };
         let (name, mut stored) = match self {
             Self::NetSats => ("net sats", json!({})),
             Self::AcquisitionPrice(net_sats) => {
@@ -319,10 +356,11 @@ impl Step {
             Self::BasePrice(entered) => ("base price", acquired(entered)),
             Self::FiatAccount(entered, base) => ("fiat account", priced(entered, *base)),
             Self::Offered(entered) => ("offered", terms(entered)),
-            Self::CommentMenu(entered) => ("comment menu", terms(entered)),
-            Self::Comment(entered) => ("comment", terms(entered)),
+            Self::Screenshot(entered) => ("screenshot", terms(entered)),
+            Self::CommentMenu(entered) => ("comment menu", draft(entered)),
+            Self::Comment(entered) => ("comment", draft(entered)),
             Self::Confirm(entered, comment) => {
-                let mut entered = terms(entered);
+                let mut entered = draft(entered);
                 entered["comment"] = json!(comment);
                 ("confirm", entered)
             }
@@ -345,15 +383,34 @@ impl Step {
                 fiat_account: text("fiat_account")?,
             })
         };
+        let screenshot = || match row.get("screenshot") {
+            None => Some(None),
+            Some(screenshot) => {
+                let text = |key| Some(screenshot.get(key)?.as_str()?.to_owned());
+                let file = File {
+                    id: text("id")?,
+                    name: text("file_name")?,
+                    content_type: text("content_type")?,
+                };
+                lot::Screenshot::try_from(&file).ok().map(Some)
+            }
+        };
+        let draft = || {
+            Some(Draft {
+                terms: terms()?,
+                offered: screenshot()?,
+            })
+        };
         Some(match text("screen")?.strip_prefix("Record a lot: ")? {
             "net sats" => Self::NetSats,
             "acquisition price" => Self::AcquisitionPrice(net_sats()?),
             "base price" => Self::BasePrice(acquired()?),
             "fiat account" => Self::FiatAccount(acquired()?, price("base_price")?),
             "offered" => Self::Offered(terms()?),
-            "comment menu" => Self::CommentMenu(terms()?),
-            "comment" => Self::Comment(terms()?),
-            "confirm" => Self::Confirm(terms()?, text("comment")),
+            "screenshot" => Self::Screenshot(terms()?),
+            "comment menu" => Self::CommentMenu(draft()?),
+            "comment" => Self::Comment(draft()?),
+            "confirm" => Self::Confirm(draft()?, text("comment")),
             _ => return None,
         })
     }
@@ -376,11 +433,16 @@ fn whole(price: FiatPerBitcoin) -> Fiat {
     whole.expect("a price P2 entered is a whole fiat amount per bitcoin")
 }
 
-fn confirm(terms: &Terms, comment: Option<&str>) -> String {
+fn confirm(draft: &Draft, comment: Option<&str>) -> String {
+    let offered = draft.offered.as_ref().map_or_else(
+        || "Not offered".to_owned(),
+        |screenshot| format!("Offered\nScreenshot: {}", screenshot.file().name),
+    );
     let comment = comment.map_or_else(
         || "No comment".to_owned(),
         |text| format!("Comment: {text}"),
     );
+    let terms = &draft.terms;
     let acquired = &terms.acquired;
     format!(
         "7/7 Confirm this lot.\n\
@@ -389,7 +451,7 @@ fn confirm(terms: &Terms, comment: Option<&str>) -> String {
          Purchase cost: {}\n\
          Base price: {} per bitcoin\n\
          Fiat account: {}\n\
-         Not offered\n\
+         {offered}\n\
          {comment}\n\
          1. Confirm\n\
          0. Go back",

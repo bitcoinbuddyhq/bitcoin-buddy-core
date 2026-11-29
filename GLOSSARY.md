@@ -218,6 +218,9 @@ _Avoid_: lot update, ledger entry, transaction
 The sats P2 enters for one inventory lot when recording it.
 _Avoid_: gross sats, lot size
 
+**Screenshot**:
+The image of an offered lot's base price that P2 gives when recording the lot.
+
 **Deposit address**:
 An unused address of the inventory wallet.
 

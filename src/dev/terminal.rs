@@ -7,7 +7,7 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::time::timeout;
 
 use crate::adapters::signal_cli::{Error, SignalCli};
-use crate::domain::SignalNumber;
+use crate::domain::{Message, SignalNumber};
 
 const QUIET: Duration = Duration::from_secs(2);
 
@@ -33,16 +33,20 @@ pub async fn run(
                 Some(line) if line.is_empty() => {}
                 Some(line) => signal.send(&to, &line).await?,
             },
-            message = signal.receive() => write_message(&mut output, &message?.body).await?,
+            message = signal.receive() => write_message(&mut output, &message?).await?,
         }
     }
     while let Ok(message) = timeout(QUIET, signal.receive()).await {
-        write_message(&mut output, &message?.body).await?;
+        write_message(&mut output, &message?).await?;
     }
     Ok(())
 }
 
-async fn write_message(output: &mut (impl AsyncWrite + Unpin), body: &str) -> io::Result<()> {
-    output.write_all(format!("{body}\n\n").as_bytes()).await?;
+async fn write_message(
+    output: &mut (impl AsyncWrite + Unpin),
+    message: &Message,
+) -> io::Result<()> {
+    let text = message.text.as_deref().unwrap_or_default();
+    output.write_all(format!("{text}\n\n").as_bytes()).await?;
     output.flush().await
 }

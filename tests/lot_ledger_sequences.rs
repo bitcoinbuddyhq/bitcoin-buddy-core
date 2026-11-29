@@ -8,12 +8,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use std::{env, fs, process, thread};
 
 use bitcoin_buddy::adapters::sqlite::{Database, Error};
-use bitcoin_buddy::domain::P1Id;
 use bitcoin_buddy::domain::lot::{
-    CancelledBy, CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, OpenedBy,
-    PayoutTransaction, Recorded, SaleOpened, SaleState, Sending, Time,
+    CancelledBy, CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering,
+    OpenedBy, PayoutTransaction, Recorded, SaleOpened, SaleState, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
+use bitcoin_buddy::domain::{File, P1Id};
 
 const LOT: LotId = LotId(0);
 const HOUR: i64 = 3_600_000;
@@ -400,9 +400,22 @@ fn recorded(draw: &mut Draw) -> LotEvent {
         acquisition_price: per_bitcoin(7_500_000),
         base_price: per_bitcoin(8_000_000),
         fiat_account: "p2-lot@fixture".to_owned(),
-        offered: !draw.one_in(3),
+        offering: if draw.one_in(3) {
+            Offering::NotOffered
+        } else {
+            Offering::Offered(rate_png())
+        },
         comment: None,
     })
+}
+
+fn rate_png() -> Screenshot {
+    let file = File {
+        id: "9bd8f2c1.png".to_owned(),
+        name: "rate.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    };
+    Screenshot::try_from(&file).unwrap()
 }
 
 fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {

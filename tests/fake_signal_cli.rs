@@ -8,7 +8,7 @@ use bitcoin_buddy::adapters::signal_cli::SignalCli;
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeSignalCli, Sent, terminal};
-use bitcoin_buddy::domain::SignalNumber;
+use bitcoin_buddy::domain::{File, Message, Sender, SignalNumber};
 use support::Folder;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, duplex};
 use tokio::task::JoinHandle;
@@ -68,6 +68,14 @@ To be implemented.
 2. Refer a friend
 0. Go back";
 
+const COMMENT_MENU: &str = "\
+6/7 Add a comment? You can skip it.
+1. Enter
+2. Skip
+0. Go back";
+
+const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
+
 type Bot = JoinHandle<Result<Infallible, bot::Error>>;
 
 async fn start(fake: &FakeSignalCli, folder: &Folder) -> Result<Bot, Box<dyn Error>> {
@@ -82,7 +90,20 @@ async fn stop(bot: Bot) {
 }
 
 async fn next_body(signal: &mut SignalCli) -> Result<String, Box<dyn Error>> {
-    Ok(timeout(SCREEN_WAIT, signal.receive()).await??.body)
+    let message = timeout(SCREEN_WAIT, signal.receive()).await??;
+    Ok(message.text.unwrap_or_default())
+}
+
+async fn note_to_self_at_the_screenshot_prompt(
+    fake: &FakeSignalCli,
+    p2: &SignalNumber,
+) -> Result<SignalCli, Box<dyn Error>> {
+    let mut note_to_self = SignalCli::connect_as(fake.url(), p2.clone()).await?;
+    for text in TO_THE_SCREENSHOT_PROMPT.split(' ') {
+        note_to_self.send(p2, text).await?;
+        next_body(&mut note_to_self).await?;
+    }
+    Ok(note_to_self)
 }
 
 #[tokio::test]
@@ -281,5 +302,52 @@ async fn a_reply_signal_cli_had_not_answered_is_sent_again_after_a_restart()
         (again.as_str(), more.as_str(), nothing_more),
         (P1_MENU, MORE_MENU, true)
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_image_p2_sent_in_note_to_self_from_p2s_phone_at_the_screenshot_prompt_shows_the_comment_menu()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let mut note_to_self = note_to_self_at_the_screenshot_prompt(&fake, &p2).await?;
+
+    fake.send_file_in_note_to_self_from_p2s_phone("9bd8f2c1.png", Some("rate.png"), "image/png");
+
+    let file_message = timeout(SCREEN_WAIT, note_to_self.receive()).await??;
+    let next = next_body(&mut note_to_self).await?;
+    let rate_png = File {
+        id: "9bd8f2c1.png".to_owned(),
+        name: "rate.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    };
+    let sent = Message {
+        sender: Sender::P2(p2),
+        text: None,
+        files: vec![rate_png],
+    };
+    assert_eq!((file_message, next.as_str()), (sent, COMMENT_MENU));
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_image_with_no_file_name_is_named_by_its_id_on_the_confirm() -> Result<(), Box<dyn Error>>
+{
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let mut note_to_self = note_to_self_at_the_screenshot_prompt(&fake, &p2).await?;
+    fake.send_file_in_note_to_self_from_p2s_phone("9bd8f2c1.png", None, "image/png");
+    timeout(SCREEN_WAIT, note_to_self.receive()).await??;
+    next_body(&mut note_to_self).await?;
+
+    note_to_self.send(&p2, "2").await?;
+
+    let confirm = next_body(&mut note_to_self).await?;
+    let screenshot = confirm.lines().find(|line| line.starts_with("Screenshot"));
+    assert_eq!(screenshot, Some("Screenshot: 9bd8f2c1.png"));
     Ok(())
 }

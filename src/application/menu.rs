@@ -1,7 +1,7 @@
 mod inventory;
 
 use crate::adapters::sqlite::{Error, Write};
-use crate::domain::Sender;
+use crate::domain::{File, Message, Sender};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum P1Screen {
@@ -99,14 +99,15 @@ impl P2Screen {
 }
 
 pub(super) fn answer(
-    sender: &Sender,
+    message: &Message,
     stored: Option<&str>,
-    text: &str,
     write: &mut Write<'_>,
 ) -> Result<Answer, Error> {
-    Ok(match sender {
+    let text = message.text.as_deref().unwrap_or_default().trim();
+    Ok(match &message.sender {
         Sender::P2(_) => {
-            let (screen, reply) = p2(stored.and_then(P2Screen::from_stored), text, write)?;
+            let screen = stored.and_then(P2Screen::from_stored);
+            let (screen, reply) = p2(screen, text, &message.files, write)?;
             Answer {
                 screen: Some(screen.stored()),
                 reply: Some(reply),
@@ -125,6 +126,7 @@ pub(super) fn answer(
 fn p2(
     screen: Option<P2Screen>,
     text: &str,
+    files: &[File],
     write: &mut Write<'_>,
 ) -> Result<(P2Screen, String), Error> {
     let main = (P2Screen::Main, P2_MAIN_MENU.to_owned());
@@ -140,7 +142,7 @@ fn p2(
             (P2Screen::Main, to_be_implemented(P2_MAIN_MENU))
         }
         (Some(P2Screen::Main) | None, _) => main,
-        (Some(P2Screen::Inventory(screen)), _) => match screen.answer(text, write)? {
+        (Some(P2Screen::Inventory(screen)), _) => match screen.answer(text, files, write)? {
             Some((screen, reply)) => (P2Screen::Inventory(screen), reply),
             None => main,
         },

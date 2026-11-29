@@ -1,0 +1,20 @@
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use crate::Sender;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Message {
+    pub sender: Sender,
+    pub text: Option<String>,
+    /// In the order the message gives them.
+    pub files: Vec<File>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct File {
+    /// signal-cli's id for the copy it keeps on its own disk.
+    pub id: String,
+    pub name: String,
+    pub content_type: String,
+}

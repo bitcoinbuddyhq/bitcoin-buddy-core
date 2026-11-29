@@ -5,7 +5,7 @@ use std::path::Path;
 
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::domain::lot::{Lot, LotEvent, LotEventId, LotId, Recorded, Time};
+use bitcoin_buddy::domain::lot::{Lot, LotEvent, LotEventId, LotId, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use support::Folder;
 
@@ -79,7 +79,7 @@ fn lot(bits: u64) -> Recorded {
         acquisition_price: FiatPerBitcoin::per_bitcoin(7_500_000.into()).unwrap(),
         base_price: FiatPerBitcoin::per_bitcoin(8_000_000.into()).unwrap(),
         fiat_account: "p2-lot@fixture".to_owned(),
-        offered: false,
+        offering: Offering::NotOffered,
         comment: bits.is_multiple_of(2).then(|| "March buy".to_owned()),
     }
 }

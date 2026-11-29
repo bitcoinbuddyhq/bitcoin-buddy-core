@@ -11,7 +11,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::domain::{Sender, SignalNumber};
+use crate::domain::{File, Message, Sender, SignalNumber};
 
 /// `tcp://`, a loopback IP, and a port. The default is `tcp://127.0.0.1:7583`.
 ///
@@ -54,14 +54,6 @@ impl fmt::Display for LoopbackUrl {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "tcp://{}", self.0)
     }
-}
-
-/// A message signal-cli delivered: a data message from another number, or one P2 wrote in
-/// Note to Self.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Message {
-    pub sender: Sender,
-    pub body: String,
 }
 
 /// Why a call to signal-cli failed.
@@ -161,7 +153,8 @@ impl SignalCli {
         self.request("send", params).await
     }
 
-    /// The next message to this connection's account.
+    /// The next message to this connection's account: a data message from another number, or one
+    /// P2 wrote in Note to Self.
     ///
     /// Cancel-safe, so a `select!` can wait on it beside another source.
     ///
@@ -235,17 +228,45 @@ fn message(line: &Value) -> Option<Message> {
         if from_own_number || data_message.get("groupInfo").is_some() {
             return None;
         }
+        let (text, files) = content(data_message)?;
         return Some(Message {
             sender: Sender::Other(source),
-            body: data_message.get("message")?.as_str()?.to_owned(),
+            text,
+            files,
         });
     }
     let sent_message = envelope.pointer("/syncMessage/sentMessage")?;
     if sent_message.get("destinationNumber")?.as_str()? != source.as_str() {
         return None;
     }
+    let (text, files) = content(sent_message)?;
     Some(Message {
         sender: Sender::P2(source),
-        body: sent_message.get("message")?.as_str()?.to_owned(),
+        text,
+        files,
+    })
+}
+
+fn content(message: &Value) -> Option<(Option<String>, Vec<File>)> {
+    let text = match message.get("message") {
+        None | Some(Value::Null) => None,
+        Some(text) => Some(text.as_str()?.to_owned()),
+    };
+    let attachments = message.get("attachments").and_then(Value::as_array);
+    let files: Vec<_> = attachments.into_iter().flatten().filter_map(file).collect();
+    (text.is_some() || !files.is_empty()).then_some((text, files))
+}
+
+fn file(attachment: &Value) -> Option<File> {
+    let id = attachment.get("id")?.as_str()?.to_owned();
+    let name = match attachment.get("filename") {
+        None | Some(Value::Null) => id.clone(),
+        Some(name) => name.as_str()?.to_owned(),
+    };
+    let content_type = attachment.get("contentType")?.as_str()?.to_owned();
+    Some(File {
+        id,
+        name,
+        content_type,
     })
 }

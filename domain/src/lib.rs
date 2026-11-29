@@ -8,11 +8,13 @@
 extern crate alloc;
 
 pub mod lot;
+mod message;
 pub mod money;
 mod p1;
 mod sender;
 mod signal_number;
 
+pub use message::{File, Message};
 pub use p1::P1Id;
 pub use sender::Sender;
 pub use signal_number::{SignalNumber, SignalNumberError};

@@ -1,9 +1,9 @@
 mod support;
 
 use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::domain::Sender;
-use bitcoin_buddy::domain::lot::{LotId, LotState, Recorded};
+use bitcoin_buddy::domain::lot::{Lot, LotId, LotState, Offering, Recorded, Screenshot};
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
+use bitcoin_buddy::domain::{File, Message, Sender};
 use support::Folder;
 
 const P2: &str = "+910000000000";
@@ -51,12 +51,7 @@ const OFFERED_MENU: &str = "\
 2. No
 0. Go back";
 
-const TO_BE_IMPLEMENTED_ON_THE_OFFERED_MENU: &str = "\
-To be implemented.
-5/7 Offer this lot to your friends?
-1. Yes
-2. No
-0. Go back";
+const SCREENSHOT_PROMPT: &str = "5/7 Send a screenshot of the base price.";
 
 const COMMENT_MENU: &str = "\
 6/7 Add a comment? You can skip it.
@@ -74,6 +69,30 @@ Fiat account: p2-lot@fixture
 Not offered
 No comment
 1. Confirm
+0. Go back";
+
+const OFFERED_CONFIRM: &str = "\
+7/7 Confirm this lot.
+Net sats: 1,066,666
+Acquisition price: Rs. 75,00,000 per bitcoin
+Purchase cost: Rs. 80,000
+Base price: Rs. 80,00,000 per bitcoin
+Fiat account: p2-lot@fixture
+Offered
+Screenshot: rate.png
+No comment
+1. Confirm
+0. Go back";
+
+const OFFERED_LOT_1_RECORDED: &str = "\
+Lot 1 recorded.
+Lot 1: offered
+Lot Opening: 1,066,666 sats, Rs. 80,000 purchased
+Current: 1,066,666 sats left, Rs. 80,000 to recover
+
+1. Record a lot
+2. Open a lot
+3. Archive
 0. Go back";
 
 const LOT_1_RECORDED: &str = "\
@@ -121,6 +140,7 @@ Current: 266,666 sats left, Rs. 20,000 to recover
 const TO_INVENTORY: &str = "menu 3";
 const TO_THE_BASE_PRICE_PROMPT: &str = "menu 3 1 1066666 7500000";
 const TO_THE_OFFERED_MENU: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture";
+const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
 const TO_THE_COMMENT_MENU: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2";
 const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";
 const TO_INVENTORY_WITH_LOT_1: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2 1";
@@ -131,10 +151,63 @@ fn open(folder: &Folder) -> Bb {
     Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
 }
 
-fn send(bb: &mut Bb, text: &str) -> Option<String> {
-    let p2 = Sender::P2(P2.parse().unwrap());
-    let reply = bb.receive(&p2, text).unwrap();
+fn receive(bb: &mut Bb, text: Option<&str>, files: Vec<File>) -> Option<String> {
+    let sender = Sender::P2(P2.parse().unwrap());
+    let text = text.map(str::to_owned);
+    let reply = bb
+        .receive(&Message {
+            sender,
+            text,
+            files,
+        })
+        .unwrap();
     reply.map(|reply| reply.body().to_owned())
+}
+
+fn send(bb: &mut Bb, text: &str) -> Option<String> {
+    receive(bb, Some(text), vec![])
+}
+
+fn send_file(bb: &mut Bb, file: File) -> Option<String> {
+    receive(bb, None, vec![file])
+}
+
+fn rate_png() -> File {
+    File {
+        id: "9bd8f2c1.png".to_owned(),
+        name: "rate.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    }
+}
+
+fn spot_png() -> File {
+    File {
+        id: "71e0a4d9.png".to_owned(),
+        name: "spot.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    }
+}
+
+fn qr_png() -> File {
+    File {
+        id: "c41e9b07.png".to_owned(),
+        name: "qr.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    }
+}
+
+fn notes_pdf() -> File {
+    File {
+        id: "5c03e7aa.pdf".to_owned(),
+        name: "notes.pdf".to_owned(),
+        content_type: "application/pdf".to_owned(),
+    }
+}
+
+fn bb_at_the_comment_menu_of_an_offered_lot() -> (Folder, Bb) {
+    let (folder, mut bb) = bb_at(TO_THE_SCREENSHOT_PROMPT);
+    send_file(&mut bb, rate_png());
+    (folder, bb)
 }
 
 fn send_all(bb: &mut Bb, messages: &str) -> Option<String> {
@@ -199,15 +272,28 @@ fn worked_lot() -> Recorded {
         purchase_cost: 80_000.into(),
         base_price: FiatPerBitcoin::per_bitcoin(8_000_000.into()).unwrap(),
         fiat_account: "p2-lot@fixture".to_owned(),
-        offered: false,
+        offering: Offering::NotOffered,
         comment: None,
     }
 }
 
 fn lots(bb: &Bb) -> Vec<(LotId, LotState, Fiat, Sats)> {
-    let figures = |(id, lot): &(LotId, bitcoin_buddy::domain::lot::Lot)| {
+    let figures = |(id, lot): &(LotId, Lot)| {
         let purchase_cost = lot.recorded().purchase_cost;
         (*id, lot.state(), purchase_cost, lot.net_sats())
+    };
+    bb.lots().unwrap().iter().map(figures).collect()
+}
+
+fn lots_with_screenshots(bb: &Bb) -> Vec<(LotId, LotState, Fiat, Sats, Option<File>)> {
+    let figures = |(id, lot): &(LotId, Lot)| {
+        let recorded = lot.recorded();
+        let screenshot = match &recorded.offering {
+            Offering::Offered(screenshot) => Some(screenshot.file().clone()),
+            Offering::NotOffered | Offering::OfferedBeforeScreenshots => None,
+        };
+        let (cost, sats) = (recorded.purchase_cost, lot.net_sats());
+        (*id, lot.state(), cost, sats, screenshot)
     };
     bb.lots().unwrap().iter().map(figures).collect()
 }
@@ -287,6 +373,24 @@ fn record_a_lot_shows_its_seven_steps_in_order() {
             ("2", CONFIRM),
         ],
     );
+}
+
+#[test]
+fn an_empty_value_repeats_the_fiat_account_prompt() {
+    let (_folder, mut bb) = bb_at(TO_THE_BASE_PRICE_PROMPT);
+    send(&mut bb, "8000000");
+    let replies = [send(&mut bb, "   "), send_file(&mut bb, qr_png())];
+    let prompt = Some(FIAT_ACCOUNT_PROMPT.to_owned());
+    assert_eq!(replies, [prompt.clone(), prompt]);
+}
+
+#[test]
+fn an_empty_value_repeats_the_comment_prompt() {
+    let (_folder, mut bb) = bb_at(TO_THE_COMMENT_MENU);
+    send(&mut bb, "1");
+    let replies = [send(&mut bb, "   "), send_file(&mut bb, qr_png())];
+    let prompt = Some(COMMENT_PROMPT.to_owned());
+    assert_eq!(replies, [prompt.clone(), prompt]);
 }
 
 #[test]
@@ -397,12 +501,79 @@ fn back_keeps_the_values_entered_before_the_screen_it_returns_to() {
 }
 
 #[test]
-fn the_offered_row_answers_to_be_implemented() {
+fn yes_on_the_offered_menu_prompts_for_the_screenshot() {
     let (_folder, mut bb) = bb_at(TO_THE_OFFERED_MENU);
+    assert_eq!(send(&mut bb, "1").as_deref(), Some(SCREENSHOT_PROMPT));
+}
+
+#[test]
+fn text_or_a_file_that_is_not_an_image_repeats_the_screenshot_prompt() {
+    let (_folder, mut bb) = bb_at(TO_THE_SCREENSHOT_PROMPT);
+    let replies = [send(&mut bb, "hello"), send_file(&mut bb, notes_pdf())];
     assert_eq!(
-        send(&mut bb, "1").as_deref(),
-        Some(TO_BE_IMPLEMENTED_ON_THE_OFFERED_MENU)
+        replies.each_ref().map(Option::as_deref),
+        [Some(SCREENSHOT_PROMPT); 2]
     );
+}
+
+#[test]
+fn zero_at_the_screenshot_prompt_returns_to_the_offered_menu() {
+    let (_folder, mut bb) = bb_at(TO_THE_SCREENSHOT_PROMPT);
+    assert_eq!(send(&mut bb, "0").as_deref(), Some(OFFERED_MENU));
+}
+
+#[test]
+fn an_image_with_no_text_at_the_screenshot_prompt_shows_the_comment_menu() {
+    let (_folder, mut bb) = bb_at(TO_THE_SCREENSHOT_PROMPT);
+    assert_eq!(
+        send_file(&mut bb, rate_png()).as_deref(),
+        Some(COMMENT_MENU)
+    );
+}
+
+#[test]
+fn zero_on_the_comment_menu_of_an_offered_lot_returns_to_the_screenshot_prompt() {
+    let (_folder, mut bb) = bb_at_the_comment_menu_of_an_offered_lot();
+    assert_eq!(send(&mut bb, "0").as_deref(), Some(SCREENSHOT_PROMPT));
+}
+
+#[test]
+fn the_first_image_in_a_message_is_the_screenshot() {
+    let (_folder, mut bb) = bb_at(TO_THE_SCREENSHOT_PROMPT);
+    receive(&mut bb, None, vec![notes_pdf(), spot_png(), rate_png()]);
+    let confirm = OFFERED_CONFIRM.replace("Screenshot: rate.png", "Screenshot: spot.png");
+    assert_eq!(send(&mut bb, "2"), Some(confirm));
+}
+
+#[test]
+fn the_confirm_of_an_offered_lot_shows_offered_and_its_screenshot() {
+    let (_folder, mut bb) = bb_at_the_comment_menu_of_an_offered_lot();
+    assert_eq!(send(&mut bb, "2").as_deref(), Some(OFFERED_CONFIRM));
+}
+
+#[test]
+fn confirm_records_the_worked_lot_offered_with_its_screenshot() {
+    let (_folder, mut bb) = bb_at_the_comment_menu_of_an_offered_lot();
+    send_all(&mut bb, "2 1");
+    let (id, state, cost, sats) = (LotId(1), LotState::Offered, 80_000.into(), 1_066_666.into());
+    assert_eq!(
+        lots_with_screenshots(&bb),
+        [(id, state, cost, sats, Some(rate_png()))]
+    );
+}
+
+#[test]
+fn confirm_of_an_offered_lot_replies_with_it_offered_on_inventory() {
+    let (_folder, mut bb) = bb_at_the_comment_menu_of_an_offered_lot();
+    send(&mut bb, "2");
+    assert_eq!(send(&mut bb, "1").as_deref(), Some(OFFERED_LOT_1_RECORDED));
+}
+
+#[test]
+fn zero_on_the_confirm_of_an_offered_lot_then_skip_shows_that_confirm_again() {
+    let (_folder, mut bb) = bb_at_the_comment_menu_of_an_offered_lot();
+    send(&mut bb, "2");
+    walk(&mut bb, &[("0", COMMENT_MENU), ("2", OFFERED_CONFIRM)]);
 }
 
 #[test]
@@ -608,6 +779,23 @@ fn the_record_command_records_the_worked_lot_open() {
     bb.record_lot(worked_lot()).unwrap();
     let worked = (LotId(1), LotState::Open, 80_000.into(), 1_066_666.into());
     assert_eq!(lots(&bb), [worked]);
+}
+
+#[test]
+fn the_record_command_records_the_worked_lot_offered_with_its_screenshot() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    let screenshot = Screenshot::try_from(&rate_png()).unwrap();
+    let offered = Recorded {
+        offering: Offering::Offered(screenshot),
+        ..worked_lot()
+    };
+    bb.record_lot(offered).unwrap();
+    let (id, state, cost, sats) = (LotId(1), LotState::Offered, 80_000.into(), 1_066_666.into());
+    assert_eq!(
+        lots_with_screenshots(&bb),
+        [(id, state, cost, sats, Some(rate_png()))]
+    );
 }
 
 #[test]

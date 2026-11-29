@@ -7,8 +7,8 @@ use std::{fs, process};
 use bitcoin_buddy::adapters::sqlite::{Database, Error};
 use bitcoin_buddy::domain::P1Id;
 use bitcoin_buddy::domain::lot::{
-    CancelledBy, CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, OpenedBy,
-    PayoutTransaction, Recorded, SaleOpened, SaleState, Sending, Time,
+    CancelledBy, CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering,
+    OpenedBy, PayoutTransaction, Recorded, SaleOpened, SaleState, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use rusqlite::{Connection, ffi};
@@ -211,7 +211,11 @@ impl<'c> Desk<'c> {
                     acquisition_price: per_bitcoin(&terms["acquisition_price"]),
                     base_price: per_bitcoin(&terms["base_price"]),
                     fiat_account: text(&terms["fiat_account"]).to_owned(),
-                    offered: act.get("offered").and_then(Value::as_bool) == Some(true),
+                    offering: if act.get("offered").and_then(Value::as_bool) == Some(true) {
+                        Offering::OfferedBeforeScreenshots
+                    } else {
+                        Offering::NotOffered
+                    },
                     comment: None,
                 })
             }

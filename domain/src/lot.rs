@@ -3,8 +3,8 @@
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 
-use crate::P1Id;
 use crate::money::{Fiat, FiatPerBitcoin, Sats, SignedSats};
+use crate::{File, P1Id};
 
 /// An inventory lot, by the order the lots were recorded in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,8 +71,40 @@ pub struct Recorded {
     pub acquisition_price: FiatPerBitcoin,
     pub base_price: FiatPerBitcoin,
     pub fiat_account: String,
-    pub offered: bool,
+    pub offering: Offering,
     pub comment: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Offering {
+    NotOffered,
+    Offered(Screenshot),
+    OfferedBeforeScreenshots,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Screenshot(File);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotAnImage;
+
+impl TryFrom<&File> for Screenshot {
+    type Error = NotAnImage;
+
+    fn try_from(file: &File) -> Result<Self, NotAnImage> {
+        if file.content_type.starts_with("image/") {
+            Ok(Self(file.clone()))
+        } else {
+            Err(NotAnImage)
+        }
+    }
+}
+
+impl Screenshot {
+    #[must_use]
+    pub const fn file(&self) -> &File {
+        &self.0
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -246,7 +278,7 @@ impl Lot {
     ) -> Result<Self, Refused> {
         match (lot, event) {
             (None, LotEvent::Recorded(recorded)) => Ok(Self {
-                on_offer_since: recorded.offered.then_some(at),
+                on_offer_since: (recorded.offering != Offering::NotOffered).then_some(at),
                 recorded,
                 sales: BTreeMap::new(),
                 external_sales: BTreeMap::new(),

@@ -7,7 +7,7 @@ use std::path::Path;
 use crate::adapters::clock;
 use crate::adapters::sqlite::{self, Database, Write};
 use crate::domain::lot::{Lot, LotEvent, LotId, Recorded};
-use crate::domain::{Sender, SignalNumber};
+use crate::domain::{Message, SignalNumber};
 
 /// Seam tests and transports reach the menus only through [`Bb::receive`].
 #[derive(Debug)]
@@ -34,18 +34,18 @@ impl Bb {
         Ok(Self { database })
     }
 
-    /// Answer `text` from `sender`. What the message records, the sender's screen, and the reply
-    /// are kept in one write (ADR-0075).
+    /// Answer `message`. What it records, its sender's screen, and the reply are kept in one
+    /// write (ADR-0075).
     ///
     /// # Errors
     ///
     /// The write does not complete. Nothing is then recorded, the screen is as it was, and there
     /// is no reply.
-    pub fn receive(&mut self, sender: &Sender, text: &str) -> Result<Option<Reply>, sqlite::Error> {
-        let number = sender.number();
+    pub fn receive(&mut self, message: &Message) -> Result<Option<Reply>, sqlite::Error> {
+        let number = message.sender.number();
         let stored = self.database.screen(number)?;
         let mut write = self.database.write()?;
-        let answer = menu::answer(sender, stored.as_deref(), text.trim(), &mut write)?;
+        let answer = menu::answer(message, stored.as_deref(), &mut write)?;
         write.screen(number, answer.screen.as_deref())?;
         if let Some(body) = &answer.reply {
             write.reply(number, body)?;

@@ -1,9 +1,9 @@
 mod support;
 
 use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::domain::Sender;
-use bitcoin_buddy::domain::lot::LotId;
+use bitcoin_buddy::domain::lot::{Lot, LotId, LotState, Offering};
 use bitcoin_buddy::domain::money::{Fiat, Sats};
+use bitcoin_buddy::domain::{File, Message, Sender};
 use rusqlite::Connection;
 use support::Folder;
 
@@ -62,6 +62,7 @@ p2-lot@fixture
 0. Go back";
 
 const TO_THE_ACQUISITION_PRICE_PROMPT: &str = "menu 3 1 1066666";
+const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
 const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";
 const A_SECOND_LOT_THEN_OPEN_A_LOT: &str = "1 1 266666 7500000 8000000 p2-lot@fixture 2 2 1 2";
 
@@ -74,8 +75,16 @@ fn restart(bb: Bb, folder: &Folder) -> Bb {
     open(folder)
 }
 
+fn message(sender: &Sender, text: &str) -> Message {
+    Message {
+        sender: sender.clone(),
+        text: Some(text.to_owned()),
+        files: vec![],
+    }
+}
+
 fn send(bb: &mut Bb, sender: &Sender, text: &str) -> Option<String> {
-    let reply = bb.receive(sender, text).unwrap();
+    let reply = bb.receive(&message(sender, text)).unwrap();
     reply.map(|reply| reply.body().to_owned())
 }
 
@@ -85,6 +94,25 @@ fn lots(bb: &Bb) -> Vec<(LotId, Fiat, Sats)> {
         .iter()
         .map(|(id, lot)| (*id, lot.recorded().purchase_cost, lot.net_sats()));
     figures.collect()
+}
+
+fn offered_lots(bb: &Bb) -> Vec<(LotId, LotState, Sats, Option<File>)> {
+    let figures = |(id, lot): &(LotId, Lot)| {
+        let screenshot = match &lot.recorded().offering {
+            Offering::Offered(screenshot) => Some(screenshot.file().clone()),
+            Offering::NotOffered | Offering::OfferedBeforeScreenshots => None,
+        };
+        (*id, lot.state(), lot.net_sats(), screenshot)
+    };
+    bb.lots().unwrap().iter().map(figures).collect()
+}
+
+fn rate_png() -> File {
+    File {
+        id: "9bd8f2c1.png".to_owned(),
+        name: "rate.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    }
 }
 
 fn worked_lot() -> (LotId, Fiat, Sats) {
@@ -275,7 +303,7 @@ fn a_fault_before_the_write_completes_records_no_lot_and_leaves_p2_at_the_confir
         BEGIN SELECT RAISE(FAIL, 'fault'); END";
     file.execute_batch(fault).unwrap();
 
-    let stopped = bb.receive(&p2, "1").is_err();
+    let stopped = bb.receive(&message(&p2, "1")).is_err();
 
     let after_the_fault = lots(&bb);
     file.execute_batch("DROP TRIGGER fault").unwrap();
@@ -320,4 +348,32 @@ fn p2_on_the_second_lots_screen_stays_on_it_after_a_restart() {
     let mut bb = restart(bb, &folder);
 
     assert_eq!(send(&mut bb, &p2, "9").as_deref(), Some(LOT_2_SCREEN));
+}
+
+#[test]
+fn p2_at_the_confirm_of_an_offered_lot_records_it_with_its_screenshot_after_a_restart() {
+    let folder = Folder::fresh();
+    let p2 = Sender::P2(P2.parse().unwrap());
+    let mut bb = open(&folder);
+    for text in TO_THE_SCREENSHOT_PROMPT.split(' ') {
+        send(&mut bb, &p2, text);
+    }
+    let image = Message {
+        sender: p2.clone(),
+        text: None,
+        files: vec![rate_png()],
+    };
+    bb.receive(&image).unwrap();
+    send(&mut bb, &p2, "2");
+
+    let mut bb = restart(bb, &folder);
+
+    send(&mut bb, &p2, "1");
+    let offered = (
+        LotId(1),
+        LotState::Offered,
+        1_066_666.into(),
+        Some(rate_png()),
+    );
+    assert_eq!(offered_lots(&bb), [offered]);
 }
