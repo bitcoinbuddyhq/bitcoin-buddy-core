@@ -20,19 +20,24 @@ const PORT_RETRY: Duration = Duration::from_millis(20);
 const CONNECT_WAIT: Duration = Duration::from_secs(4);
 const HOLD_WAIT: Duration = Duration::from_millis(500);
 
-fn bitcoin_buddy(home: &Folder, args: &[&str]) -> io::Result<Child> {
-    Command::new(env!("CARGO_BIN_EXE_bitcoin-buddy"))
+fn command(home: &Folder, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_bitcoin-buddy"));
+    command
         .args(args)
         .env("HOME", home.path())
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .kill_on_drop(true)
-        .spawn()
+        .kill_on_drop(true);
+    command
 }
 
-async fn connections_within_wait(fake: &FakeSignalCli) -> usize {
+fn bitcoin_buddy(home: &Folder, args: &[&str]) -> io::Result<Child> {
+    command(home, args).spawn()
+}
+
+async fn connections_within_wait(fake: &FakeSignalCli, count: usize) -> usize {
     let deadline = Instant::now() + CONNECT_WAIT;
-    while fake.connections() == 0 && Instant::now() < deadline {
+    while fake.connections() < count && Instant::now() < deadline {
         sleep(PORT_RETRY).await;
     }
     fake.connections()
@@ -60,7 +65,7 @@ async fn with_no_override_the_bot_connects_to_the_fake_at_7583() -> Result<(), B
 
     let _bot = bitcoin_buddy(&home, &[])?;
 
-    assert_eq!(connections_within_wait(&fake).await, 1);
+    assert_eq!(connections_within_wait(&fake, 1).await, 1);
     Ok(())
 }
 
@@ -74,11 +79,60 @@ async fn an_override_to_7584_connects_there_and_not_to_7583() -> Result<(), Box<
 
     assert_eq!(
         (
-            connections_within_wait(&at_7584).await,
+            connections_within_wait(&at_7584, 1).await,
             at_7583.connections()
         ),
         (1, 0)
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_second_bot_on_the_same_data_directory_exits_already_running()
+-> Result<(), Box<dyn Error>> {
+    let home = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, P2.parse()?).await?;
+    let url = fake.url().to_string();
+    let _first = bitcoin_buddy(&home, &["--signal-cli", &url])?;
+    connections_within_wait(&fake, 1).await;
+
+    let second = timeout(
+        CONNECT_WAIT,
+        command(&home, &["--signal-cli", &url])
+            .stderr(Stdio::piped())
+            .output(),
+    )
+    .await
+    .ok()
+    .transpose()?
+    .map(|out| (out.status.code(), String::from_utf8(out.stderr)));
+
+    assert_eq!(
+        (second, fake.connections()),
+        (
+            Some((
+                Some(1),
+                Ok("BB is already running for this data directory.\n".to_owned())
+            )),
+            1
+        )
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn once_the_first_bot_is_killed_another_starts_on_its_data_directory()
+-> Result<(), Box<dyn Error>> {
+    let home = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, P2.parse()?).await?;
+    let url = fake.url().to_string();
+    let mut first = bitcoin_buddy(&home, &["--signal-cli", &url])?;
+    connections_within_wait(&fake, 1).await;
+    first.kill().await?;
+
+    let _third = bitcoin_buddy(&home, &["--signal-cli", &url])?;
+
+    assert_eq!(connections_within_wait(&fake, 2).await, 2);
     Ok(())
 }
 

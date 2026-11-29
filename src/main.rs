@@ -2,6 +2,7 @@
 //! `bitcoin-buddy client` is a terminal on that fake.
 
 use std::error::Error;
+use std::fs::{File, TryLockError};
 use std::io;
 use std::path::Path;
 use std::process::ExitCode;
@@ -16,6 +17,7 @@ const DEV_URL: &str = "tcp://127.0.0.1:8765";
 const DATA_FOLDER: &str = ".bitcoin-buddy";
 const DEV_DATA_FOLDER: &str = ".bitcoin-buddy-dev";
 const P2: &str = "+910000000000";
+const ALREADY_RUNNING: &str = "BB is already running for this data directory.";
 const USAGE: &str = "\
 usage: bitcoin-buddy [--signal-cli <loopback-url>]
        bitcoin-buddy dev
@@ -40,10 +42,17 @@ async fn run() -> Result<(), Box<dyn Error>> {
         .collect::<Vec<_>>()
         .as_slice()
     {
-        [] => serve(LoopbackUrl::default(), open_bb(DATA_FOLDER)?).await,
-        ["--signal-cli", url] => serve(url.parse()?, open_bb(DATA_FOLDER)?).await,
+        [] => {
+            let (_lock, bb) = open_bb(DATA_FOLDER)?;
+            serve(LoopbackUrl::default(), bb).await
+        }
+        ["--signal-cli", url] => {
+            let url = url.parse()?;
+            let (_lock, bb) = open_bb(DATA_FOLDER)?;
+            serve(url, bb).await
+        }
         ["dev"] => {
-            let bb = open_bb(DEV_DATA_FOLDER)?;
+            let (_lock, bb) = open_bb(DEV_DATA_FOLDER)?;
             let fake = match FakeSignalCli::bind(DEV_URL.parse()?, P2.parse()?).await {
                 Err(err) if err.kind() == io::ErrorKind::AddrInUse => {
                     return Err(format!(
@@ -75,11 +84,17 @@ async fn run() -> Result<(), Box<dyn Error>> {
     }
 }
 
-fn open_bb(folder: &str) -> Result<Bb, Box<dyn Error>> {
+/// The returned file holds the folder's lock until it is dropped.
+fn open_bb(folder: &str) -> Result<(File, Bb), Box<dyn Error>> {
     let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
     let folder = Path::new(&home).join(folder);
     std::fs::create_dir_all(&folder)?;
-    Ok(Bb::open(&folder.join("bitcoin-buddy.db"))?)
+    let lock = File::create(folder.join("bitcoin-buddy.lock"))?;
+    match lock.try_lock() {
+        Ok(()) => Ok((lock, Bb::open(&folder.join("bitcoin-buddy.db"))?)),
+        Err(TryLockError::WouldBlock) => Err(ALREADY_RUNNING.into()),
+        Err(TryLockError::Error(err)) => Err(err.into()),
+    }
 }
 
 async fn serve(url: LoopbackUrl, bb: Bb) -> Result<(), Box<dyn Error>> {

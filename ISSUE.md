@@ -43,17 +43,11 @@ Not settled:
 
 - Whether the lot ledger refuses it, as it refuses 0 sats.
 
-## 8. Refuse a second bot in the same data directory
+## 8. Does the bot read the sender's screen inside its write?
 
 Settle this before Code item `on-device-check`.
 
-Nothing stops `bitcoin-buddy` from starting twice with one database file. In signal-cli 0.14.5's source, each received message goes to every subscriber. Against the fake signal-cli, each bot got every message and answered it, so a P1 read every reply twice, on 233 of 233 answered inputs. No screen was wrong. A bot reads the sender's screen before it opens its write, so a second bot that reads after the first one's write would answer the same digit on the screen the first one moved to. That run did not show it. A reviewer's run did: `0` from More returned to the P1 main menu in one bot and to chat in the other, and the P1 read both replies.
-
-In PR 101's review, both bots read P2's Confirm screen before either recorded the lot. One confirmation recorded two open lots, so Inventory showed 2,133,332 sats for sale when P2 had entered 1,066,666.
-
-Proposal: BB takes an exclusive file lock in the data directory before it subscribes to Signal and holds it for the life of the process. A second start for the same directory exits with `BB is already running for this data directory.` The OS releases the lock when the first process exits or crashes.
-
-Whether the bot also reads the screen inside its write remains open.
+A bot reads the sender's screen before it opens its write. Two bots on one database once answered one digit on two screens, and one confirm recorded two lots. A second bot on one data directory now exits ([messaging](docs/spec/messaging.md)), so no case seen since needs the read inside the write.
 
 ## 10. Does Record a lot refuse a base price of 1?
 
