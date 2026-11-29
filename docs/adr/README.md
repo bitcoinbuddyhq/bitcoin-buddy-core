@@ -20,6 +20,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0068 — Worked figures live once, in seam case data](0068-worked-figures-live-once-in-seam-case-data.md)
 - [ADR-0069 — A screen survives a restart](0069-a-screen-survives-a-restart.md)
 - [ADR-0070 — One clock driver reads what is due from the records](0070-one-clock-driver-reads-what-is-due-from-the-records.md)
+- [ADR-0075 — A message's screen, reply, and lot events share one write](0075-a-messages-screen-reply-and-lot-events-share-one-write.md)
 
 ## Inventory and settlement
 
@@ -30,6 +31,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0059 — Store each inventory lot as an append-only lot ledger](0059-store-each-inventory-lot-as-an-append-only-lot-ledger.md)
 - [ADR-0073 — Keep each lot event as one JSON row](0073-keep-each-lot-event-as-one-json-row.md)
 - [ADR-0074 — Name a P1 in a lot event by BB's own id](0074-name-a-p1-in-a-lot-event-by-fss-own-id.md)
+- [ADR-0076 — A lot keeps the net sats P2 entered](0076-a-lot-keeps-the-net-sats-p2-entered.md)
 
 ## Superseded
 

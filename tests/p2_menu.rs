@@ -10,7 +10,7 @@ const P2_MAIN_MENU: &str = "\
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
-4. P1s
+4. Friends
 5. Reports
 6. Desk";
 
@@ -19,7 +19,7 @@ To be implemented.
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
-4. P1s
+4. Friends
 5. Reports
 6. Desk";
 
@@ -86,9 +86,9 @@ fn p2_main_rows_before_their_code_items_answer_to_be_implemented() {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
     send(&mut bb, "menu");
-    let replies = ["1", "2", "3", "4", "6"].map(|digit| send(&mut bb, digit));
+    let replies = ["1", "2", "4", "6"].map(|digit| send(&mut bb, digit));
     assert_eq!(
         replies.each_ref().map(Option::as_deref),
-        [Some(TO_BE_IMPLEMENTED_ON_P2_MAIN); 5]
+        [Some(TO_BE_IMPLEMENTED_ON_P2_MAIN); 4]
     );
 }

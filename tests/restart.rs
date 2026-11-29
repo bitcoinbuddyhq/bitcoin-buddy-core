@@ -2,6 +2,8 @@ mod support;
 
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::domain::Sender;
+use bitcoin_buddy::domain::lot::LotId;
+use bitcoin_buddy::domain::money::{Fiat, Sats};
 use rusqlite::Connection;
 use support::Folder;
 
@@ -19,7 +21,7 @@ const P2_MAIN_MENU: &str = "\
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
-4. P1s
+4. Friends
 5. Reports
 6. Desk";
 
@@ -28,9 +30,40 @@ To be implemented.
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
-4. P1s
+4. Friends
 5. Reports
 6. Desk";
+
+const LOT_1_RECORDED: &str = "\
+Lot 1 recorded.
+Lot 1: open
+Lot Opening: 1,066,666 sats, Rs. 80,000 purchased
+Current: 1,066,666 sats left, Rs. 80,000 to recover
+
+1. Record a lot
+2. Open a lot
+3. Archive
+0. Go back";
+
+const LOT_2_SCREEN: &str = "\
+Lot 2: open
+Lot Opening: 266,666 sats, Rs. 20,000 purchased
+Current: 266,666 sats left, Rs. 20,000 to recover
+Base price: Rs. 80,00,000
+Acquisition price: Rs. 75,00,000
+Fiat account:
+p2-lot@fixture
+
+1. External sale
+2. Lot sales
+3. Edit the base price
+4. Remove an external sale
+5. Remove lot
+0. Go back";
+
+const TO_THE_ACQUISITION_PRICE_PROMPT: &str = "menu 3 1 1066666";
+const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";
+const A_SECOND_LOT_THEN_OPEN_A_LOT: &str = "1 1 266666 7500000 8000000 p2-lot@fixture 2 2 1 2";
 
 fn open(folder: &Folder) -> Bb {
     Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
@@ -44,6 +77,18 @@ fn restart(bb: Bb, folder: &Folder) -> Bb {
 fn send(bb: &mut Bb, sender: &Sender, text: &str) -> Option<String> {
     let reply = bb.receive(sender, text).unwrap();
     reply.map(|reply| reply.body().to_owned())
+}
+
+fn lots(bb: &Bb) -> Vec<(LotId, Fiat, Sats)> {
+    let lots = bb.lots().unwrap();
+    let figures = lots
+        .iter()
+        .map(|(id, lot)| (*id, lot.recorded().purchase_cost, lot.net_sats()));
+    figures.collect()
+}
+
+fn worked_lot() -> (LotId, Fiat, Sats) {
+    (LotId(1), 80_000.into(), 1_066_666.into())
 }
 
 fn store_screen(folder: &Folder, sender: &str, screen: &str) {
@@ -120,6 +165,18 @@ fn p2_with_a_stored_screen_bb_does_not_know_gets_the_p2_main_menu_for_1_after_a_
 }
 
 #[test]
+fn p2_with_a_stored_step_of_record_a_lot_bb_does_not_know_gets_the_p2_main_menu_after_a_restart() {
+    let folder = Folder::fresh();
+    let p2 = Sender::P2(P2.parse().unwrap());
+    drop(open(&folder));
+    store_screen(&folder, P2, r#"{"screen":"Record a lot: not a step"}"#);
+
+    let mut bb = open(&folder);
+
+    assert_eq!(send(&mut bb, &p2, "1").as_deref(), Some(P2_MAIN_MENU));
+}
+
+#[test]
 fn each_sender_is_on_its_own_screen_after_a_restart() {
     let folder = Folder::fresh();
     let p1 = Sender::Other(P1.parse().unwrap());
@@ -161,4 +218,106 @@ fn p2_on_the_main_menu_gets_to_be_implemented_for_5_after_a_restart() {
         send(&mut bb, &p2, "5").as_deref(),
         Some(TO_BE_IMPLEMENTED_ON_P2_MAIN)
     );
+}
+
+#[test]
+fn p2_at_the_acquisition_price_prompt_records_the_worked_lot_after_a_restart() {
+    let folder = Folder::fresh();
+    let p2 = Sender::P2(P2.parse().unwrap());
+    let mut bb = open(&folder);
+    for text in TO_THE_ACQUISITION_PRICE_PROMPT.split(' ') {
+        send(&mut bb, &p2, text);
+    }
+
+    let mut bb = restart(bb, &folder);
+
+    let before = lots(&bb);
+    let base_price_prompt = send(&mut bb, &p2, "7500000");
+    for text in "8000000 p2-lot@fixture 2 2 1".split(' ') {
+        send(&mut bb, &p2, text);
+    }
+    assert_eq!(
+        (before, base_price_prompt.as_deref(), lots(&bb)),
+        (
+            vec![],
+            Some("3/7 Enter the base price per bitcoin, like 95,00,000."),
+            vec![worked_lot()]
+        )
+    );
+}
+
+#[test]
+fn a_stop_right_after_the_write_that_records_a_lot_records_no_second_lot() {
+    let folder = Folder::fresh();
+    let p2 = Sender::P2(P2.parse().unwrap());
+    let mut bb = open(&folder);
+    for text in TO_THE_CONFIRM.split(' ') {
+        send(&mut bb, &p2, text);
+    }
+    send(&mut bb, &p2, "1");
+
+    let mut bb = restart(bb, &folder);
+
+    send(&mut bb, &p2, "1");
+    assert_eq!(lots(&bb), [worked_lot()]);
+}
+
+#[test]
+fn a_fault_before_the_write_completes_records_no_lot_and_leaves_p2_at_the_confirm() {
+    let folder = Folder::fresh();
+    let p2 = Sender::P2(P2.parse().unwrap());
+    let mut bb = open(&folder);
+    for text in TO_THE_CONFIRM.split(' ') {
+        send(&mut bb, &p2, text);
+    }
+    let file = Connection::open(folder.path().join("bitcoin-buddy.db")).unwrap();
+    let fault = "CREATE TRIGGER fault BEFORE INSERT ON screen
+        BEGIN SELECT RAISE(FAIL, 'fault'); END";
+    file.execute_batch(fault).unwrap();
+
+    let stopped = bb.receive(&p2, "1").is_err();
+
+    let after_the_fault = lots(&bb);
+    file.execute_batch("DROP TRIGGER fault").unwrap();
+    let reply = send(&mut bb, &p2, "1");
+    assert_eq!(
+        (stopped, after_the_fault, reply.as_deref(), lots(&bb)),
+        (true, vec![], Some(LOT_1_RECORDED), vec![worked_lot()])
+    );
+}
+
+#[test]
+fn p2_at_the_lot_number_prompt_opens_the_second_lot_after_a_restart() {
+    let folder = Folder::fresh();
+    let p2 = Sender::P2(P2.parse().unwrap());
+    let mut bb = open(&folder);
+    let to_the_lot_number_prompt = [TO_THE_CONFIRM, A_SECOND_LOT_THEN_OPEN_A_LOT];
+    for text in to_the_lot_number_prompt
+        .iter()
+        .flat_map(|part| part.split(' '))
+    {
+        send(&mut bb, &p2, text);
+    }
+
+    let mut bb = restart(bb, &folder);
+
+    assert_eq!(send(&mut bb, &p2, "2").as_deref(), Some(LOT_2_SCREEN));
+}
+
+#[test]
+fn p2_on_the_second_lots_screen_stays_on_it_after_a_restart() {
+    let folder = Folder::fresh();
+    let p2 = Sender::P2(P2.parse().unwrap());
+    let mut bb = open(&folder);
+    let to_the_second_lots_screen = [TO_THE_CONFIRM, A_SECOND_LOT_THEN_OPEN_A_LOT, "2"];
+    for text in to_the_second_lots_screen
+        .iter()
+        .flat_map(|part| part.split(' '))
+    {
+        send(&mut bb, &p2, text);
+    }
+
+    let mut bb = restart(bb, &folder);
+
+    assert_eq!(send(&mut bb, &p2, "9").as_deref(), Some(LOT_2_SCREEN));
 }

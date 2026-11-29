@@ -4,7 +4,9 @@ mod menu;
 
 use std::path::Path;
 
-use crate::adapters::sqlite::{self, Database};
+use crate::adapters::clock;
+use crate::adapters::sqlite::{self, Database, Write};
+use crate::domain::lot::{Lot, LotEvent, LotId, Recorded};
 use crate::domain::{Sender, SignalNumber};
 
 /// Seam tests and transports reach the menus only through [`Bb::receive`].
@@ -32,25 +34,44 @@ impl Bb {
         Ok(Self { database })
     }
 
-    /// Answer `text` from `sender`. The sender's screen and the reply are kept in one write.
+    /// Answer `text` from `sender`. What the message records, the sender's screen, and the reply
+    /// are kept in one write (ADR-0075).
     ///
     /// # Errors
     ///
-    /// The write does not complete. The screen is then as it was, and there is no reply.
+    /// The write does not complete. Nothing is then recorded, the screen is as it was, and there
+    /// is no reply.
     pub fn receive(&mut self, sender: &Sender, text: &str) -> Result<Option<Reply>, sqlite::Error> {
         let number = sender.number();
         let stored = self.database.screen(number)?;
-        let answer = menu::answer(sender, stored.as_deref(), text.trim());
         let mut write = self.database.write()?;
-        write.screen(number, answer.screen)?;
-        if let Some(body) = answer.reply {
+        let answer = menu::answer(sender, stored.as_deref(), text.trim(), &mut write)?;
+        write.screen(number, answer.screen.as_deref())?;
+        if let Some(body) = &answer.reply {
             write.reply(number, body)?;
         }
         write.commit()?;
-        Ok(answer.reply.map(|body| Reply {
-            to: number.clone(),
-            body: body.to_owned(),
-        }))
+        let to = number.clone();
+        Ok(answer.reply.map(|body| Reply { to, body }))
+    }
+
+    /// # Errors
+    ///
+    /// The write does not complete. No lot is then recorded.
+    pub fn record_lot(&mut self, recorded: Recorded) -> Result<LotId, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let lot = record_lot(&mut write, recorded)?;
+        write.commit()?;
+        Ok(lot)
+    }
+
+    /// Each lot, in the order the lots were recorded, with its state and figures.
+    ///
+    /// # Errors
+    ///
+    /// A lot ledger cannot be read.
+    pub fn lots(&self) -> Result<Vec<(LotId, Lot)>, sqlite::Error> {
+        self.database.lots()
     }
 
     /// The reply signal-cli had not answered when BB stopped.
@@ -72,6 +93,12 @@ impl Bb {
         drop(reply);
         self.database.answered()
     }
+}
+
+fn record_lot(write: &mut Write<'_>, recorded: Recorded) -> Result<LotId, sqlite::Error> {
+    let lot = write.next_lot_id()?;
+    write.append(lot, clock::now(), LotEvent::Recorded(recorded))?;
+    Ok(lot)
 }
 
 impl Reply {

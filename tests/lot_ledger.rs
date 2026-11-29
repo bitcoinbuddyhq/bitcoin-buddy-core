@@ -206,11 +206,13 @@ impl<'c> Desk<'c> {
             "record an inventory lot" => {
                 let terms = &self.cases["terms"][text(&act["terms"])];
                 LotEvent::Recorded(Recorded {
+                    net_sats: sats(&terms["net_sats"]),
                     purchase_cost: fiat(&terms["purchase_cost"]),
                     acquisition_price: per_bitcoin(&terms["acquisition_price"]),
                     base_price: per_bitcoin(&terms["base_price"]),
                     fiat_account: text(&terms["fiat_account"]).to_owned(),
                     offered: act.get("offered").and_then(Value::as_bool) == Some(true),
+                    comment: None,
                 })
             }
             "open a sale" => self.sale_opened(OpenedBy::P1, act),

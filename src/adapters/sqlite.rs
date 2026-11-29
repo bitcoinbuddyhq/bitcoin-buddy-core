@@ -65,28 +65,15 @@ impl Database {
         Ok(Self { connection })
     }
 
-    /// Append one lot event to a lot's lot ledger, checked against the earlier ones in the same
-    /// write.
+    /// The lot-ledger seams' append-a-lot-event command: one lot event in a write of its own
+    /// (ADR-0060, ADR-0064).
     ///
     /// # Errors
     ///
     /// The lot ledger refuses the lot event, or the write does not complete. Neither appends it.
     pub fn append(&mut self, lot: LotId, at: Time, event: LotEvent) -> Result<LotEventId, Error> {
-        let write = self
-            .connection
-            .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let before = replay(lot, lot_events(&write, lot)?)?;
-        let place = LotEventId(write.query_row(
-            "SELECT coalesce(max(place) + 1, 0) FROM lot_event",
-            (),
-            |row| row.get(0),
-        )?);
-        let (kind, fields) = lot_event::encode(&event);
-        Lot::after(before, place, at, event)?;
-        write.execute(
-            "INSERT INTO lot_event (place, lot, at, kind, fields) VALUES (?1, ?2, ?3, ?4, ?5)",
-            (place.0, lot.0, at.0, kind, fields),
-        )?;
+        let mut write = self.write()?;
+        let place = write.append(lot, at, event)?;
         write.commit()?;
         Ok(place)
     }
@@ -117,6 +104,10 @@ impl Database {
     pub fn lot_at(&self, lot: LotId, last: LotEventId) -> Result<Option<Lot>, Error> {
         let events = self.lot_events(lot)?.into_iter();
         replay(lot, events.take_while(|(place, ..)| *place <= last))
+    }
+
+    pub(crate) fn lots(&self) -> Result<Vec<(LotId, Lot)>, Error> {
+        lots(&self.connection)
     }
 
     pub(crate) fn write(&mut self) -> Result<Write<'_>, Error> {
@@ -155,6 +146,41 @@ impl Database {
 }
 
 impl Write<'_> {
+    pub(crate) fn append(
+        &mut self,
+        lot: LotId,
+        at: Time,
+        event: LotEvent,
+    ) -> Result<LotEventId, Error> {
+        let before = self.lot(lot)?;
+        let place = LotEventId(self.transaction.query_row(
+            "SELECT coalesce(max(place) + 1, 0) FROM lot_event",
+            (),
+            |row| row.get(0),
+        )?);
+        let (kind, fields) = lot_event::encode(&event);
+        Lot::after(before, place, at, event)?;
+        self.transaction.execute(
+            "INSERT INTO lot_event (place, lot, at, kind, fields) VALUES (?1, ?2, ?3, ?4, ?5)",
+            (place.0, lot.0, at.0, kind, fields),
+        )?;
+        Ok(place)
+    }
+
+    pub(crate) fn next_lot_id(&self) -> Result<LotId, Error> {
+        let next = "SELECT coalesce(max(lot), 0) + 1 FROM lot_event";
+        let id = self.transaction.query_row(next, (), |row| row.get(0))?;
+        Ok(LotId(id))
+    }
+
+    pub(crate) fn lot(&self, lot: LotId) -> Result<Option<Lot>, Error> {
+        replay(lot, lot_events(&self.transaction, lot)?)
+    }
+
+    pub(crate) fn lots(&self) -> Result<Vec<(LotId, Lot)>, Error> {
+        lots(&self.transaction)
+    }
+
     pub(crate) fn screen(
         &mut self,
         sender: &SignalNumber,
@@ -200,6 +226,18 @@ fn lot_events(connection: &Connection, lot: LotId) -> Result<Vec<Appended>, Erro
         Ok((place, Time(at), event))
     })?;
     rows.collect()
+}
+
+fn lots(connection: &Connection) -> Result<Vec<(LotId, Lot)>, Error> {
+    let mut ids = connection.prepare_cached("SELECT DISTINCT lot FROM lot_event ORDER BY lot")?;
+    let ids = ids.query_map((), |row| row.get(0).map(LotId))?;
+    let mut lots = vec![];
+    for id in ids {
+        let id = id?;
+        let lot = replay(id, lot_events(connection, id)?)?;
+        lots.extend(lot.map(|lot| (id, lot)));
+    }
+    Ok(lots)
 }
 
 fn replay(lot: LotId, events: impl IntoIterator<Item = Appended>) -> Result<Option<Lot>, Error> {

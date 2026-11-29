@@ -9,7 +9,7 @@ The person who runs one BB instance and is the bitcoin counterparty for its trus
 _Avoid_: operator, seller, admin
 
 **P1**:
-A person P2 has added who buys bitcoin from P2, including one who has not bought from P2 yet. A P1 may introduce another person to P2.
+A person P2 has added who buys bitcoin from P2, including one who has not bought from P2 yet. A P1 may introduce another person to P2. P2's menus show P1s as Friends.
 _Avoid_: buyer, customer, whitelist, contact
 
 **P1C**:
@@ -204,7 +204,7 @@ _Avoid_: default minimum buy, default amount
 ## Inventory
 
 **Inventory lot**:
-The purchase cost, acquisition price, base price, and fiat account P2 records together. Short form: lot.
+The net sats, acquisition price, base price, and fiat account P2 records together. Short form: lot.
 
 **Lot ledger**:
 The ordered, append-only record of one inventory lot's lot events.
@@ -215,7 +215,7 @@ One thing that happened to one inventory lot, recorded in its lot ledger.
 _Avoid_: lot update, ledger entry, transaction
 
 **Net sats**:
-The sats one inventory lot's purchase cost buys at its acquisition price, the division floored to a whole sat.
+The sats P2 enters for one inventory lot when recording it.
 _Avoid_: gross sats, lot size
 
 **Deposit address**:

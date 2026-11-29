@@ -13,13 +13,17 @@ use crate::domain::money::{Fiat, FiatPerBitcoin, Sats};
 pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
     let (kind, fields) = match event {
         LotEvent::Recorded(lot) => {
-            let fields = json!({
+            let mut fields = json!({
+                "net_sats": lot.net_sats.get(),
                 "purchase_cost": lot.purchase_cost.get(),
                 "acquisition_price": rate(lot.acquisition_price),
                 "base_price": rate(lot.base_price),
                 "fiat_account": lot.fiat_account,
                 "offered": lot.offered,
             });
+            if let Some(comment) = &lot.comment {
+                fields["comment"] = json!(comment);
+            }
             ("lot recorded", fields)
         }
         LotEvent::SaleOpened(sale) => {
@@ -116,13 +120,20 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
         sent => signed(sent).map(Some),
     };
     Some(match kind {
-        "lot recorded" => LotEvent::Recorded(Recorded {
-            purchase_cost: fiat("purchase_cost")?,
-            acquisition_price: rate("acquisition_price")?,
-            base_price: rate("base_price")?,
-            fiat_account: text("fiat_account")?,
-            offered: row.get("offered")?.as_bool()?,
-        }),
+        "lot recorded" => {
+            let purchase_cost = fiat("purchase_cost")?;
+            let acquisition_price = rate("acquisition_price")?;
+            let net_sats = sats("net_sats");
+            LotEvent::Recorded(Recorded {
+                net_sats: net_sats.unwrap_or_else(|| purchase_cost.sats_at(acquisition_price)),
+                purchase_cost,
+                acquisition_price,
+                base_price: rate("base_price")?,
+                fiat_account: text("fiat_account")?,
+                offered: row.get("offered")?.as_bool()?,
+                comment: text("comment"),
+            })
+        }
         "sale opened" => LotEvent::SaleOpened(SaleOpened {
             opened_by: match row.get("by")?.as_str()? {
                 "P1" => OpenedBy::P1,

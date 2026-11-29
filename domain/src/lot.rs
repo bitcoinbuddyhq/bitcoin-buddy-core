@@ -66,11 +66,13 @@ pub enum LotEvent {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recorded {
+    pub net_sats: Sats,
     pub purchase_cost: Fiat,
     pub acquisition_price: FiatPerBitcoin,
     pub base_price: FiatPerBitcoin,
     pub fiat_account: String,
     pub offered: bool,
+    pub comment: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -384,6 +386,11 @@ impl Lot {
     }
 
     #[must_use]
+    pub const fn recorded(&self) -> &Recorded {
+        &self.recorded
+    }
+
+    #[must_use]
     pub fn state(&self) -> LotState {
         let open_sale = self.sales.values().any(Sale::is_open);
         if self.recovered_fiat() == self.recorded.purchase_cost {
@@ -415,9 +422,8 @@ impl Lot {
     }
 
     #[must_use]
-    pub fn net_sats(&self) -> Sats {
-        let recorded = &self.recorded;
-        recorded.purchase_cost.sats_at(recorded.acquisition_price)
+    pub const fn net_sats(&self) -> Sats {
+        self.recorded.net_sats
     }
 
     #[must_use]

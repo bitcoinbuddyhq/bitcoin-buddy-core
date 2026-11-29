@@ -48,15 +48,7 @@ Settle this before Code item `reserve-fiat`.
 
 Proposal: both commands carry it, and the sale opened keeps it with self-custody, in the same write. A custody-mode sale has none.
 
-## 5. How does a lot event share a write with a screen and a queued send?
-
-Settle this before Code item `record-lot`, whose screen is the first written with a lot event.
-
-`Database::append` commits one lot event in its own write. [Menu](docs/spec/menu.md) writes the screen in one write with what the message did. [Messaging](docs/spec/messaging.md) records a send in the same write as the change that queues it. [Clock](docs/spec/clock.md) records what a clock command did to one lot in one write, and a sale expiry can append several lot events to one lot.
-
-Proposal: the Code item opens the write, and the append checks and inserts inside it.
-
-## 6. Does the lot ledger refuse a sale of 0 fiat?
+## 5. Does the lot ledger refuse a sale of 0 fiat?
 
 Settle this before Code item `reserve-fiat`.
 
@@ -66,11 +58,11 @@ Not settled:
 
 - Whether the lot ledger refuses it, as it refuses 0 sats.
 
-## 7. Which rejected sends does BB send again?
+## 6. Which rejected sends does BB send again?
 
 Settle this before Code item `add-p1`, whose outbound queue drops a send on any rejection.
 
-BB drops a reply that signal-cli rejects, and that sender's screen has already moved ([menu](docs/spec/menu.md)). In signal-cli 0.14.5's source, a send that failed on the network gets the JSON-RPC error `-1`, `Failed to send message`, as a send to a number that is not on Signal does. A rate limit gets `-5`. So a P1 whose reply was lost to a network failure is on a screen that P1 has not seen, and that P1's next digit is a row on it. A restart keeps that screen and does not send the reply again. [Messaging](docs/spec/messaging.md) says a send leaves the outbound queue on a rejection, so a welcome or an offer is lost the same way.
+BB drops a reply that signal-cli rejects, and that sender's screen has already moved ([menu](docs/spec/menu.md)). In signal-cli 0.14.5's source, a send that failed on the network gets the JSON-RPC error `-1`, `Failed to send message`, as a send to a number that is not on Signal does. A rate limit gets `-5`. So a P1 whose reply was lost to a network failure is on a screen that P1 has not seen, and that P1's next digit is a row on it. A restart keeps that screen and does not send the reply again. From Code item `record-lot`, the lost reply can be the one to Record a lot's confirm. The lot is recorded and P2 is on Inventory, where a repeated `1` starts Record a lot again, and a second confirm records a second lot that P2 cannot remove. [Messaging](docs/spec/messaging.md) says a send leaves the outbound queue on a rejection, so a welcome or an offer is lost the same way.
 
 Proposal: BB drops a send only when the number is not on Signal. It keeps a send that failed on the network or on a rate limit.
 
@@ -81,7 +73,7 @@ Not settled:
 - What that sender's next message does while the reply is kept. Read on the new screen, its reply takes the kept reply's place.
 - How a case runs it. The fake signal-cli cannot fail a send on the network.
 
-## 8. What happens to a message BB has read and not yet answered when BB stops?
+## 7. What happens to a message BB has read and not yet answered when BB stops?
 
 Settle this before Code item `add-p1`, whose fake signal-cli holds a send until its recipient subscribes.
 
@@ -94,13 +86,24 @@ Not settled:
 - The same loss while any other send waits. Whether BB keeps a message it has read until it has answered it.
 - How a case runs the proposal. Until Code item `add-p1`, the fake signal-cli drops a send to a number with no subscribed connection.
 
-## 9. Does BB stop a second bot on one database?
+## 8. Refuse a second bot in the same data directory
 
 Settle this before Code item `on-device-check`.
 
 Nothing stops `bitcoin-buddy` from starting twice with one database file. In signal-cli 0.14.5's source, each received message goes to every subscriber. Against the fake signal-cli, each bot got every message and answered it, so a P1 read every reply twice, on 233 of 233 answered inputs. No screen was wrong. A bot reads the sender's screen before it opens its write, so a second bot that reads after the first one's write would answer the same digit on the screen the first one moved to. That run did not show it. A reviewer's run did: `0` from More returned to the P1 main menu in one bot and to chat in the other, and the P1 read both replies.
 
+In PR 101's review, both bots read P2's Confirm screen before either recorded the lot. One confirmation recorded two open lots, so Inventory showed 2,133,332 sats for sale when P2 had entered 1,066,666.
+
+Proposal: BB takes an exclusive file lock in the data directory before it subscribes to Signal and holds it for the life of the process. A second start for the same directory exits with `BB is already running for this data directory.` The OS releases the lock when the first process exits or crashes.
+
+Whether the bot also reads the screen inside its write remains open.
+
+## 9. Does every screen show fiat as `Rs.` in Indian grouping?
+
+Settle this before Code item `add-p1`, whose default-trade-amount prompt is the next screen that shows a fiat amount.
+
+Inventory, a lot's screen, and Record a lot's confirm show fiat as `Rs. 75,00,000` ([menu](docs/spec/menu.md)). Every other screen the specs pin shows the amount alone, grouped in thousands, as in `Your sale of 46,480 expired.`
+
 Not settled:
 
-- Whether a second `bitcoin-buddy` refuses to start, and what tells it that one is running.
-- Whether the bot reads the screen inside its write.
+- Whether every screen shows fiat as Inventory does.

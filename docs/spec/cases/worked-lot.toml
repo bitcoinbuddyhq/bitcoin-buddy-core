@@ -22,8 +22,9 @@ reserve_address = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
 none = ""
 
 [terms.worked]
-purchase_cost = 80_000
+net_sats = 1_066_666
 acquisition_price = 7_500_000
+purchase_cost = 80_000
 base_price = 8_000_000
 fiat_account = "p2-lot@fixture"
 

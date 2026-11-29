@@ -1,3 +1,6 @@
+mod inventory;
+
+use crate::adapters::sqlite::{Error, Write};
 use crate::domain::Sender;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -6,15 +9,16 @@ enum P1Screen {
     More,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 enum P2Screen {
     Main,
+    Inventory(inventory::Screen),
 }
 
 #[derive(Debug)]
 pub(super) struct Answer {
-    pub(super) screen: Option<&'static str>,
-    pub(super) reply: Option<&'static str>,
+    pub(super) screen: Option<String>,
+    pub(super) reply: Option<String>,
 }
 
 const P1_MAIN_MENU: &str = "\
@@ -53,18 +57,13 @@ const P2_MAIN_MENU: &str = "\
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
-4. P1s
+4. Friends
 5. Reports
 6. Desk";
 
-const TO_BE_IMPLEMENTED_ON_P2_MAIN: &str = "\
-To be implemented.
-1. Open sales (0)
-2. Payouts (0)
-3. Inventory
-4. P1s
-5. Reports
-6. Desk";
+fn to_be_implemented(menu: &str) -> String {
+    format!("To be implemented.\n{menu}")
+}
 
 impl P1Screen {
     const fn stored(self) -> &'static str {
@@ -84,25 +83,30 @@ impl P1Screen {
 }
 
 impl P2Screen {
-    const fn stored(self) -> &'static str {
+    fn stored(&self) -> String {
         match self {
-            Self::Main => "P2 main",
+            Self::Main => "P2 main".to_owned(),
+            Self::Inventory(screen) => screen.stored(),
         }
     }
 
-    fn from_stored(name: &str) -> Option<Self> {
-        match name {
+    fn from_stored(stored: &str) -> Option<Self> {
+        match stored {
             "P2 main" => Some(Self::Main),
-            _ => None,
+            _ => inventory::Screen::from_stored(stored).map(Self::Inventory),
         }
     }
 }
 
-#[must_use]
-pub(super) fn answer(sender: &Sender, stored: Option<&str>, text: &str) -> Answer {
-    match sender {
+pub(super) fn answer(
+    sender: &Sender,
+    stored: Option<&str>,
+    text: &str,
+    write: &mut Write<'_>,
+) -> Result<Answer, Error> {
+    Ok(match sender {
         Sender::P2(_) => {
-            let (screen, reply) = p2(stored.and_then(P2Screen::from_stored), text);
+            let (screen, reply) = p2(stored.and_then(P2Screen::from_stored), text, write)?;
             Answer {
                 screen: Some(screen.stored()),
                 reply: Some(reply),
@@ -111,21 +115,36 @@ pub(super) fn answer(sender: &Sender, stored: Option<&str>, text: &str) -> Answe
         Sender::Other(_) => {
             let (screen, reply) = p1(stored.and_then(P1Screen::from_stored), text);
             Answer {
-                screen: screen.map(P1Screen::stored),
-                reply,
+                screen: screen.map(|screen| screen.stored().to_owned()),
+                reply: reply.map(str::to_owned),
             }
         }
-    }
+    })
 }
 
-#[must_use]
-fn p2(screen: Option<P2Screen>, text: &str) -> (P2Screen, &'static str) {
-    match (screen, text) {
-        (Some(P2Screen::Main), "1" | "2" | "3" | "4" | "5" | "6") => {
-            (P2Screen::Main, TO_BE_IMPLEMENTED_ON_P2_MAIN)
-        }
-        (Some(P2Screen::Main) | None, _) => (P2Screen::Main, P2_MAIN_MENU),
+fn p2(
+    screen: Option<P2Screen>,
+    text: &str,
+    write: &mut Write<'_>,
+) -> Result<(P2Screen, String), Error> {
+    let main = (P2Screen::Main, P2_MAIN_MENU.to_owned());
+    if text.eq_ignore_ascii_case("menu") {
+        return Ok(main);
     }
+    Ok(match (screen, text) {
+        (Some(P2Screen::Main), "3") => {
+            let (screen, reply) = inventory::open(write)?;
+            (P2Screen::Inventory(screen), reply)
+        }
+        (Some(P2Screen::Main), "1" | "2" | "4" | "5" | "6") => {
+            (P2Screen::Main, to_be_implemented(P2_MAIN_MENU))
+        }
+        (Some(P2Screen::Main) | None, _) => main,
+        (Some(P2Screen::Inventory(screen)), _) => match screen.answer(text, write)? {
+            Some((screen, reply)) => (P2Screen::Inventory(screen), reply),
+            None => main,
+        },
+    })
 }
 
 #[must_use]

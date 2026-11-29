@@ -1,8 +1,25 @@
 //! Sats, fiat, and rates. Only this module converts one into another or rounds.
 
+use alloc::string::ToString;
+use core::fmt;
 use core::iter::Sum;
 use core::num::{NonZeroU64, TryFromIntError};
 use core::ops::Sub;
+
+const SATS_PER_BITCOIN: u64 = 100_000_000;
+
+fn with_commas(f: &mut fmt::Formatter<'_>, whole: u128) -> fmt::Result {
+    let mut unit = 1;
+    while whole / unit >= 1000 {
+        unit *= 1000;
+    }
+    write!(f, "{}", whole / unit)?;
+    while unit > 1 {
+        unit /= 1000;
+        write!(f, ",{:03}", whole / unit % 1000)?;
+    }
+    Ok(())
+}
 
 /// Held in a `u128`, so an acquisition fee of any `u64` size sums.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -19,11 +36,28 @@ impl Sats {
     pub const fn less(self, spent: Self) -> SignedSats {
         SignedSats(self.0.cast_signed() - spent.0.cast_signed())
     }
+
+    /// The fiat these sats cost at `rate`, rounded to the nearest whole fiat, with a half rounded
+    /// up. `None` when a [`Fiat`] does not hold it.
+    #[must_use]
+    pub fn fiat_at(self, rate: FiatPerBitcoin) -> Option<Fiat> {
+        let sats = u128::from(rate.sats.get());
+        let cost = self.0.checked_mul(rate.fiat.get().into())?;
+        let half_or_more = cost % sats * 2 >= sats;
+        let rounded = cost / sats + u128::from(half_or_more);
+        u64::try_from(rounded).ok().map(Fiat)
+    }
 }
 
 impl From<u64> for Sats {
     fn from(sats: u64) -> Self {
         Self(sats.into())
+    }
+}
+
+impl fmt::Display for Sats {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        with_commas(f, self.0)
     }
 }
 
@@ -74,6 +108,26 @@ impl From<u64> for Fiat {
     }
 }
 
+/// A fiat amount as `Rs.` and Indian grouping, which groups the last three digits and then every
+/// two above them.
+#[derive(Clone, Copy, Debug)]
+pub struct Rupees(pub Fiat);
+
+impl fmt::Display for Rupees {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let digits = self.0.0.to_string();
+        f.write_str("Rs. ")?;
+        for (nth, digit) in digits.chars().enumerate() {
+            let left = digits.len() - nth;
+            if nth > 0 && left >= 3 && left % 2 == 1 {
+                f.write_str(",")?;
+            }
+            write!(f, "{digit}")?;
+        }
+        Ok(())
+    }
+}
+
 impl Sum for Fiat {
     fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
         Self(iter.map(|fiat| fiat.0).sum())
@@ -107,6 +161,22 @@ impl FiatPerBitcoin {
             fiat: fiat.0.try_into()?,
             sats,
         })
+    }
+
+    /// # Errors
+    ///
+    /// The fiat is zero.
+    pub fn per_bitcoin(fiat: Fiat) -> Result<Self, TryFromIntError> {
+        Self::new(fiat, SATS_PER_BITCOIN.into())
+    }
+
+    /// The fiat of one bitcoin, when that is a whole amount. It never rounds.
+    #[must_use]
+    pub fn whole_per_bitcoin(self) -> Option<Fiat> {
+        let fiat = u128::from(self.fiat.get()) * u128::from(SATS_PER_BITCOIN);
+        let sats = u128::from(self.sats.get());
+        let whole = fiat.is_multiple_of(sats).then_some(fiat / sats)?;
+        u64::try_from(whole).ok().map(Fiat)
     }
 
     /// The fiat and the sats this rate was made from.

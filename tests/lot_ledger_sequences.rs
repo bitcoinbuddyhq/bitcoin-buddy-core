@@ -395,11 +395,13 @@ fn is_payout(lot: &Lot, place: LotEventId, _: &LotEvent) -> bool {
 
 fn recorded(draw: &mut Draw) -> LotEvent {
     LotEvent::Recorded(Recorded {
+        net_sats: 1_066_666.into(),
         purchase_cost: PURCHASE_COST.into(),
         acquisition_price: per_bitcoin(7_500_000),
         base_price: per_bitcoin(8_000_000),
         fiat_account: "p2-lot@fixture".to_owned(),
         offered: !draw.one_in(3),
+        comment: None,
     })
 }
 
