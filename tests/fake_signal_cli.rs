@@ -1,3 +1,4 @@
+mod sends;
 mod support;
 
 use std::convert::Infallible;
@@ -12,6 +13,7 @@ use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, Sent, terminal};
 use bitcoin_buddy::domain::lot::Time;
 use bitcoin_buddy::domain::{File, Message, Sender, SignalNumber};
 use bitcoin_buddy::ports::Clock;
+use sends::answer_sends;
 use support::Folder;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, duplex};
 use tokio::task::JoinHandle;
@@ -78,6 +80,13 @@ const COMMENT_MENU: &str = "\
 1. Enter
 2. Skip
 0. Go back";
+
+const WELCOME: &str = "\
+Ada
+trade or buy opens the menu
+Anything else stays a chat with me";
+
+const ADD_ADA: &str = "menu 4 1 +910000000001 Ada North 3% 10000 1 1";
 
 const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
 const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";
@@ -446,5 +455,99 @@ async fn after_a_reply_signal_cli_rejected_the_next_1_gets_no_reply_and_menu_sho
 
     let menu = next_body(&mut note_to_self).await?;
     assert_eq!((skipped, menu.as_str()), (true, P2_MAIN_MENU));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_p1_already_subscribed_receives_the_welcome_when_p2_adds_them()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let mut ada = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
+
+    let _note_to_self = note_to_self_after(&fake, &p2, ADD_ADA).await?;
+
+    assert_eq!(next_body(&mut ada).await?, WELCOME);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_stop_right_after_the_write_that_adds_ada_sends_the_welcome_once_after_a_restart()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let ada_number: SignalNumber = P1.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let mut ada = SignalCli::connect_as(fake.url(), ada_number.clone()).await?;
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    let from_p2 = |text: &str| Message {
+        sender: Sender::P2(p2.clone()),
+        text: Some(text.to_owned()),
+        files: vec![],
+    };
+    let (to_the_confirm, confirm) = ADD_ADA.rsplit_once(' ').ok_or("no confirm")?;
+    for text in to_the_confirm.split(' ') {
+        bb.receive(&from_p2(text))?;
+        answer_sends(&mut bb);
+    }
+    bb.receive(&from_p2(confirm))?;
+    drop(bb);
+
+    let mut note_to_self = SignalCli::connect_as(fake.url(), p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let welcome = next_body(&mut ada).await?;
+    next_body(&mut note_to_self).await?;
+    let to_ada: Vec<_> = fake
+        .sent()
+        .into_iter()
+        .filter(|sent| sent.to == ada_number)
+        .collect();
+    let sent = Sent {
+        from: p2,
+        to: ada_number,
+        body: WELCOME.to_owned(),
+    };
+    assert_eq!((welcome.as_str(), to_ada), (WELCOME, vec![sent]));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_welcome_failed_on_the_network_is_kept_and_goes_before_the_p1s_own_reply()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let ada_number: SignalNumber = P1.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let clock = FakeClock::new(Time(0));
+    let _bot = start_on(&fake, &folder, clock.clone()).await?;
+    let mut ada = SignalCli::connect_as(fake.url(), ada_number.clone()).await?;
+    fake.fail_p2_sends_on_the_network(&ada_number);
+    let mut note_to_self = note_to_self_after(&fake, &p2, ADD_ADA).await?;
+
+    note_to_self.send(&p2, "menu").await?;
+    let menu = next_body(&mut note_to_self).await?;
+    ada.send(&p2, "trade").await?;
+    fake.stop_failing_p2_sends();
+    clock.advance(Duration::from_secs(59));
+    let nothing_yet = nothing_within_quiet(&mut ada).await;
+    clock.advance(Duration::from_secs(1));
+
+    let (welcome, p1_menu) = (next_body(&mut ada).await?, next_body(&mut ada).await?);
+    let welcomes = fake
+        .sent()
+        .into_iter()
+        .filter(|sent| sent.to == ada_number && sent.body == WELCOME);
+    assert_eq!(
+        (
+            menu.as_str(),
+            nothing_yet,
+            welcome.as_str(),
+            p1_menu.as_str(),
+            welcomes.count()
+        ),
+        (P2_MAIN_MENU, true, WELCOME, P1_MENU, 2)
+    );
     Ok(())
 }

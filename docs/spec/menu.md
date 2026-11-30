@@ -185,7 +185,7 @@ The welcome sent when P2 adds a P1 is the display name, then: `trade` or `buy` o
       Each row keeps its digit. A lot that qualifies for both `6` and `7` shows both.
    3. Archive — locked lots
    0. Go back
-4. Friends
+4. Friends — each P1 above the rows
    1. Add
       Signal number
       Display name
@@ -199,19 +199,20 @@ The welcome sent when P2 adds a P1 is the display name, then: `trade` or `buy` o
       Default trade amount
       Custody mode
       Confirm
-   2. Default trade amount
-   3. Deactivate
-   4. List
-   5. Announce
+   2. Open a friend
+      1. Default trade amount
+      2. Deactivate
+      3. SIP (later)
+      4. Base premium (later)
+      5. Referral share (later) — a P1C only
+      0. Go back
+   3. Announce
       Message
       File
          1. Enter
          2. Skip
          0. Go back
       Confirm the count
-   6. SIP (later)
-   7. Base premium (later)
-   8. Referral share (later)
    0. Go back
 5. Reports (later)
    1. P&L — today, this week, this month, or a named month
@@ -259,11 +260,11 @@ Payouts `3` answers `To be implemented.`. It does not open, and it does not send
 
 Payouts `4` answers `To be implemented.`.
 
-Inventory lists each lot that is not locked above the rows, in the order the lots were recorded, with a blank line after each lot. A lot shows three lines: its number and state, its net sats and purchase cost, and its saleable sats and purchase cost left. The state is `offered`, `open`, `closing`, `settlement pending`, `locked`, or `closed at a loss`. Open a lot shows one lot's screen. When one lot is listed, it shows that lot. When more than one is listed, it prompts for the lot number, and a number that is not a listed lot repeats the prompt. When none is listed, it says there is no lot to open. A lot's screen shows that lot's three lines, then its base price, its acquisition price, its fiat account, and its comment when it has one, then a blank line and the rows. A lot's screen offers the acquisition fee while the lot is closing, settlement pending, or closed at a loss ([enter the acquisition fee](lot.md)). That entry records the fee and does not send the custody-reserve payout. The screen of a lot that has a completed self-custody purchase not yet in a payout batch, or a send-now external sale not yet in a payout batch, offers Pay now before that payout batch is due. Pay now asks for that lot's payout batch. With the plugin off, BB returns the manual batch, and the lot is then on Payouts `1`. With the plugin on, BB tells the daemon to send that batch, no manual payout is returned, and the lot is on Payouts `1` for acknowledgement. An open lot and a locked lot do not offer the acquisition fee. A lot with an entered acquisition fee does not offer it, and neither does a lot whose custody-reserve payout is returned or sent. Record a lot has seven steps, and each of its screens starts with its step, as in `2/7`. The steps are the net sats, the acquisition price, the base price, the fiat account, offered or not, with the screenshot when offered, the comment menu, and the confirm ([record an inventory lot](inventory.md)). The screenshot prompt takes the first image file in P2's message, and a message with no image repeats it. The net sats are a whole number above 0, in digits with or without commas, and BB reads the number without the commas. That prompt rejects a sign, a period, and any other character. Each price is such a number of fiat per bitcoin. The acquisition-price prompt also rejects a price at which the purchase cost would be 0. The confirm shows the purchase cost. The fiat account and the comment are any text other than `0`, and not empty. A message of only spaces, or a file with no text, is empty. `0` on a screen of Record a lot keeps the values entered before the screen it returns to. Confirm of an offered lot sends offers as specified in [offer](offer.md). Confirm of a lot that is not offered sends none. With the plugin on, the deposit address is shown, and a failed address stays on that step for a retry. With the plugin off, no deposit address is shown. External sale, on a lot's screen, prompts for the sats, the fiat, the note menu, and send now or send later. Send now prompts for a recipient. Send later asks for no address ([record an external sale](external-sale.md)). The wizard does not ask for a payment fee. Lot sales lists the sales and external sales on that lot. Archive lists locked lots. Remove lot and Remove an external sale answer `To be implemented.`.
+Inventory lists each lot that is not locked above the rows, in the order the lots were recorded, with a blank line after each lot. A lot shows three lines: its number and state, its net sats and purchase cost, and its saleable sats and purchase cost left. The state is `offered`, `open`, `closing`, `settlement pending`, `locked`, or `closed at a loss`. Open a lot shows one lot's screen. When one lot is listed, it shows that lot. When more than one is listed, it prompts for the lot number, and a number that is not a listed lot repeats the prompt. When none is listed, it says there is no lot to open. A lot's screen shows that lot's three lines, then its base price, its acquisition price, its fiat account, and its comment when it has one, then a blank line and the rows. A lot's screen offers the acquisition fee while the lot is closing, settlement pending, or closed at a loss ([enter the acquisition fee](lot.md)). That entry records the fee and does not send the custody-reserve payout. The screen of a lot that has a completed self-custody purchase not yet in a payout batch, or a send-now external sale not yet in a payout batch, offers Pay now before that payout batch is due. Pay now asks for that lot's payout batch. With the plugin off, BB returns the manual batch, and the lot is then on Payouts `1`. With the plugin on, BB tells the daemon to send that batch, no manual payout is returned, and the lot is on Payouts `1` for acknowledgement. An open lot and a locked lot do not offer the acquisition fee. A lot with an entered acquisition fee does not offer it, and neither does a lot whose custody-reserve payout is returned or sent. Record a lot has seven steps, and each of its screens starts with its step, as in `2/7`. Each of its prompts has `0. Go back` on the line below it. The steps are the net sats, the acquisition price, the base price, the fiat account, offered or not, with the screenshot when offered, the comment menu, and the confirm ([record an inventory lot](inventory.md)). The screenshot prompt takes the first image file in P2's message, and a message with no image repeats it. The net sats are a whole number above 0, in digits with or without commas, and BB reads the number without the commas. That prompt rejects a sign, a period, and any other character. Each price is such a number of fiat per bitcoin. The acquisition-price prompt also rejects a price at which the purchase cost would be 0. The confirm shows the purchase cost. The fiat account and the comment are any text other than `0`, and not empty. A message of only spaces, or a file with no text, is empty. `0` on a screen of Record a lot keeps the values entered before the screen it returns to. Confirm of an offered lot sends offers as specified in [offer](offer.md). Confirm of a lot that is not offered sends none. With the plugin on, the deposit address is shown, and a failed address stays on that step for a retry. With the plugin off, no deposit address is shown. External sale, on a lot's screen, prompts for the sats, the fiat, the note menu, and send now or send later. Send now prompts for a recipient. Send later asks for no address ([record an external sale](external-sale.md)). The wizard does not ask for a payment fee. Lot sales lists the sales and external sales on that lot. Archive lists locked lots. Remove lot and Remove an external sale answer `To be implemented.`.
 
 A lot's screen `3` is Edit the base price. The word floor is the avoided name for the default minimum buy. This row does not set that amount. It answers `To be implemented.`.
 
-Friends Add prompts, in this order, for the Signal number, the display name, the nickname, the base premium, the introduction menu, the referral share prompt only after an introduction is named, the default trade amount, and the custody mode, then confirm ([add a P1](p1.md)). A Signal number that starts with `+91` and does not have exactly 10 more digits repeats that prompt, says a `+91` number has 10 digits after `+91`, and does not record. Any other Signal number needs only the shape in [messaging](messaging.md). The confirm shows each value entered, with the Signal number in full. A default trade amount below the default minimum buy repeats that prompt, says the amount is below the default minimum buy, and does not record. A default trade amount above 50,000 repeats that prompt, shows 50,000, and does not record. Default trade amount prompts for the new amount ([set a default trade amount](p1.md)). The same words repeat on that prompt, and the recorded amount stays as it was. Deactivate sends the deactivate-a-P1 command. While that P1 has an open sale, the confirm leaves them active and the sale open. List sends the list-P1s command. Announce prompts for the message, the file menu, and confirm of the count ([announce](p1.md)). SIP, Base premium, and Referral share answer `To be implemented.`.
+Friends Add prompts, in this order, for the Signal number, the display name, the nickname, the base premium, the introduction menu, the referral share prompt only after an introduction is named, the default trade amount, and the custody mode, then confirm ([add a P1](p1.md)). Until Code item `add-p1c`, Add has no introduction menu and no referral share prompt, and the default trade amount follows the base premium. A Signal number that starts with `+91` and does not have exactly 10 more digits repeats that prompt, says a `+91` number has 10 digits after `+91`, and does not record. A Signal number that is already a P1 repeats that prompt, says so, and does not record. Any other Signal number needs only the shape in [messaging](messaging.md). The confirm shows each value entered, with the Signal number in full. A default trade amount below the default minimum buy repeats that prompt, says the amount is below the default minimum buy, and does not record. A default trade amount above 50,000 repeats that prompt, shows 50,000, and does not record. Friends lists each P1 above the rows, in the order P2 added them, as the list-P1s command gives them ([list P1s](p1.md)). Open a friend shows one friend's screen. When one P1 is listed, it shows that P1. When more than one is listed, it prompts for the friend's number in the list, and a number that is not listed repeats the prompt. When none is listed, it says there is no friend to open. A friend's screen shows that P1's nickname, display name, Signal number, base premium, default trade amount, and custody mode, then a blank line and the rows. Its Default trade amount prompts for the new amount ([set a default trade amount](p1.md)). The same words repeat on that prompt, and the recorded amount stays as it was. Its Deactivate sends the deactivate-a-P1 command for that P1. While that P1 has an open sale, the confirm leaves them active and the sale open. SIP, Base premium, and Referral share answer `To be implemented.`. Referral share is on a P1C's screen only, and each row keeps its digit. Announce prompts for the message, the file menu, and confirm of the count ([announce](p1.md)).
 
 Reports, Wallet, and Phone answer `To be implemented.`. Status shows spot or that there is no spot, saleable sats, the open-sale count, reserved fiat, and purchase cost left. It has no uptime line and no SIP line. Status does not store a named amount, including across a restart. Two P1s naming amounts does not give Status an amount of its own, and a named amount that opens no sale leaves the lot Status already shows. Purchase cost left is the sum of every open lot's purchase cost left, and 0 when no lot is open, because it is for the lots a P1 can still buy from. The open-sale count is the count of open sales across all lots, the same count as Open sales `(n)`, including a sale on an offered lot or a closing lot. Saleable sats and reserved fiat are the sums across the Status lot set: when at least one lot is open, that set is every open lot plus every offered or closing lot that has an open sale; when no lot is open and at least one open sale exists, that set is every lot that has an open sale; when no lot is open and no open sale exists, that set is every offered lot when at least one lot is offered, and otherwise every settlement-pending, locked, and loss-closed lot. An open lot with no open sale stays in that set, including when open sales are on more than one lot, because dropping it would hide a lot that can still take a sale. With no inventory lot, saleable sats, the open-sale count, reserved fiat, and purchase cost left are 0. The worked Status cases are in the reply-on-an-open-screen seam. Default minimum buy prompts for the fiat amount ([set the default minimum buy](minimum-buy.md)). A confirm below 1,000 repeats that prompt, says the amount is below the default minimum buy, and does not replace the minimum. A confirm above 50,000 repeats that prompt, shows 50,000, and does not replace the minimum. An out-of-range confirm shows those words when an open sale, an offer that was not accepted and has not expired, or an offered or open lot would also block it. A confirm inside that range, while an open sale exists, an offer that was not accepted and has not expired exists, or a lot is offered or open, repeats that prompt and says each of those that is present. It does not replace the minimum. The words are: there is an open sale; an offer has not been accepted and has not expired; a lot is offered; a lot is open.
 
@@ -300,17 +301,18 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | P2 main menu and `menu`, where a digit not on that menu repeats it | `p2-menu` |
 | Inventory, its lot list, Record a lot, Open a lot, and a lot's screen; the lot comment's optional-field menu | `record-lot` |
 | Record a lot's Offered row and its screenshot | `offered-lot` |
-| Friends and Add, with the introduction menu and the welcome | `add-p1` |
+| Friends and Add, with the welcome | `add-p1` |
+| Add's introduction menu and referral share prompt | `add-p1c` |
 | Desk, and Desk → Backups with its two prompts and Back up now | `backup` |
-| Friends → Deactivate | `deactivate-p1` |
+| Friends' list, Open a friend, and a friend's screen | `list-p1s` |
+| A friend's screen → Deactivate | `deactivate-p1` |
 | No reply: the P1 menu only for a recorded P1 who is not deactivated, the P2 menu still for P2, and no reply to any other number; a digit not on the P1 main menu repeats it | `no-reply` |
 | Buy, its amounts, and the price screen; no spot; below the default minimum buy; Check bitcoin price; FAQ | `price-sale` |
 | Buy: the price is below the base price | `below-base-price` |
 | Buy → Confirm, the address prompt, and the Pay screen; I've paid; the open-sale screen; the lot is not open; sats are not available for sale now; Open sales and its Note to Self alert; Desk → Status | `reserve-fiat` |
 | Open a lot → External sale, with the note's optional-field menu; Open a lot → Lot sales | `external-sale` |
 | Buy: the maximum available | `oversized-request` |
-| Friends → Default trade amount | `default-trade-amount` |
-| Friends → List | `list-p1s` |
+| A friend's screen → Default trade amount | `default-trade-amount` |
 | Friends → Announce, with the file's optional-field menu | `announce` |
 | The offers Record a lot sends for an offered lot, and the offer screen | `send-offers` |
 | Offer `1` Accept and its address prompt | `accept-offer` |
@@ -357,7 +359,13 @@ Thanks for securing generational wealth.
 trade or buy opens the menu
 ```
 
-The welcome from adding Ada is `Ada`, then `trade` or `buy` opens the menu, and anything else stays a chat with P2.
+The welcome from adding Ada is exactly:
+
+```
+Ada
+trade or buy opens the menu
+Anything else stays a chat with me
+```
 
 An offer to that worked P1 shows `1` Accept and `0` Back, with screenshot `rate.png`, and does not wait for a wake word.
 
@@ -485,7 +493,7 @@ To be implemented.
 6. Desk
 ```
 
-Each of these replies `To be implemented.` and shows the same menu: P1 Purchases `2` and `3`; P1 More `1` and `2`; Payout batch `2` Mark one paid and `3` Payment failed; Payouts `3` and `4`; a lot's screen `3`, `4`, and `5`; Friends `6`, `7`, and `8`; P2 main `5` Reports; Desk `3` Wallet and `4` Phone. The digit of each row stays. Reports, Wallet, Phone, the referral payout, and SIP do not open.
+Each of these replies `To be implemented.` and shows the same menu: P1 Purchases `2` and `3`; P1 More `1` and `2`; Payout batch `2` Mark one paid and `3` Payment failed; Payouts `3` and `4`; a lot's screen `3`, `4`, and `5`; a friend's screen `3`, `4`, and `5`; P2 main `5` Reports; Desk `3` Wallet and `4` Phone. The digit of each row stays. Reports, Wallet, Phone, the referral payout, and SIP do not open.
 
 ### Message: Inventory and Record a lot
 
@@ -512,7 +520,7 @@ To be implemented.
 0. Go back
 ```
 
-Inventory `1` prompts `1/7 Enter the sats to sell.` `1066666` prompts `2/7 Enter the acquisition price per bitcoin, like 92,00,000.` `7500000` prompts `3/7 Enter the base price per bitcoin, like 95,00,000.` `8000000` prompts `4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.` `p2-lot@fixture` shows the offered menu:
+Inventory `1` prompts `1/7 Enter the sats to sell.` `1066666` prompts `2/7 Enter the acquisition price per bitcoin, like 92,00,000.` `7500000` prompts `3/7 Enter the base price per bitcoin, like 95,00,000.` `8000000` prompts `4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.` Each of those four prompts has `0. Go back` on the line below it. `p2-lot@fixture` shows the offered menu:
 
 ```
 5/7 Offer this lot to your friends?
@@ -598,15 +606,15 @@ Current: 266,666 sats left, Rs. 20,000 to recover
 0. Go back
 ```
 
-`2` then prompts `Enter the lot number.` `3` and `abc` each repeat that prompt. `2` shows the second lot's screen, which is the screen above with `Lot 2`, `266,666` in place of each `1,066,666`, and `Rs. 20,000` in place of each `Rs. 80,000`. `0` shows Inventory with both lots. Standing alone, `0` at that prompt shows Inventory with both lots. Standing alone, `1` at that prompt shows the first lot's screen.
+`2` then prompts `Enter the lot number.` `3` and `abc` each repeat that prompt. With Code item `add-p1`, each repeat has `That was not accepted.` on the line above it. `2` shows the second lot's screen, which is the screen above with `Lot 2`, `266,666` in place of each `1,066,666`, and `Rs. 20,000` in place of each `Rs. 80,000`. `0` shows Inventory with both lots. Standing alone, `0` at that prompt shows Inventory with both lots. Standing alone, `1` at that prompt shows the first lot's screen.
 
-Standing alone, comment menu `1` prompts `6/7 Enter the comment.` `0` returns to the comment menu. `1` and then `March buy` show that confirm with `Comment: March buy` in place of `No comment`. `1` then replies `Lot 1 recorded.`, then Inventory with that lot, which shows no comment. `2` then shows that lot's screen with the line `Comment: March buy` below `p2-lot@fixture`. Standing alone, `0` on that confirm with the comment returns to the comment menu, and `2` shows the confirm with `No comment`.
+Standing alone, comment menu `1` prompts `6/7 Enter the comment.`, with `0. Go back` on the line below it. `0` returns to the comment menu. `1` and then `March buy` show that confirm with `Comment: March buy` in place of `No comment`. `1` then replies `Lot 1 recorded.`, then Inventory with that lot, which shows no comment. `2` then shows that lot's screen with the line `Comment: March buy` below `p2-lot@fixture`. Standing alone, `0` on that confirm with the comment returns to the comment menu, and `2` shows the confirm with `No comment`.
 
-A prompt repeats on a value it rejects and keeps none of it. The net-sats prompt repeats on `-1`, `+5`, `abc`, `1.5`, and `00`. With Code item `add-p1`, each repeat in this paragraph has `That was not accepted.` on the line above the prompt. Standing alone, the reply to `abc` at the net-sats prompt is exactly `That was not accepted.`, a line break, and `1/7 Enter the sats to sell.` The acquisition-price prompt and the base-price prompt each repeat on `abc`, `00`, and `Rs. 75,00,000`. The fiat-account prompt and the comment prompt each repeat on a message of three spaces, and on file `qr.png` of type `image/png` with no text. The values of the worked lot after them show the confirm above. Standing alone, `10,66,666`, `75,00,000`, and `80,00,000` in place of the worked lot's three numbers show that confirm. Standing alone, with the net sats `1`, the acquisition-price prompt repeats on `7500000`, at which the purchase cost would be 0. Standing alone, with the net sats `1000001`, that confirm shows `Net sats: 1,000,001` and `Purchase cost: Rs. 75,000`. `1` then records a lot that Inventory shows with `Lot Opening: 1,000,001 sats, Rs. 75,000 purchased`. Standing alone, with the net sats `20`, that confirm shows `Purchase cost: Rs. 2`. Standing alone, with the base price `12500000`, that confirm shows `Base price: Rs. 1,25,00,000 per bitcoin`.
+A prompt repeats on a value it rejects and keeps none of it. The net-sats prompt repeats on `-1`, `+5`, `abc`, `1.5`, and `00`. With Code item `add-p1`, each repeat in this paragraph has `That was not accepted.` on the line above the prompt. Standing alone, the reply to `abc` at the net-sats prompt is exactly `That was not accepted.`, a line break, `1/7 Enter the sats to sell.`, a line break, and `0. Go back` The acquisition-price prompt and the base-price prompt each repeat on `abc`, `00`, and `Rs. 75,00,000`. The fiat-account prompt and the comment prompt each repeat on a message of three spaces, and on file `qr.png` of type `image/png` with no text. The values of the worked lot after them show the confirm above. Standing alone, `10,66,666`, `75,00,000`, and `80,00,000` in place of the worked lot's three numbers show that confirm. Standing alone, with the net sats `1`, the acquisition-price prompt repeats on `7500000`, at which the purchase cost would be 0. Standing alone, with the net sats `1000001`, that confirm shows `Net sats: 1,000,001` and `Purchase cost: Rs. 75,000`. `1` then records a lot that Inventory shows with `Lot Opening: 1,000,001 sats, Rs. 75,000 purchased`. Standing alone, with the net sats `20`, that confirm shows `Purchase cost: Rs. 2`. Standing alone, with the base price `12500000`, that confirm shows `Base price: Rs. 1,25,00,000 per bitcoin`.
 
 `9` repeats the offered menu, the comment menu, and the confirm.
 
-The next cases run with Code item `offered-lot`. `1` on the offered menu prompts `5/7 Send a screenshot of the base price.` `hello` repeats that prompt, and so does file `notes.pdf` of type `application/pdf`. `0` returns to the offered menu. File `rate.png` of type `image/png`, with no text, shows the comment menu. `0` there returns to the screenshot prompt. Standing alone, files `notes.pdf` of type `application/pdf`, `spot.png` of type `image/png`, and `rate.png` of type `image/png`, in one message with no text, show the comment menu, and `2` then shows that confirm with `Screenshot: spot.png`. `2` shows the confirm with these two lines in place of `Not offered`:
+The next cases run with Code item `offered-lot`. `1` on the offered menu prompts `5/7 Send a screenshot of the base price.`, with `0. Go back` on the line below it. `hello` repeats that prompt, and so does file `notes.pdf` of type `application/pdf`. With Code item `add-p1`, each repeat has `That was not accepted.` on the line above it. `0` returns to the offered menu. File `rate.png` of type `image/png`, with no text, shows the comment menu. `0` there returns to the screenshot prompt. Standing alone, files `notes.pdf` of type `application/pdf`, `spot.png` of type `image/png`, and `rate.png` of type `image/png`, in one message with no text, show the comment menu, and `2` then shows that confirm with `Screenshot: spot.png`. `2` shows the confirm with these two lines in place of `Not offered`:
 
 ```
 Offered
@@ -731,6 +739,52 @@ Given that slot lot offered, the P1's offer shows:
 
 Given the P1C's open sale on the 46,480 payment slot, `1` on the P1's offer says the payment slot is taken, does not ask for an address, and leaves the offer. No sale opens.
 
+### Message: Friends and Add
+
+P2 sends a digit or a value on Friends or on a screen of Add.
+
+This runs with Code item `add-p1` ([roadmap](../roadmap.md)). Ada is the P1 the add-a-P1 seam in [p1](p1.md) gives `+910000000001`.
+
+Given P2 on the P2 main menu, `4` shows Friends:
+
+```
+1. Add
+2. Open a friend
+3. Announce
+0. Go back
+```
+
+`9` and `hello` each repeat it. `0` and `menu` each show the P2 main menu. Until its Code item lands, each of `2` and `3` replies `To be implemented.`, then Friends. Until Code item `list-p1s`, Friends lists no P1 above the rows.
+
+Friends `1` prompts `1/7 Enter the Signal number, with the country code.` `+910000000001` prompts `2/7 Enter the display name. They see this name.` `Ada` prompts `3/7 Enter the nickname. Only you see this name.` `North` prompts `4/7 Enter the base premium, from 1% to 5%, like 3%.` `3%` prompts `5/7 Enter the default trade amount, like 10,000.` Each of those five prompts has `0. Go back` on the line below it. `10000` shows the custody mode menu:
+
+```
+6/7 Choose the custody mode.
+1. Custody (You hold sats on their behalf)
+2. Self-custody (You send to their wallet)
+0. Go back
+```
+
+`1` shows the confirm:
+
+```
+7/7 Confirm this friend.
+Signal number: +910000000001
+Display name: Ada
+Nickname: North
+Base premium: 3%
+Default trade amount: Rs. 10,000
+Custody mode: custody
+1. Confirm
+0. Go back
+```
+
+`1` adds Ada, queues the welcome from adding Ada to `+910000000001`, and replies `North added.`, then Friends. Standing alone, `2` on the custody mode menu shows that confirm with `Custody mode: self-custody`, and `1` there adds Ada in self-custody. Standing alone, `2.5%` at the base premium prompt shows that confirm with `Base premium: 2.5%`, and `3` there shows it with `Base premium: 3%`. Standing alone, `10,000` at the default trade amount prompt shows that confirm.
+
+At the Signal number prompt, each `+91` number the reply-on-an-open-screen seam refuses repeats it with `A +91 number has 10 digits after +91.` on the line above. `910000000001` and `+0123` each repeat it with `That was not accepted.` on the line above. After Ada is added, `+910000000001` repeats it with `That Signal number is already a friend.` on the line above. The display name prompt and the nickname prompt each repeat on a message of three spaces, with `That was not accepted.` on the line above. `Menu` at the display name prompt shows the P2 main menu. The base premium prompt repeats on `0.5%`, `6%`, and `abc`, with `That was not accepted.` on the line above. At the default trade amount prompt, the amount below the default minimum buy in the reply-on-an-open-screen seam repeats it with `That is below the default minimum buy of Rs. 1,000.` on the line above, the amount above 50,000 there repeats it with `That is above the maximum buy of Rs. 50,000.` on the line above, and `abc` repeats it with `That was not accepted.` on the line above. `9` repeats the custody mode menu and the confirm.
+
+`0` on each screen of Add returns to the screen before it, with the values entered before that screen. `0` on the Signal number prompt shows Friends. `0` on the confirm shows the custody mode menu.
+
 ### Command: I've paid
 
 A P1 marks I've paid on that P1's open sale.
@@ -784,6 +838,8 @@ From Code item `p2-menu`, a screen survives a restart, and the cases on More, no
 Given P1 `+910000000001` on More, `1` replies `To be implemented.` and shows More. Given P1 `+910000000001` with no screen, `1` gets no reply. Given P2 with no screen, `1` shows the P2 main menu. Given P1 `+910000000001` with the stored screen `not a screen`, which BB does not know, `1` gets no reply. Given P2 with that stored screen, `1` shows the P2 main menu. Given P2 with the stored screen `{"screen":"Record a lot: not a step"}`, which BB does not know, `1` shows the P2 main menu. Given P2 on the main menu, `5` replies `To be implemented.` and shows it. Given P1 `+910000000001` on More, P2 on the main menu, and then `0` from `+910000000002` on the P1 main menu, `1` from `+910000000001` replies `To be implemented.` and shows More, `1` from P2 replies `To be implemented.` and shows the P2 main menu, and `1` from `+910000000002` gets no reply.
 
 Given P2 at Record a lot's acquisition-price prompt, with the net sats `1066666` entered, no lot is recorded. `7500000` prompts for the base price. `8000000`, then fiat account `p2-lot@fixture`, not offered, Skip, and confirm record the worked lot, with purchase cost 80,000 and net sats 1,066,666. Standing alone, a fault at the persistence port stops BB right after the write that records that lot. The next message, `1`, records no second lot. Standing alone, a fault at the persistence port stops that write before it completes. No lot is recorded, and P2 is still at that confirm. With the fault gone, `1` records one lot. Standing alone, BB restarts before every message from P2 main `3` to that confirm's `1`, and then before Open a lot's `2`, External sale's `1`, and `0`, once with the comment skipped and once with the comment `March buy`. No reply changes. Standing alone, with a second lot recorded, BB restarts at the lot-number prompt, and `2` shows the second lot's screen. BB restarts again, and `9` repeats that screen. The next case runs with Code item `offered-lot`. Standing alone, P2 is at the confirm of that lot as an offered lot, with screenshot `rate.png`, and BB restarts there. Confirm records one offered lot, with net sats 1,066,666 and screenshot `rate.png`.
+
+With Code item `add-p1`, BB restarts before every message from P2 main `4` to Add's confirm `1` for Ada, once in custody and once in self-custody. No reply changes, and one P1 is added in that custody mode.
 
 Given P2 adding `+910000000003`, at the introduction menu with the base premium `3%` accepted, `2` prompts for the default trade amount.
 

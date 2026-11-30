@@ -1,3 +1,4 @@
+mod friends;
 mod inventory;
 
 use crate::adapters::sqlite::{Error, Write};
@@ -13,6 +14,7 @@ enum P1Screen {
 enum P2Screen {
     Main,
     Inventory(inventory::Screen),
+    Friends(friends::Screen),
 }
 
 #[derive(Debug)]
@@ -65,6 +67,18 @@ fn to_be_implemented(menu: &str) -> String {
     format!("To be implemented.\n{menu}")
 }
 
+/// The line above a prompt that repeats on a value it rejects and gives no reason of its own. A
+/// menu repeats with no such line.
+const NOT_ACCEPTED: &str = "That was not accepted.";
+
+/// The number P2 typed, in digits with or without commas.
+fn number(text: &str) -> Option<u64> {
+    let digits = text.replace(',', "");
+    // `u64` also takes a leading `+`, which this number does not.
+    let unsigned = digits.bytes().all(|byte| byte.is_ascii_digit());
+    unsigned.then(|| digits.parse().ok()).flatten()
+}
+
 impl P1Screen {
     const fn stored(self) -> &'static str {
         match self {
@@ -94,13 +108,16 @@ impl P2Screen {
         match self {
             Self::Main => "P2 main".to_owned(),
             Self::Inventory(screen) => screen.stored(),
+            Self::Friends(screen) => screen.stored(),
         }
     }
 
     fn from_stored(stored: &str) -> Option<Self> {
         match stored {
             "P2 main" => Some(Self::Main),
-            _ => inventory::Screen::from_stored(stored).map(Self::Inventory),
+            _ => inventory::Screen::from_stored(stored)
+                .map(Self::Inventory)
+                .or_else(|| friends::Screen::from_stored(stored).map(Self::Friends)),
         }
     }
 }
@@ -159,12 +176,20 @@ fn p2(
             let (screen, reply) = inventory::open(write)?;
             (P2Screen::Inventory(screen), reply)
         }
-        (Some(P2Screen::Main), "1" | "2" | "4" | "5" | "6") => {
+        (Some(P2Screen::Main), "4") => {
+            let (screen, reply) = friends::open();
+            (P2Screen::Friends(screen), reply)
+        }
+        (Some(P2Screen::Main), "1" | "2" | "5" | "6") => {
             (P2Screen::Main, to_be_implemented(P2_MAIN_MENU))
         }
         (Some(P2Screen::Main) | None, _) => main,
         (Some(P2Screen::Inventory(screen)), _) => match screen.answer(text, files, write)? {
             Some((screen, reply)) => (P2Screen::Inventory(screen), reply),
+            None => main,
+        },
+        (Some(P2Screen::Friends(screen)), _) => match screen.answer(text, write)? {
+            Some((screen, reply)) => (P2Screen::Friends(screen), reply),
             None => main,
         },
     })

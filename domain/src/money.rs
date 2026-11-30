@@ -5,6 +5,7 @@ use core::fmt;
 use core::iter::Sum;
 use core::num::{NonZeroU64, TryFromIntError};
 use core::ops::Sub;
+use core::str::FromStr;
 
 const SATS_PER_BITCOIN: u64 = 100_000_000;
 
@@ -183,5 +184,54 @@ impl FiatPerBitcoin {
     #[must_use]
     pub fn ratio(self) -> (Fiat, Sats) {
         (self.fiat.get().into(), self.sats.get().into())
+    }
+}
+
+/// A percent, held in hundredths so that 2.5% is exact.
+///
+/// Its text is a number with at most two decimal places and an optional `%`, as in `3`, `2.5%`,
+/// or `2.50%`. It shows as the shortest of those with the `%`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Percent(u32);
+
+impl Percent {
+    pub(crate) const fn whole(percent: u32) -> Self {
+        Self(percent * 100)
+    }
+}
+
+/// A text that is not a [`Percent`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotAPercent;
+
+impl FromStr for Percent {
+    type Err = NotAPercent;
+
+    fn from_str(text: &str) -> Result<Self, NotAPercent> {
+        let digits = |part: &str| {
+            let digits = !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+            digits.then(|| part.parse::<u32>().ok()).flatten()
+        };
+        let number = text.strip_suffix('%').unwrap_or(text);
+        let (whole, fraction) = number.split_once('.').unwrap_or((number, "00"));
+        let hundredths = match fraction.len() {
+            1 => digits(fraction).map(|tenths| tenths * 10),
+            2 => digits(fraction),
+            _ => None,
+        };
+        let percent =
+            digits(whole).and_then(|whole| whole.checked_mul(100)?.checked_add(hundredths?));
+        percent.map(Self).ok_or(NotAPercent)
+    }
+}
+
+impl fmt::Display for Percent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (whole, hundredths) = (self.0 / 100, self.0 % 100);
+        match hundredths {
+            0 => write!(f, "{whole}%"),
+            _ if hundredths % 10 == 0 => write!(f, "{whole}.{}%", hundredths / 10),
+            _ => write!(f, "{whole}.{hundredths:02}%"),
+        }
     }
 }

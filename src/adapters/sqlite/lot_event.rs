@@ -36,10 +36,7 @@ pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
                     OpenedBy::OfferAcceptance => "offer acceptance",
                 },
                 "p1": sale.p1.0,
-                "custody_mode": match sale.custody_mode {
-                    CustodyMode::Custody => "custody",
-                    CustodyMode::SelfCustody => "self-custody",
-                },
+                "custody_mode": custody_mode(sale.custody_mode),
                 "fiat": sale.fiat.get(),
                 "sats": sale.sats.get(),
                 "price": rate(sale.price),
@@ -148,11 +145,7 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
                 _ => return None,
             },
             p1: P1Id(small("p1")?),
-            custody_mode: match row.get("custody_mode")?.as_str()? {
-                "custody" => CustodyMode::Custody,
-                "self-custody" => CustodyMode::SelfCustody,
-                _ => return None,
-            },
+            custody_mode: decode_custody_mode(row.get("custody_mode")?.as_str()?)?,
             fiat: fiat("fiat")?,
             sats: sats("sats")?,
             price: rate("price")?,
@@ -234,4 +227,21 @@ fn signed(sent: &Value) -> Option<PayoutTransaction> {
         txid: sent.get("txid")?.as_str()?.to_owned(),
         onchain_fee: sent.get("onchain_fee")?.as_u64()?.into(),
     })
+}
+
+/// The word a custody mode is stored as, apart from any screen's words, so a change of copy leaves
+/// every stored row readable.
+pub(super) const fn custody_mode(mode: CustodyMode) -> &'static str {
+    match mode {
+        CustodyMode::Custody => "custody",
+        CustodyMode::SelfCustody => "self-custody",
+    }
+}
+
+pub(super) fn decode_custody_mode(word: &str) -> Option<CustodyMode> {
+    match word {
+        "custody" => Some(CustodyMode::Custody),
+        "self-custody" => Some(CustodyMode::SelfCustody),
+        _ => None,
+    }
 }

@@ -1,6 +1,6 @@
 use serde_json::{Map, Value, json};
 
-use super::to_be_implemented;
+use super::{NOT_ACCEPTED, number, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::record_lot;
 use crate::domain::File;
@@ -53,6 +53,7 @@ enum Above {
     ToBeImplemented,
     NoLotToOpen,
     Recorded(LotId),
+    NotAccepted,
 }
 
 /// Net sats at an acquisition price, with the purchase cost they come to, which is above 0. Only
@@ -105,6 +106,7 @@ enum Step {
 enum Next {
     List,
     Step(Step),
+    Rejected(Step),
     Record(Recorded),
 }
 
@@ -187,10 +189,10 @@ impl Screen {
             },
             (State::List, "3") => (Some(Above::ToBeImplemented), State::List),
             (State::LotNumber | State::Lot(_), "0") => (None, State::List),
-            (State::LotNumber, _) => {
-                let lot = text.parse().map(LotId);
-                (None, lot.map_or(State::LotNumber, State::Lot))
-            }
+            (State::LotNumber, _) => match text.parse().map(LotId) {
+                Ok(lot) if write.lot(lot)?.is_some() => (None, State::Lot(lot)),
+                _ => (Some(Above::NotAccepted), State::LotNumber),
+            },
             (State::Lot(lot), "1" | "2" | "3" | "4" | "5") => {
                 (Some(Above::ToBeImplemented), State::Lot(lot))
             }
@@ -198,6 +200,9 @@ impl Screen {
             (State::RecordALot(step), _) => match step.answer(text, files) {
                 Next::List => (None, State::List),
                 Next::Step(step) => (None, State::RecordALot(Box::new(step))),
+                Next::Rejected(step) => {
+                    (Some(Above::NotAccepted), State::RecordALot(Box::new(step)))
+                }
                 Next::Record(recorded) => {
                     let lot = record_lot(write, recorded)?;
                     (Some(Above::Recorded(lot)), State::List)
@@ -210,6 +215,7 @@ impl Screen {
             Some(Above::ToBeImplemented) => to_be_implemented(&screen),
             Some(Above::NoLotToOpen) => format!("There is no lot to open.\n{screen}"),
             Some(Above::Recorded(lot)) => format!("Lot {} recorded.\n{screen}", lot.0),
+            Some(Above::NotAccepted) => format!("{NOT_ACCEPTED}\n{screen}"),
         };
         Ok(Some((Self(state), reply)))
     }
@@ -240,20 +246,22 @@ impl Step {
             (Self::NetSats, "0") => return Next::List,
             (Self::NetSats, _) => match number(text) {
                 Some(sats) if sats > 0 => Self::AcquisitionPrice(sats.into()),
-                _ => Self::NetSats,
+                _ => return Next::Rejected(Self::NetSats),
             },
             (Self::AcquisitionPrice(_), "0") => Self::NetSats,
             (Self::AcquisitionPrice(net_sats), _) => {
-                let acquired = price(text).and_then(|price| Acquired::new(net_sats, price));
-                acquired.map_or(Self::AcquisitionPrice(net_sats), Self::BasePrice)
+                match price(text).and_then(|price| Acquired::new(net_sats, price)) {
+                    Some(acquired) => Self::BasePrice(acquired),
+                    None => return Next::Rejected(Self::AcquisitionPrice(net_sats)),
+                }
             }
             (Self::BasePrice(acquired), "0") => Self::AcquisitionPrice(acquired.net_sats),
             (Self::BasePrice(acquired), _) => match price(text) {
                 Some(base) => Self::FiatAccount(acquired, base),
-                None => Self::BasePrice(acquired),
+                None => return Next::Rejected(Self::BasePrice(acquired)),
             },
             (Self::FiatAccount(acquired, _), "0") => Self::BasePrice(acquired),
-            (step @ (Self::FiatAccount(..) | Self::Comment(_)), "") => step,
+            (step @ (Self::FiatAccount(..) | Self::Comment(_)), "") => return Next::Rejected(step),
             (Self::FiatAccount(acquired, base_price), _) => Self::Offered(Terms {
                 acquired,
                 base_price,
@@ -273,7 +281,7 @@ impl Step {
                         terms,
                         offered: Some(screenshot),
                     }),
-                    None => Self::Screenshot(terms),
+                    None => return Next::Rejected(Self::Screenshot(terms)),
                 }
             }
             (Self::CommentMenu(draft), "0") => match draft.offered {
@@ -301,20 +309,20 @@ impl Step {
     }
 
     fn show(&self) -> String {
-        let fixed = match self {
+        let prompt = match self {
             Self::NetSats => "1/7 Enter the sats to sell.",
             Self::AcquisitionPrice(_) => {
                 "2/7 Enter the acquisition price per bitcoin, like 92,00,000."
             }
             Self::BasePrice(_) => "3/7 Enter the base price per bitcoin, like 95,00,000.",
             Self::FiatAccount(..) => FIAT_ACCOUNT_PROMPT,
-            Self::Offered(_) => OFFERED_MENU,
             Self::Screenshot(_) => SCREENSHOT_PROMPT,
-            Self::CommentMenu(_) => COMMENT_MENU,
             Self::Comment(_) => "6/7 Enter the comment.",
+            Self::Offered(_) => return OFFERED_MENU.to_owned(),
+            Self::CommentMenu(_) => return COMMENT_MENU.to_owned(),
             Self::Confirm(draft, comment) => return confirm(draft, comment.as_deref()),
         };
-        fixed.to_owned()
+        format!("{prompt}\n0. Go back")
     }
 
     fn stored(&self) -> String {
@@ -414,14 +422,6 @@ impl Step {
             _ => return None,
         })
     }
-}
-
-/// The number P2 typed, in digits with or without commas.
-fn number(text: &str) -> Option<u64> {
-    let digits = text.replace(',', "");
-    // `u64` also takes a leading `+`, which this number does not.
-    let unsigned = digits.bytes().all(|byte| byte.is_ascii_digit());
-    unsigned.then(|| digits.parse().ok()).flatten()
 }
 
 fn price(text: &str) -> Option<FiatPerBitcoin> {

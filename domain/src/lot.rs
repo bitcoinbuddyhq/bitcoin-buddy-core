@@ -2,6 +2,8 @@
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
+use core::fmt;
+use core::str::FromStr;
 
 use crate::money::{Fiat, FiatPerBitcoin, Sats, SignedSats};
 use crate::{File, P1Id};
@@ -127,6 +129,31 @@ pub enum OpenedBy {
 pub enum CustodyMode {
     Custody,
     SelfCustody,
+}
+
+/// A text that is not a [`CustodyMode`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotACustodyMode;
+
+impl fmt::Display for CustodyMode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Custody => "custody",
+            Self::SelfCustody => "self-custody",
+        })
+    }
+}
+
+impl FromStr for CustodyMode {
+    type Err = NotACustodyMode;
+
+    fn from_str(text: &str) -> Result<Self, NotACustodyMode> {
+        match text {
+            "custody" => Ok(Self::Custody),
+            "self-custody" => Ok(Self::SelfCustody),
+            _ => Err(NotACustodyMode),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

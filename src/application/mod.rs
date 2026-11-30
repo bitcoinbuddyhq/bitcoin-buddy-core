@@ -8,8 +8,8 @@ use std::path::Path;
 use crate::adapters::clock;
 use crate::adapters::signal_cli::{Answer, Reason};
 use crate::adapters::sqlite::{self, Database, Write};
-use crate::domain::Message;
 use crate::domain::lot::{Lot, LotEvent, LotId, Recorded, Time};
+use crate::domain::{Message, NewP1, P1, P1Id};
 
 pub use outbound::{Due, Outbound};
 
@@ -90,6 +90,31 @@ impl Bb {
         self.database.lots()
     }
 
+    /// P2's add-a-P1 command. The welcome to that P1 goes on the outbound queue in the same write.
+    /// It adds none when a figure is out of range or a P1 already has that Signal number.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. No P1 is then added, and no welcome is queued.
+    pub fn add_p1(&mut self, p1: NewP1) -> Result<Option<P1Id>, sqlite::Error> {
+        let Some(p1) = p1.checked() else {
+            return Ok(None);
+        };
+        let mut write = self.database.write()?;
+        let added = add_p1(&mut write, &p1)?;
+        write.commit()?;
+        Ok(added)
+    }
+
+    /// Each P1, in the order P2 added them.
+    ///
+    /// # Errors
+    ///
+    /// The database cannot be read.
+    pub fn p1s(&self) -> Result<Vec<(P1Id, P1)>, sqlite::Error> {
+        self.database.p1s()
+    }
+
     /// What the clock driver sends at `now`: the oldest send that no send before it to the same
     /// recipient holds back, or when the next one falls due.
     ///
@@ -137,4 +162,18 @@ fn record_lot(write: &mut Write<'_>, recorded: Recorded) -> Result<LotId, sqlite
     let lot = write.next_lot_id()?;
     write.append(lot, clock::now(), LotEvent::Recorded(recorded))?;
     Ok(lot)
+}
+
+/// Records `p1` and queues its welcome, unless a P1 already has its Signal number.
+fn add_p1(write: &mut Write<'_>, p1: &P1) -> Result<Option<P1Id>, sqlite::Error> {
+    if write.p1_id(&p1.signal_number)?.is_some() {
+        return Ok(None);
+    }
+    let id = write.add_p1(p1)?;
+    write.queue(&p1.signal_number, &welcome(&p1.display_name))?;
+    Ok(Some(id))
+}
+
+fn welcome(display_name: &str) -> String {
+    format!("{display_name}\ntrade or buy opens the menu\nAnything else stays a chat with me")
 }

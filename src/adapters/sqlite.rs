@@ -1,8 +1,9 @@
-//! The one SQLite file. It keeps each lot ledger, each sender's screen, the messages the bot read
-//! and BB has not answered, and the outbound queue.
+//! The one SQLite file. It keeps each lot ledger, each P1, each sender's screen, the messages the
+//! bot read and BB has not answered, and the outbound queue.
 
 mod lot_event;
 mod outbound;
+mod p1;
 
 use std::fmt;
 use std::path::Path;
@@ -34,6 +35,15 @@ CREATE TRIGGER IF NOT EXISTS lot_event_is_never_changed BEFORE UPDATE ON lot_eve
 BEGIN SELECT RAISE(ABORT, 'a lot event is never changed'); END;
 CREATE TRIGGER IF NOT EXISTS lot_event_is_never_removed BEFORE DELETE ON lot_event
 BEGIN SELECT RAISE(ABORT, 'a lot event is never removed'); END;
+CREATE TABLE IF NOT EXISTS p1 (
+    id INTEGER PRIMARY KEY,
+    signal_number TEXT NOT NULL UNIQUE,
+    display_name TEXT NOT NULL,
+    nickname TEXT NOT NULL,
+    base_premium TEXT NOT NULL,
+    default_trade_amount INTEGER NOT NULL,
+    custody_mode TEXT NOT NULL
+) STRICT;
 CREATE TABLE IF NOT EXISTS screen (
     sender TEXT PRIMARY KEY NOT NULL,
     screen TEXT NOT NULL

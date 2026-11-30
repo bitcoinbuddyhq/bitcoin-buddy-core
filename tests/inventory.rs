@@ -38,13 +38,12 @@ To be implemented.
 3. Archive
 0. Go back";
 
-const NET_SATS_PROMPT: &str = "1/7 Enter the sats to sell.";
+const NET_SATS_PROMPT: &str = "1/7 Enter the sats to sell.\n0. Go back";
 const ACQUISITION_PRICE_PROMPT: &str =
-    "2/7 Enter the acquisition price per bitcoin, like 92,00,000.";
-const BASE_PRICE_PROMPT: &str = "3/7 Enter the base price per bitcoin, like 95,00,000.";
-const FIAT_ACCOUNT_PROMPT: &str =
-    "4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.";
-const COMMENT_PROMPT: &str = "6/7 Enter the comment.";
+    "2/7 Enter the acquisition price per bitcoin, like 92,00,000.\n0. Go back";
+const BASE_PRICE_PROMPT: &str = "3/7 Enter the base price per bitcoin, like 95,00,000.\n0. Go back";
+const FIAT_ACCOUNT_PROMPT: &str = "4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.\n0. Go back";
+const COMMENT_PROMPT: &str = "6/7 Enter the comment.\n0. Go back";
 const LOT_NUMBER_PROMPT: &str = "Enter the lot number.";
 
 const OFFERED_MENU: &str = "\
@@ -53,7 +52,7 @@ const OFFERED_MENU: &str = "\
 2. No
 0. Go back";
 
-const SCREENSHOT_PROMPT: &str = "5/7 Send a screenshot of the base price.";
+const SCREENSHOT_PROMPT: &str = "5/7 Send a screenshot of the base price.\n0. Go back";
 
 const COMMENT_MENU: &str = "\
 6/7 Add a comment? You can skip it.
@@ -241,6 +240,10 @@ fn to_be_implemented(screen: &str) -> String {
     format!("To be implemented.\n{screen}")
 }
 
+fn not_accepted(prompt: &str) -> String {
+    format!("That was not accepted.\n{prompt}")
+}
+
 fn lot_1_screen_with_the_comment() -> String {
     let fiat_account = "p2-lot@fixture\n";
     LOT_1_SCREEN.replace(fiat_account, "p2-lot@fixture\nComment: March buy\n")
@@ -381,7 +384,7 @@ fn an_empty_value_repeats_the_fiat_account_prompt() {
     let (_folder, mut bb) = bb_at(TO_THE_BASE_PRICE_PROMPT);
     send(&mut bb, "8000000");
     let replies = [send(&mut bb, "   "), send_file(&mut bb, qr_png())];
-    let prompt = Some(FIAT_ACCOUNT_PROMPT.to_owned());
+    let prompt = Some(not_accepted(FIAT_ACCOUNT_PROMPT));
     assert_eq!(replies, [prompt.clone(), prompt]);
 }
 
@@ -390,34 +393,46 @@ fn an_empty_value_repeats_the_comment_prompt() {
     let (_folder, mut bb) = bb_at(TO_THE_COMMENT_MENU);
     send(&mut bb, "1");
     let replies = [send(&mut bb, "   "), send_file(&mut bb, qr_png())];
-    let prompt = Some(COMMENT_PROMPT.to_owned());
+    let prompt = Some(not_accepted(COMMENT_PROMPT));
     assert_eq!(replies, [prompt.clone(), prompt]);
 }
 
 #[test]
 fn a_value_a_prompt_rejects_repeats_the_prompt_and_is_not_kept() {
     let (_folder, mut bb) = bb_at("menu 3 1");
+    let net_sats = not_accepted(NET_SATS_PROMPT);
+    let acquisition_price = not_accepted(ACQUISITION_PRICE_PROMPT);
+    let base_price = not_accepted(BASE_PRICE_PROMPT);
     walk(
         &mut bb,
         &[
-            ("-1", NET_SATS_PROMPT),
-            ("+5", NET_SATS_PROMPT),
-            ("abc", NET_SATS_PROMPT),
-            ("1.5", NET_SATS_PROMPT),
-            ("00", NET_SATS_PROMPT),
+            ("-1", &net_sats),
+            ("+5", &net_sats),
+            ("abc", &net_sats),
+            ("1.5", &net_sats),
+            ("00", &net_sats),
             ("1066666", ACQUISITION_PRICE_PROMPT),
-            ("abc", ACQUISITION_PRICE_PROMPT),
-            ("00", ACQUISITION_PRICE_PROMPT),
-            ("Rs. 75,00,000", ACQUISITION_PRICE_PROMPT),
+            ("abc", &acquisition_price),
+            ("00", &acquisition_price),
+            ("Rs. 75,00,000", &acquisition_price),
             ("7500000", BASE_PRICE_PROMPT),
-            ("abc", BASE_PRICE_PROMPT),
-            ("00", BASE_PRICE_PROMPT),
-            ("Rs. 75,00,000", BASE_PRICE_PROMPT),
+            ("abc", &base_price),
+            ("00", &base_price),
+            ("Rs. 75,00,000", &base_price),
             ("8000000", FIAT_ACCOUNT_PROMPT),
             ("p2-lot@fixture", OFFERED_MENU),
             ("2", COMMENT_MENU),
             ("2", CONFIRM),
         ],
+    );
+}
+
+#[test]
+fn the_reply_to_abc_at_the_net_sats_prompt_is_not_accepted_above_the_prompt() {
+    let (_folder, mut bb) = bb_at("menu 3 1");
+    assert_eq!(
+        send(&mut bb, "abc").as_deref(),
+        Some("That was not accepted.\n1/7 Enter the sats to sell.\n0. Go back")
     );
 }
 
@@ -432,8 +447,8 @@ fn net_sats_and_prices_entered_with_commas_show_the_confirm_of_the_worked_lot() 
 fn the_acquisition_price_prompt_repeats_on_a_price_at_which_the_purchase_cost_would_be_0() {
     let (_folder, mut bb) = bb_at("menu 3 1 1");
     assert_eq!(
-        send(&mut bb, "7500000").as_deref(),
-        Some(ACQUISITION_PRICE_PROMPT)
+        send(&mut bb, "7500000"),
+        Some(not_accepted(ACQUISITION_PRICE_PROMPT))
     );
 }
 
@@ -511,10 +526,8 @@ fn yes_on_the_offered_menu_prompts_for_the_screenshot() {
 fn text_or_a_file_that_is_not_an_image_repeats_the_screenshot_prompt() {
     let (_folder, mut bb) = bb_at(TO_THE_SCREENSHOT_PROMPT);
     let replies = [send(&mut bb, "hello"), send_file(&mut bb, notes_pdf())];
-    assert_eq!(
-        replies.each_ref().map(Option::as_deref),
-        [Some(SCREENSHOT_PROMPT); 2]
-    );
+    let prompt = Some(not_accepted(SCREENSHOT_PROMPT));
+    assert_eq!(replies, [prompt.clone(), prompt]);
 }
 
 #[test]
@@ -716,10 +729,8 @@ fn a_lot_number_that_is_not_a_listed_lot_repeats_the_prompt() {
     let (_folder, mut bb) = bb_with_both_lots();
     send(&mut bb, "2");
     let replies = ["3", "abc"].map(|text| send(&mut bb, text));
-    assert_eq!(
-        replies.each_ref().map(Option::as_deref),
-        [Some(LOT_NUMBER_PROMPT); 2]
-    );
+    let prompt = Some(not_accepted(LOT_NUMBER_PROMPT));
+    assert_eq!(replies, [prompt.clone(), prompt]);
 }
 
 #[test]

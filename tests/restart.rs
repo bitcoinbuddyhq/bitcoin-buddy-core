@@ -274,7 +274,7 @@ fn p2_at_the_acquisition_price_prompt_records_the_worked_lot_after_a_restart() {
         (before, base_price_prompt.as_deref(), lots(&bb)),
         (
             vec![],
-            Some("3/7 Enter the base price per bitcoin, like 95,00,000."),
+            Some("3/7 Enter the base price per bitcoin, like 95,00,000.\n0. Go back"),
             vec![worked_lot()]
         )
     );
