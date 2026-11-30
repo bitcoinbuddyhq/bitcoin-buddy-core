@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bitcoin Buddy Positioning Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Base: the reset the artifact viewer adds around the page. */
+:root { color-scheme: light; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+body { margin: 0; }
+[hidden] { display: none !important; }
+
+/* Layout: one reading column; the map card is the hero and scrolls sideways on phones; the sections below stack and their columns wrap. */
+:root {
+  --bg: #f1f3f6;
+  --surface: #fcfdfe;
+  --surface-2: #ffffff;
+  --ink: #0f1722;
+  --ink-2: #455163;
+  --muted: #6b7686;
+  --rule: rgba(15, 23, 34, 0.10);
+  --kyc: #2a78d6;
+  --free: #16a372;
+  --bb: #ea8410;
+  --bb-edge: rgba(234, 132, 16, 0.40);
+  --zone: #faf2e9;
+  --cross: #a3adb9;
+  --logo-light: block;
+  --logo-dark: none;
+  --shadow: 0 1px 2px rgba(15, 23, 34, 0.06), 0 10px 28px rgba(15, 23, 34, 0.10);
+  --font-display: "Bricolage Grotesque", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0a0e13;
+    --surface: #121821;
+    --surface-2: #1a222d;
+    --ink: #e8edf3;
+    --ink-2: #aab4c1;
+    --muted: #8a95a4;
+    --rule: rgba(255, 255, 255, 0.10);
+    --kyc: #3987e5;
+    --free: #199e70;
+    --bb: #d4740c;
+    --bb-edge: rgba(212, 116, 12, 0.50);
+    --zone: #2b241e;
+    --cross: #4a5665;
+    --logo-light: none;
+    --logo-dark: block;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.45);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0a0e13;
+  --surface: #121821;
+  --surface-2: #1a222d;
+  --ink: #e8edf3;
+  --ink-2: #aab4c1;
+  --muted: #8a95a4;
+  --rule: rgba(255, 255, 255, 0.10);
+  --kyc: #3987e5;
+  --free: #199e70;
+  --bb: #d4740c;
+  --bb-edge: rgba(212, 116, 12, 0.50);
+  --zone: #2b241e;
+  --cross: #4a5665;
+  --logo-light: none;
+  --logo-dark: block;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 48px 72px;
+  display: grid;
+  gap: 48px;
+}
+.wrap > *, .map > *, .section > * { min-width: 0; }
+
+/* Masthead */
+.masthead { display: grid; gap: 16px; }
+h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(3rem, 9vw, 5.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+.brand { display: flex; align-items: center; gap: 0.16em; }
+/* The logo files are 1024 px squares with the mark at x 188-836, y 146-877. The frame crops to the mark. */
+.logo { position: relative; flex: none; width: 0.78em; height: 0.88em; overflow: hidden; }
+.logo img { position: absolute; max-width: none; width: 1.233em; height: 1.233em; left: -0.226em; top: -0.176em; }
+.logo-light { display: var(--logo-light); }
+.logo-dark { display: var(--logo-dark); }
+.subtitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.5rem, 3.6vw, 2.4rem);
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  color: var(--ink-2);
+  text-wrap: balance;
+}
+.subtitle .second { color: var(--muted); }
+.dek {
+  margin: 0;
+  max-width: 64ch;
+  font-size: 1.125rem;
+  color: var(--ink-2);
+}
+
+h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.4rem, 3vw, 1.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.section { display: grid; gap: 20px; }
+.section-note { margin: 0; color: var(--ink-2); max-width: 64ch; }
+
+/* Map card */
+.map {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  padding-block: 20px 12px;
+  display: grid;
+  gap: 8px;
+}
+.map-head { padding-inline: 20px; }
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.legend li { display: flex; align-items: center; gap: 8px; }
+.legend svg { flex: none; display: block; }
+.chart-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.chart { position: relative; min-width: 760px; padding-inline: 8px; }
+.chart svg { display: block; width: 100%; height: auto; }
+.map-foot {
+  margin: 0;
+  padding-inline: 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.scroll-hint { display: none; }
+@media (max-width: 800px) {
+  .scroll-hint { display: inline; }
+}
+
+/* SVG furniture */
+#map text { font-family: var(--font-body); fill: var(--ink); }
+#map .halo { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.cross { stroke: var(--cross); stroke-width: 1.5; }
+.cross-head { fill: var(--cross); }
+#map .t-end { font-size: 13px; font-weight: 600; fill: var(--ink-2); }
+#map .t-cap { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; fill: var(--muted); }
+#map .t-zone { font-size: 13px; font-weight: 600; fill: var(--ink-2); }
+#map .t-label { font-size: 15px; font-weight: 600; fill: var(--ink); }
+#map .t-bb { font-size: 18px; font-weight: 700; fill: var(--ink); }
+#map .t-caveat { font-size: 13px; font-weight: 600; fill: var(--ink-2); }
+.zone { fill: var(--zone); stroke: var(--bb-edge); stroke-width: 1; shape-rendering: crispEdges; }
+#map .halo-zone { paint-order: stroke; stroke: var(--zone); stroke-width: 4px; stroke-linejoin: round; }
+
+.pt { cursor: pointer; outline: none; }
+.pt .hit { fill: transparent; }
+.pt .mark { stroke: var(--surface); stroke-width: 2; }
+.pt .ring { fill: none; stroke: var(--ink); stroke-width: 1.5; opacity: 0; transition: opacity 0.15s ease; }
+.pt:hover .ring, .pt:focus-visible .ring, .pt.open .ring { opacity: 1; }
+.k-kyc { fill: var(--kyc); }
+.k-p2p, .k-dex { fill: var(--free); }
+.k-bb { fill: var(--bb); }
+.bb-halo { fill: var(--bb); opacity: 0.18; }
+.bb-pulse {
+  fill: none;
+  stroke: var(--bb);
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pulse 3s ease-out infinite;
+}
+@keyframes pulse {
+  0% { transform: scale(0.55); opacity: 0.75; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-pulse { animation: none; opacity: 0; }
+  .pt .ring { transition: none; }
+}
+
+/* Tooltip */
+.tip {
+  position: absolute;
+  z-index: 5;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 300px;
+  background: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 12px 14px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+.tip p { margin: 0; }
+.tip-name { font-weight: 700; font-size: 15px; }
+.tip-kind { color: var(--muted); font-size: 12.5px; }
+.tip-scores { display: flex; gap: 14px; margin-top: 8px !important; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.tip-scores b { color: var(--ink); font-size: 15px; }
+.tip-note { margin-top: 8px !important; color: var(--ink-2); }
+
+/* Bitcoin Buddy section */
+.bb-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px;
+}
+.bb-item { display: grid; gap: 6px; align-content: start; }
+.bb-item .k {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bb-item .k::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bb);
+  flex: none;
+}
+.bb-item .v {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 2.25rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.bb-item .v small { font-size: 1rem; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.bb-item p { margin: 0; color: var(--ink-2); }
+
+/* Rubric */
+.rubric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+.rubric-col { display: grid; gap: 10px; align-content: start; }
+.rubric-col h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.2rem;
+}
+.rubric-col .q { margin: 0; color: var(--ink-2); }
+.bands { margin: 0; display: grid; gap: 0; border-top: 1px solid var(--rule); }
+.bands div {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.bands dt {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  padding-top: 2px;
+}
+.bands dd { margin: 0; color: var(--ink-2); font-size: 15px; }
+
+/* Footer */
+.foot { display: grid; gap: 10px; font-size: 14px; color: var(--muted); max-width: 72ch; }
+.foot p { margin: 0; }
+.foot a { color: var(--ink-2); text-underline-offset: 2px; }
+.foot a:focus-visible, a:focus-visible { outline: 2px solid var(--kyc); outline-offset: 2px; border-radius: 2px; }
+
+@media (max-width: 820px) {
+  .bb-grid, .rubric-grid { grid-template-columns: minmax(0, 1fr); }
+  .wrap { padding-block: 32px 56px; gap: 40px; }
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="masthead">
+    <h1 class="brand"><span class="logo" aria-hidden="true"><img class="logo-light" src="../../assets/logo.png" alt=""><img class="logo-dark" src="../../assets/logo-dark.png" alt=""></span>Bitcoin Buddy</h1>
+    <p class="subtitle">Easy means watched. <span class="second">Private means hard.</span></p>
+    <p class="dek">The big KYC’d exchanges and the main no-KYC DEXes and P2P markets, placed by two questions. How hard is it for a company or the state to tie your name to your bitcoin? Could a first-timer make a small buy today without learning crypto tools? The easy venues watch you, the private ones ask for skills most people don’t have, and Bitcoin Buddy is built for the shaded top-right corner, which no venue holds today.</p>
+  </header>
+
+  <section class="map" aria-label="Privacy and ease of use map">
+    <div class="map-head">
+      <ul class="legend">
+        <li><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" class="k-kyc"/></svg>KYC’d exchange or app</li>
+        <li><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" class="k-p2p"/></svg>No-KYC P2P market</li>
+        <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 L15 8 L8 15 L1 8 Z" class="k-dex"/></svg>No-KYC DEX, crypto in and crypto out</li>
+        <li><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.5" class="k-bb"/></svg>Bitcoin Buddy</li>
+      </ul>
+    </div>
+    <div class="chart-scroll">
+      <div class="chart" id="chart">
+        <svg id="map" viewBox="0 0 1000 640" aria-labelledby="map-title map-desc">
+          <title id="map-title">Privacy against ease of use for first-timers</title>
+          <desc id="map-desc">Positioning map with the axes crossing in the middle. Privacy runs from max surveillance on the left to full privacy on the right, and ease of use for first-timers runs from experts only at the bottom to best UX for normies at the top. KYC’d exchanges sit in the easy, watched quadrant. Most no-KYC P2P markets and DEXes sit in the hard, private quadrant. Bitcoin Buddy sits alone in the shaded zone of the easy, private quadrant. Each dot shows its scores and reasoning on hover or focus.</desc>
+        </svg>
+        <div class="tip" id="tip" aria-hidden="true" hidden></div>
+      </div>
+    </div>
+    <p class="map-foot">Hover, tap, or tab to a dot for its reasoning. <span class="scroll-hint">Scroll sideways to see the whole map.</span></p>
+  </section>
+
+  <section class="section" aria-labelledby="bb-title">
+    <h2 id="bb-title">Why Bitcoin Buddy sits there</h2>
+    <div class="bb-grid">
+      <div class="bb-item">
+        <p class="k">Privacy</p>
+        <p class="v">7.8 <small>/ 10</small></p>
+        <p>No ID, and no company in the middle. You trade in an encrypted Signal chat with a friend who runs their own copy. Your friend knows you and keeps the ledger, and the transfer shows at both banks, which keeps it in the same band as Vexl.</p>
+      </div>
+      <div class="bb-item">
+        <p class="k">Normie UX</p>
+        <p class="v">8.0 <small>/ 10</small></p>
+        <p>Scored for a first buy in custody mode. You pick from numbered menus in a chat, pay into your friend’s account, and the buy completes when they confirm it. You need no wallet, because your friend holds your sats. Self-custody needs a wallet address, and your friend sends the coins in a payout batch that falls due each week.</p>
+      </div>
+      <div class="bb-item">
+        <p class="k">Needs</p>
+        <p class="v">A bitcoin friend</p>
+        <p>Someone you know has to run it for your circle, and you have to install Signal. Bitcoin Buddy is still being built, so its dot comes from its specs.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="rubric-title">
+    <h2 id="rubric-title">How the scores work</h2>
+    <p class="section-note">Each venue gets a judgment call against these bands, from its public signup flow and policies as of November 2026. Every score assumes a first small buy, paid in local money, by someone with no crypto yet. DEXes take no local money, so they’re scored for a swap from crypto you already hold.</p>
+    <div class="rubric-grid">
+      <div class="rubric-col">
+        <h3>Privacy</h3>
+        <p class="q">How hard is it for a company or the state to tie your name to your bitcoin?</p>
+        <dl class="bands">
+          <div><dt>9–10</dt><dd>No account at all, over Tor.</dd></div>
+          <div><dt>7–8</dt><dd>No ID, and no company keeps your trades. The person you trade with sees your payment details or knows you.</dd></div>
+          <div><dt>4–6</dt><dd>No ID at signup, but the operator keeps your trade records and can ask for ID in a dispute, or a public ledger ties your address to every trade.</dd></div>
+          <div><dt>2–3</dt><dd>ID on file. Records go to the state on request, and withdrawals are traced.</dd></div>
+          <div><dt>0–1</dt><dd>ID, selfie, and bank account on file, and every sale reported to the tax office.</dd></div>
+        </dl>
+      </div>
+      <div class="rubric-col">
+        <h3>Normie UX</h3>
+        <p class="q">Could a first-timer make a small buy today without learning crypto tools?</p>
+        <dl class="bands">
+          <div><dt>9–10</dt><dd>Yes, in minutes, with the card or app they already use.</dd></div>
+          <div><dt>7–8</dt><dd>Yes, after a one-time signup or a short wait.</dd></div>
+          <div><dt>5–6</dt><dd>With some learning: a crowded app, or a stranger’s offer.</dd></div>
+          <div><dt>3–4</dt><dd>Only after learning a wallet, escrow, or how to get crypto first.</dd></div>
+          <div><dt>0–2</dt><dd>Rarely. It needs desktop software, Tor, or deposits.</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p>Scores are judgment calls, not measurements.</p>
+    <p>Source: <a href="https://www.bitcoin.com/exchanges/reviews/robosats/" target="_blank" rel="noopener">Bitcoin.com on RoboSats in 2026</a></p>
+  </footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+
+  // x = privacy (0 max surveillance, 10 full privacy); y = normie UX (0 experts only, 10 best).
+  // at = label side.
+  var VENUES = [
+    { id: "cash", name: "Cash App", kind: "kyc", type: "KYC’d app, US", x: 0.8, y: 9.5, at: "r",
+      note: "Tied to your SSN and bank account, and sales go on a tax form. Two taps to buy inside the app people already pay with." },
+    { id: "cb", name: "Coinbase", kind: "kyc", type: "KYC’d exchange", x: 1.2, y: 8.0, at: "r",
+      note: "Full KYC, chain analytics on withdrawals, and 1099-DA tax reporting in the US from 2025. A first buy needs a new account, ID with a selfie, and a linked bank or card." },
+    { id: "bp2p", name: "Binance P2P", kind: "kyc", type: "KYC’d P2P market", x: 1.6, y: 5.0, at: "t",
+      note: "Binance KYC, and each stranger you trade with sees your name and bank details. You pick an offer and pay a stranger, and bank freezes are a known risk in India." },
+    { id: "bn", name: "Binance", kind: "kyc", type: "KYC’d exchange", x: 2.0, y: 7.0, at: "l",
+      note: "Mandatory KYC and close law-enforcement cooperation since its 2023 US settlement. Registered with FIU-IND in India. A crowded app for a first buy." },
+    { id: "kr", name: "Kraken", kind: "kyc", type: "KYC’d exchange", x: 1.4, y: 7.6, at: "r",
+      note: "Government ID and a live photo at signup, and a 1099-DA for every US sale. A clean app with a simple buy screen." },
+    { id: "off", name: "OKX · Bybit · KuCoin", kind: "kyc", type: "KYC’d offshore exchanges", x: 2.8, y: 7.0, at: "r",
+      note: "Offshore exchanges that now require ID. What they report to tax offices depends on your country. After ID, a simple card checkout where your country offers one." },
+    { id: "hl", name: "Hyperliquid", kind: "dex", type: "No-KYC DEX", x: 5.0, y: 4.0, at: "l",
+      note: "On-chain order book, fast once funded. No ID, but every fill is public, and you usually bring crypto in first." },
+    { id: "uni", name: "Uniswap", kind: "dex", type: "No-KYC DEX", x: 5.4, y: 3.6, at: "r",
+      note: "Wrapped bitcoin on Ethereum. No ID, but the main front end screens wallets and every trade stays public. Gas, approvals, and slippage to learn." },
+    { id: "thor", name: "THORChain", kind: "dex", type: "No-KYC DEX", x: 6.2, y: 2.8, at: "r",
+      note: "Swaps native bitcoin for other coins with no ID. You need crypto and a wallet first, and every swap is public." },
+    { id: "hodl", name: "Hodl Hodl", kind: "p2p", type: "No-KYC P2P market", x: 5.6, y: 4.2, at: "r",
+      note: "Email signup and multisig escrow, no ID. It keeps your addresses and chat logs for 5 years and IP addresses for 12 months, and can ask for ID and bank statements in a dispute. You bring your own wallet." },
+    { id: "peach", name: "Peach", kind: "p2p", type: "No-KYC P2P market", x: 6.0, y: 5.6, at: "r",
+      note: "Mobile app with a built-in wallet, no ID. Since September 2026, on sell offers the seller alone controls the bitcoin until release, and only long-standing sellers can sell. Buy offers got a different escrow in November. It keeps your addresses, encrypted chats, and payment details for 10 years, and a mediator can decrypt them and ask for ID in a dispute." },
+    { id: "bb", name: "Bitcoin Buddy", kind: "bb", type: "A friend’s desk on Signal", x: 7.8, y: 8.0, at: "bb",
+      note: "No ID and no company. You buy from a friend in a Signal chat and pay into their account. Scored for custody mode, where your friend holds your sats and you need no wallet. Self-custody needs a wallet address. Needs a bitcoin friend who runs it." },
+    { id: "vexl", name: "Vexl", kind: "p2p", type: "No-KYC P2P app", x: 7.4, y: 4.0, at: "t",
+      note: "Finds offers among your phone contacts and their friends. No ID and no escrow, and offers and chats are encrypted. Its servers keep your phone number and contact network while your account exists. You bring your own wallet." },
+    { id: "robo", name: "RoboSats", kind: "p2p", type: "No-KYC P2P market", x: 9.1, y: 2.0, at: "l",
+      note: "No account, Tor only. Every trade locks a Lightning bond, so you need sats in a Lightning wallet before your first buy." },
+    { id: "bisq", name: "Bisq", kind: "p2p", type: "No-KYC P2P market", x: 9.3, y: 3.5, at: "r",
+      note: "No account and no company behind it, over Tor. Bisq Easy, on desktop or Android, lets a first buy of up to about $600 go through with no deposit, backed by the seller’s reputation. You still need your own wallet." }
+  ];
+
+  var W = 1000, H = 640, M = { l: 24, r: 24, t: 40, b: 40 };
+  var PW = W - M.l - M.r, PH = H - M.t - M.b;
+  function sx(v) { return M.l + (v / 10) * PW; }
+  function sy(v) { return M.t + ((10 - v) / 10) * PH; }
+  function fmt(v) { return v.toFixed(1); }
+
+  var svg = document.getElementById("map");
+  var chart = document.getElementById("chart");
+  var tip = document.getElementById("tip");
+
+  function el(name, attrs, parent) {
+    var n = document.createElementNS(NS, name);
+    for (var k in attrs) { if (Object.prototype.hasOwnProperty.call(attrs, k)) n.setAttribute(k, attrs[k]); }
+    if (parent) parent.appendChild(n);
+    return n;
+  }
+  function text(parent, x, y, str, cls, anchor, extra) {
+    var attrs = { x: x, y: y, "class": cls, "text-anchor": anchor || "start" };
+    if (extra) { for (var k in extra) { if (Object.prototype.hasOwnProperty.call(extra, k)) attrs[k] = extra[k]; } }
+    var t = el("text", attrs, parent);
+    t.textContent = str;
+    return t;
+  }
+  function markPath(kind, x, y, big) {
+    if (kind === "dex") {
+      var d = 8;
+      return el("path", { d: "M" + x + " " + (y - d) + " L" + (x + d) + " " + y + " L" + x + " " + (y + d) + " L" + (x - d) + " " + y + " Z", "class": "mark k-dex" });
+    }
+    return el("circle", { cx: x, cy: y, r: big ? 9 : 6, "class": "mark k-" + kind });
+  }
+
+  // Target zone: privacy 6.5+ (no ID, no company keeps your trades) and UX 6.5+ (no crypto skills needed). Drawn first, under everything.
+  var zoneG = el("g", { "aria-hidden": "true" }, svg);
+  el("rect", { x: sx(6.5), y: sy(10), width: sx(10) - sx(6.5), height: sy(6.5) - sy(10), "class": "zone" }, zoneG);
+
+  // Axes cross at the middle (5, 5), with an arrowhead at each end.
+  var axes = el("g", { "aria-hidden": "true" }, svg);
+  var mx = sx(5), my = sy(5), A = 10, AW = 5;
+  function head(d) { el("path", { d: d, "class": "cross-head" }, axes); }
+  el("line", { x1: sx(0) + A, x2: sx(10) - A, y1: my, y2: my, "class": "cross" }, axes);
+  el("line", { x1: mx, x2: mx, y1: sy(10) + A, y2: sy(0) - A, "class": "cross" }, axes);
+  head("M" + sx(0) + " " + my + " L" + (sx(0) + A) + " " + (my - AW) + " L" + (sx(0) + A) + " " + (my + AW) + " Z");
+  head("M" + sx(10) + " " + my + " L" + (sx(10) - A) + " " + (my - AW) + " L" + (sx(10) - A) + " " + (my + AW) + " Z");
+  head("M" + mx + " " + sy(10) + " L" + (mx - AW) + " " + (sy(10) + A) + " L" + (mx + AW) + " " + (sy(10) + A) + " Z");
+  head("M" + mx + " " + sy(0) + " L" + (mx - AW) + " " + (sy(0) - A) + " L" + (mx + AW) + " " + (sy(0) - A) + " Z");
+  text(axes, sx(0), my + 22, "Max surveillance", "t-end halo");
+  text(axes, sx(10), my + 22, "Full privacy", "t-end halo", "end");
+  text(axes, mx, sy(10) - 14, "Best UX for normies", "t-end", "middle");
+  text(axes, mx, sy(0) + 26, "Experts only", "t-end", "middle");
+  text(el("g", { "aria-hidden": "true" }, svg), sx(6.5) + 12, sy(10) + 22, "No KYC, no learning curve", "t-zone halo-zone");
+
+  // Quadrant names at the outer corners: ease of use, then privacy.
+  var caps = el("g", { "aria-hidden": "true" }, svg);
+  text(caps, sx(0), sy(10) - 14, "EASY · WATCHED", "t-cap");
+  text(caps, sx(10), sy(10) - 14, "EASY · PRIVATE", "t-cap", "end");
+  text(caps, sx(0), sy(0) + 26, "HARD · WATCHED", "t-cap");
+  text(caps, sx(10), sy(0) + 26, "HARD · PRIVATE", "t-cap", "end");
+
+  // Points
+  var layer = el("g", {}, svg);
+  var nodes = {};
+  VENUES.forEach(function (d) {
+    var x = sx(d.x), y = sy(d.y);
+    var isBB = d.kind === "bb";
+    var g = el("g", {
+      "class": "pt" + (isBB ? " is-bb" : ""),
+      tabindex: "0",
+      role: "img",
+      "aria-label": d.name + ". " + d.type + ". Privacy " + fmt(d.x) + " of 10, normie UX " + fmt(d.y) + " of 10. " + d.note
+    });
+    el("circle", { cx: x, cy: y, r: isBB ? 26 : 16, "class": "hit" }, g);
+    if (isBB) {
+      el("circle", { cx: x, cy: y, r: 20, "class": "bb-halo" }, g);
+      el("circle", { cx: x, cy: y, r: 20, "class": "bb-pulse" }, g);
+    }
+    el("circle", { cx: x, cy: y, r: isBB ? 14 : 11, "class": "ring" }, g);
+    g.appendChild(markPath(d.kind, x, y, isBB));
+
+    if (isBB) {
+      text(g, x + 26, y - 2, d.name, "t-bb halo-zone");
+      text(g, x + 26, y + 17, "Works inside Signal", "t-caveat halo-zone");
+      text(g, x + 26, y + 34, "Needs a friend to run it", "t-caveat halo-zone");
+    } else if (d.at === "l") {
+      text(g, x - 13, y + 5, d.name, "t-label halo", "end");
+    } else if (d.at === "t") {
+      text(g, x, y - 14, d.name, "t-label halo", "middle");
+    } else {
+      text(g, x + 13, y + 5, d.name, "t-label halo");
+    }
+    nodes[d.id] = g;
+    d.node = g;
+  });
+  // Bitcoin Buddy draws last so nothing covers it.
+  layer.appendChild(nodes.bb);
+  VENUES.forEach(function (d) { if (d.id !== "bb") layer.insertBefore(d.node, nodes.bb); });
+
+  // Tooltip
+  var openId = null;
+  function line(cls, str) { var p = document.createElement("p"); p.className = cls; p.textContent = str; return p; }
+  function scoreSpan(label, value) {
+    var s = document.createElement("span");
+    s.appendChild(document.createTextNode(label + " "));
+    var b = document.createElement("b"); b.textContent = value; s.appendChild(b);
+    return s;
+  }
+  function showTip(d) {
+    tip.textContent = "";
+    tip.appendChild(line("tip-name", d.name));
+    tip.appendChild(line("tip-kind", d.type));
+    var sc = document.createElement("p"); sc.className = "tip-scores";
+    sc.appendChild(scoreSpan("Privacy", fmt(d.x)));
+    sc.appendChild(scoreSpan("Normie UX", fmt(d.y)));
+    tip.appendChild(sc);
+    tip.appendChild(line("tip-note", d.note));
+    tip.hidden = false;
+
+    // Keep the tip inside the part of the chart the sideways scroll shows.
+    var view = chart.parentNode;
+    var viewL = view.scrollLeft + 8, viewR = view.scrollLeft + view.clientWidth - 8;
+    tip.style.maxWidth = Math.min(300, viewR - viewL) + "px";
+    var cr = chart.getBoundingClientRect();
+    var mr = d.node.querySelector(".mark").getBoundingClientRect();
+    var cx = mr.left - cr.left + mr.width / 2;
+    var cy = mr.top - cr.top + mr.height / 2;
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var left = cx + 18, top = cy - th / 2;
+    if (left + tw > viewR) left = cx - 18 - tw;
+    if (left < viewL) {
+      left = Math.max(viewL, Math.min(cx - tw / 2, viewR - tw));
+      top = cy + 18 + th > cr.height - 8 ? cy - 18 - th : cy + 18;
+    }
+    if (top + th > cr.height - 8) top = cr.height - th - 8;
+    if (top < 8) top = 8;
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+  }
+  function hideTip() {
+    tip.hidden = true;
+    if (openId && nodes[openId]) nodes[openId].classList.remove("open");
+    openId = null;
+  }
+  VENUES.forEach(function (d) {
+    var g = d.node;
+    g.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") showTip(d); });
+    g.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse" && openId !== d.id) tip.hidden = true; });
+    g.addEventListener("click", function () {
+      if (openId && openId !== d.id && nodes[openId]) nodes[openId].classList.remove("open");
+      openId = d.id; g.classList.add("open"); showTip(d);
+    });
+    g.addEventListener("focus", function () { showTip(d); });
+    g.addEventListener("blur", function () { if (openId !== d.id) tip.hidden = true; });
+    g.addEventListener("keydown", function (e) { if (e.key === "Escape") { hideTip(); g.blur(); } });
+  });
+  document.addEventListener("click", function (e) {
+    if (!openId) return;
+    if (e.target && e.target.closest && e.target.closest(".pt")) return;
+    hideTip();
+  });
+  window.addEventListener("resize", function () { if (!tip.hidden) hideTip(); });
+})();
+</script>
+</body>
+</html>
