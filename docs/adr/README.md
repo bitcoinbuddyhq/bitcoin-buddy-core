@@ -33,6 +33,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0074 — Name a P1 in a lot event by BB's own id](0074-name-a-p1-in-a-lot-event-by-fss-own-id.md)
 - [ADR-0076 — A lot keeps the net sats P2 entered](0076-a-lot-keeps-the-net-sats-p2-entered.md)
 - [ADR-0077 — An offered lot keeps signal-cli's id for its screenshot](0077-an-offered-lot-keeps-signal-clis-id-for-its-screenshot.md)
+- [ADR-0078 — A sale names the fiat account it pays](0078-a-sale-names-the-fiat-account-it-pays.md)
 
 ## Superseded
 

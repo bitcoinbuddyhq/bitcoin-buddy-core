@@ -109,3 +109,14 @@ Not settled:
 
 - Whether a P1's message that no screen uses, such as `thanks`, stays out of the file too. That drops the write that keeps a message signal-cli no longer holds ([messaging](docs/spec/messaging.md)), so it needs an ADR.
 - Whether BB clears `bitcoin-buddy.db-wal` after each write. That costs a flush per write, and an open read, such as a backup's, can block it.
+
+## 17. Can a P1 who cannot pay one fiat account get another?
+
+Settle this before Code item `split-lot`.
+
+A split lot puts a sale on the fiat account with the least recovered fiat and reserved fiat, and a tie goes to the account P2 entered first ([fiat account](docs/spec/fiat-account.md)). A cancellation releases the sale, the accounts tie again, and that P1's next sale gets the same account. A P1 whose bank cannot pay that account, or an account that stops taking payment, keeps getting it, and the other account stays idle.
+
+Not settled:
+
+- Whether the pick skips the account of that P1's sale cancelled before I've paid.
+- Whether P2 can mark one fiat account of a lot as not taking payment.

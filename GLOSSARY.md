@@ -145,7 +145,7 @@ _Avoid_: quote, order, fill
 A sale P2 has not confirmed, that has not been cancelled, and that has not expired. A P1 has at most one.
 
 **Offer**:
-The priced buy for one P1's default trade amount on an offered lot, sent to a P1 who is not deactivated and has no open sale.
+The priced buy sent to one P1 who is not deactivated and has no open sale, on an offered lot: for that P1's default trade amount, or on a slot lot for each payment slot.
 _Avoid_: broadcast, broadcast sale, quote
 
 **External sale**:
@@ -204,7 +204,7 @@ _Avoid_: default minimum buy, default amount
 ## Inventory
 
 **Inventory lot**:
-The net sats, acquisition price, base price, and fiat account P2 records together. Short form: lot.
+The net sats, acquisition price, base price, and fiat accounts P2 records together. It is a split lot or a slot lot. Short form: lot.
 
 **Lot ledger**:
 The ordered, append-only record of one inventory lot's lot events.
@@ -248,7 +248,27 @@ The purchase cost minus recovered fiat and reserved fiat.
 _Avoid_: left purchase cost, remaining cost
 
 **Fiat account**:
-The account a P1 pays for a sale from one inventory lot.
+The account a P1 pays for one sale: one of the fiat accounts of that sale's inventory lot.
+_Avoid_: payment account
+
+**Split lot**:
+An inventory lot whose fiat accounts each take sales of any fiat amount, up to that account's cap when the lot has caps. A lot with one fiat account is a split lot.
+_Avoid_: lot type, ratio lot
+
+**Account cap**:
+The most fiat one fiat account of a split lot takes. A split lot has a cap on every fiat account or on none, and its caps add up to its purchase cost.
+_Avoid_: ratio, share, limit
+
+**Cap left**:
+An account cap minus the recovered fiat and reserved fiat on that fiat account.
+
+**Slot lot**:
+An inventory lot whose fiat accounts each take one sale or external sale of an exact fiat amount, aside from an external sale that closes it at a loss.
+_Avoid_: lot type, fixed lot
+
+**Payment slot**:
+One fiat account of a slot lot and the exact fiat it takes. A slot lot's payment slots add up to its purchase cost. A payment slot is free while no open sale, completed purchase, or external sale is on it.
+_Avoid_: slot amount, bucket
 
 **Recovered fiat**:
 Gross fiat from lot-linked sales that P2 has confirmed receiving, and from external sales P2 has recorded.
@@ -258,7 +278,7 @@ _Avoid_: revenue, proceeds
 Fiat from open sales held against an inventory lot's unrecovered purchase cost. It is capacity, not recovered fiat.
 
 **Final sale**:
-The external sale P2 records for a lot's exact purchase cost left when that remainder is below the default minimum buy. It is not a sale a P1 opens.
+The external sale P2 records for a lot's exact purchase cost left, or for one fiat account's exact cap left, when that remainder is below the default minimum buy. It is not a sale a P1 opens.
 _Avoid_: closure sale
 
 **Gross profit sats**:

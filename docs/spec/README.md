@@ -19,6 +19,7 @@ A block's heading starts with Message or Command, then its name. The line under 
 | --- | --- |
 | [p1](p1.md) | P1 and P1C records, default trade amounts, deactivation, listing, announcements, and replies |
 | [inventory](inventory.md) | Recording an inventory lot and its stored inventory fields |
+| [fiat account](fiat-account.md) | Split lots, slot lots, and which fiat account a sale or an external sale is on |
 | [lot](lot.md) | The lot ledger, inventory-lot states, accounting, cancellation, sale expiry, fiat confirmation, and lifecycle transitions |
 | [sale](sale.md) | P1 sale pricing, capacity, and opening |
 | [offer](offer.md) | Sending, accepting, and expiring offers on an offered lot |

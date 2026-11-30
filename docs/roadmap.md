@@ -48,6 +48,8 @@ One behavior per section. Name the seam.
 32. A recovered lot pays an uncovered custody-reserve payout fee from other inventory-wallet sats. Specified in [`payouts.md`](spec/payouts.md).
 33. An offer that was not accepted expires 24 hours after the lot was offered. Specified in [`offer.md`](spec/offer.md) and [`lot.md`](spec/lot.md).
 34. An open sale expires 24 hours after it opens when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. Specified in [`lot.md`](spec/lot.md) and [`sale.md`](spec/sale.md).
+35. A sale or an external sale on a split lot is on one of its fiat accounts, within that account's cap. Specified in [`fiat-account.md`](spec/fiat-account.md). See [ADR-0078](adr/0078-a-sale-names-the-fiat-account-it-pays.md).
+36. A sale or an external sale on a slot lot takes one free payment slot for its exact fiat. Specified in [`fiat-account.md`](spec/fiat-account.md).
 
 ### 3. Transport specs
 
@@ -98,21 +100,23 @@ The P1 menu is first. signal-cli on loopback and its fake follow it ([ADR-0063](
 26. `acquisition-fee`: Enter the acquisition fee. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), and [`menu.md`](spec/menu.md).
 27. `cancel-sale`: During an offered lot's first 24 hours, a cancellation leaves the lot offered. Specified in [`offer.md`](spec/offer.md), [`lot.md`](spec/lot.md), and [`menu.md`](spec/menu.md).
 28. `confirm-fiat`: Confirm fiat. Specified in [`lot.md`](spec/lot.md), [`offer.md`](spec/offer.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
-29. `payout-batch`: Return a weekly plugin-off manual payout batch. Specified in [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`menu.md`](spec/menu.md), [`clock.md`](spec/clock.md), and [`lot.md`](spec/lot.md).
-30. `self-custody-no-payout`: Return no payout when confirming fiat for a self-custody purchase. Specified in [`lot.md`](spec/lot.md) and [`offer.md`](spec/offer.md).
-31. `acknowledge-payout`: Acknowledge a payout broadcast. Specified in [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
-32. `custody-mode-no-payout`: Return no payout and no destination when confirming fiat for a custody-mode purchase. Specified in [`lot.md`](spec/lot.md) and [`offer.md`](spec/offer.md).
-33. `custody-reserve-payout`: Return one custody-reserve payout. Specified in [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), and [`menu.md`](spec/menu.md).
-34. `lock-lot`: Lock the lot once every required payout broadcast is acknowledged. Specified in [`lot.md`](spec/lot.md), [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
-35. `p2-profit-at-lock`: Leave P2 profit sats out of a later inventory lot. Specified in [`lot.md`](spec/lot.md).
-36. `referral-at-lock`: Leave referral commission sats in the inventory wallet at lock. Specified in [`referral.md`](spec/referral.md) and [`lot.md`](spec/lot.md).
-37. `loss-close`: Close the lot at a loss. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`offer.md`](spec/offer.md), [`payouts.md`](spec/payouts.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
-38. `electrum-send`: With the Electrum plugin on, send the payout through the local Electrum daemon. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md), [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md). See [ADR-0039](adr/0039-an-external-wallet-builds-and-signs-every-transaction.md), [ADR-0066](adr/0066-record-the-signed-payout-transaction-before-it-is-broadcast.md), and [ADR-0067](adr/0067-a-restored-lot-pays-by-hand.md).
-39. `deposit-address`: With the Electrum plugin on, Record a lot shows a deposit address. Specified in [`inventory.md`](spec/inventory.md), [`menu.md`](spec/menu.md), and [`electrum-plugin.md`](spec/electrum-plugin.md).
-40. `uncovered-reserve-fee`: On a recovered lot, pay an uncovered custody-reserve payout fee from other inventory-wallet sats. Specified in [`payouts.md`](spec/payouts.md).
-41. `on-device-check`: On-device check on P2's phone. Local only. It first settles whether the bot answers a sender signal-cli knows only by UUID.
-42. `expire-offer`: Expire an offer that was not accepted. Specified in [`offer.md`](spec/offer.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md).
-43. `expire-sale`: Expire an open sale when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. Specified in [`lot.md`](spec/lot.md), [`sale.md`](spec/sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), [`offer.md`](spec/offer.md), and [`clock.md`](spec/clock.md).
+29. `split-lot`: Record a split lot, and put each sale and external sale on one of its fiat accounts. Specified in [`fiat-account.md`](spec/fiat-account.md), [`inventory.md`](spec/inventory.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md). See [ADR-0078](adr/0078-a-sale-names-the-fiat-account-it-pays.md).
+30. `slot-lot`: Record a slot lot, and sell and offer its payment slots. Specified in [`fiat-account.md`](spec/fiat-account.md), [`offer.md`](spec/offer.md), [`sale.md`](spec/sale.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
+31. `payout-batch`: Return a weekly plugin-off manual payout batch. Specified in [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`menu.md`](spec/menu.md), [`clock.md`](spec/clock.md), and [`lot.md`](spec/lot.md).
+32. `self-custody-no-payout`: Return no payout when confirming fiat for a self-custody purchase. Specified in [`lot.md`](spec/lot.md) and [`offer.md`](spec/offer.md).
+33. `acknowledge-payout`: Acknowledge a payout broadcast. Specified in [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
+34. `custody-mode-no-payout`: Return no payout and no destination when confirming fiat for a custody-mode purchase. Specified in [`lot.md`](spec/lot.md) and [`offer.md`](spec/offer.md).
+35. `custody-reserve-payout`: Return one custody-reserve payout. Specified in [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), and [`menu.md`](spec/menu.md).
+36. `lock-lot`: Lock the lot once every required payout broadcast is acknowledged. Specified in [`lot.md`](spec/lot.md), [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
+37. `p2-profit-at-lock`: Leave P2 profit sats out of a later inventory lot. Specified in [`lot.md`](spec/lot.md).
+38. `referral-at-lock`: Leave referral commission sats in the inventory wallet at lock. Specified in [`referral.md`](spec/referral.md) and [`lot.md`](spec/lot.md).
+39. `loss-close`: Close the lot at a loss. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`offer.md`](spec/offer.md), [`payouts.md`](spec/payouts.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
+40. `electrum-send`: With the Electrum plugin on, send the payout through the local Electrum daemon. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md), [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md). See [ADR-0039](adr/0039-an-external-wallet-builds-and-signs-every-transaction.md), [ADR-0066](adr/0066-record-the-signed-payout-transaction-before-it-is-broadcast.md), and [ADR-0067](adr/0067-a-restored-lot-pays-by-hand.md).
+41. `deposit-address`: With the Electrum plugin on, Record a lot shows a deposit address. Specified in [`inventory.md`](spec/inventory.md), [`menu.md`](spec/menu.md), and [`electrum-plugin.md`](spec/electrum-plugin.md).
+42. `uncovered-reserve-fee`: On a recovered lot, pay an uncovered custody-reserve payout fee from other inventory-wallet sats. Specified in [`payouts.md`](spec/payouts.md).
+43. `on-device-check`: On-device check on P2's phone. Local only. It first settles whether the bot answers a sender signal-cli knows only by UUID.
+44. `expire-offer`: Expire an offer that was not accepted. Specified in [`offer.md`](spec/offer.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md).
+45. `expire-sale`: Expire an open sale when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. Specified in [`lot.md`](spec/lot.md), [`sale.md`](spec/sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), [`offer.md`](spec/offer.md), and [`clock.md`](spec/clock.md).
 
 ## Not scheduled
 

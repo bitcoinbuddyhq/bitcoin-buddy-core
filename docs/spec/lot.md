@@ -4,18 +4,18 @@ This file owns an inventory lot's lot ledger, states, lifecycle transitions, and
 
 ## Lot ledger
 
-Each inventory lot has one lot ledger. It holds the lot's lot events in append order, in the one SQLite file ([ADR-0003](../adr/0003-phone-stack.md), [ADR-0059](../adr/0059-store-each-inventory-lot-as-an-append-only-lot-ledger.md)). BB stores no state and no figure for the lot. Replay of the lot events gives the lot's state and these figures: net sats, saleable sats, purchase cost left, recovered fiat, reserved fiat, custodial sats, the acquisition fee, the sats the custody-reserve payout moves, and gross profit sats ([Profit](#profit)). The sats the custody-reserve payout moves leave out its on-chain fee ([payouts](payouts.md)).
+Each inventory lot has one lot ledger. It holds the lot's lot events in append order, in the one SQLite file ([ADR-0003](../adr/0003-phone-stack.md), [ADR-0059](../adr/0059-store-each-inventory-lot-as-an-append-only-lot-ledger.md)). BB stores no state and no figure for the lot. Replay of the lot events gives the lot's state and these figures: net sats, saleable sats, purchase cost left, recovered fiat, reserved fiat, the cap left on each fiat account, the free payment slots, custodial sats, the acquisition fee, the sats the custody-reserve payout moves, and gross profit sats ([Profit](#profit)). The sats the custody-reserve payout moves leave out its on-chain fee ([payouts](payouts.md)).
 
 A lot event is one of these:
 
-- The lot recorded ([inventory](inventory.md)).
+- The lot recorded ([inventory](inventory.md)). It lists the lot's fiat accounts, with each account cap or payment slot ([fiat account](fiat-account.md)). One stored before fiat accounts holds one fiat account and reads as a split lot with that account ([ADR-0078](../adr/0078-a-sale-names-the-fiat-account-it-pays.md)).
 - The lot restored, from Code item `backup` ([backup](backup.md#restore)). It makes the lot a restored lot and changes no state and no figure. The lot ledger accepts it in every state.
-- A sale opened, by a sale a P1 opens ([sale](sale.md)) or by an offer acceptance ([offer](offer.md)). It names the P1 by BB's own id ([ADR-0074](../adr/0074-name-a-p1-in-a-lot-event-by-fss-own-id.md)), and keeps the sale's fiat, sats, price, and the P1's custody mode from when it opens.
+- A sale opened, by a sale a P1 opens ([sale](sale.md)) or by an offer acceptance ([offer](offer.md)). It names the P1 by BB's own id ([ADR-0074](../adr/0074-name-a-p1-in-a-lot-event-by-fss-own-id.md)), and keeps the sale's fiat, sats, price, fiat account, and the P1's custody mode from when it opens. One stored before fiat accounts names none, and is on the lot's one fiat account.
 - I've paid for one sale.
 - A cancellation of one sale, by P2 or by the P1.
 - A sale expiry of one sale.
 - A fiat confirmation of one sale.
-- An external sale, send now with its recipient address or send later ([external sale](external-sale.md)).
+- An external sale, send now with its recipient address or send later, on one fiat account ([external sale](external-sale.md)).
 - An offer expiry.
 - The acquisition fee entered.
 - The reserve address given ([payouts](payouts.md)).
@@ -42,6 +42,7 @@ The lot ledger refuses a lot event the lot's own lot events do not accept, under
 - a lot event before the lot is recorded
 - a second lot recorded
 - fiat above the purchase cost left, sats above the saleable sats, or 0 sats ([sale](sale.md), [offer](offer.md), [external sale](external-sale.md))
+- a sale or an external sale on no fiat account of the lot, fiat above its fiat account's cap left, or on a slot lot, fiat other than that of a free payment slot, aside from less on an external sale that takes the last saleable sats while no open sale remains ([fiat account](fiat-account.md))
 - a sale a P1 opens on a lot that is not open, an offer acceptance on a lot that is not offered or once its offer expiry is due ([offer](offer.md)), or an external sale on a lot that is neither open nor offered ([external sale](external-sale.md))
 - a lot event naming a sale that is not open, or an acknowledgement naming no payout of the lot
 - a sale expiry before it is due or after I've paid, or a P1's cancellation after I've paid ([Sale expiry](#sale-expiry))
