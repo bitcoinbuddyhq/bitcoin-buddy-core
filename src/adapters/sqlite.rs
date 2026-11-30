@@ -1,20 +1,24 @@
-//! The one SQLite file. It keeps each lot ledger, each sender's screen, and the reply signal-cli
-//! has not answered.
+//! The one SQLite file. It keeps each lot ledger, each sender's screen, the messages the bot read
+//! and BB has not answered, and the outbound queue.
 
 mod lot_event;
+mod outbound;
 
 use std::fmt;
 use std::path::Path;
 
-use rusqlite::{Connection, OptionalExtension, Row, Transaction, TransactionBehavior};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 
 use crate::domain::SignalNumber;
 use crate::domain::lot::{Lot, LotEvent, LotEventId, LotId, Refused, Time};
 
 /// `REPLACE` removes a row and fires no delete trigger, so an insert that could conflict is refused.
-/// The `CHECK` names the other columns, so none can be dropped.
+/// The `CHECK` names the other columns, so none can be dropped. `outbound` never reuses an id, so
+/// the send an `awaiting_screen` row names is never a later one. `secure_delete` overwrites a
+/// removed row, so a message BB answered leaves none of its text in the file.
 const TABLES: &str = "
 PRAGMA journal_mode = WAL;
+PRAGMA secure_delete = ON;
 CREATE TABLE IF NOT EXISTS lot_event (
     place INTEGER PRIMARY KEY,
     lot INTEGER NOT NULL,
@@ -34,14 +38,37 @@ CREATE TABLE IF NOT EXISTS screen (
     sender TEXT PRIMARY KEY NOT NULL,
     screen TEXT NOT NULL
 ) STRICT;
-CREATE TABLE IF NOT EXISTS unanswered_reply (
-    only INTEGER PRIMARY KEY CHECK (only = 1),
+CREATE TABLE IF NOT EXISTS inbox (
+    id INTEGER PRIMARY KEY,
+    message TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS outbound (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     recipient TEXT NOT NULL,
-    body TEXT NOT NULL
+    body TEXT NOT NULL,
+    not_before INTEGER NOT NULL DEFAULT 0
+) STRICT;
+CREATE TABLE IF NOT EXISTS awaiting_screen (
+    sender TEXT PRIMARY KEY NOT NULL,
+    send INTEGER NOT NULL
 ) STRICT;
 ";
 
 type Appended = (LotEventId, Time, LotEvent);
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct InboxId(i64);
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SendId(i64);
+
+#[derive(Debug)]
+pub(crate) struct Queued {
+    pub(crate) id: SendId,
+    pub(crate) to: SignalNumber,
+    pub(crate) body: String,
+    pub(crate) not_before: Time,
+}
 
 #[derive(Debug)]
 pub struct Database {
@@ -58,11 +85,15 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// SQLite cannot open the file.
+    /// SQLite cannot open the file, or cannot queue the reply an earlier BB had not sent.
     pub fn open(path: &Path) -> Result<Self, Error> {
         let connection = Connection::open(path)?;
         connection.execute_batch(TABLES)?;
-        Ok(Self { connection })
+        let mut database = Self { connection };
+        let mut write = database.write()?;
+        write.queue_the_earlier_unanswered_reply()?;
+        write.commit()?;
+        Ok(database)
     }
 
     /// The lot-ledger seams' append-a-lot-event command: one lot event in a write of its own
@@ -125,24 +156,6 @@ impl Database {
         );
         Ok(screen.optional()?)
     }
-
-    pub(crate) fn unanswered_reply(&self) -> Result<Option<(SignalNumber, String)>, Error> {
-        let select = "SELECT recipient, body FROM unanswered_reply";
-        let read = |row: &Row<'_>| <(String, String)>::try_from(row);
-        let reply = self.connection.query_row(select, (), read);
-        Ok(reply.optional()?.map(|(recipient, body)| {
-            let recipient = recipient
-                .parse()
-                .expect("BB reads only the replies it wrote");
-            (recipient, body)
-        }))
-    }
-
-    pub(crate) fn answered(&mut self) -> Result<(), Error> {
-        self.connection
-            .execute("DELETE FROM unanswered_reply", ())?;
-        Ok(())
-    }
 }
 
 impl Write<'_> {
@@ -196,15 +209,6 @@ impl Write<'_> {
                 .transaction
                 .execute("DELETE FROM screen WHERE sender = ?1", (sender.as_str(),))?,
         };
-        Ok(())
-    }
-
-    pub(crate) fn reply(&mut self, to: &SignalNumber, body: &str) -> Result<(), Error> {
-        self.transaction.execute(
-            "INSERT INTO unanswered_reply (only, recipient, body) VALUES (1, ?1, ?2)
-            ON CONFLICT (only) DO UPDATE SET recipient = excluded.recipient, body = excluded.body",
-            (to.as_str(), body),
-        )?;
         Ok(())
     }
 

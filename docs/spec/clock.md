@@ -28,7 +28,7 @@ A clock command records what it did to one lot in one write. When BB stops befor
 
 BB starts or the clock port's time moves, and the clock driver sends each clock command that is due. The case sends none of them.
 
-The clock driver lands with Code item `add-p1`, whose welcome cases in [messaging](messaging.md) need it to release the outbound queue. Each case below names its Code item ([roadmap](../roadmap.md#code)).
+The clock driver lands with Code item `outbound-queue`, whose network-failure cases in [messaging](messaging.md) need it to release the outbound queue. Each case below names its Code item ([roadmap](../roadmap.md#code)).
 
 With Code item `backup`, given the backup key, the backup holder `+910000000005`, the backup made at 1 March 14:00 and sent, and the worked lot recorded at 1 March 15:00 ([backup](backup.md)), BB stops at 1 March 15:30 and starts at 1 March 18:00. One backup is queued to `+910000000005`. Once signal-cli accepts it, BB stops and starts again at 1 March 18:30, and no backup is queued.
 

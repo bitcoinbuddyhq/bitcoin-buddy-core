@@ -4,11 +4,14 @@ use std::convert::Infallible;
 use std::error::Error;
 use std::time::Duration;
 
+use bitcoin_buddy::adapters::clock::SystemClock;
 use bitcoin_buddy::adapters::signal_cli::SignalCli;
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::bot;
-use bitcoin_buddy::dev::{FakeSignalCli, Sent, terminal};
+use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, Sent, terminal};
+use bitcoin_buddy::domain::lot::Time;
 use bitcoin_buddy::domain::{File, Message, Sender, SignalNumber};
+use bitcoin_buddy::ports::Clock;
 use support::Folder;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, duplex};
 use tokio::task::JoinHandle;
@@ -29,6 +32,14 @@ const P1_MENU_THEN_BLANK_LINE: &str = "\
 0. Back to chat
 
 ";
+
+const P2_MAIN_MENU: &str = "\
+1. Open sales (0)
+2. Payouts (0)
+3. Inventory
+4. Friends
+5. Reports
+6. Desk";
 
 const P2_MAIN_MENU_THEN_BLANK_LINE: &str = "\
 1. Open sales (0)
@@ -62,12 +73,6 @@ const MORE_MENU: &str = "\
 2. Refer a friend
 0. Go back";
 
-const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
-To be implemented.
-1. Sell
-2. Refer a friend
-0. Go back";
-
 const COMMENT_MENU: &str = "\
 6/7 Add a comment? You can skip it.
 1. Enter
@@ -75,13 +80,33 @@ const COMMENT_MENU: &str = "\
 0. Go back";
 
 const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
+const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";
+
+const LOT_1_RECORDED: &str = "\
+Lot 1 recorded.
+Lot 1: open
+Lot Opening: 1,066,666 sats, Rs. 80,000 purchased
+Current: 1,066,666 sats left, Rs. 80,000 to recover
+
+1. Record a lot
+2. Open a lot
+3. Archive
+0. Go back";
 
 type Bot = JoinHandle<Result<Infallible, bot::Error>>;
 
 async fn start(fake: &FakeSignalCli, folder: &Folder) -> Result<Bot, Box<dyn Error>> {
+    start_on(fake, folder, SystemClock).await
+}
+
+async fn start_on(
+    fake: &FakeSignalCli,
+    folder: &Folder,
+    clock: impl Clock + 'static,
+) -> Result<Bot, Box<dyn Error>> {
     let bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
     let signal = SignalCli::connect(fake.url()).await?;
-    Ok(tokio::spawn(bot::serve(signal, bb)))
+    Ok(tokio::spawn(bot::serve(signal, bb, clock)))
 }
 
 async fn stop(bot: Bot) {
@@ -94,16 +119,39 @@ async fn next_body(signal: &mut SignalCli) -> Result<String, Box<dyn Error>> {
     Ok(message.text.unwrap_or_default())
 }
 
-async fn note_to_self_at_the_screenshot_prompt(
+async fn note_to_self_after(
     fake: &FakeSignalCli,
     p2: &SignalNumber,
+    messages: &str,
 ) -> Result<SignalCli, Box<dyn Error>> {
     let mut note_to_self = SignalCli::connect_as(fake.url(), p2.clone()).await?;
-    for text in TO_THE_SCREENSHOT_PROMPT.split(' ') {
+    for text in messages.split(' ') {
         note_to_self.send(p2, text).await?;
         next_body(&mut note_to_self).await?;
     }
     Ok(note_to_self)
+}
+
+async fn note_to_self_at_the_screenshot_prompt(
+    fake: &FakeSignalCli,
+    p2: &SignalNumber,
+) -> Result<SignalCli, Box<dyn Error>> {
+    note_to_self_after(fake, p2, TO_THE_SCREENSHOT_PROMPT).await
+}
+
+async fn nothing_within_quiet(signal: &mut SignalCli) -> bool {
+    timeout(QUIET, signal.receive()).await.is_err()
+}
+
+async fn type_on_p2s_phone(
+    fake: &FakeSignalCli,
+    note_to_self: &mut SignalCli,
+    p2: &SignalNumber,
+    text: &str,
+) -> Result<(), Box<dyn Error>> {
+    fake.send_from_p2s_phone(p2, text);
+    next_body(note_to_self).await?;
+    Ok(())
 }
 
 #[tokio::test]
@@ -148,7 +196,7 @@ async fn trade_posted_in_a_signal_group_chat_gets_no_reply() -> Result<(), Box<d
 }
 
 #[tokio::test]
-async fn messages_that_reach_p2_while_a_send_waits_are_answered_in_order()
+async fn messages_that_reach_p2_before_signal_cli_answers_the_send_that_showed_the_menu_are_skipped()
 -> Result<(), Box<dyn Error>> {
     let p2: SignalNumber = P2.parse()?;
     let folder = Folder::fresh();
@@ -163,8 +211,12 @@ async fn messages_that_reach_p2_while_a_send_waits_are_answered_in_order()
     p1.send(&p2, "1").await?;
     fake.answer_held_sends();
 
-    let replies = [next_body(&mut p1).await?, next_body(&mut p1).await?];
-    assert_eq!(replies, [MORE_MENU, TO_BE_IMPLEMENTED_ON_MORE]);
+    let skipped = nothing_within_quiet(&mut p1).await;
+    p1.send(&p2, "5").await?;
+    assert_eq!(
+        (skipped, next_body(&mut p1).await?.as_str()),
+        (true, MORE_MENU)
+    );
     Ok(())
 }
 
@@ -182,9 +234,9 @@ async fn a_rejected_send_does_not_stop_the_bot() -> Result<(), Box<dyn Error>> {
     next_body(&mut p1).await?;
     p1_who_leaves.send(&p2, "trade").await?;
     fake.leave_signal(&leaver);
+    fake.answer_held_sends();
 
     p1.send(&p2, "5").await?;
-    fake.answer_held_sends();
 
     let reply = next_body(&mut p1).await?;
     assert_eq!(
@@ -349,5 +401,50 @@ async fn an_image_with_no_file_name_is_named_by_its_id_on_the_confirm() -> Resul
     let confirm = next_body(&mut note_to_self).await?;
     let screenshot = confirm.lines().find(|line| line.starts_with("Screenshot"));
     assert_eq!(screenshot, Some("Screenshot: 9bd8f2c1.png"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_reply_failed_on_the_network_goes_again_after_60_seconds_and_the_next_1_gets_no_reply()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let clock = FakeClock::new(Time(0));
+    let _bot = start_on(&fake, &folder, clock.clone()).await?;
+    let mut note_to_self = note_to_self_after(&fake, &p2, TO_THE_CONFIRM).await?;
+    fake.fail_p2_sends_on_the_network(&p2);
+
+    type_on_p2s_phone(&fake, &mut note_to_self, &p2, "1").await?;
+    type_on_p2s_phone(&fake, &mut note_to_self, &p2, "1").await?;
+    sleep(QUIET).await;
+    fake.stop_failing_p2_sends();
+    clock.advance(Duration::from_secs(60));
+
+    let inventory = next_body(&mut note_to_self).await?;
+    let nothing_more = nothing_within_quiet(&mut note_to_self).await;
+    assert_eq!((inventory.as_str(), nothing_more), (LOT_1_RECORDED, true));
+    Ok(())
+}
+
+#[tokio::test]
+async fn after_a_reply_signal_cli_rejected_the_next_1_gets_no_reply_and_menu_shows_the_p2_main_menu()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let mut note_to_self = note_to_self_after(&fake, &p2, TO_THE_CONFIRM).await?;
+    fake.leave_signal(&p2);
+
+    type_on_p2s_phone(&fake, &mut note_to_self, &p2, "1").await?;
+    sleep(QUIET).await;
+    fake.put_back_on_signal(&p2);
+    type_on_p2s_phone(&fake, &mut note_to_self, &p2, "1").await?;
+    let skipped = nothing_within_quiet(&mut note_to_self).await;
+    type_on_p2s_phone(&fake, &mut note_to_self, &p2, "menu").await?;
+
+    let menu = next_body(&mut note_to_self).await?;
+    assert_eq!((skipped, menu.as_str()), (true, P2_MAIN_MENU));
     Ok(())
 }

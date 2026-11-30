@@ -17,7 +17,7 @@ pub struct LotId(pub u32);
 pub struct LotEventId(pub u32);
 
 /// When a lot event was appended, in milliseconds since the Unix epoch.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Time(pub i64);
 
 impl Time {

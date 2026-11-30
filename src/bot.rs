@@ -2,29 +2,67 @@
 
 use std::convert::Infallible;
 use std::fmt;
+use std::future::pending;
 
-use crate::adapters::signal_cli::{self, SignalCli};
+use tokio::select;
+
+use crate::adapters::signal_cli::{self, Event, SignalCli};
 use crate::adapters::sqlite;
-use crate::application::Bb;
+use crate::application::{Due, Bb};
+use crate::ports::Clock;
 
-/// Answer each message signal-cli delivers, one at a time, until the connection or a write fails.
-/// The reply signal-cli had not answered when BB stopped is sent again first.
+/// Give BB each message signal-cli delivers, and send what the clock driver finds due.
+///
+/// One send waits for signal-cli's answer at a time, and the bot reads on meanwhile. It runs
+/// until the connection or a write fails.
+///
+/// At start BB answers the messages it had read and not answered, then the due sends go, then
+/// new messages.
+///
+/// Aborting its task stops everything it started.
 ///
 /// # Errors
 ///
-/// Returns the error that ended the connection or failed the write. A send signal-cli rejects
+/// Returns the error that ended the connection or failed a write. A send signal-cli rejects
 /// does not end it.
-pub async fn serve(mut signal: SignalCli, mut bb: Bb) -> Result<Infallible, Error> {
-    let mut unanswered = bb.unanswered_reply()?;
+///
+/// # Panics
+///
+/// Panics when signal-cli answers a send the bot did not post.
+pub async fn serve(
+    mut signal: SignalCli,
+    mut bb: Bb,
+    clock: impl Clock,
+) -> Result<Infallible, Error> {
+    bb.answer_read()?;
+    let mut in_flight = None;
     loop {
-        if let Some(reply) = unanswered {
-            match signal.send(reply.to(), reply.body()).await {
-                Ok(()) | Err(signal_cli::Error::Rejected { .. }) => bb.answered(reply)?,
-                Err(err @ signal_cli::Error::Io(_)) => return Err(err.into()),
+        let mut wake = None;
+        if in_flight.is_none() {
+            match bb.due(clock.now())? {
+                Due::Send(send) => {
+                    signal.post(send.to(), send.body()).await?;
+                    in_flight = Some(send);
+                }
+                Due::At(time) => wake = Some(time),
+                Due::Nothing => {}
             }
         }
-        let message = signal.receive().await?;
-        unanswered = bb.receive(&message)?;
+        select! {
+            event = signal.next() => match event? {
+                Event::Message(message) => bb.receive(&message)?,
+                Event::Answered(answer) => {
+                    let send = in_flight.take().expect("the bot posted the send signal-cli answered");
+                    bb.answered(send, &answer, clock.now())?;
+                }
+            },
+            () = async {
+                match wake {
+                    Some(time) => clock.at(time).await,
+                    None => pending().await,
+                }
+            } => {}
+        }
     }
 }
 

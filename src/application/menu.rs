@@ -80,6 +80,13 @@ impl P1Screen {
             _ => None,
         }
     }
+
+    const fn menu(self) -> &'static str {
+        match self {
+            Self::Main => P1_MAIN_MENU,
+            Self::More => MORE_MENU,
+        }
+    }
 }
 
 impl P2Screen {
@@ -101,11 +108,12 @@ impl P2Screen {
 pub(super) fn answer(
     message: &Message,
     stored: Option<&str>,
+    skipping: bool,
     write: &mut Write<'_>,
 ) -> Result<Answer, Error> {
     let text = message.text.as_deref().unwrap_or_default().trim();
     Ok(match &message.sender {
-        Sender::P2(_) => {
+        Sender::P2(_) if !skipping || is_menu(text) => {
             let screen = stored.and_then(P2Screen::from_stored);
             let (screen, reply) = p2(screen, text, &message.files, write)?;
             Answer {
@@ -113,13 +121,26 @@ pub(super) fn answer(
                 reply: Some(reply),
             }
         }
-        Sender::Other(_) => {
+        Sender::Other(_) if !skipping => {
             let (screen, reply) = p1(stored.and_then(P1Screen::from_stored), text);
             Answer {
                 screen: screen.map(|screen| screen.stored().to_owned()),
                 reply: reply.map(str::to_owned),
             }
         }
+        Sender::Other(_) if is_wake(text) => {
+            let screen = stored
+                .and_then(P1Screen::from_stored)
+                .unwrap_or(P1Screen::Main);
+            Answer {
+                screen: Some(screen.stored().to_owned()),
+                reply: Some(screen.menu().to_owned()),
+            }
+        }
+        Sender::P2(_) | Sender::Other(_) => Answer {
+            screen: stored.map(str::to_owned),
+            reply: None,
+        },
     })
 }
 
@@ -130,7 +151,7 @@ fn p2(
     write: &mut Write<'_>,
 ) -> Result<(P2Screen, String), Error> {
     let main = (P2Screen::Main, P2_MAIN_MENU.to_owned());
-    if text.eq_ignore_ascii_case("menu") {
+    if is_menu(text) {
         return Ok(main);
     }
     Ok(match (screen, text) {
@@ -171,4 +192,8 @@ fn p1(screen: Option<P1Screen>, text: &str) -> (Option<P1Screen>, Option<&'stati
 
 fn is_wake(text: &str) -> bool {
     text.eq_ignore_ascii_case("trade") || text.eq_ignore_ascii_case("buy")
+}
+
+fn is_menu(text: &str) -> bool {
+    text.eq_ignore_ascii_case("menu")
 }

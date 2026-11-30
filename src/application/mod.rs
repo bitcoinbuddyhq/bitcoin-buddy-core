@@ -1,26 +1,24 @@
 //! Use cases. They call ports and contain no transport code.
 
 mod menu;
+mod outbound;
 
 use std::path::Path;
 
 use crate::adapters::clock;
+use crate::adapters::signal_cli::{Answer, Reason};
 use crate::adapters::sqlite::{self, Database, Write};
-use crate::domain::lot::{Lot, LotEvent, LotId, Recorded};
-use crate::domain::{Message, SignalNumber};
+use crate::domain::Message;
+use crate::domain::lot::{Lot, LotEvent, LotId, Recorded, Time};
 
-/// Seam tests and transports reach the menus only through [`Bb::receive`].
+pub use outbound::{Due, Outbound};
+
+const RETRY_AFTER_MILLIS: i64 = 60_000;
+
+/// Seam tests and transports reach the menus only through [`Bb::receive`] and [`Bb::answer_read`].
 #[derive(Debug)]
 pub struct Bb {
     database: Database,
-}
-
-/// A reply BB wrote in one write with its sender's screen. Only [`Bb`] makes one.
-#[derive(Debug, PartialEq, Eq)]
-#[must_use]
-pub struct Reply {
-    to: SignalNumber,
-    body: String,
 }
 
 impl Bb {
@@ -34,25 +32,43 @@ impl Bb {
         Ok(Self { database })
     }
 
-    /// Answer `message`. What it records, its sender's screen, and the reply are kept in one
-    /// write (ADR-0075).
+    /// Record `message`, then answer each message BB has not answered, this one last.
     ///
     /// # Errors
     ///
-    /// The write does not complete. Nothing is then recorded, the screen is as it was, and there
-    /// is no reply.
-    pub fn receive(&mut self, message: &Message) -> Result<Option<Reply>, sqlite::Error> {
-        let number = message.sender.number();
-        let stored = self.database.screen(number)?;
-        let mut write = self.database.write()?;
-        let answer = menu::answer(message, stored.as_deref(), &mut write)?;
-        write.screen(number, answer.screen.as_deref())?;
-        if let Some(body) = &answer.reply {
-            write.reply(number, body)?;
+    /// A write does not complete. A message it had not answered stays, and BB answers it first
+    /// the next time.
+    pub fn receive(&mut self, message: &Message) -> Result<(), sqlite::Error> {
+        self.database.store_unanswered(message)?;
+        self.answer_read()
+    }
+
+    /// Answer each message BB has not answered, oldest first. What a message
+    /// records, its sender's screen, its reply, and its removal share one write (ADR-0075).
+    ///
+    /// BB skips a sender's message while signal-cli has not answered, with a timestamp, the send
+    /// that shows that sender the screen BB holds. A skipped message gets no reply and leaves that
+    /// screen, except a P1's wake word, which sends that screen again, and P2's `menu`.
+    ///
+    /// # Errors
+    ///
+    /// A write does not complete. That message stays, and BB answers it first the next time.
+    pub fn answer_read(&mut self) -> Result<(), sqlite::Error> {
+        while let Some((id, message)) = self.database.oldest_unanswered()? {
+            let number = message.sender.number();
+            let stored = self.database.screen(number)?;
+            let skipping = self.database.awaiting_screen(number)?;
+            let mut write = self.database.write()?;
+            let answer = menu::answer(&message, stored.as_deref(), skipping, &mut write)?;
+            write.screen(number, answer.screen.as_deref())?;
+            if let Some(body) = &answer.reply {
+                let send = write.queue(number, body)?;
+                write.await_screen(number, send)?;
+            }
+            write.answered_message(id)?;
+            write.commit()?;
         }
-        write.commit()?;
-        let to = number.clone();
-        Ok(answer.reply.map(|body| Reply { to, body }))
+        Ok(())
     }
 
     /// # Errors
@@ -74,24 +90,46 @@ impl Bb {
         self.database.lots()
     }
 
-    /// The reply signal-cli had not answered when BB stopped.
+    /// What the clock driver sends at `now`: the oldest send that no send before it to the same
+    /// recipient holds back, or when the next one falls due.
     ///
     /// # Errors
     ///
     /// The database cannot be read.
-    pub fn unanswered_reply(&self) -> Result<Option<Reply>, sqlite::Error> {
-        let reply = self.database.unanswered_reply()?;
-        Ok(reply.map(|(to, body)| Reply { to, body }))
+    pub fn due(&self, now: Time) -> Result<Due, sqlite::Error> {
+        Ok(outbound::release(self.database.outbound()?, now))
     }
 
-    /// signal-cli answered `reply`, with a timestamp or a rejection, so BB does not send it again.
+    /// signal-cli answered `send`. A timestamp removes it. A network failure keeps it for 60
+    /// seconds from `now`, and any other rejection drops it.
     ///
     /// # Errors
     ///
-    /// The write does not complete. BB then sends `reply` again when it next starts.
-    pub fn answered(&mut self, reply: Reply) -> Result<(), sqlite::Error> {
-        drop(reply);
-        self.database.answered()
+    /// The write does not complete. The send then goes again when BB next starts.
+    pub fn answered(
+        &mut self,
+        send: Outbound,
+        answer: &Answer,
+        now: Time,
+    ) -> Result<(), sqlite::Error> {
+        let id = send.0.id;
+        drop(send);
+        let mut write = self.database.write()?;
+        match answer {
+            Answer::Accepted => {
+                write.dequeue(id)?;
+                write.stop_awaiting(id)?;
+            }
+            Answer::Rejected {
+                reason: Reason::NetworkFailure,
+                ..
+            } => write.kept_until(id, Time(now.0 + RETRY_AFTER_MILLIS))?,
+            Answer::Rejected {
+                reason: Reason::Other,
+                ..
+            } => write.dequeue(id)?,
+        }
+        write.commit()
     }
 }
 
@@ -99,17 +137,4 @@ fn record_lot(write: &mut Write<'_>, recorded: Recorded) -> Result<LotId, sqlite
     let lot = write.next_lot_id()?;
     write.append(lot, clock::now(), LotEvent::Recorded(recorded))?;
     Ok(lot)
-}
-
-impl Reply {
-    /// Who the reply goes to. For P2 it is Note to Self.
-    #[must_use]
-    pub const fn to(&self) -> &SignalNumber {
-        &self.to
-    }
-
-    #[must_use]
-    pub fn body(&self) -> &str {
-        &self.body
-    }
 }

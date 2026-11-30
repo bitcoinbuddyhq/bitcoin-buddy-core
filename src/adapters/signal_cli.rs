@@ -100,8 +100,38 @@ pub struct SignalCli {
     /// `None` for signal-cli started with `-a`, which takes no `account` in a request.
     account: Option<SignalNumber>,
     last_id: u64,
-    /// Messages read while waiting for an answer, oldest first.
-    inbox: VecDeque<Message>,
+    awaiting: Option<u64>,
+    read_during_call: VecDeque<Message>,
+}
+
+/// What signal-cli sent that BB reads.
+#[derive(Debug)]
+pub enum Event {
+    Message(Message),
+    /// signal-cli's answer to the send posted last.
+    Answered(Answer),
+}
+
+/// signal-cli's answer to one send.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Answer {
+    /// A timestamp.
+    Accepted,
+    /// A JSON-RPC error.
+    Rejected {
+        code: i64,
+        message: String,
+        reason: Reason,
+    },
+}
+
+/// What a rejection says about sending again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reason {
+    /// `data.response.results` gives the recipient the type `NETWORK_FAILURE`.
+    NetworkFailure,
+    /// Any other rejection, including one with no `data`.
+    Other,
 }
 
 impl SignalCli {
@@ -133,10 +163,49 @@ impl SignalCli {
             writer,
             account,
             last_id: 0,
-            inbox: VecDeque::new(),
+            awaiting: None,
+            read_during_call: VecDeque::new(),
         };
-        signal.request("subscribeReceive", Map::new()).await?;
+        signal.call("subscribeReceive", Map::new()).await?;
         Ok(signal)
+    }
+
+    /// Write a send of `body` to `recipient`, and return without waiting for the answer. The
+    /// answer comes from [`SignalCli::next`]. Post the next send after that answer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the connection fails.
+    pub async fn post(&mut self, recipient: &SignalNumber, body: &str) -> Result<(), Error> {
+        self.write("send", send_params(recipient, body)).await
+    }
+
+    /// The next message to this connection's account, or the answer to the send posted last.
+    ///
+    /// Cancel-safe, so a `select!` can wait on it beside another source.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the connection fails or carries a line that is not JSON.
+    pub async fn next(&mut self) -> Result<Event, Error> {
+        if let Some(message) = self.read_during_call.pop_front() {
+            return Ok(Event::Message(message));
+        }
+        self.read_event().await
+    }
+
+    async fn read_event(&mut self) -> Result<Event, Error> {
+        loop {
+            let line = self.read().await?;
+            if let Some(message) = message(&line) {
+                return Ok(Event::Message(message));
+            }
+            let id = line.get("id").and_then(Value::as_u64);
+            if id.is_some() && id == self.awaiting {
+                self.awaiting = None;
+                return Ok(Event::Answered(answer(&line)));
+            }
+        }
     }
 
     /// Send `body` to `recipient`, and return once signal-cli has answered.
@@ -147,10 +216,7 @@ impl SignalCli {
     ///
     /// Returns an error when signal-cli rejects the send or the connection fails.
     pub async fn send(&mut self, recipient: &SignalNumber, body: &str) -> Result<(), Error> {
-        let mut params = Map::new();
-        params.insert("recipient".to_owned(), json!([recipient.as_str()]));
-        params.insert("message".to_owned(), Value::from(body));
-        self.request("send", params).await
+        self.call("send", send_params(recipient, body)).await
     }
 
     /// The next message to this connection's account: a data message from another number, or one
@@ -162,17 +228,27 @@ impl SignalCli {
     ///
     /// Returns an error when the connection fails or carries a line that is not JSON.
     pub async fn receive(&mut self) -> Result<Message, Error> {
-        if let Some(message) = self.inbox.pop_front() {
-            return Ok(message);
-        }
         loop {
-            if let Some(message) = message(&self.read().await?) {
+            if let Event::Message(message) = self.next().await? {
                 return Ok(message);
             }
         }
     }
 
-    async fn request(&mut self, method: &str, mut params: Map<String, Value>) -> Result<(), Error> {
+    async fn call(&mut self, method: &str, params: Map<String, Value>) -> Result<(), Error> {
+        self.write(method, params).await?;
+        loop {
+            match self.read_event().await? {
+                Event::Message(message) => self.read_during_call.push_back(message),
+                Event::Answered(Answer::Accepted) => return Ok(()),
+                Event::Answered(Answer::Rejected { code, message, .. }) => {
+                    return Err(Error::Rejected { code, message });
+                }
+            }
+        }
+    }
+
+    async fn write(&mut self, method: &str, mut params: Map<String, Value>) -> Result<(), Error> {
         if let Some(account) = &self.account {
             params.insert("account".to_owned(), Value::from(account.as_str()));
         }
@@ -185,21 +261,8 @@ impl SignalCli {
         self.writer
             .write_all(format!("{request}\n").as_bytes())
             .await?;
-        loop {
-            let line = self.read().await?;
-            if line.get("id").and_then(Value::as_u64) == Some(id) {
-                return match line.get("error") {
-                    Some(error) => Err(Error::Rejected {
-                        code: error["code"].as_i64().unwrap_or_default(),
-                        message: error["message"].as_str().unwrap_or_default().to_owned(),
-                    }),
-                    None => Ok(()),
-                };
-            }
-            if let Some(message) = message(&line) {
-                self.inbox.push_back(message);
-            }
-        }
+        self.awaiting = Some(id);
+        Ok(())
     }
 
     async fn read(&mut self) -> Result<Value, Error> {
@@ -211,6 +274,35 @@ impl SignalCli {
         })?;
         serde_json::from_str(&line)
             .map_err(|err| io::Error::new(io::ErrorKind::InvalidData, err).into())
+    }
+}
+
+fn send_params(recipient: &SignalNumber, body: &str) -> Map<String, Value> {
+    let mut params = Map::new();
+    params.insert("recipient".to_owned(), json!([recipient.as_str()]));
+    params.insert("message".to_owned(), Value::from(body));
+    params
+}
+
+fn answer(line: &Value) -> Answer {
+    let Some(error) = line.get("error") else {
+        return Answer::Accepted;
+    };
+    let results = error
+        .pointer("/data/response/results")
+        .and_then(Value::as_array);
+    let network_failure = results
+        .into_iter()
+        .flatten()
+        .any(|result| result["type"] == "NETWORK_FAILURE");
+    Answer::Rejected {
+        code: error["code"].as_i64().unwrap_or_default(),
+        message: error["message"].as_str().unwrap_or_default().to_owned(),
+        reason: if network_failure {
+            Reason::NetworkFailure
+        } else {
+            Reason::Other
+        },
     }
 }
 

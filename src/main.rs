@@ -7,6 +7,7 @@ use std::io;
 use std::path::Path;
 use std::process::ExitCode;
 
+use bitcoin_buddy::adapters::clock::SystemClock;
 use bitcoin_buddy::adapters::signal_cli::{self, LoopbackUrl, SignalCli};
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::bot;
@@ -98,6 +99,6 @@ fn open_bb(folder: &str) -> Result<(File, Bb), Box<dyn Error>> {
 }
 
 async fn serve(url: LoopbackUrl, bb: Bb) -> Result<(), Box<dyn Error>> {
-    let Err(err) = bot::serve(SignalCli::connect(url).await?, bb).await;
+    let Err(err) = bot::serve(SignalCli::connect(url).await?, bb, SystemClock).await;
     Err(err.into())
 }

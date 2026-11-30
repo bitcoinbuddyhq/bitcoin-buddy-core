@@ -1,7 +1,11 @@
+mod sends;
 mod support;
 
-use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::adapters::signal_cli::Answer;
+use bitcoin_buddy::application::{Due, Bb};
+use bitcoin_buddy::domain::lot::Time;
 use bitcoin_buddy::domain::{Message, Sender};
+use sends::answer_sends;
 use support::Folder;
 
 const SENDER: &str = "+910000000001";
@@ -42,17 +46,20 @@ fn open(folder: &Folder) -> Bb {
     Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
 }
 
-fn send(bb: &mut Bb, text: &str) -> Option<String> {
+fn receive(bb: &mut Bb, text: &str) {
     let sender = Sender::Other(SENDER.parse().unwrap());
     let text = Some(text.to_owned());
-    let reply = bb
-        .receive(&Message {
-            sender,
-            text,
-            files: vec![],
-        })
-        .unwrap();
-    reply.map(|reply| reply.body().to_owned())
+    bb.receive(&Message {
+        sender,
+        text,
+        files: vec![],
+    })
+    .unwrap();
+}
+
+fn send(bb: &mut Bb, text: &str) -> Option<String> {
+    receive(bb, text);
+    answer_sends(bb).pop()
 }
 
 #[test]
@@ -166,4 +173,35 @@ fn a_digit_not_on_more_repeats_more() {
     send(&mut bb, "trade");
     send(&mut bb, "5");
     assert_eq!(send(&mut bb, "9").as_deref(), Some(MORE_MENU));
+}
+
+fn answer_the_oldest_send(bb: &mut Bb) -> Option<String> {
+    let Due::Send(send) = bb.due(Time(0)).unwrap() else {
+        return None;
+    };
+    let body = send.body().to_owned();
+    bb.answered(send, &Answer::Accepted, Time(0)).unwrap();
+    Some(body)
+}
+
+#[test]
+fn trade_on_more_before_signal_cli_answers_the_send_that_showed_more_sends_more_again() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    send(&mut bb, "trade");
+    for text in ["5", "1", "trade"] {
+        receive(&mut bb, text);
+    }
+
+    let first = answer_the_oldest_send(&mut bb);
+    receive(&mut bb, "0");
+    let after_the_first = answer_sends(&mut bb);
+    assert_eq!(
+        (
+            first.as_deref(),
+            after_the_first,
+            send(&mut bb, "0").as_deref()
+        ),
+        (Some(MORE_MENU), vec![MORE_MENU.to_owned()], Some(MAIN_MENU))
+    );
 }

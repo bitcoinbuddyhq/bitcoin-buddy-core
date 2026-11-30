@@ -22,12 +22,7 @@ pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
                 "offered": lot.offering != Offering::NotOffered,
             });
             if let Offering::Offered(screenshot) = &lot.offering {
-                let file = screenshot.file();
-                fields["screenshot"] = json!({
-                    "id": file.id,
-                    "file_name": file.name,
-                    "content_type": file.content_type,
-                });
+                fields["screenshot"] = encode_file(screenshot.file());
             }
             if let Some(comment) = &lot.comment {
                 fields["comment"] = json!(comment);
@@ -213,13 +208,24 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
 }
 
 fn screenshot(fields: &Value) -> Option<Screenshot> {
+    Screenshot::try_from(&decode_file(fields)?).ok()
+}
+
+pub(super) fn encode_file(file: &File) -> Value {
+    json!({
+        "id": file.id,
+        "file_name": file.name,
+        "content_type": file.content_type,
+    })
+}
+
+pub(super) fn decode_file(fields: &Value) -> Option<File> {
     let text = |key| Some(fields.get(key)?.as_str()?.to_owned());
-    let file = File {
+    Some(File {
         id: text("id")?,
         name: text("file_name")?,
         content_type: text("content_type")?,
-    };
-    Screenshot::try_from(&file).ok()
+    })
 }
 
 fn signed(sent: &Value) -> Option<PayoutTransaction> {

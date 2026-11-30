@@ -1,9 +1,11 @@
+mod sends;
 mod support;
 
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::domain::lot::{Lot, LotId, LotState, Offering, Recorded, Screenshot};
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::{File, Message, Sender};
+use sends::answer_sends;
 use support::Folder;
 
 const P2: &str = "+910000000000";
@@ -154,14 +156,13 @@ fn open(folder: &Folder) -> Bb {
 fn receive(bb: &mut Bb, text: Option<&str>, files: Vec<File>) -> Option<String> {
     let sender = Sender::P2(P2.parse().unwrap());
     let text = text.map(str::to_owned);
-    let reply = bb
-        .receive(&Message {
-            sender,
-            text,
-            files,
-        })
-        .unwrap();
-    reply.map(|reply| reply.body().to_owned())
+    bb.receive(&Message {
+        sender,
+        text,
+        files,
+    })
+    .unwrap();
+    answer_sends(bb).pop()
 }
 
 fn send(bb: &mut Bb, text: &str) -> Option<String> {

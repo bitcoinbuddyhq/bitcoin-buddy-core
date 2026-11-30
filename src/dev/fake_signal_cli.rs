@@ -55,6 +55,7 @@ impl FakeSignalCli {
             held: None,
             left_signal: Vec::new(),
             sent_off_signal: Vec::new(),
+            network_failure: None,
         }));
         let accept = tokio::spawn(accept_loop(listener, Arc::clone(&exchange)));
         Ok(Self {
@@ -154,6 +155,22 @@ impl FakeSignalCli {
     pub fn leave_signal(&self, number: &SignalNumber) {
         lock(&self.exchange).left_signal.push(number.clone());
     }
+
+    pub fn put_back_on_signal(&self, number: &SignalNumber) {
+        lock(&self.exchange)
+            .left_signal
+            .retain(|left| left != number);
+    }
+
+    /// Fail each send P2 makes to `number` on the network, until told to stop. The fake records
+    /// the send and delivers nothing.
+    pub fn fail_p2_sends_on_the_network(&self, number: &SignalNumber) {
+        lock(&self.exchange).network_failure = Some(number.clone());
+    }
+
+    pub fn stop_failing_p2_sends(&self) {
+        lock(&self.exchange).network_failure = None;
+    }
 }
 
 impl Drop for FakeSignalCli {
@@ -174,6 +191,7 @@ struct Exchange {
     held: Option<Vec<(UnboundedSender<String>, String)>>,
     left_signal: Vec<SignalNumber>,
     sent_off_signal: Vec<Sent>,
+    network_failure: Option<SignalNumber>,
 }
 
 #[derive(Debug)]
@@ -229,7 +247,24 @@ async fn connection(stream: TcpStream, exchange: Arc<Mutex<Exchange>>) -> io::Re
     }
 }
 
-type Answer = Result<Value, (i64, &'static str)>;
+type Answer = Result<Value, Rejected>;
+
+#[derive(Debug)]
+struct Rejected {
+    code: i64,
+    message: &'static str,
+    data: Option<Value>,
+}
+
+impl From<(i64, &'static str)> for Rejected {
+    fn from((code, message): (i64, &'static str)) -> Self {
+        Self {
+            code,
+            message,
+            data: None,
+        }
+    }
+}
 
 impl Exchange {
     fn answer(&mut self, line: &[u8], outbox: &UnboundedSender<String>, subscriptions: &mut u64) {
@@ -238,14 +273,22 @@ impl Exchange {
         let answer = match request["method"].as_str() {
             Some("subscribeReceive") => self.subscribe(params, outbox, subscriptions),
             Some("send") => self.send(params, outbox),
-            Some(_) => Err(METHOD_NOT_FOUND),
-            None => Err(INVALID_REQUEST),
+            Some(_) => Err(METHOD_NOT_FOUND.into()),
+            None => Err(INVALID_REQUEST.into()),
         };
         let id = &request["id"];
         let reply = match answer {
             Ok(result) => json!({"jsonrpc": "2.0", "result": result, "id": id}),
-            Err((code, message)) => {
-                json!({"jsonrpc": "2.0", "error": {"code": code, "message": message}, "id": id})
+            Err(Rejected {
+                code,
+                message,
+                data,
+            }) => {
+                let mut error = json!({"code": code, "message": message});
+                if let Some(data) = data {
+                    error["data"] = data;
+                }
+                json!({"jsonrpc": "2.0", "error": error, "id": id})
             }
         };
         let reply = format!("{reply}\n");
@@ -288,14 +331,28 @@ impl Exchange {
         let (left_signal, recipients): (Vec<_>, Vec<_>) = recipients
             .into_iter()
             .partition(|to| self.left_signal.contains(to));
-        self.sent_off_signal
-            .extend(left_signal.iter().map(|to| Sent {
-                from: from.clone(),
-                to: to.clone(),
-                body: body.to_owned(),
-            }));
+        let sent = |to: &SignalNumber| Sent {
+            from: from.clone(),
+            to: to.clone(),
+            body: body.to_owned(),
+        };
+        self.sent_off_signal.extend(left_signal.iter().map(sent));
         if recipients.is_empty() && !left_signal.is_empty() {
-            return Err(FAILED_TO_SEND);
+            return Err(FAILED_TO_SEND.into());
+        }
+        self.sent.extend(recipients.iter().map(sent));
+        if from == self.p2
+            && let Some(failing) = &self.network_failure
+            && recipients.contains(failing)
+        {
+            let result = json!({
+                "recipientAddress": {"number": failing.as_str()},
+                "type": "NETWORK_FAILURE",
+            });
+            return Err(Rejected {
+                data: Some(json!({"response": {"results": [result]}})),
+                ..FAILED_TO_SEND.into()
+            });
         }
         self.timestamp += 1;
         for to in recipients {
@@ -306,11 +363,6 @@ impl Exchange {
                 let data_message = json!({"timestamp": self.timestamp, "message": body});
                 self.deliver(&from, &to, "dataMessage", &data_message, None);
             }
-            self.sent.push(Sent {
-                from: from.clone(),
-                to,
-                body: body.to_owned(),
-            });
         }
         Ok(json!({"timestamp": self.timestamp}))
     }
