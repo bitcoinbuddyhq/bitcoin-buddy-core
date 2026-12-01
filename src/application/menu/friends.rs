@@ -1,12 +1,12 @@
 use serde_json::{Map, Value, json};
 
-use super::{NOT_ACCEPTED, number, to_be_implemented};
+use super::{NOT_ACCEPTED, TO_BE_IMPLEMENTED, number};
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::{add_p1, nickname_taken};
 use crate::domain::lot::CustodyMode;
 use crate::domain::money::{Fiat, Percent, Rupees};
 use crate::domain::{
-    BasePremium, DefaultTradeAmount, Introduction, NotADefaultTradeAmount, P1, ReferralShare,
+    BasePremium, DefaultTradeAmount, Introduction, NotADefaultTradeAmount, P1, P1Id, ReferralShare,
     SignalNumber,
 };
 
@@ -15,6 +15,12 @@ const ROWS: &str = "\
 2. Open a friend
 3. Announce
 0. Go back";
+
+const FRIEND_ROWS: &str = "\
+1. Default trade amount
+2. Deactivate
+3. SIP
+4. Base premium";
 
 const INTRODUCTION_MENU: &str = "\
 5/8 Add the friend who introduced them? You can skip it.
@@ -34,6 +40,8 @@ pub(super) struct Screen(State);
 #[derive(Debug)]
 enum State {
     Friends,
+    OpenAFriend,
+    Friend(P1Id),
     Add(Box<Step>),
 }
 
@@ -104,13 +112,26 @@ impl Screen {
         text: &str,
         write: &mut Write<'_>,
     ) -> Result<Option<(Self, String)>, Error> {
+        let to_be_implemented = || Some(TO_BE_IMPLEMENTED.to_owned());
         let (above, state) = match (self.0, text) {
             (State::Friends, "0") => return Ok(None),
             (State::Friends, "1") => (None, State::Add(Box::new(Step::SignalNumber))),
-            (State::Friends, "2" | "3") => {
-                return Ok(Some((Self(State::Friends), to_be_implemented(ROWS))));
+            (State::Friends, "2") if write.p1s()?.is_empty() => (
+                Some("There is no friend to open.".to_owned()),
+                State::Friends,
+            ),
+            (State::Friends, "2") | (State::Friend(_), "0") => (None, State::OpenAFriend),
+            (State::Friends, "3") => (to_be_implemented(), State::Friends),
+            (State::OpenAFriend, "0") => (None, State::Friends),
+            (State::OpenAFriend, _) => match row(&write.p1s()?, text) {
+                Some((id, _)) => (None, State::Friend(*id)),
+                None => (None, State::OpenAFriend),
+            },
+            (State::Friend(id), "1" | "2" | "3" | "4") => (to_be_implemented(), State::Friend(id)),
+            (State::Friend(id), "5") if friend(write, id)?.as_ref().is_some_and(is_a_p1c) => {
+                (to_be_implemented(), State::Friend(id))
             }
-            (State::Friends, _) => (None, State::Friends),
+            (state @ (State::Friends | State::Friend(_)), _) => (None, state),
             (State::Add(step), _) => match step.answer(text, write)? {
                 Next::Friends => (None, State::Friends),
                 Next::Step(step) => (None, State::Add(Box::new(step))),
@@ -124,10 +145,7 @@ impl Screen {
                 },
             },
         };
-        let screen = match &state {
-            State::Friends => ROWS.to_owned(),
-            State::Add(step) => step.show(),
-        };
+        let (state, screen) = show(state, write)?;
         let reply = match above {
             Some(line) => format!("{line}\n{screen}"),
             None => screen,
@@ -138,17 +156,92 @@ impl Screen {
     pub(super) fn stored(&self) -> String {
         match &self.0 {
             State::Friends => "Friends".to_owned(),
+            State::OpenAFriend => "Open a friend".to_owned(),
+            State::Friend(id) => format!("Friend {}", id.0),
             State::Add(step) => step.stored(),
         }
     }
 
     pub(super) fn from_stored(stored: &str) -> Option<Self> {
-        let state = match stored {
-            "Friends" => State::Friends,
-            _ => State::Add(Box::new(Step::from_stored(stored)?)),
+        let state = match (stored, stored.strip_prefix("Friend ")) {
+            ("Friends", _) => State::Friends,
+            ("Open a friend", _) => State::OpenAFriend,
+            (_, Some(id)) => State::Friend(P1Id(id.parse().ok()?)),
+            (_, None) => State::Add(Box::new(Step::from_stored(stored)?)),
         };
         Some(Self(state))
     }
+}
+
+fn show(state: State, write: &Write<'_>) -> Result<(State, String), Error> {
+    let screen = match &state {
+        State::Friends => ROWS.to_owned(),
+        State::OpenAFriend => open_a_friend(&write.p1s()?),
+        State::Friend(id) => match friend(write, *id)? {
+            Some(p1) => friend_screen(&p1),
+            None => return show(State::OpenAFriend, write),
+        },
+        State::Add(step) => step.show(),
+    };
+    Ok((state, screen))
+}
+
+fn friend(write: &Write<'_>, id: P1Id) -> Result<Option<P1>, Error> {
+    let mut p1s = write.p1s()?.into_iter();
+    Ok(p1s.find_map(|(each, p1)| (each == id).then_some(p1)))
+}
+
+const fn is_a_p1c(p1: &P1) -> bool {
+    p1.introduction.is_some()
+}
+
+/// The row P2 typed, numbered from 1.
+fn row<'a, T>(rows: &'a [T], text: &str) -> Option<&'a T> {
+    let index = number(text).and_then(|row| usize::try_from(row).ok()?.checked_sub(1))?;
+    rows.get(index)
+}
+
+fn open_a_friend(p1s: &[(P1Id, P1)]) -> String {
+    let rows = p1s.iter().zip(1..).map(|((_, p1), row)| {
+        let referral_share = p1
+            .introduction
+            .as_ref()
+            .map_or_else(String::new, |introduction| {
+                format!(", referral share {}", introduction.referral_share.get())
+            });
+        let base_premium = p1.base_premium.get();
+        format!(
+            "\n{row}. {}, base premium {base_premium}{referral_share}",
+            p1.nickname
+        )
+    });
+    let rows: String = rows.collect();
+    format!("Choose the friend to open.{rows}\n0. Go back")
+}
+
+fn friend_screen(p1: &P1) -> String {
+    let referral_share = if is_a_p1c(p1) {
+        "\n5. Referral share"
+    } else {
+        ""
+    };
+    format!(
+        "Nickname: {}\n\
+         Display name: {}\n\
+         Signal number: {}\n\
+         Base premium: {}\n\
+         Default trade amount: {}\n\
+         Custody mode: {}\n\
+         \n\
+         {FRIEND_ROWS}{referral_share}\n\
+         0. Go back",
+        p1.nickname,
+        p1.display_name,
+        p1.signal_number,
+        p1.base_premium.get(),
+        Rupees(p1.default_trade_amount.get()),
+        p1.custody_mode,
+    )
 }
 
 impl Step {
@@ -207,13 +300,10 @@ impl Step {
             (Self::IntroductionMenu(profile), _) | (Self::FriendList(profile, _), "0") => {
                 Self::IntroductionMenu(profile)
             }
-            (Self::FriendList(profile, friends), _) => {
-                let row = number(text).and_then(|row| usize::try_from(row).ok()?.checked_sub(1));
-                match row.and_then(|row| friends.get(row).cloned()) {
-                    Some(friend) => Self::ReferralShare(profile, friend),
-                    None => Self::FriendList(profile, friends),
-                }
-            }
+            (Self::FriendList(profile, friends), _) => match row(&friends, text).cloned() {
+                Some(friend) => Self::ReferralShare(profile, friend),
+                None => Self::FriendList(profile, friends),
+            },
             (Self::ReferralShare(profile, referring_p1), _) => {
                 let Some(referral_share) = referral_share(text) else {
                     let step = Self::ReferralShare(profile, referring_p1);

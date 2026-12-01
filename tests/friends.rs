@@ -98,6 +98,65 @@ const TO_THE_CUSTODY_MODE_MENU: &str = "menu 4 1 +910000000001 Ada North 3% 2 10
 const TO_THE_CONFIRM: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1";
 const ADA_ADDED: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1 1";
 
+const ADA_BEA_AND_CID_ADDED: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1 1 \
+    1 +910000000002 Bea East 5% 2 5000 2 1 \
+    1 +910000000003 Cid West 3% 1 2 50% 10000 1 1";
+
+const OPEN_A_FRIEND: &str = "\
+Choose the friend to open.
+1. North, base premium 3%
+2. East, base premium 5%
+3. West, base premium 3%, referral share 50%
+0. Go back";
+
+const OPEN_A_FRIEND_WITH_ONLY_ADA: &str = "\
+Choose the friend to open.
+1. North, base premium 3%
+0. Go back";
+
+const ADA_S_SCREEN: &str = "\
+Nickname: North
+Display name: Ada
+Signal number: +910000000001
+Base premium: 3%
+Default trade amount: Rs. 10,000
+Custody mode: custody
+
+1. Default trade amount
+2. Deactivate
+3. SIP
+4. Base premium
+0. Go back";
+
+const BEA_S_SCREEN: &str = "\
+Nickname: East
+Display name: Bea
+Signal number: +910000000002
+Base premium: 5%
+Default trade amount: Rs. 5,000
+Custody mode: self-custody
+
+1. Default trade amount
+2. Deactivate
+3. SIP
+4. Base premium
+0. Go back";
+
+const CID_S_SCREEN: &str = "\
+Nickname: West
+Display name: Cid
+Signal number: +910000000003
+Base premium: 3%
+Default trade amount: Rs. 10,000
+Custody mode: custody
+
+1. Default trade amount
+2. Deactivate
+3. SIP
+4. Base premium
+5. Referral share
+0. Go back";
+
 const TO_CID_S_INTRODUCTION_MENU: &str = "1 +910000000003 Cid West 3%";
 const TO_CID_S_FRIEND_LIST: &str = "1 +910000000003 Cid West 3% 1";
 const TO_CID_S_REFERRAL_SHARE_PROMPT: &str = "1 +910000000003 Cid West 3% 1 1";
@@ -135,6 +194,10 @@ fn bb_at(messages: &str) -> (Folder, Bb) {
 
 fn after_ada(messages: &str) -> (Folder, Bb) {
     bb_at(&format!("{ADA_ADDED} {messages}"))
+}
+
+fn after_ada_bea_and_cid(messages: &str) -> (Folder, Bb) {
+    bb_at(&format!("{ADA_BEA_AND_CID_ADDED} {messages}"))
 }
 
 fn walk(bb: &mut Bb, steps: &[(&str, &str)]) {
@@ -202,11 +265,17 @@ fn zero_or_menu_on_friends_shows_the_p2_main_menu() {
 }
 
 #[test]
-fn friends_rows_2_and_3_answer_to_be_implemented() {
+fn friends_row_3_answers_to_be_implemented() {
     let (_folder, mut bb) = bb_at(TO_FRIENDS);
-    let replies = repeats(&mut bb, &["2", "3"]);
-    let to_be_implemented = Some(above("To be implemented.", FRIENDS));
-    assert_eq!(replies, vec![to_be_implemented; 2]);
+    let to_be_implemented = above("To be implemented.", FRIENDS);
+    assert_eq!(send(&mut bb, "3"), Some(to_be_implemented));
+}
+
+#[test]
+fn with_no_p1_friends_2_says_there_is_no_friend_to_open() {
+    let (_folder, mut bb) = bb_at(TO_FRIENDS);
+    let no_friend = above("There is no friend to open.", FRIENDS);
+    assert_eq!(send(&mut bb, "2"), Some(no_friend));
 }
 
 #[test]
@@ -621,4 +690,101 @@ fn a_restart_before_every_message_of_adding_cid_changes_no_reply_and_adds_cid_as
     }
     let introduced_by_ada = Some((ADA.to_owned(), "2.5%".to_owned()));
     assert_eq!(introductions(&open(&folder)), [None, introduced_by_ada]);
+}
+
+#[test]
+fn given_ada_bea_and_cid_friends_2_shows_open_a_friend_s_list() {
+    let (_folder, mut bb) = bb_at(ADA_BEA_AND_CID_ADDED);
+    assert_eq!(send(&mut bb, "2").as_deref(), Some(OPEN_A_FRIEND));
+}
+
+#[test]
+fn four_and_abc_on_open_a_friend_s_list_each_repeat_it() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2");
+    let replies = repeats(&mut bb, &["4", "abc"]);
+    assert_eq!(replies, vec![Some(OPEN_A_FRIEND.to_owned()); 2]);
+}
+
+#[test]
+fn zero_on_open_a_friend_s_list_shows_friends() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2");
+    assert_eq!(send(&mut bb, "0").as_deref(), Some(FRIENDS));
+}
+
+#[test]
+fn one_on_open_a_friend_s_list_shows_ada_s_screen() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2");
+    assert_eq!(send(&mut bb, "1").as_deref(), Some(ADA_S_SCREEN));
+}
+
+#[test]
+fn five_nine_and_hello_on_ada_s_screen_each_repeat_it() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1");
+    let replies = repeats(&mut bb, &["5", "9", "hello"]);
+    assert_eq!(replies, vec![Some(ADA_S_SCREEN.to_owned()); 3]);
+}
+
+#[test]
+fn rows_1_to_4_on_a_friend_s_screen_answer_to_be_implemented() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1");
+    let replies = repeats(&mut bb, &["1", "2", "3", "4"]);
+    let to_be_implemented = Some(above("To be implemented.", ADA_S_SCREEN));
+    assert_eq!(replies, vec![to_be_implemented; 4]);
+}
+
+#[test]
+fn zero_on_a_friend_s_screen_shows_open_a_friend_s_list() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1");
+    assert_eq!(send(&mut bb, "0").as_deref(), Some(OPEN_A_FRIEND));
+}
+
+#[test]
+fn menu_on_a_friend_s_screen_shows_the_p2_main_menu() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2");
+    walk(&mut bb, &[("1", ADA_S_SCREEN), ("Menu", P2_MAIN_MENU)]);
+}
+
+#[test]
+fn two_on_open_a_friend_s_list_shows_bea_s_screen() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2");
+    assert_eq!(send(&mut bb, "2").as_deref(), Some(BEA_S_SCREEN));
+}
+
+#[test]
+fn three_on_open_a_friend_s_list_shows_cid_s_screen() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2");
+    assert_eq!(send(&mut bb, "3").as_deref(), Some(CID_S_SCREEN));
+}
+
+#[test]
+fn five_on_a_p1c_s_screen_answers_to_be_implemented() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 3");
+    let to_be_implemented = above("To be implemented.", CID_S_SCREEN);
+    assert_eq!(send(&mut bb, "5"), Some(to_be_implemented));
+}
+
+#[test]
+fn given_only_ada_friends_2_shows_open_a_friend_s_list_with_one_row() {
+    let (_folder, mut bb) = bb_at(ADA_ADDED);
+    assert_eq!(
+        send(&mut bb, "2").as_deref(),
+        Some(OPEN_A_FRIEND_WITH_ONLY_ADA)
+    );
+}
+
+#[test]
+fn given_only_ada_2_on_open_a_friend_s_list_repeats_it() {
+    let (_folder, mut bb) = after_ada("2");
+    assert_eq!(
+        send(&mut bb, "2").as_deref(),
+        Some(OPEN_A_FRIEND_WITH_ONLY_ADA)
+    );
+}
+
+#[test]
+fn a_restart_on_open_a_friend_s_list_and_on_cid_s_screen_changes_no_reply() {
+    let folder = Folder::fresh();
+    send_all(&mut open(&folder), &format!("{ADA_BEA_AND_CID_ADDED} 2"));
+    walk(&mut open(&folder), &[("3", CID_S_SCREEN)]);
+    walk(&mut open(&folder), &[("9", CID_S_SCREEN)]);
 }

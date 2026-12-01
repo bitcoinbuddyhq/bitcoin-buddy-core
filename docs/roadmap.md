@@ -84,7 +84,7 @@ The P1 menu is first. signal-cli on loopback and its fake follow it ([ADR-0063](
 9. `add-p1c`: Add a P1C, with Add's introduction menu and referral share. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
 10. `onboarding`: Before Buy, a new P1 replies to each onboarding disclaimer. The welcome asks for `start`, which begins it. Specified in [`p1.md`](spec/p1.md), [`menu.md`](spec/menu.md), and [`offer.md`](spec/offer.md).
 11. `backup`: Back up the database to the backup holder, encrypted to the backup key, and restore a backup on a phone. Desk and its Backups row land with it. Specified in [`backup.md`](spec/backup.md), [`menu.md`](spec/menu.md), [`messaging.md`](spec/messaging.md), [`clock.md`](spec/clock.md), and [`lot.md`](spec/lot.md). See [ADR-0065](adr/0065-send-backups-to-a-backup-holder.md) and [ADR-0067](adr/0067-a-restored-lot-pays-by-hand.md).
-12. `list-p1s`: Friends lists every P1, and Open a friend shows one P1's screen. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
+12. `list-p1s`: Open a friend lists every P1 and shows one P1's screen. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
 13. `deactivate-p1`: Deactivate a P1 only when that P1 has no open sale. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
 14. `no-reply`: Give no reply to a deactivated P1 or to a Signal number that is neither P2 nor a P1. Specified in [`p1.md`](spec/p1.md), [`messaging.md`](spec/messaging.md), and [`menu.md`](spec/menu.md).
 15. `price-sale`: Price a sale a P1 opens. The price oracle port and its fixed-spot fake land with it. Specified in [`sale.md`](spec/sale.md), [`menu.md`](spec/menu.md), and [`messaging.md`](spec/messaging.md).

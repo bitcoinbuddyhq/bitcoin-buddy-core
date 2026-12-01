@@ -75,8 +75,10 @@ const P2_MAIN_MENU: &str = "\
 5. Reports
 6. Desk";
 
+const TO_BE_IMPLEMENTED: &str = "To be implemented.";
+
 fn to_be_implemented(menu: &str) -> String {
-    format!("To be implemented.\n{menu}")
+    format!("{TO_BE_IMPLEMENTED}\n{menu}")
 }
 
 /// The line above a prompt that repeats on a value it rejects and gives no reason of its own. A
