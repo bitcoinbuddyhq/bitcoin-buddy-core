@@ -106,26 +106,20 @@ The P1 menu is first. signal-cli on loopback and its fake follow it ([ADR-0063](
 31. `split-lot`: Record a split lot, and put each sale and external sale on one of its fiat accounts. Specified in [`fiat-account.md`](spec/fiat-account.md), [`inventory.md`](spec/inventory.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md). See [ADR-0078](adr/0078-a-sale-names-the-fiat-account-it-pays.md).
 32. `slot-lot`: Record a slot lot, and sell and offer its payment slots. Specified in [`fiat-account.md`](spec/fiat-account.md), [`offer.md`](spec/offer.md), [`sale.md`](spec/sale.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
 33. `payout-batch`: Return a weekly plugin-off manual payout batch. Specified in [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`menu.md`](spec/menu.md), [`clock.md`](spec/clock.md), and [`lot.md`](spec/lot.md).
-34. `self-custody-no-payout`: Return no payout when confirming fiat for a self-custody purchase. Specified in [`lot.md`](spec/lot.md) and [`offer.md`](spec/offer.md).
-35. `acknowledge-payout`: Acknowledge a payout broadcast. Specified in [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
-36. `custody-mode-no-payout`: Return no payout and no destination when confirming fiat for a custody-mode purchase. Specified in [`lot.md`](spec/lot.md) and [`offer.md`](spec/offer.md).
-37. `custody-reserve-payout`: Return one custody-reserve payout. Specified in [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), and [`menu.md`](spec/menu.md).
-38. `lock-lot`: Lock the lot once every required payout broadcast is acknowledged. Specified in [`lot.md`](spec/lot.md), [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
-39. `p2-profit-at-lock`: Leave P2 profit sats out of a later inventory lot. Specified in [`lot.md`](spec/lot.md).
-40. `referral-at-lock`: Leave referral commission sats in the inventory wallet at lock. Specified in [`referral.md`](spec/referral.md) and [`lot.md`](spec/lot.md).
-41. `loss-close`: Close the lot at a loss. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`offer.md`](spec/offer.md), [`payouts.md`](spec/payouts.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
-42. `electrum-send`: With the Electrum plugin on, send the payout through the local Electrum daemon. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md), [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md). See [ADR-0039](adr/0039-an-external-wallet-builds-and-signs-every-transaction.md), [ADR-0066](adr/0066-record-the-signed-payout-transaction-before-it-is-broadcast.md), and [ADR-0067](adr/0067-a-restored-lot-pays-by-hand.md).
-43. `deposit-address`: With the Electrum plugin on, Record a lot shows a deposit address. Specified in [`inventory.md`](spec/inventory.md), [`menu.md`](spec/menu.md), and [`electrum-plugin.md`](spec/electrum-plugin.md).
-44. `uncovered-reserve-fee`: On a recovered lot, pay an uncovered custody-reserve payout fee from other inventory-wallet sats. Specified in [`payouts.md`](spec/payouts.md).
-45. `verifiable-build`: Build the BB binary for Termux, `aarch64-linux-android`, in a Docker image pinned by digest, so a second build of the same commit on another machine gives the same SHA-256. The on-device check installs that build. See [ADR-0079](adr/0079-publish-a-termux-binary-anyone-can-rebuild.md).
-46. `on-device-check`: On-device check on P2's phone. Local only. It first settles whether the bot answers a sender signal-cli knows only by UUID.
-47. `expire-offer`: Expire an offer that was not accepted. Specified in [`offer.md`](spec/offer.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md).
-48. `expire-sale`: Expire an open sale when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. Specified in [`lot.md`](spec/lot.md), [`sale.md`](spec/sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), [`offer.md`](spec/offer.md), and [`clock.md`](spec/clock.md).
-49. `publish-binary`: Tag a commit that contains `expire-sale`, build it in the `verifiable-build` image, and publish that binary, with its SHA-256, for P2 to install. It follows the on-device check, which verifies the Signal RPC fix. See [ADR-0079](adr/0079-publish-a-termux-binary-anyone-can-rebuild.md).
+34. `acknowledge-payout`: Acknowledge a payout broadcast. Specified in [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
+35. `custody-reserve-payout`: Return one custody-reserve payout. Specified in [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), and [`menu.md`](spec/menu.md).
+36. `lock-lot`: Lock the lot once every required payout broadcast is acknowledged. Specified in [`lot.md`](spec/lot.md), [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
+37. `referral-at-lock`: Leave referral commission sats in the inventory wallet at lock. Specified in [`referral.md`](spec/referral.md) and [`lot.md`](spec/lot.md).
+38. `loss-close`: Close the lot at a loss. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`offer.md`](spec/offer.md), [`payouts.md`](spec/payouts.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
+39. `electrum-send`: With the Electrum plugin on, send the payout through the local Electrum daemon. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md), [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md). See [ADR-0039](adr/0039-an-external-wallet-builds-and-signs-every-transaction.md), [ADR-0066](adr/0066-record-the-signed-payout-transaction-before-it-is-broadcast.md), and [ADR-0067](adr/0067-a-restored-lot-pays-by-hand.md).
+40. `deposit-address`: With the Electrum plugin on, Record a lot shows a deposit address. Specified in [`inventory.md`](spec/inventory.md), [`menu.md`](spec/menu.md), and [`electrum-plugin.md`](spec/electrum-plugin.md).
+41. `verifiable-build`: Build the BB binary for Termux, `aarch64-linux-android`, in a Docker image pinned by digest, so a second build of the same commit on another machine gives the same SHA-256. The on-device check installs that build. See [ADR-0079](adr/0079-publish-a-termux-binary-anyone-can-rebuild.md).
+42. `on-device-check`: On-device check on P2's phone. Local only. It first settles whether the bot answers a sender signal-cli knows only by UUID.
+43. `expire-offer`: Expire an offer that was not accepted. Specified in [`offer.md`](spec/offer.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md).
+44. `expire-sale`: Expire an open sale when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. Specified in [`lot.md`](spec/lot.md), [`sale.md`](spec/sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), [`offer.md`](spec/offer.md), and [`clock.md`](spec/clock.md).
+45. `publish-binary`: Tag a commit that contains `expire-sale`, build it in the `verifiable-build` image, and publish that binary, with its SHA-256, for P2 to install. It follows the on-device check, which verifies the Signal RPC fix. See [ADR-0079](adr/0079-publish-a-termux-binary-anyone-can-rebuild.md).
 
 ## Not scheduled
-
-The referral payout is specified in [`referral.md`](spec/referral.md). Its code waits until the code list above is done.
 
 Leave these until the code list above is done. The missing rules are not settled:
 
@@ -133,5 +127,3 @@ Leave these until the code list above is done. The missing rules are not settled
 - Recovery after P2 incapacity.
 - Plugin-on inventory-wallet balance. It stays specified in [`electrum-plugin.md`](spec/electrum-plugin.md) and is not a seam until it is scheduled. It stays untested.
 - P2-managed recurring buys (the predecessor's SIP): daily prepaid and installment confirm. The base premium is one fraction per P1. FAQ explains that P2 configures one when a P1 asks. The P1 menu does not configure it.
-- P2 creates, updates, deletes, and reads a group. P2 adds a P1 to a group and removes that P1 from it. A P1, including a P1C, may be in more than one group. Whether a deactivated P1 stays in a group is not settled.
-- P2 chooses groups to decide which P1s receive an offer, and which P1s receive an announcement.

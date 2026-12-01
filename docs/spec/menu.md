@@ -29,7 +29,7 @@ A line that names the field stands above those rows. For the lot comment it is `
 
 After an introduction is named, the next screen is the referral share prompt. `0` returns to the friend list. `0%` is the share. A lone `0` is Back and does not set a share.
 
-A row marked later stays on its menu and answers `To be implemented.`. It does not open. The `(later)` on a row in these trees is that mark. It is not part of the reply. The reply is the screen in the seams. The lines drawn under Reports, Wallet, Phone, and the referral payout are that future screen. They are not reachable. SIP's schedule stays unsettled in [roadmap](../roadmap.md), so those lines are not a screen. The referral payout stays under Not scheduled ([referral](referral.md)).
+A row marked later stays on its menu and answers `To be implemented.`. It does not open. The `(later)` on a row in these trees is that mark. It is not part of the reply. The reply is the screen in the seams. The screens under Reports, Wallet, and Phone are in [future](../future.md#3-reports-wallet-and-phone), and the referral payout's is in [future](../future.md#5-referral-payout). SIP's schedule stays unsettled in [roadmap](../roadmap.md), so SIP has no such screen.
 
 Until its Code item lands, a row answers like a row marked later.
 
@@ -144,11 +144,6 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
          1. Acknowledge — on-chain fee
          0. Go back
    3. Referral payout (later)
-      every ended quarter that has not been paid
-      1. Run
-      0. Go back
-      Self-custody: each destination, then acknowledge the fee
-      Custody: the sats are added. No address.
    4. Broadcast with Electrum (later)
    0. Go back
 3. Inventory
@@ -217,11 +212,6 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
       Confirm the count
    0. Go back
 5. Reports (later)
-   1. P&L — today, this week, this month, or a named month
-   2. Volume — the same periods
-   3. Referral commission ledger (later)
-   4. Export CSV (later)
-   0. Go back
 6. Desk
    1. Status
       Spot, or no spot
@@ -231,17 +221,7 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
       Purchase cost left
    2. Default minimum buy
    3. Wallet (later)
-      1. Balance
-      2. Receive
-      3. On-chain payouts — opens Payouts
-      4. Withdraw — address, amount, fee
-      0. Go back
    4. Phone (later)
-      1. Analytics export
-      2. Update signal-cli
-      3. Info
-      4. Electrum on or off
-      0. Go back
    5. Backups — the backup key and the backup holder, or that either is not set
       1. Backup key — prompts for an age public key
       2. Backup holder — prompts for a Signal number
@@ -250,7 +230,7 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
    0. Go back
 ```
 
-`(n)` on Open sales is the count of open sales. `(n)` on Payouts is the count of payout batches returned or sent and not yet acknowledged, one for each batch, and of custody-reserve payouts not yet acknowledged. A custody-reserve payout with no reserve address is in that count. An unpaid ended quarter is not in it. Both rows stay when the count is 0.
+`(n)` on Open sales is the count of open sales. `(n)` on Payouts is the count of payout batches returned or sent and not yet acknowledged, one for each batch, and of custody-reserve payouts not yet acknowledged. A custody-reserve payout with no reserve address is in that count. Both rows stay when the count is 0.
 
 Open sales lists each open sale by nickname and fiat. Opening one shows that sale's fiat account above Confirm fiat ([fiat account](fiat-account.md)). There is no comment row. Confirm fiat sends the confirm-fiat command. Cancel sends the cancel-a-sale command. The Note to Self alert for that sale is a notice that names its fiat account. It leaves P2's screen as it is, so one digit never confirms fiat P2 did not open.
 
@@ -258,7 +238,7 @@ Payouts `1` lists each payout batch already returned or sent and not yet acknowl
 
 Payouts `2` lists each settlement-pending lot, and each lot closed at a loss, that has custodial sats, a send-later allocation, or an entered acquisition fee, and has not acknowledged its custody-reserve payout. A lot with no reserve address is on that list. Opening it prompts for the address. The address sends the give-the-reserve-address command in both modes ([payouts](payouts.md)). That command records the address when the lot is settlement pending or closed at a loss and has custodial sats, a send-later allocation, or an entered acquisition fee. An open lot, a closing lot, and a lot with none of those sources record no address and return no payout. With the plugin off, the command returns the manual payout when it is due. When it returns no payout, the screen says no payout is returned and the lot stays listed. With the plugin on, the command returns no manual payout. If the payout is already due, BB tells the daemon to send it at that moment. If it is not due yet, the address stays recorded and BB tells the daemon to send it when it becomes due. While the address is recorded and the payout is not yet returned or sent, the row shows the reserve address and says no payout is returned yet. Acknowledge is not on that row. When the payout has been returned or sent, the row shows the custodial sats, the send-later allocations, the acquisition fee in that payout, and the reserve address. A restored lot's row says the same as its row on `1`. Acknowledge sends the acknowledge-a-payout command, and the fee is entered the same way as a payout batch. With the plugin off, P2 enters the on-chain fee. For a sent payout, the fee is the one Electrum reports, and the screen does not ask.
 
-Payouts `3` answers `To be implemented.`. It does not open, and it does not send the run-the-referral-payout command. The referral payout stays under Not scheduled ([referral](referral.md), [roadmap](../roadmap.md)).
+Payouts `3` answers `To be implemented.`. It does not open, and it does not send the run-the-referral-payout command. The referral payout is in [future](../future.md#5-referral-payout).
 
 Payouts `4` answers `To be implemented.`.
 
@@ -501,7 +481,7 @@ Opening the worked lot closed at a loss offers `1` Acquisition fee. Entering 30,
 
 Given the worked lot closing, the acquisition fee not yet entered, and the P1's completed self-custody purchase of 46,480 not yet in a payout batch, opening the lot shows `1` Acquisition fee and `2` Pay now. `2` asks for that payout batch. With the plugin off, BB returns the manual batch for that purchase, and the lot is then on Payouts `1`.
 
-This Payouts `1` row runs with Code item `electrum-send`, which sends with the plugin on. Given the Electrum plugin is on and BB has told the daemon to send an open lot's completed self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, whether Pay now or the clock seven calendar days after the lot was recorded, at the time of day it was recorded, sent it, Payouts `1` lists that batch. No manual payout is returned. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. The lot stays open. Given the offered lot, before any acceptance, P2 uses Pay now before the seven calendar days, while the lot is offered, and BB tells the daemon to send a send-now external sale of 50,000 sats for 4,000 fiat to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`. The clock seven calendar days after the lot was recorded is after the 24 hours, and the lot is no longer offered, so that clock is not this send. The lot was recorded at the time it was offered. Payouts `1` lists that batch. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. The lot stays offered. Recovered fiat stays 4,000. The offers are not expired. Given the worked lot closing after the P1 receipt of 46,480 is confirmed, recovered fiat is 46,480, reserved fiat is 33,520, and the P1C sale of 33,520 fiat stays open. That completed P1 purchase does not expire. P2 uses Pay now while that P1C sale's 24 hours have not ended, and BB tells the daemon to send the completed purchase of 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. Payouts `1` lists that batch. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. Reserved fiat stays 33,520. The lot stays closing. It is not settlement pending and it is not locked. When that P1C sale's 24 hours end, that open sale expires, reserved fiat is 0, recovered fiat stays 46,480, and the lot is open. Standing alone, that batch was not acknowledged before the P1C sale expired. It is still on Payouts `1`. Acknowledging it then leaves the lot open. The seven-day send is after those 24 hours, so it is not this Pay now.
+This Payouts `1` row runs with Code item `electrum-send`, which sends with the plugin on. Given the Electrum plugin is on and BB has told the daemon to send an open lot's completed self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, whether Pay now or the clock 168 hours after the lot was recorded, sent it, Payouts `1` lists that batch. No manual payout is returned. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. The lot stays open. Given the offered lot, before any acceptance, P2 uses Pay now before the 168 hours, while the lot is offered, and BB tells the daemon to send a send-now external sale of 50,000 sats for 4,000 fiat to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`. The clock 168 hours after the lot was recorded is after the 24 hours, and the lot is no longer offered, so that clock is not this send. The lot was recorded at the time it was offered. Payouts `1` lists that batch. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. The lot stays offered. Recovered fiat stays 4,000. The offers are not expired. Given the worked lot closing after the P1 receipt of 46,480 is confirmed, recovered fiat is 46,480, reserved fiat is 33,520, and the P1C sale of 33,520 fiat stays open. That completed P1 purchase does not expire. P2 uses Pay now while that P1C sale's 24 hours have not ended, and BB tells the daemon to send the completed purchase of 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. Payouts `1` lists that batch. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. Reserved fiat stays 33,520. The lot stays closing. It is not settlement pending and it is not locked. When that P1C sale's 24 hours end, that open sale expires, reserved fiat is 0, recovered fiat stays 46,480, and the lot is open. Standing alone, that batch was not acknowledged before the P1C sale expired. It is still on Payouts `1`. Acknowledging it then leaves the lot open. The send at 168 hours is after those 24 hours, so it is not this Pay now.
 
 This Payouts `1` row runs with Code item `electrum-send` too. Given the Electrum plugin is on and an open restored lot whose payout batch of 50,000 sats was returned, Payouts `1` lists that batch, and its row says that the lot was restored and to check the inventory wallet before paying. Acknowledge asks for the on-chain fee, and `2000` sends the acknowledge-a-payout command with 2,000 sats.
 

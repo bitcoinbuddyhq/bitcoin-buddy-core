@@ -6,7 +6,7 @@ This file owns P1 sale pricing, capacity, and opening. Inventory-lot states, can
 
 The premium is that P1's base premium plus the volume adjustment for the trailing buy volume, and it is at least 1%. One rate with no volume adjustment would ignore how much that P1 has purchased. The 5% cap is on the base premium, not on the premium, so that the adjustment for a low trailing buy volume adds to a 5% base premium.
 
-Trailing buy volume is that P1's own completed purchases confirmed later than 30 days before the sale opens, to the same time of day on the phone's local calendar, using the same skipped-hour and repeated-hour rule as [payouts](payouts.md#manual-payout-batch) anchored at the sale open, plus this sale's fiat. A purchase confirmed at 1 October 15:00 is outside a sale that opens at 1 November 15:00. A purchase confirmed at 2 October 15:00 is outside a sale that opens at 1 November 15:00. A purchase confirmed at 2 October 15:01 is inside a sale that opens at 1 November 15:00. Another open sale is outside the sum. A P1 and a P1C do not share a sum.
+Trailing buy volume is that P1's own completed purchases confirmed later than 30 days before the sale opens, plus this sale's fiat. The 30 days are 720 hours ([clock](clock.md#clock-driver)). A purchase confirmed at 1 October 15:00 is outside a sale that opens at 1 November 15:00. A purchase confirmed at 2 October 15:00 is outside a sale that opens at 1 November 15:00. A purchase confirmed at 2 October 15:01 is inside a sale that opens at 1 November 15:00. Another open sale is outside the sum. A P1 and a P1C do not share a sum.
 
 | Trailing buy volume | Volume adjustment |
 | --- | --- |

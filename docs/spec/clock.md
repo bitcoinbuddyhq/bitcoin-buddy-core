@@ -4,7 +4,7 @@ This file owns when BB sends each clock command. What a clock command does, and 
 
 ## Clock driver
 
-One clock driver sends every clock command, one at a time ([ADR-0070](../adr/0070-one-clock-driver-reads-what-is-due-from-the-records.md)). It sends the ones that are due when BB starts, and after that each one when it falls due. It reads the time from the clock port, and what is due from BB's records. When more than one is due, it sends them in this order:
+One clock driver sends every clock command, one at a time ([ADR-0070](../adr/0070-one-clock-driver-reads-what-is-due-from-the-records.md)). It sends the ones that are due when BB starts, and after that each one when it falls due. It reads the time from the clock port, and what is due from BB's records. Every time in the specs is India Standard Time (UTC+05:30), which has no daylight saving. When more than one is due, it sends them in this order:
 
 | | Clock command | File |
 |---|---|---|

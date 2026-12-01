@@ -26,7 +26,7 @@ A block's heading starts with Message or Command, then its name. The line under 
 | [external sale](external-sale.md) | External sales, send now, send later, and final sales |
 | [payouts](payouts.md) | Payout batches, custody-reserve payouts, acknowledgements, and payout fees |
 | [electrum plugin](electrum-plugin.md) | Electrum-specific integration and plugin-on behavior |
-| [referral](referral.md) | Referral commission allocation and quarterly referral payouts |
+| [referral](referral.md) | Referral commission allocation |
 | [minimum buy](minimum-buy.md) | The desk-wide default minimum buy |
 | [messaging](messaging.md) | Signal transport: the signal-cli loopback seam and the fake signal-cli seam |
 | [clock](clock.md) | When each clock command is sent, in what order, and once across a restart |

@@ -293,9 +293,9 @@ case = [
 heading = "Command: confirm fiat"
 case = [
   { reach = "p1_confirmed", electrum = "not called" },
-  { reach = "p1_confirmed", returns = "nothing", item = "self-custody-no-payout" },
+  { reach = "p1_confirmed", returns = "nothing" },
   { reach = "settlement_pending", electrum = "not called" },
-  { reach = "settlement_pending", returns = "nothing", item = "custody-mode-no-payout" },
+  { reach = "settlement_pending", returns = "nothing" },
   { reach = "p1c_rest_confirmed", returns = "nothing" },
 ]
 
@@ -304,8 +304,9 @@ heading = "Command: acknowledge a payout"
 case = [
   { reach = "locked" },
   { reach = "locked", item = "referral-at-lock" },
-  { reach = "later_lot_recorded", electrum = "not called", item = "p2-profit-at-lock" },
-  { reach = "low_remainder_locked", item = "p2-profit-at-lock" },
+  { reach = "later_lot_recorded", electrum = "not called" },
+  { reach = "later_lot_recorded", item = "referral-at-lock" },
+  { reach = "low_remainder_locked" },
   { reach = "low_remainder_locked", item = "referral-at-lock" },
   { reach = "loss_acknowledged" },
 ]

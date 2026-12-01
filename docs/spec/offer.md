@@ -76,7 +76,7 @@ Given the P1 offer accepted, reserved fiat 46,480, and the lot offered, cancelli
 
 P2 confirms fiat for one open sale.
 
-Counting the receipts as recovered fiat, and the lot becoming settlement pending, run with Code item `confirm-fiat`. No payout for the self-custody receipt runs with Code item `self-custody-no-payout`. No payout and no destination for the custody-mode receipt run with Code item `custody-mode-no-payout`. The end of the 24 hours runs with Code item `expire-offer` ([roadmap](../roadmap.md)).
+This runs with Code item `confirm-fiat`. The end of the 24 hours runs with Code item `expire-offer` ([roadmap](../roadmap.md)).
 
 Given both worked offers accepted and the lot closing, confirming the P1 receipt of 46,480 returns no payout, and confirming the P1C receipt of 33,520 returns no payout and no destination. Recovered fiat is 80,000. The lot is settlement pending. Lock waits until P2 has acknowledged the payout broadcasts it owes. When the 24 hours end, the lot stays settlement pending.
 

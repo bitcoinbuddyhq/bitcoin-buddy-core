@@ -31,7 +31,7 @@ The lot ledger keeps these guarantees after every lot event it accepts or refuse
 
 1. An appended lot event is never changed or removed. In a database file BB created, a statement that tries to change or remove one is refused. A statement that drops that guard is outside this guarantee ([ADR-0059](../adr/0059-store-each-inventory-lot-as-an-append-only-lot-ledger.md)).
 2. The same lot events replay to the same state and figures. Opening the database file again changes none of the lot's lot events, state, or figures. Replay of the lot events up to any one of them gives the state and figures BB showed at that point.
-3. Order is append order, not a clock reading. It is one order over the lot events of every lot, because [referral](referral.md) reads which of two lots' fiat confirmations came after the other.
+3. Order is append order, not a clock reading. It is one order over the lot events of every lot, because the [referral payout](../future.md#5-referral-payout) reads which of two lots' fiat confirmations came after the other.
 4. An append is checked against every earlier lot event of that lot in the same write. A refused append, and an append that does not complete, leave the lot ledger, the state, and the figures unchanged.
 5. The lot's sale allocations together are never more than its net sats.
 6. Recovered fiat plus reserved fiat is never more than the purchase cost.
@@ -57,7 +57,7 @@ The lot ledger refuses a lot event the lot's own lot events do not accept, under
 
 Rules that need another lot, a P1's record, spot, or the default minimum buy are not the lot ledger's. Their Code items check them before the append. They are pricing, including a price at least the base price and the division before the floor ([sale](sale.md)), the default minimum buy ([minimum buy](minimum-buy.md)), the maximum buy, one open sale per P1, an offer that was dropped ([offer](offer.md)), and the oldest open lot.
 
-P2 profit sats and referral commission sats are not replay figures. They need the referring P1's record at lock, so they stay with Code items `p2-profit-at-lock` and `referral-at-lock` ([roadmap](../roadmap.md), [referral](referral.md)).
+P2 profit sats and referral commission sats are not replay figures. They need the referring P1's record at lock, so they stay with Code items `lock-lot` and `referral-at-lock` ([roadmap](../roadmap.md), [referral](referral.md)).
 
 ## States
 
@@ -110,7 +110,7 @@ At lock:
 1. Custodial sats, send-later allocations, and the entered acquisition fee have moved to the custody reserve.
 2. P2 profit sats and referral commission sats remain in the inventory wallet. BB does not verify that they stay unspent.
 3. P2 profit sats are not a later inventory lot.
-4. Referral commission sats are not paid by the lock; their later payout is in [referral](referral.md).
+4. Referral commission sats are not paid by the lock; their later payout is in [future](../future.md#5-referral-payout).
 
 A recovered lot whose custody-reserve payout fee exceeds the sats left after sale allocations and payout-batch fees still locks. The excess, and an acquisition fee taken from other inventory-wallet sats, are negative P2 profit sats. When that fee fits and part of the acquisition fee is taken from other inventory-wallet sats, that part is negative P2 profit sats and the lot still locks ([payouts](payouts.md)).
 
@@ -152,7 +152,7 @@ Cancelling an open sale releases its reserved fiat and sale allocation. An acqui
 
 P2 confirms fiat for one open sale.
 
-Counting the gross fiat as recovered fiat, and the lot becoming settlement pending, run with Code item `confirm-fiat`. No payout for the self-custody receipt runs with Code item `self-custody-no-payout`. No payout and no destination for the custody-mode receipt run with Code item `custody-mode-no-payout`. The loss close with no payout at confirmation runs with Code item `loss-close` ([roadmap](../roadmap.md)).
+This runs with Code item `confirm-fiat`. The loss close with no payout at confirmation runs with Code item `loss-close` ([roadmap](../roadmap.md)).
 
 Confirming a sale releases its reserved fiat and counts its gross fiat as recovered fiat. Custodial sats include a purchase only once P2 has confirmed the fiat, and only in custody mode. That sale allocation is not profit. A send-later allocation is not custodial sats. When recovered fiat reaches the purchase cost, the lot becomes settlement pending and is not locked by confirmation. A loss close has no payout at confirmation; its later payouts are in [payouts](payouts.md).
 
@@ -162,7 +162,7 @@ Confirmation records no payout acknowledgement. On a loss close, referral commis
 
 P2 acknowledges one payout broadcast.
 
-The lock runs with Code item `lock-lot`. P2 profit sats staying in the inventory wallet run with Code item `p2-profit-at-lock`. Referral commission sats at lock run with Code item `referral-at-lock`, in [referral](referral.md). A loss-closed lot staying closed at a loss runs with Code item `loss-close` ([roadmap](../roadmap.md)).
+The lock, and P2 profit sats staying in the inventory wallet, run with Code item `lock-lot`. Referral commission sats at lock, and P2 profit sats on a lot whose referral commission sats are above 0, run with Code item `referral-at-lock`, in [referral](referral.md). A loss-closed lot staying closed at a loss runs with Code item `loss-close` ([roadmap](../roadmap.md)).
 
 A settlement-pending lot locks after every payout it owes is acknowledged. A loss-closed lot stays closed at a loss after the same acknowledgements. At lock, P2 profit sats and referral commission sats remain in the inventory wallet. A later lot P2 records leaves them, and the locked lot's custodial sats, as they were, and nothing is broadcast. The referral commission figures are the lock seam in [referral](referral.md).
 
