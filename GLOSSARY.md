@@ -32,6 +32,10 @@ _Avoid_: display name, internal name
 A recorded P1 P2 has taken out of the active circle. The record stays.
 _Avoid_: deleted, removed, unwhitelisted
 
+**Onboarding**:
+The disclaimers a P1 answers once, each with a typed reply, before that P1 can buy.
+_Avoid_: welcome, tour, terms
+
 **Announcement**:
 The message P2 sends to every P1 who is not deactivated.
 _Avoid_: broadcast
@@ -145,7 +149,7 @@ _Avoid_: quote, order, fill
 A sale P2 has not confirmed, that has not been cancelled, and that has not expired. A P1 has at most one.
 
 **Offer**:
-The priced buy sent to one P1 who is not deactivated and has no open sale, on an offered lot: for that P1's default trade amount, or on a slot lot for each payment slot.
+The priced buy sent to one P1 who is not deactivated, has finished onboarding, and has no open sale, on an offered lot: for that P1's default trade amount, or on a slot lot for each payment slot.
 _Avoid_: broadcast, broadcast sale, quote
 
 **External sale**:

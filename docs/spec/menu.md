@@ -1,8 +1,8 @@
 # Menu
 
-Signal menus are the only UI ([ADR-0038](../adr/0038-numbered-signal-menus.md)). A screen is a menu or a prompt. `trade` and `buy` are wake words. The match is case-insensitive. BB ignores whitespace before and after the text of a message. From a P1, they open the P1 menu. From P2, they are like any other message. They are not a sale.
+Signal menus are the only UI ([ADR-0038](../adr/0038-numbered-signal-menus.md)). A screen is a menu, a prompt, or an onboarding step. `trade` and `buy` are wake words. The match is case-insensitive. BB ignores whitespace before and after the text of a message. From a P1, they open the P1 menu. From P2, they are like any other message. They are not a sale.
 
-While no screen is open, a P1 message other than `trade` or `buy` gets no reply. From a P1, either wake word opens the P1 menu. During an open sale, either word shows that sale. A deactivated P1 and a Signal number that is neither P2 nor a P1 get no reply, as in [P1](p1.md).
+While no screen is open, a P1 message other than `trade` or `buy` gets no reply. `start` before onboarding is the exception, as in the P1 section below. From a P1, either wake word opens the P1 menu. During an open sale, either word shows that sale. A deactivated P1 and a Signal number that is neither P2 nor a P1 get no reply, as in [P1](p1.md).
 
 A menu lists numbered rows. The reply is a digit on that menu. `0` is Back. Every menu below a main menu ends with `0. Go back`, which returns to the screen before that menu. The open sale's pay screen is that sale's screen, not a menu below a main menu. On the P1 main menu, Back returns to chat, and the reply is:
 
@@ -115,6 +115,8 @@ When the accept-an-offer command would open a sale, `1` in self-custody prompts 
 When the offer has expired, `1` says the offer has expired, does not ask for an address, and does not show the pay screen. No sale opens. Nothing is reserved. When the lot has closed at a loss and the offer has not expired, `1` says the lot is closed at a loss, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. Nothing is reserved. When the 24 hours end on that lot, the offer has expired. When the offer has not expired, the lot is not closed at a loss, and the fiat does not fit in the purchase cost left after recovered fiat and reserved fiat or the sats do not fit in the saleable sats, `1` says the fiat or the sats do not fit, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. Nothing is reserved.
 
 The welcome sent when P2 adds a P1 is the display name, then: `trade` or `buy` opens the menu, and anything else stays a chat with P2.
+
+From Code item `onboarding`, the welcome's last line is `Type start to begin your bitcoin journey.` Until the P1 finishes onboarding ([P1](p1.md)), `start` shows the first step that P1 has not answered, from any screen or none. Each step is its own message, and it shows the reply that answers it. That reply shows the next step. `start` and each reply match as the wake words do. On a step, any other text, `0` and an earlier step's reply included, gets no reply, and the step stays. `trade` or `buy` opens the P1 main menu, and there Buy `1` replies `Type start to begin your bitcoin journey.` and shows that menu. The fifth step's reply finishes onboarding. No screen is open after its reply. After onboarding, `start` is like any other text. The copy of each step is in the seam below.
 
 ## P2
 
@@ -303,6 +305,7 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | Record a lot's Offered row and its screenshot | `offered-lot` |
 | Friends and Add, with the welcome | `add-p1` |
 | Add's introduction menu and referral share prompt, and a taken nickname | `add-p1c` |
+| The welcome's start line, `start`, the onboarding steps, and Buy before onboarding is finished | `onboarding` |
 | Desk, and Desk → Backups with its two prompts and Back up now | `backup` |
 | Friends' list, Open a friend, and a friend's screen | `list-p1s` |
 | A friend's screen → Deactivate | `deactivate-p1` |
@@ -366,6 +369,70 @@ Ada
 trade or buy opens the menu
 Anything else stays a chat with me
 ```
+
+With Code item `onboarding`, the welcome from adding Ada, in custody mode, is exactly:
+
+```
+Ada
+trade or buy opens the menu
+Anything else stays a chat with me
+Type start to begin your bitcoin journey.
+```
+
+Ada's `START` shows:
+
+```
+Ada, welcome to bitcoin.
+Governments would rather you didn't hold it. Five things before your first buy.
+
+1/5 Buy the same amount every month (a SIP). Don't time the market: buying low to sell high usually ends the other way round.
+Reply: SIP
+```
+
+`ok` gets no reply. `0` gets no reply. `sip` with a space before it shows:
+
+```
+2/5 Bitcoin can fall 70% or more and stay below your buy price for years. Put in only money you won't need for four years. Nobody can promise returns, me included.
+Reply: 4 years
+```
+
+`SIP` gets no reply, and the second step stays. `trade` shows the P1 main menu, and `1` replies `Type start to begin your bitcoin journey.` and shows that menu. `start` shows the second step again. `4 years` shows:
+
+```
+3/5 Bitcoin, not crypto. Other coins are gambling. You're here to retire early.
+Reply: Bitcoin only
+```
+
+`Bitcoin only` shows:
+
+```
+4/5 Talk about bitcoin only on Signal. Look it up over a VPN or Tor.
+Reply: Signal only
+```
+
+`Signal only` shows:
+
+```
+5/5 I hold your bitcoin until you ask for it.
+Reply: You hold it
+```
+
+`I hold it` gets no reply. `You hold it` replies:
+
+```
+You're set. trade or buy opens the menu. Anything else stays a chat with me.
+```
+
+Ada has finished onboarding. `start` then gets no reply. `trade` shows the P1 main menu, and `1` no longer replies `Type start to begin your bitcoin journey.`
+
+Standing alone, Bea, in self-custody, at the fourth step, sends `Signal only`, and the reply is:
+
+```
+5/5 You hold your bitcoin. Lose the key, lose the bitcoin.
+Reply: I hold it
+```
+
+`I hold it` finishes onboarding.
 
 An offer to that worked P1 shows `1` Accept and `0` Back, with screenshot `rate.png`, and does not wait for a wake word.
 
@@ -871,7 +938,7 @@ BB stops and starts again on the same database file. Then a P1 or P2 sends a mes
 
 From Code item `p2-menu`, a screen survives a restart, and the cases on More, no screen, and a stored screen BB does not know run with it. Each other case runs with the Code item the table above names for its screen, except where it names one ([roadmap](../roadmap.md)).
 
-Given P1 `+910000000001` on More, `1` replies `To be implemented.` and shows More. Given P1 `+910000000001` with no screen, `1` gets no reply. Given P2 with no screen, `1` shows the P2 main menu. Given P1 `+910000000001` with the stored screen `not a screen`, which BB does not know, `1` gets no reply. Given P2 with that stored screen, `1` shows the P2 main menu. Given P2 with the stored screen `{"screen":"Record a lot: not a step"}`, which BB does not know, `1` shows the P2 main menu. Given P2 on the main menu, `5` replies `To be implemented.` and shows it. Given P1 `+910000000001` on More, P2 on the main menu, and then `0` from `+910000000002` on the P1 main menu, `1` from `+910000000001` replies `To be implemented.` and shows More, `1` from P2 replies `To be implemented.` and shows the P2 main menu, and `1` from `+910000000002` gets no reply.
+Given P1 `+910000000001` on More, `1` replies `To be implemented.` and shows More. Given Ada on the second onboarding step, `4 years` shows the third. Given P1 `+910000000001` with no screen, `1` gets no reply. Given P2 with no screen, `1` shows the P2 main menu. Given P1 `+910000000001` with the stored screen `not a screen`, which BB does not know, `1` gets no reply. Given P2 with that stored screen, `1` shows the P2 main menu. Given P2 with the stored screen `{"screen":"Record a lot: not a step"}`, which BB does not know, `1` shows the P2 main menu. Given P2 on the main menu, `5` replies `To be implemented.` and shows it. Given P1 `+910000000001` on More, P2 on the main menu, and then `0` from `+910000000002` on the P1 main menu, `1` from `+910000000001` replies `To be implemented.` and shows More, `1` from P2 replies `To be implemented.` and shows the P2 main menu, and `1` from `+910000000002` gets no reply.
 
 Given P2 at Record a lot's acquisition-price prompt, with the net sats `1066666` entered, no lot is recorded. `7500000` prompts for the base price. `8000000`, then fiat account `p2-lot@fixture`, not offered, Skip, and confirm record the worked lot, with purchase cost 80,000 and net sats 1,066,666. Standing alone, a fault at the persistence port stops BB right after the write that records that lot. The next message, `1`, records no second lot. Standing alone, a fault at the persistence port stops that write before it completes. No lot is recorded, and P2 is still at that confirm. With the fault gone, `1` records one lot. Standing alone, BB restarts before every message from P2 main `3` to that confirm's `1`, and then before Open a lot's `2`, External sale's `1`, and `0`, once with the comment skipped and once with the comment `March buy`. No reply changes. Standing alone, with a second lot recorded, BB restarts at the lot-number prompt, and `2` shows the second lot's screen. BB restarts again, and `9` repeats that screen. The next case runs with Code item `offered-lot`. Standing alone, P2 is at the confirm of that lot as an offered lot, with screenshot `rate.png`, and BB restarts there. Confirm records one offered lot, with net sats 1,066,666 and screenshot `rate.png`.
 
