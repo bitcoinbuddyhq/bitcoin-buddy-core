@@ -6,13 +6,15 @@ use std::error::Error;
 use std::time::Duration;
 
 use bitcoin_buddy::adapters::clock::SystemClock;
+use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::SignalCli;
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::bot;
-use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, Sent, terminal};
-use bitcoin_buddy::domain::lot::Time;
-use bitcoin_buddy::domain::{File, Message, Sender, SignalNumber};
-use bitcoin_buddy::ports::Clock;
+use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, FixedSpot, Sent, terminal};
+use bitcoin_buddy::domain::lot::{CustodyMode, Time};
+use bitcoin_buddy::domain::money::FiatPerBitcoin;
+use bitcoin_buddy::domain::{File, Message, NewP1, Sender, SignalNumber};
+use bitcoin_buddy::ports::{Clock, PriceOracle};
 use sends::answer_sends;
 use support::Folder;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, duplex};
@@ -22,6 +24,7 @@ use tokio::time::{sleep, timeout};
 const P2: &str = "+910000000000";
 const P1: &str = "+910000000001";
 const P1_WHO_LEAVES_SIGNAL: &str = "+910000000002";
+const WREN: &str = "+910000000005";
 const HOLDER: &str = "+910000000005";
 const SCREEN_WAIT: Duration = Duration::from_secs(4);
 const QUIET: Duration = Duration::from_secs(2);
@@ -110,17 +113,18 @@ Current: 1,066,666 sats left, Rs. 80,000 to recover
 type Bot = JoinHandle<Result<Infallible, bot::Error>>;
 
 async fn start(fake: &FakeSignalCli, folder: &Folder) -> Result<Bot, Box<dyn Error>> {
-    start_on(fake, folder, SystemClock).await
+    start_on(fake, folder, SystemClock, NoSpot).await
 }
 
 async fn start_on(
     fake: &FakeSignalCli,
     folder: &Folder,
     clock: impl Clock + 'static,
+    oracle: impl PriceOracle + 'static,
 ) -> Result<Bot, Box<dyn Error>> {
     let bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
     let signal = SignalCli::connect(fake.url()).await?;
-    Ok(tokio::spawn(bot::serve(signal, bb, clock)))
+    Ok(tokio::spawn(bot::serve(signal, bb, clock, oracle)))
 }
 
 async fn stop(bot: Bot) {
@@ -426,7 +430,7 @@ async fn a_reply_failed_on_the_network_goes_again_after_60_seconds_and_the_next_
     let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let clock = FakeClock::new(Time(0));
-    let _bot = start_on(&fake, &folder, clock.clone()).await?;
+    let _bot = start_on(&fake, &folder, clock.clone(), NoSpot).await?;
     let mut note_to_self = note_to_self_after(&fake, &p2, TO_THE_CONFIRM).await?;
     fake.fail_p2_sends_on_the_network(&p2);
 
@@ -495,10 +499,10 @@ async fn a_stop_right_after_the_write_that_adds_ada_sends_the_welcome_once_after
     };
     let (to_the_confirm, confirm) = ADD_ADA.rsplit_once(' ').ok_or("no confirm")?;
     for text in to_the_confirm.split(' ') {
-        bb.receive(&from_p2(text))?;
+        bb.receive(&from_p2(text), Time(0), &NoSpot)?;
         answer_sends(&mut bb);
     }
-    bb.receive(&from_p2(confirm))?;
+    bb.receive(&from_p2(confirm), Time(0), &NoSpot)?;
     drop(bb);
 
     let mut note_to_self = SignalCli::connect_as(fake.url(), p2.clone()).await?;
@@ -528,7 +532,7 @@ async fn a_welcome_failed_on_the_network_is_kept_and_goes_before_the_p1s_own_rep
     let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let clock = FakeClock::new(Time(0));
-    let _bot = start_on(&fake, &folder, clock.clone()).await?;
+    let _bot = start_on(&fake, &folder, clock.clone(), NoSpot).await?;
     let mut ada = SignalCli::connect_as(fake.url(), ada_number.clone()).await?;
     fake.fail_p2_sends_on_the_network(&ada_number);
     let mut note_to_self = note_to_self_after(&fake, &p2, ADD_ADA).await?;
@@ -555,6 +559,42 @@ async fn a_welcome_failed_on_the_network_is_kept_and_goes_before_the_p1s_own_rep
             welcomes.count()
         ),
         (P2_MAIN_MENU, true, WELCOME, P1_MENU, 2)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_bot_with_the_fixed_spot_fake_at_8000000_shows_that_spot_on_a_p1s_check_bitcoin_price()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let wren_number: SignalNumber = WREN.parse()?;
+    let folder = Folder::fresh();
+    let wren = NewP1 {
+        signal_number: wren_number.clone(),
+        display_name: "Wren".to_owned(),
+        nickname: "Wren".to_owned(),
+        base_premium: "4%".parse().unwrap(),
+        introduction: None,
+        default_trade_amount: 46_480.into(),
+        custody_mode: CustodyMode::SelfCustody,
+    };
+    Bb::open(&folder.path().join("bitcoin-buddy.db"))?
+        .add_p1(wren)?
+        .ok_or("Wren is not added")?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let mut wren = SignalCli::connect_as(fake.url(), wren_number).await?;
+    let oracle = FixedSpot::new(Some(FiatPerBitcoin::per_bitcoin(8_000_000.into())?));
+    let _bot = start_on(&fake, &folder, SystemClock, oracle).await?;
+    next_body(&mut wren).await?;
+    wren.send(&p2, "trade").await?;
+    next_body(&mut wren).await?;
+
+    wren.send(&p2, "2").await?;
+
+    let reply = next_body(&mut wren).await?;
+    assert_eq!(
+        reply.lines().next(),
+        Some("Spot: Rs. 80,00,000 per bitcoin")
     );
     Ok(())
 }

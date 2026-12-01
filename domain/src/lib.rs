@@ -11,6 +11,7 @@ pub mod lot;
 mod message;
 pub mod money;
 mod p1;
+pub mod pricing;
 mod sender;
 mod signal_number;
 

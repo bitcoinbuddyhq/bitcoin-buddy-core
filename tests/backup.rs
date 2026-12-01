@@ -4,6 +4,7 @@ mod support;
 use std::fs;
 
 use age::x25519::Identity;
+use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{Answer, MessageTimer, Reason};
 use bitcoin_buddy::application::{BackupHolder, BackupKey, Due, Bb};
 use bitcoin_buddy::domain::lot::Time;
@@ -57,7 +58,7 @@ fn from_p2(bb: &mut Bb, messages: &str) {
             text: Some(text.to_owned()),
             files: vec![],
         };
-        bb.receive(&message).unwrap();
+        bb.receive(&message, Time(0), &NoSpot).unwrap();
         sends::answer_sends(bb);
     }
 }

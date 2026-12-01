@@ -1,6 +1,7 @@
 //! Boundaries: Signal transport, price oracle, clock, persistence, Electrum RPC.
 
 use crate::domain::lot::Time;
+use crate::domain::money::FiatPerBitcoin;
 
 /// The clock port. The clock driver reads time through it, so a test moves time without waiting
 /// for it.
@@ -11,4 +12,11 @@ pub trait Clock: Send + Sync {
     /// Resolves once [`Clock::now`] is `time` or later. It may resolve early, so a caller reads
     /// [`Clock::now`] again.
     fn at(&self, time: Time) -> impl Future<Output = ()> + Send;
+}
+
+/// The price oracle port. BB fetches spot through it inside the write of the message whose screen
+/// needs spot (ADR-0080).
+pub trait PriceOracle: Send + Sync {
+    /// Spot now, or none when the oracle has no spot.
+    fn spot(&self) -> Option<FiatPerBitcoin>;
 }

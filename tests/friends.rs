@@ -1,8 +1,9 @@
 mod sends;
 mod support;
 
+use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::domain::lot::CustodyMode;
+use bitcoin_buddy::domain::lot::{CustodyMode, Time};
 use bitcoin_buddy::domain::{Message, P1, Sender};
 use sends::{answer_sends, answer_sends_with_recipients};
 use support::Folder;
@@ -226,7 +227,7 @@ fn message(text: &str) -> Message {
 }
 
 fn send(bb: &mut Bb, text: &str) -> Option<String> {
-    bb.receive(&message(text)).unwrap();
+    bb.receive(&message(text), Time(0), &NoSpot).unwrap();
     answer_sends(bb).pop()
 }
 
@@ -354,7 +355,7 @@ fn add_shows_its_eight_steps_in_order() {
 #[test]
 fn confirm_queues_the_welcome_to_ada_and_replies_north_added_then_friends() {
     let (_folder, mut bb) = bb_at(TO_THE_CONFIRM);
-    bb.receive(&message("1")).unwrap();
+    bb.receive(&message("1"), Time(0), &NoSpot).unwrap();
     let added = above("North added.", FRIENDS);
     assert_eq!(
         answer_sends_with_recipients(&mut bb),
@@ -590,7 +591,7 @@ fn adding_cid_shows_the_introduction_menu_the_friend_list_and_prompts_then_cid_s
 #[test]
 fn confirm_queues_the_welcome_to_cid_and_replies_west_added_then_friends() {
     let (_folder, mut bb) = after_ada(TO_CID_S_CONFIRM);
-    bb.receive(&message("1")).unwrap();
+    bb.receive(&message("1"), Time(0), &NoSpot).unwrap();
     let added = above("West added.", FRIENDS);
     assert_eq!(
         answer_sends_with_recipients(&mut bb),

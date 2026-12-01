@@ -1,6 +1,7 @@
 mod sends;
 mod support;
 
+use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{Answer, Reason};
 use bitcoin_buddy::application::{Due, Bb};
 use bitcoin_buddy::domain::lot::{CustodyMode, Time};
@@ -112,11 +113,15 @@ fn added(p1: NewP1) -> (Folder, Bb) {
 }
 
 fn receive(bb: &mut Bb, from: &str, text: &str) {
-    bb.receive(&Message {
-        sender: Sender::Other(from.parse().unwrap()),
-        text: Some(text.to_owned()),
-        files: vec![],
-    })
+    bb.receive(
+        &Message {
+            sender: Sender::Other(from.parse().unwrap()),
+            text: Some(text.to_owned()),
+            files: vec![],
+        },
+        Time(0),
+        &NoSpot,
+    )
     .unwrap();
 }
 

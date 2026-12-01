@@ -28,7 +28,7 @@ From Code item `offered-lot`, the fake can deliver a message with a file, which 
 
 From Code item `backup`, each entry in a `send`'s `attachments` is a data URI that names its file, and the fake records each file's name and bytes with that send. The fake keeps a timer for each number, 0 until a test sets it, and `listContacts` with a number reports it as `messageExpirationTime`. A test can make the fake reject `listContacts`, or leave it unanswered.
 
-From Code item `price-sale`, `bitcoin-buddy dev --spot` and a spot in fiat per bitcoin runs the bot with a fixed-spot fake at the price oracle port, a boundary where [`tests/README.md`](../../tests/README.md) allows a fake ([ADR-0058](../adr/0058-a-slice-lands-the-screens-that-call-it.md)). Without it, the price oracle gives none.
+From Code item `check-price`, `bitcoin-buddy dev --spot` and a spot in fiat per bitcoin runs the bot with a fixed-spot fake at the price oracle port, a boundary where [`tests/README.md`](../../tests/README.md) allows a fake ([ADR-0058](../adr/0058-a-slice-lands-the-screens-that-call-it.md)). Without it, the price oracle gives none.
 
 ## Seams
 
@@ -52,7 +52,7 @@ With Code item `signal-cli`, seeded P2 `+910000000000` is connected to a fake at
 
 A terminal, or a P1's own connection, subscribed as a Signal number on the fake signal-cli sends messages to P2. The bot, connected to the same fake, answers each one through BB.
 
-The first four cases run with Code item `signal-cli`, after Code item `p1-menu`, whose menu is the first reply a terminal can check. A later place in the Code list would leave that menu with no way to use it by hand until then ([ADR-0063](../adr/0063-development-runs-the-bot-against-a-fake-signal-cli.md), [roadmap](../roadmap.md#code)). Do not test it before Code item `signal-cli`. The later cases run with Code items `p2-menu`, `outbound-queue`, `add-p1`, `no-reply`, and `price-sale`, as each one names.
+The first four cases run with Code item `signal-cli`, after Code item `p1-menu`, whose menu is the first reply a terminal can check. A later place in the Code list would leave that menu with no way to use it by hand until then ([ADR-0063](../adr/0063-development-runs-the-bot-against-a-fake-signal-cli.md), [roadmap](../roadmap.md#code)). Do not test it before Code item `signal-cli`. The later cases run with Code items `p2-menu`, `outbound-queue`, `add-p1`, `no-reply`, and `check-price`, as each one names.
 
 Given a fake at `tcp://127.0.0.1:0` with P2 `+910000000000` and the bot connected to it, a terminal subscribed as `+910000000001` types `trade`, a send to P2, and its input ends. Within 4 seconds, the terminal's screen reads exactly the P1 menu that wake word shows ([menu](menu.md)), then a blank line, and nothing more, because the terminal has stopped:
 
@@ -122,7 +122,7 @@ With Code item `expire-sale`, the worked self-custody P1 has an open sale of fia
 
 With Code item `no-reply`, the first four cases change. In each, P2 first adds `+910000000001` as above. In the fourth, P2 also adds `+910000000002` with the values the add-a-P1 seam in [p1](p1.md) gives that number. Then, in the first two, that P1's `trade` shows the P1 menu once, and the last two hold as stated. A terminal subscribed as `+910000000009` that sends `trade` gets no reply within 2 seconds. P2's `menu` still shows the P2 main menu.
 
-With Code item `price-sale`, the bot run with the fixed-spot fake at spot 8,000,000 per bitcoin shows that spot on that P1's Check bitcoin price.
+With Code item `check-price`, the bot run with the fixed-spot fake at spot 8,000,000 per bitcoin shows `Spot: Rs. 80,00,000 per bitcoin` on a P1's Check bitcoin price.
 
 ### Message: in the SQLite file
 

@@ -89,7 +89,7 @@ A fiat amount that the open-a-sale command would not open does not show Confirm 
 
 When a sale expires ([lot](lot.md)), that P1's screen becomes the P1 main menu, and BB sends that P1 a message that shows it. BB sends P2 one in Note to Self, which leaves P2's screen as it is.
 
-Check bitcoin price shows spot, this P1's price, and this P1's premium. No sale opens. When the oracle has no spot, the screen says there is no price.
+Check bitcoin price shows spot, this P1's price, and this P1's premium, then the P1 main menu. No sale opens. When the oracle has no spot, the screen says there is no price. A spot or a price that is not a whole fiat amount shows as the nearest whole fiat, with a half rounded up.
 
 Purchases lists completed purchases, ten per page: fiat, sats, the price, and when. The price is the sale's price, kept from when it opened. An empty list says there are no purchases yet. Next page shows the next ten. Add from CSV and Export to CSV answer `To be implemented.`.
 
@@ -291,7 +291,8 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | Open a friend, its list, and a friend's screen | `list-p1s` |
 | A friend's screen → Deactivate | `deactivate-p1` |
 | No reply: the P1 menu only for a recorded P1 who is not deactivated, the P2 menu still for P2, and no reply to any other number; a digit not on the P1 main menu repeats it | `no-reply` |
-| Buy, its amounts, and the price screen; no spot; below the default minimum buy; Check bitcoin price; FAQ | `price-sale` |
+| Check bitcoin price | `check-price` |
+| Buy, its amounts, and the price screen; no spot; below the default minimum buy; FAQ | `price-sale` |
 | Buy: the price is below the base price | `below-base-price` |
 | Buy → Confirm, the address prompt, and the Pay screen; I've paid; the open-sale screen; the lot is not open; sats are not available for sale now; Open sales and its Note to Self alert; Desk → Status | `reserve-fiat` |
 | Open a lot → External sale, with the note's optional-field menu; Open a lot → Lot sales | `external-sale` |
@@ -513,7 +514,7 @@ To be implemented.
 0. Go back
 ```
 
-With Code item `p1-menu`, before Code item `price-sale`, P1 main `1`, `2`, and `4` each reply this, and before Code item `confirm-fiat`, P1 main `3` does:
+With Code item `p1-menu`, before Code item `check-price`, P1 main `2` replies this, before Code item `price-sale`, P1 main `1` and `4` each do, and before Code item `confirm-fiat`, P1 main `3` does:
 
 ```
 To be implemented.
@@ -1045,9 +1046,23 @@ Given the worked self-custody P1 has no completed purchase, the screen says ther
 
 A P1 opens Check bitcoin price.
 
-This runs with Code item `price-sale` ([roadmap](../roadmap.md)).
+This runs with Code item `check-price` ([roadmap](../roadmap.md)).
 
-Given the worked self-custody P1, base premium 4%, no completed purchase in the 30 days, and spot 8,000,000 per bitcoin, the screen shows spot 8,000,000 per bitcoin, premium 7%, and price 8,560,000 per bitcoin. It has no Premium row. No sale opens. Reserved fiat stays 0. When the oracle has no spot, the screen says there is no price, and no sale opens.
+Given the worked self-custody P1, base premium 4%, no completed purchase in the 30 days, and spot 8,000,000 per bitcoin, P1 main `2` replies:
+
+```
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 85,60,000 per bitcoin
+Your premium: 7%
+1. Buy
+2. Check bitcoin price
+3. Purchases
+4. FAQ
+5. More
+0. Back to chat
+```
+
+It has no Premium row. No sale opens. Reserved fiat stays 0. When the oracle has no spot, `2` replies `There is no price now.`, then the P1 main menu, and no sale opens. Standing alone, spot is 8,000,050 per bitcoin. The price is 8,560,053.5 per bitcoin, so `2` shows `Spot: Rs. 80,00,050 per bitcoin` and `Your price: Rs. 85,60,054 per bitcoin`.
 
 ### Message: after a restart
 

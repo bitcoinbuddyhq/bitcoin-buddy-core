@@ -9,7 +9,7 @@ use tokio::select;
 use crate::adapters::signal_cli::{self, Answer, Event, SignalCli};
 use crate::adapters::sqlite;
 use crate::application::{Due, Bb, Outbound};
-use crate::ports::Clock;
+use crate::ports::{Clock, PriceOracle};
 
 /// Give BB each message signal-cli delivers, run the backup-due clock command, and send what the
 /// clock driver finds due.
@@ -34,8 +34,9 @@ pub async fn serve(
     mut signal: SignalCli,
     mut bb: Bb,
     clock: impl Clock,
+    oracle: impl PriceOracle,
 ) -> Result<Infallible, Error> {
-    bb.answer_read()?;
+    bb.answer_read(clock.now(), &oracle)?;
     let mut in_flight = None;
     loop {
         let mut wake = None;
@@ -54,7 +55,7 @@ pub async fn serve(
         }
         select! {
             event = signal.next() => match event? {
-                Event::Message(message) => bb.receive(&message)?,
+                Event::Message(message) => bb.receive(&message, clock.now(), &oracle)?,
                 Event::Answered(answer) => {
                     let Some(InFlight::Send(send)) = in_flight.take() else {
                         panic!("the bot posted the send signal-cli answered");

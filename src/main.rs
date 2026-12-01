@@ -8,10 +8,13 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use bitcoin_buddy::adapters::clock::SystemClock;
+use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{self, LoopbackUrl, SignalCli};
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::bot;
-use bitcoin_buddy::dev::{FakeSignalCli, terminal};
+use bitcoin_buddy::dev::{FakeSignalCli, FixedSpot, terminal};
+use bitcoin_buddy::domain::money::FiatPerBitcoin;
+use bitcoin_buddy::ports::PriceOracle;
 use tokio::io::{BufReader, stdin, stdout};
 
 const DEV_URL: &str = "tcp://127.0.0.1:8765";
@@ -21,7 +24,7 @@ const P2: &str = "+910000000000";
 const ALREADY_RUNNING: &str = "BB is already running for this data directory.";
 const USAGE: &str = "\
 usage: bitcoin-buddy [--signal-cli <loopback-url>]
-       bitcoin-buddy dev
+       bitcoin-buddy dev [--spot <fiat-per-bitcoin>]
        bitcoin-buddy client <signal-number>";
 
 #[tokio::main]
@@ -45,26 +48,17 @@ async fn run() -> Result<(), Box<dyn Error>> {
     {
         [] => {
             let (_lock, bb) = open_bb(DATA_FOLDER)?;
-            serve(LoopbackUrl::default(), bb).await
+            serve(LoopbackUrl::default(), bb, NoSpot).await
         }
         ["--signal-cli", url] => {
             let url = url.parse()?;
             let (_lock, bb) = open_bb(DATA_FOLDER)?;
-            serve(url, bb).await
+            serve(url, bb, NoSpot).await
         }
-        ["dev"] => {
-            let (_lock, bb) = open_bb(DEV_DATA_FOLDER)?;
-            let fake = match FakeSignalCli::bind(DEV_URL.parse()?, P2.parse()?).await {
-                Err(err) if err.kind() == io::ErrorKind::AddrInUse => {
-                    return Err(format!(
-                        "{DEV_URL} is in use: another `bitcoin-buddy dev` may be running"
-                    )
-                    .into());
-                }
-                bound => bound?,
-            };
-            println!("{}", fake.url());
-            serve(fake.url(), bb).await
+        ["dev"] => dev(NoSpot).await,
+        ["dev", "--spot", spot] => {
+            let spot = FiatPerBitcoin::per_bitcoin(spot.parse::<u64>()?.into())?;
+            dev(FixedSpot::new(Some(spot))).await
         }
         ["client", number] => {
             let signal = match SignalCli::connect_as(DEV_URL.parse()?, number.parse()?).await {
@@ -98,7 +92,21 @@ fn open_bb(folder: &str) -> Result<(File, Bb), Box<dyn Error>> {
     }
 }
 
-async fn serve(url: LoopbackUrl, bb: Bb) -> Result<(), Box<dyn Error>> {
-    let Err(err) = bot::serve(SignalCli::connect(url).await?, bb, SystemClock).await;
+async fn dev(oracle: impl PriceOracle) -> Result<(), Box<dyn Error>> {
+    let (_lock, bb) = open_bb(DEV_DATA_FOLDER)?;
+    let fake = match FakeSignalCli::bind(DEV_URL.parse()?, P2.parse()?).await {
+        Err(err) if err.kind() == io::ErrorKind::AddrInUse => {
+            return Err(
+                format!("{DEV_URL} is in use: another `bitcoin-buddy dev` may be running").into(),
+            );
+        }
+        bound => bound?,
+    };
+    println!("{}", fake.url());
+    serve(fake.url(), bb, oracle).await
+}
+
+async fn serve(url: LoopbackUrl, bb: Bb, oracle: impl PriceOracle) -> Result<(), Box<dyn Error>> {
+    let Err(err) = bot::serve(SignalCli::connect(url).await?, bb, SystemClock, oracle).await;
     Err(err.into())
 }

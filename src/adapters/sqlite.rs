@@ -1,10 +1,13 @@
-//! The one SQLite file. It keeps each lot ledger, each P1, each sender's screen, the messages the
-//! bot read and BB has not answered, the outbound queue, and the backup key and backup holder.
+//! The one SQLite file.
+//!
+//! It keeps each lot ledger, each P1, each sender's screen, the messages the bot read and BB has
+//! not answered, the outbound queue, the backup key and backup holder, and the kept spot.
 
 mod backup;
 mod lot_event;
 mod outbound;
 mod p1;
+mod spot;
 
 use std::fmt;
 use std::path::Path;
@@ -90,6 +93,12 @@ INSERT OR IGNORE INTO backup (id) VALUES (1);
 CREATE TABLE IF NOT EXISTS p2 (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     number TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS kept_spot (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    fiat INTEGER NOT NULL,
+    sats INTEGER NOT NULL,
+    fetched INTEGER NOT NULL
 ) STRICT;
 ";
 

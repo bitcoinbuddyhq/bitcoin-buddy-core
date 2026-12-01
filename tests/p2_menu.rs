@@ -1,7 +1,9 @@
 mod sends;
 mod support;
 
+use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::domain::lot::Time;
 use bitcoin_buddy::domain::{Message, Sender};
 use sends::answer_sends;
 use support::Folder;
@@ -32,11 +34,15 @@ fn open(folder: &Folder) -> Bb {
 fn send(bb: &mut Bb, text: &str) -> Option<String> {
     let sender = Sender::P2(P2.parse().unwrap());
     let text = Some(text.to_owned());
-    bb.receive(&Message {
-        sender,
-        text,
-        files: vec![],
-    })
+    bb.receive(
+        &Message {
+            sender,
+            text,
+            files: vec![],
+        },
+        Time(0),
+        &NoSpot,
+    )
     .unwrap();
     answer_sends(bb).pop()
 }

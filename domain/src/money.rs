@@ -8,6 +8,8 @@ use core::ops::Sub;
 use core::str::FromStr;
 
 const SATS_PER_BITCOIN: u64 = 100_000_000;
+/// 100%, in a [`Percent`]'s hundredths.
+const ONE_HUNDRED_PERCENT: NonZeroU64 = NonZeroU64::new(10_000).unwrap();
 
 fn with_commas(f: &mut fmt::Formatter<'_>, whole: u128) -> fmt::Result {
     let mut unit = 1;
@@ -179,6 +181,34 @@ impl FiatPerBitcoin {
     pub fn ratio(self) -> (Fiat, Sats) {
         (self.fiat.get().into(), self.sats.get().into())
     }
+
+    /// This rate marked up by `premium`, kept exact.
+    ///
+    /// # Panics
+    ///
+    /// Panics when a `u64` does not hold the marked-up rate.
+    #[must_use]
+    pub fn marked_up(self, premium: Percent) -> Self {
+        let fits = "a u64 holds a marked-up rate";
+        let by = ONE_HUNDRED_PERCENT
+            .checked_add(premium.0.into())
+            .expect(fits);
+        Self {
+            fiat: self.fiat.checked_mul(by).expect(fits),
+            sats: self.sats.checked_mul(ONE_HUNDRED_PERCENT).expect(fits),
+        }
+    }
+
+    /// The fiat of one bitcoin, to the nearest whole fiat, with a half rounded up.
+    ///
+    /// # Panics
+    ///
+    /// Panics when a [`Fiat`] does not hold it.
+    #[must_use]
+    pub fn nearest_per_bitcoin(self) -> Fiat {
+        let fiat = Sats::from(SATS_PER_BITCOIN).fiat_at(self);
+        fiat.expect("a Fiat holds the fiat of one bitcoin")
+    }
 }
 
 /// A percent, held in hundredths so that 2.5% is exact.
@@ -191,6 +221,22 @@ pub struct Percent(u32);
 impl Percent {
     pub(crate) const fn whole(percent: u32) -> Self {
         Self(percent * 100)
+    }
+
+    /// This percent moved by `by`, and 0% when `by` would take it below 0%.
+    #[must_use]
+    pub const fn saturating_add_signed(self, by: SignedPercent) -> Self {
+        Self(self.0.saturating_add_signed(by.0))
+    }
+}
+
+/// A percent that may be negative, held in hundredths. Only a volume adjustment is one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SignedPercent(i32);
+
+impl SignedPercent {
+    pub(crate) const fn hundredths(hundredths: i32) -> Self {
+        Self(hundredths)
     }
 }
 

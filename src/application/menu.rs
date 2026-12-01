@@ -3,9 +3,11 @@ mod friends;
 mod inventory;
 mod onboarding;
 
-use super::START_LINE;
+use super::{START_LINE, SpotSource};
 use crate::adapters::sqlite::{Error, Onboarding, Write};
-use crate::domain::{File, Message, OnboardingStep, Sender, SignalNumber};
+use crate::domain::money::{Fiat, Rupees};
+use crate::domain::{File, Message, OnboardingStep, Sender, SignalNumber, pricing};
+use crate::ports::PriceOracle;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum P1Screen<'a> {
@@ -64,6 +66,8 @@ To be implemented.
 1. Sell
 2. Refer a friend
 0. Go back";
+
+const NO_PRICE: &str = "There is no price now.";
 
 const BACK_REPLY: &str = "\
 Thanks for securing generational wealth.
@@ -189,6 +193,7 @@ pub(super) fn answer(
     stored: Option<&str>,
     skipping: bool,
     write: &mut Write<'_>,
+    oracle: SpotSource<'_, impl PriceOracle>,
 ) -> Result<Answer, Error> {
     let text = message.text.as_deref().unwrap_or_default().trim();
     Ok(match &message.sender {
@@ -205,7 +210,7 @@ pub(super) fn answer(
             let screen =
                 stored.and_then(|stored| P1Screen::from_stored(stored, onboarding.as_ref()));
             let answer = match (skipping, onboarding.as_ref()) {
-                (false, onboarding) => p1(screen, text, onboarding),
+                (false, onboarding) => p1(screen, text, onboarding, number, write, oracle)?,
                 (true, _) if is_wake(text) => P1Answer::shows(screen.unwrap_or(P1Screen::Main)),
                 (true, Some(onboarding)) => P1Answer::shows(P1Screen::Step(onboarding)),
                 (true, None) => {
@@ -272,21 +277,23 @@ fn p2(
 
 /// `onboarding` is the sender's record while that P1 has not finished onboarding. A finished P1
 /// and a number that is no P1's both have none.
-#[must_use]
 fn p1<'a>(
     screen: Option<P1Screen<'a>>,
     text: &str,
     onboarding: Option<&'a Onboarding>,
-) -> P1Answer<'a> {
+    number: &SignalNumber,
+    write: &mut Write<'_>,
+    oracle: SpotSource<'_, impl PriceOracle>,
+) -> Result<P1Answer<'a>, Error> {
     if is_wake(text) {
-        return P1Answer::shows(P1Screen::Main);
+        return Ok(P1Answer::shows(P1Screen::Main));
     }
     if let Some(onboarding) = onboarding
         && is_start(text)
     {
-        return P1Answer::shows(P1Screen::Step(onboarding));
+        return Ok(P1Answer::shows(P1Screen::Step(onboarding)));
     }
-    match (screen, text) {
+    Ok(match (screen, text) {
         (Some(P1Screen::Step(onboarding)), _) if onboarding::answers(onboarding, text) => {
             let (screen, reply) = match onboarding.step.next() {
                 Some(next) => (screen, onboarding::step(onboarding, next)),
@@ -302,7 +309,10 @@ fn p1<'a>(
             P1Answer::replies(screen, format!("{START_LINE}\n{P1_MAIN_MENU}"))
         }
         (Some(P1Screen::Main), "0") => P1Answer::replies(None, BACK_REPLY),
-        (Some(P1Screen::Main), "1" | "2" | "3" | "4") => {
+        (Some(P1Screen::Main), "2") => {
+            P1Answer::replies(screen, check_price(number, write, oracle)?)
+        }
+        (Some(P1Screen::Main), "1" | "3" | "4") => {
             P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_P1_MAIN)
         }
         (Some(P1Screen::Main), "5") => P1Answer::shows(P1Screen::More),
@@ -314,7 +324,28 @@ fn p1<'a>(
         (Some(P1Screen::Main | P1Screen::More | P1Screen::Step(_)) | None, _) => {
             P1Answer::stays(screen)
         }
-    }
+    })
+}
+
+/// Check bitcoin price: spot, this P1's price, and this P1's premium, then the P1 main menu.
+fn check_price(
+    number: &SignalNumber,
+    write: &mut Write<'_>,
+    oracle: SpotSource<'_, impl PriceOracle>,
+) -> Result<String, Error> {
+    let Some(p1) = write.p1(number)? else {
+        return Ok(TO_BE_IMPLEMENTED_ON_P1_MAIN.to_owned());
+    };
+    let Some(spot) = oracle.spot(write)? else {
+        return Ok(format!("{NO_PRICE}\n{P1_MAIN_MENU}"));
+    };
+    let trailing_buy_volume = Fiat::default();
+    let premium = pricing::premium(p1.base_premium, trailing_buy_volume);
+    Ok(format!(
+        "Spot: {} per bitcoin\nYour price: {} per bitcoin\nYour premium: {premium}\n{P1_MAIN_MENU}",
+        Rupees(spot.nearest_per_bitcoin()),
+        Rupees(spot.marked_up(premium).nearest_per_bitcoin()),
+    ))
 }
 
 fn is_wake(text: &str) -> bool {

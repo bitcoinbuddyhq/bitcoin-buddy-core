@@ -5,6 +5,12 @@ use super::{Database, Error, Onboarding, Write};
 use crate::domain::money::{Fiat, Percent};
 use crate::domain::{Introduction, OnboardingStep, P1, P1Id, SignalNumber};
 
+/// The columns [`decode`] reads.
+const SELECT_P1: &str = "SELECT p1.id, p1.signal_number, p1.display_name, p1.nickname,
+        p1.base_premium, p1.default_trade_amount, p1.custody_mode, referring.signal_number,
+        p1.referral_share, p1.deactivated
+    FROM p1 LEFT JOIN p1 AS referring ON referring.id = p1.referring_p1";
+
 impl Database {
     pub(crate) fn p1s(&self) -> Result<Vec<(P1Id, P1)>, Error> {
         p1s(&self.connection)
@@ -14,6 +20,16 @@ impl Database {
 impl Write<'_> {
     pub(crate) fn p1s(&self) -> Result<Vec<(P1Id, P1)>, Error> {
         p1s(&self.transaction)
+    }
+
+    /// The P1 with `number`, or none for a number that is no P1's.
+    pub(crate) fn p1(&self, number: &SignalNumber) -> Result<Option<P1>, Error> {
+        let p1 = self.transaction.query_row(
+            &format!("{SELECT_P1} WHERE p1.signal_number = ?1"),
+            (number.as_str(),),
+            decode,
+        );
+        Ok(p1.optional()?.map(|(_, p1)| p1))
     }
 
     pub(crate) fn p1_id(&self, number: &SignalNumber) -> Result<Option<P1Id>, Error> {
@@ -91,13 +107,7 @@ impl Write<'_> {
 }
 
 fn p1s(connection: &Connection) -> Result<Vec<(P1Id, P1)>, Error> {
-    let mut p1s = connection.prepare_cached(
-        "SELECT p1.id, p1.signal_number, p1.display_name, p1.nickname, p1.base_premium,
-            p1.default_trade_amount, p1.custody_mode, referring.signal_number,
-            p1.referral_share, p1.deactivated
-        FROM p1 LEFT JOIN p1 AS referring ON referring.id = p1.referring_p1
-        ORDER BY p1.id",
-    )?;
+    let mut p1s = connection.prepare_cached(&format!("{SELECT_P1} ORDER BY p1.id"))?;
     let rows = p1s.query_map((), decode)?;
     Ok(rows.collect::<Result<_, _>>()?)
 }

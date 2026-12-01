@@ -28,7 +28,7 @@ Base premium 1%, completed purchases of 10,000 confirmed in the 30 days, P1 name
 
 ## Spot
 
-BB keeps the last spot it fetched, with the time it fetched it, in its database ([backup](backup.md)). When a screen or a command needs spot, and none is kept or the kept one is at least 5 minutes old, BB fetches a new one. When that fetch gives none, BB uses the kept one until it is more than 65 minutes old. After that, or with none kept, the oracle has no spot. BB keeps a spot for those 5 minutes, because a spot that moved between every two replies would show a P1 the changed price without end ([menu](menu.md)). P2 carries a move only until BB fetches again. Outside the spot seam, the spot a case gives is the one BB keeps.
+BB keeps the last spot it fetched, with the time it fetched it, in its database ([backup](backup.md)). When a screen or a command needs spot, and none is kept or the kept one is at least 5 minutes old, BB fetches a new one. When that fetch gives none, BB uses the kept one until it is more than 65 minutes old. After that, or with none kept, the oracle has no spot. BB keeps a spot for those 5 minutes, because a spot that moved between every two replies would show a P1 the changed price without end ([menu](menu.md)). P2 carries a move only until BB fetches again. Outside the spot seam, the spot a case gives is the one BB keeps. In production, the price oracle asks CoinDCX for spot in rupees, and asks Zebpay when CoinDCX gives none. A fetch gives none only when both give none.
 
 ## A worked lot
 
@@ -124,9 +124,9 @@ The lot's lock and its P2-profit and referral-commission outcomes are specified 
 
 A P1 opens Check bitcoin price ([menu](menu.md)). The price oracle fake gives the spot a case sets, or none, and counts the fetches.
 
-This runs with Code item `price-sale` ([roadmap](../roadmap.md)).
+This runs with Code item `check-price` ([roadmap](../roadmap.md)).
 
-Given a price oracle at 8,000,000 per bitcoin, Check bitcoin price shows spot 8,000,000 per bitcoin, and the fake counts one fetch. The oracle moves to 10,000,000 per bitcoin. 4 minutes 59 seconds after that fetch, the screen shows 8,000,000 per bitcoin, and the fake counts one fetch. 5 minutes after it, the screen shows 10,000,000 per bitcoin, and the fake counts two. Standing alone, the oracle gives no spot after the first fetch. 65 minutes after it, the screen shows 8,000,000 per bitcoin. 65 minutes and 1 second after it, the screen says there is no price. Standing alone, BB stops and starts again, and 1 minute after the first fetch the screen shows 8,000,000 per bitcoin, and the fake counts one fetch.
+Given a price oracle at 8,000,000 per bitcoin, Check bitcoin price shows `Spot: Rs. 80,00,000 per bitcoin`, and the fake counts one fetch. The oracle moves to 10,000,000 per bitcoin. 4 minutes 59 seconds after that fetch, the screen shows `Spot: Rs. 80,00,000 per bitcoin`, and the fake counts one fetch. 5 minutes after it, the screen shows `Spot: Rs. 1,00,00,000 per bitcoin`, and the fake counts two. 4 minutes 59 seconds after that second fetch, the screen shows `Spot: Rs. 1,00,00,000 per bitcoin`, and the fake counts two. Standing alone, the oracle gives no spot after the first fetch. 65 minutes after it, the screen shows `Spot: Rs. 80,00,000 per bitcoin`. 65 minutes and 1 second after it, the screen says `There is no price now.` Standing alone, BB stops and starts again, and 1 minute after the first fetch the screen shows `Spot: Rs. 80,00,000 per bitcoin`, and the fake counts one fetch.
 
 ### Command: open a sale
 

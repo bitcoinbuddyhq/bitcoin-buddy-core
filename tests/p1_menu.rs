@@ -1,6 +1,7 @@
 mod sends;
 mod support;
 
+use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::Answer;
 use bitcoin_buddy::application::{Due, Bb};
 use bitcoin_buddy::domain::lot::Time;
@@ -49,11 +50,15 @@ fn open(folder: &Folder) -> Bb {
 fn receive(bb: &mut Bb, text: &str) {
     let sender = Sender::Other(SENDER.parse().unwrap());
     let text = Some(text.to_owned());
-    bb.receive(&Message {
-        sender,
-        text,
-        files: vec![],
-    })
+    bb.receive(
+        &Message {
+            sender,
+            text,
+            files: vec![],
+        },
+        Time(0),
+        &NoSpot,
+    )
     .unwrap();
 }
 
@@ -113,10 +118,10 @@ fn main_menu_rows_before_their_code_items_answer_to_be_implemented() {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
     send(&mut bb, "trade");
-    let replies = ["1", "2", "3", "4"].map(|digit| send(&mut bb, digit));
+    let replies = ["1", "3", "4"].map(|digit| send(&mut bb, digit));
     assert_eq!(
         replies.each_ref().map(Option::as_deref),
-        [Some(TO_BE_IMPLEMENTED_ON_MAIN); 4]
+        [Some(TO_BE_IMPLEMENTED_ON_MAIN); 3]
     );
 }
 

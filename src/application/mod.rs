@@ -10,7 +10,10 @@ use crate::adapters::clock;
 use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
 use crate::adapters::sqlite::{self, Database, SendId, Write};
 use crate::domain::lot::{Lot, LotEvent, LotId, Recorded, Time};
+use crate::domain::money::FiatPerBitcoin;
+use crate::domain::pricing::{self, KeptSpot, SpotNeed};
 use crate::domain::{Attachment, Message, NewP1, P1, P1Id, Sender, SignalNumber};
+use crate::ports::PriceOracle;
 
 pub use backup::{BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber, Reminder};
 pub use outbound::{Due, Outbound};
@@ -45,9 +48,14 @@ impl Bb {
     ///
     /// A write does not complete. A message it had not answered stays, and BB answers it first
     /// the next time.
-    pub fn receive(&mut self, message: &Message) -> Result<(), sqlite::Error> {
+    pub fn receive(
+        &mut self,
+        message: &Message,
+        now: Time,
+        oracle: &impl PriceOracle,
+    ) -> Result<(), sqlite::Error> {
         self.database.store_unanswered(message)?;
-        self.answer_read()
+        self.answer_read(now, oracle)
     }
 
     /// Answer each message BB has not answered, oldest first. What a message
@@ -57,10 +65,17 @@ impl Bb {
     /// that shows that sender the screen BB holds. A skipped message gets no reply and leaves that
     /// screen, except a P1's wake word, which sends that screen again, and P2's `menu`.
     ///
+    /// A screen that needs spot reads the kept spot at `now`, or fetches spot from `oracle` in
+    /// that message's write (ADR-0080).
+    ///
     /// # Errors
     ///
     /// A write does not complete. That message stays, and BB answers it first the next time.
-    pub fn answer_read(&mut self) -> Result<(), sqlite::Error> {
+    pub fn answer_read(
+        &mut self,
+        now: Time,
+        oracle: &impl PriceOracle,
+    ) -> Result<(), sqlite::Error> {
         while let Some((id, message)) = self.database.oldest_unanswered()? {
             let number = message.sender.number();
             let stored = self.database.screen(number)?;
@@ -69,7 +84,8 @@ impl Bb {
             if matches!(message.sender, Sender::P2(_)) {
                 write.remember_p2(number)?;
             }
-            let answer = menu::answer(&message, stored.as_deref(), skipping, &mut write)?;
+            let spot = SpotSource { oracle, now };
+            let answer = menu::answer(&message, stored.as_deref(), skipping, &mut write, spot)?;
             write.screen(number, answer.screen.as_deref())?;
             if let Some(body) = &answer.reply {
                 let send = write.queue(number, body)?;
@@ -245,6 +261,31 @@ impl Bb {
         write.commit()?;
         self.backup_file = file;
         Ok(())
+    }
+}
+
+/// The price oracle at the time BB answers one message, through the kept spot.
+struct SpotSource<'o, O> {
+    oracle: &'o O,
+    now: Time,
+}
+
+impl<O: PriceOracle> SpotSource<'_, O> {
+    /// Spot for a screen. A fetch that gives a spot is kept in `write`.
+    fn spot(self, write: &mut Write<'_>) -> Result<Option<FiatPerBitcoin>, sqlite::Error> {
+        Ok(match pricing::spot_need(write.kept_spot()?, self.now) {
+            SpotNeed::Kept(spot) => Some(spot),
+            SpotNeed::Fetch { or_kept } => match self.oracle.spot() {
+                Some(spot) => {
+                    write.keep_spot(KeptSpot {
+                        spot,
+                        fetched: self.now,
+                    })?;
+                    Some(spot)
+                }
+                None => or_kept,
+            },
+        })
     }
 }
 

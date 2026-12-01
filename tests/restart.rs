@@ -1,8 +1,9 @@
 mod sends;
 mod support;
 
+use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::domain::lot::{CustodyMode, Lot, LotId, LotState, Offering};
+use bitcoin_buddy::domain::lot::{CustodyMode, Lot, LotId, LotState, Offering, Time};
 use bitcoin_buddy::domain::money::{Fiat, Sats};
 use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
 use rusqlite::Connection;
@@ -94,7 +95,7 @@ fn send(bb: &mut Bb, sender: &Sender, text: &str) -> Option<String> {
 }
 
 fn receive(bb: &mut Bb, message: &Message) -> Option<String> {
-    bb.receive(message).unwrap();
+    bb.receive(message, Time(0), &NoSpot).unwrap();
     answer_sends(bb).pop()
 }
 
@@ -340,7 +341,7 @@ fn a_fault_before_the_write_completes_records_no_lot_and_leaves_p2_at_the_confir
         BEGIN SELECT RAISE(FAIL, 'fault'); END";
     file.execute_batch(fault).unwrap();
 
-    let stopped = bb.receive(&message(&p2, "1")).is_err();
+    let stopped = bb.receive(&message(&p2, "1"), Time(0), &NoSpot).is_err();
 
     let after_the_fault = lots(&bb);
     file.execute_batch("DROP TRIGGER fault").unwrap();
