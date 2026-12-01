@@ -16,7 +16,8 @@ mod signal_number;
 
 pub use message::{File, Message};
 pub use p1::{
-    BasePremium, DefaultTradeAmount, NewP1, NotABasePremium, NotADefaultTradeAmount, P1, P1Id,
+    BasePremium, DefaultTradeAmount, Introduction, NewIntroduction, NewP1, NotABasePremium,
+    NotADefaultTradeAmount, NotAReferralShare, P1, P1Id, ReferralShare,
 };
 pub use sender::Sender;
 pub use signal_number::{SignalNumber, SignalNumberError};

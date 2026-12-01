@@ -3,12 +3,13 @@ mod support;
 
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::domain::lot::CustodyMode;
-use bitcoin_buddy::domain::{Message, Sender};
+use bitcoin_buddy::domain::{Message, P1, Sender};
 use sends::{answer_sends, answer_sends_with_recipients};
 use support::Folder;
 
 const P2: &str = "+910000000000";
 const ADA: &str = "+910000000001";
+const CID: &str = "+910000000003";
 
 const P2_MAIN_MENU: &str = "\
 1. Open sales (0)
@@ -25,25 +26,52 @@ const FRIENDS: &str = "\
 0. Go back";
 
 const SIGNAL_NUMBER_PROMPT: &str =
-    "1/7 Enter the Signal number, with the country code.\n0. Go back";
-const DISPLAY_NAME_PROMPT: &str = "2/7 Enter the display name. They see this name.\n0. Go back";
-const NICKNAME_PROMPT: &str = "3/7 Enter the nickname. Only you see this name.\n0. Go back";
-const BASE_PREMIUM_PROMPT: &str = "4/7 Enter the base premium, from 1% to 5%, like 3%.\n0. Go back";
+    "1/8 Enter the Signal number, with the country code.\n0. Go back";
+const DISPLAY_NAME_PROMPT: &str = "2/8 Enter the display name. They see this name.\n0. Go back";
+const NICKNAME_PROMPT: &str = "3/8 Enter the nickname. Only you see this name.\n0. Go back";
+const BASE_PREMIUM_PROMPT: &str = "4/8 Enter the base premium, from 1% to 5%, like 3%.\n0. Go back";
+const REFERRAL_SHARE_PROMPT: &str =
+    "5/8 Enter the referral share, from 0% to 100%, like 50%.\n0. Go back";
 const DEFAULT_TRADE_AMOUNT_PROMPT: &str =
-    "5/7 Enter the default trade amount, like 10,000.\n0. Go back";
+    "6/8 Enter the default trade amount, like 10,000.\n0. Go back";
+
+const INTRODUCTION_MENU: &str = "\
+5/8 Add the friend who introduced them? You can skip it.
+1. Enter
+2. Skip
+0. Go back";
+
+const FRIEND_LIST: &str = "\
+5/8 Choose the friend who introduced them.
+1. North
+0. Go back";
 
 const CUSTODY_MODE_MENU: &str = "\
-6/7 Choose the custody mode.
+7/8 Choose the custody mode.
 1. Custody (You hold sats on their behalf)
 2. Self-custody (You send to their wallet)
 0. Go back";
 
 const CONFIRM: &str = "\
-7/7 Confirm this friend.
+8/8 Confirm this friend.
 Signal number: +910000000001
 Display name: Ada
 Nickname: North
 Base premium: 3%
+No introduction
+Default trade amount: Rs. 10,000
+Custody mode: custody
+1. Confirm
+0. Go back";
+
+const CID_S_CONFIRM: &str = "\
+8/8 Confirm this friend.
+Signal number: +910000000003
+Display name: Cid
+Nickname: West
+Base premium: 3%
+Introduced by: North
+Referral share: 50%
 Default trade amount: Rs. 10,000
 Custody mode: custody
 1. Confirm
@@ -54,12 +82,25 @@ Ada
 trade or buy opens the menu
 Anything else stays a chat with me";
 
+const CID_S_WELCOME: &str = "\
+Cid
+trade or buy opens the menu
+Anything else stays a chat with me";
+
 const TO_FRIENDS: &str = "menu 4";
 const TO_THE_SIGNAL_NUMBER_PROMPT: &str = "menu 4 1";
 const TO_THE_BASE_PREMIUM_PROMPT: &str = "menu 4 1 +910000000001 Ada North";
-const TO_THE_DEFAULT_TRADE_AMOUNT_PROMPT: &str = "menu 4 1 +910000000001 Ada North 3%";
-const TO_THE_CUSTODY_MODE_MENU: &str = "menu 4 1 +910000000001 Ada North 3% 10000";
-const TO_THE_CONFIRM: &str = "menu 4 1 +910000000001 Ada North 3% 10000 1";
+const TO_THE_INTRODUCTION_MENU: &str = "menu 4 1 +910000000001 Ada North 3%";
+const TO_THE_DEFAULT_TRADE_AMOUNT_PROMPT: &str = "menu 4 1 +910000000001 Ada North 3% 2";
+const TO_THE_CUSTODY_MODE_MENU: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000";
+const TO_THE_CONFIRM: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1";
+const ADA_ADDED: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1 1";
+
+const TO_CID_S_INTRODUCTION_MENU: &str = "1 +910000000003 Cid West 3%";
+const TO_CID_S_FRIEND_LIST: &str = "1 +910000000003 Cid West 3% 1";
+const TO_CID_S_REFERRAL_SHARE_PROMPT: &str = "1 +910000000003 Cid West 3% 1 1";
+const TO_CID_S_CONFIRM: &str = "1 +910000000003 Cid West 3% 1 1 50% 10000 1";
+const BEA_ADDED_AS_EAST: &str = "1 +910000000002 Bea east 3% 2 10000 1 1";
 
 fn open(folder: &Folder) -> Bb {
     Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
@@ -90,6 +131,10 @@ fn bb_at(messages: &str) -> (Folder, Bb) {
     (folder, bb)
 }
 
+fn after_ada(messages: &str) -> (Folder, Bb) {
+    bb_at(&format!("{ADA_ADDED} {messages}"))
+}
+
 fn walk(bb: &mut Bb, steps: &[(&str, &str)]) {
     for (nth, (message, reply)) in steps.iter().enumerate() {
         let got = send(bb, message);
@@ -108,6 +153,16 @@ fn not_accepted(prompt: &str) -> String {
 fn custody_modes(bb: &Bb) -> Vec<CustodyMode> {
     let p1s = bb.p1s().unwrap();
     p1s.into_iter().map(|(_, p1)| p1.custody_mode).collect()
+}
+
+fn introductions(bb: &Bb) -> Vec<Option<(String, String)>> {
+    let p1s = bb.p1s().unwrap();
+    let introduction = |(_, p1): (_, P1)| {
+        let introduction = p1.introduction?;
+        let share = introduction.referral_share.get();
+        Some((introduction.referring_p1.to_string(), share.to_string()))
+    };
+    p1s.into_iter().map(introduction).collect()
 }
 
 fn repeats(bb: &mut Bb, texts: &[&str]) -> Vec<Option<String>> {
@@ -153,7 +208,7 @@ fn friends_rows_2_and_3_answer_to_be_implemented() {
 }
 
 #[test]
-fn add_shows_its_seven_steps_in_order() {
+fn add_shows_its_eight_steps_in_order() {
     let (_folder, mut bb) = bb_at(TO_FRIENDS);
     walk(
         &mut bb,
@@ -162,7 +217,8 @@ fn add_shows_its_seven_steps_in_order() {
             (ADA, DISPLAY_NAME_PROMPT),
             ("Ada", NICKNAME_PROMPT),
             ("North", BASE_PREMIUM_PROMPT),
-            ("3%", DEFAULT_TRADE_AMOUNT_PROMPT),
+            ("3%", INTRODUCTION_MENU),
+            ("2", DEFAULT_TRADE_AMOUNT_PROMPT),
             ("10000", CUSTODY_MODE_MENU),
             ("1", CONFIRM),
         ],
@@ -198,7 +254,7 @@ fn confirm_after_self_custody_adds_ada_in_self_custody() {
 fn the_confirm_shows_the_base_premium_with_its_percent() {
     let confirms = ["2.5%", "3"].map(|base_premium| {
         let (_folder, mut bb) = bb_at(TO_THE_BASE_PREMIUM_PROMPT);
-        send_all(&mut bb, &format!("{base_premium} 10000 1"))
+        send_all(&mut bb, &format!("{base_premium} 2 10000 1"))
     });
     let two_and_a_half = CONFIRM.replace("Base premium: 3%", "Base premium: 2.5%");
     assert_eq!(confirms, [Some(two_and_a_half), Some(CONFIRM.to_owned())]);
@@ -280,6 +336,16 @@ fn three_spaces_repeat_the_display_name_and_nickname_prompts() {
 }
 
 #[test]
+fn after_ada_is_added_north_in_either_case_repeats_the_nickname_prompt_and_says_it_is_taken() {
+    let (_folder, mut bb) = after_ada("1 +910000000002 Bea");
+    let taken = above("That nickname is already taken.", NICKNAME_PROMPT);
+    assert_eq!(
+        repeats(&mut bb, &["North", "north"]),
+        [Some(taken.clone()), Some(taken)]
+    );
+}
+
+#[test]
 fn menu_at_the_display_name_prompt_shows_the_p2_main_menu() {
     let (_folder, mut bb) = bb_at("menu 4 1 +910000000001");
     assert_eq!(send(&mut bb, "Menu").as_deref(), Some(P2_MAIN_MENU));
@@ -325,6 +391,7 @@ fn zero_goes_back_one_screen_from_each_screen_of_add() {
         &[
             ("0", CUSTODY_MODE_MENU),
             ("0", DEFAULT_TRADE_AMOUNT_PROMPT),
+            ("0", INTRODUCTION_MENU),
             ("0", BASE_PREMIUM_PROMPT),
             ("0", NICKNAME_PROMPT),
             ("0", DISPLAY_NAME_PROMPT),
@@ -337,9 +404,9 @@ fn zero_goes_back_one_screen_from_each_screen_of_add() {
 #[test]
 fn back_keeps_the_values_entered_before_the_screen_it_returns_to() {
     let (_folder, mut bb) = bb_at(TO_THE_CONFIRM);
-    send_all(&mut bb, "0 0 0 0");
+    send_all(&mut bb, "0 0 0 0 0");
     assert_eq!(
-        send_all(&mut bb, "North 3% 10000 1").as_deref(),
+        send_all(&mut bb, "North 3% 2 10000 1").as_deref(),
         Some(CONFIRM)
     );
 }
@@ -357,7 +424,8 @@ fn a_restart_before_every_message_of_add_changes_no_reply_and_adds_one_p1_in_tha
             (ADA, DISPLAY_NAME_PROMPT),
             ("Ada", NICKNAME_PROMPT),
             ("North", BASE_PREMIUM_PROMPT),
-            ("3%", DEFAULT_TRADE_AMOUNT_PROMPT),
+            ("3%", INTRODUCTION_MENU),
+            ("2", DEFAULT_TRADE_AMOUNT_PROMPT),
             ("10000", CUSTODY_MODE_MENU),
             (digit, confirm),
             ("1", &added),
@@ -371,4 +439,184 @@ fn a_restart_before_every_message_of_add_changes_no_reply_and_adds_one_p1_in_tha
         recorded,
         [[CustodyMode::Custody], [CustodyMode::SelfCustody]]
     );
+}
+
+#[test]
+fn adding_cid_shows_the_introduction_menu_the_friend_list_and_prompts_then_cid_s_confirm() {
+    let (_folder, mut bb) = bb_at(ADA_ADDED);
+    walk(
+        &mut bb,
+        &[
+            ("1", SIGNAL_NUMBER_PROMPT),
+            (CID, DISPLAY_NAME_PROMPT),
+            ("Cid", NICKNAME_PROMPT),
+            ("West", BASE_PREMIUM_PROMPT),
+            ("3%", INTRODUCTION_MENU),
+            ("1", FRIEND_LIST),
+            ("1", REFERRAL_SHARE_PROMPT),
+            ("50%", DEFAULT_TRADE_AMOUNT_PROMPT),
+            ("10000", CUSTODY_MODE_MENU),
+            ("1", CID_S_CONFIRM),
+        ],
+    );
+}
+
+#[test]
+fn confirm_queues_the_welcome_to_cid_and_replies_west_added_then_friends() {
+    let (_folder, mut bb) = after_ada(TO_CID_S_CONFIRM);
+    bb.receive(&message("1")).unwrap();
+    let added = above("West added.", FRIENDS);
+    assert_eq!(
+        answer_sends_with_recipients(&mut bb),
+        [
+            (CID.to_owned(), CID_S_WELCOME.to_owned()),
+            (P2.to_owned(), added)
+        ]
+    );
+}
+
+#[test]
+fn zero_percent_is_the_referral_share_and_the_confirm_shows_referral_share_0_percent() {
+    let (_folder, mut bb) = after_ada(TO_CID_S_REFERRAL_SHARE_PROMPT);
+    let confirm = CID_S_CONFIRM.replace("Referral share: 50%", "Referral share: 0%");
+    walk(
+        &mut bb,
+        &[
+            ("0%", DEFAULT_TRADE_AMOUNT_PROMPT),
+            ("10000", CUSTODY_MODE_MENU),
+            ("1", &confirm),
+        ],
+    );
+}
+
+#[test]
+fn two_on_the_introduction_menu_skips_the_introduction_and_prompts_for_the_default_trade_amount() {
+    let (_folder, mut bb) = after_ada(TO_CID_S_INTRODUCTION_MENU);
+    assert_eq!(
+        send(&mut bb, "2").as_deref(),
+        Some(DEFAULT_TRADE_AMOUNT_PROMPT)
+    );
+}
+
+#[test]
+fn two_and_abc_on_the_friend_list_each_repeat_it() {
+    let (_folder, mut bb) = after_ada(TO_CID_S_FRIEND_LIST);
+    let replies = repeats(&mut bb, &["2", "abc"]);
+    assert_eq!(replies, vec![Some(FRIEND_LIST.to_owned()); 2]);
+}
+
+#[test]
+fn with_bea_added_after_ada_as_east_the_friend_list_shows_east_then_north() {
+    let (_folder, mut bb) = after_ada(BEA_ADDED_AS_EAST);
+    let friend_list = "\
+5/8 Choose the friend who introduced them.
+1. east
+2. North
+0. Go back";
+    assert_eq!(
+        send_all(&mut bb, TO_CID_S_FRIEND_LIST).as_deref(),
+        Some(friend_list)
+    );
+}
+
+#[test]
+fn with_bea_added_after_ada_as_east_2_on_the_friend_list_names_ada_on_the_confirm() {
+    let (_folder, mut bb) = after_ada(&format!("{BEA_ADDED_AS_EAST} {TO_CID_S_FRIEND_LIST}"));
+    assert_eq!(
+        send_all(&mut bb, "2 50% 10000 1").as_deref(),
+        Some(CID_S_CONFIRM)
+    );
+}
+
+#[test]
+fn with_no_p1_recorded_1_on_the_introduction_menu_repeats_it_and_says_so() {
+    let (_folder, mut bb) = bb_at(TO_THE_INTRODUCTION_MENU);
+    let why = above("There is no friend to choose.", INTRODUCTION_MENU);
+    assert_eq!(send(&mut bb, "1"), Some(why));
+}
+
+#[test]
+fn the_referral_share_prompt_repeats_on_101_percent_and_abc() {
+    let (_folder, mut bb) = after_ada(TO_CID_S_REFERRAL_SHARE_PROMPT);
+    let replies = repeats(&mut bb, &["101%", "abc"]);
+    assert_eq!(replies, vec![Some(not_accepted(REFERRAL_SHARE_PROMPT)); 2]);
+}
+
+#[test]
+fn zero_goes_back_one_screen_from_each_screen_of_adding_cid() {
+    let (_folder, mut bb) = after_ada(TO_CID_S_CONFIRM);
+    walk(
+        &mut bb,
+        &[
+            ("0", CUSTODY_MODE_MENU),
+            ("0", DEFAULT_TRADE_AMOUNT_PROMPT),
+            ("0", REFERRAL_SHARE_PROMPT),
+            ("0", FRIEND_LIST),
+            ("0", INTRODUCTION_MENU),
+            ("0", BASE_PREMIUM_PROMPT),
+        ],
+    );
+}
+
+#[test]
+fn back_keeps_the_introduction_entered_before_the_screen_it_returns_to() {
+    let (_folder, mut bb) = after_ada(TO_CID_S_CONFIRM);
+    send_all(&mut bb, "0 0 0");
+    assert_eq!(
+        send_all(&mut bb, "50% 10000 1").as_deref(),
+        Some(CID_S_CONFIRM)
+    );
+}
+
+#[test]
+fn after_a_restart_at_the_introduction_menu_2_prompts_for_the_default_trade_amount() {
+    let (folder, bb) = bb_at("menu 4 1 +910000000003 Cid West 3%");
+    drop(bb);
+    assert_eq!(
+        send(&mut open(&folder), "2").as_deref(),
+        Some(DEFAULT_TRADE_AMOUNT_PROMPT)
+    );
+}
+
+#[test]
+fn confirm_adds_cid_as_a_p1c_introduced_by_ada_with_referral_share_50_percent() {
+    let (_folder, mut bb) = after_ada(TO_CID_S_CONFIRM);
+    send(&mut bb, "1");
+    let introduced_by_ada = Some((ADA.to_owned(), "50%".to_owned()));
+    assert_eq!(introductions(&bb), [None, introduced_by_ada]);
+}
+
+#[test]
+fn confirm_after_a_referral_share_of_0_percent_records_0_percent() {
+    let (_folder, mut bb) = after_ada(TO_CID_S_REFERRAL_SHARE_PROMPT);
+    send_all(&mut bb, "0% 10000 1 1");
+    let introduced_by_ada = Some((ADA.to_owned(), "0%".to_owned()));
+    assert_eq!(introductions(&bb), [None, introduced_by_ada]);
+}
+
+#[test]
+fn a_restart_before_every_message_of_adding_cid_changes_no_reply_and_adds_cid_as_a_p1c() {
+    let folder = Folder::fresh();
+    send_all(&mut open(&folder), &format!("{ADA_ADDED} 0"));
+    let confirm = CID_S_CONFIRM.replace("Referral share: 50%", "Referral share: 2.5%");
+    let added = above("West added.", FRIENDS);
+    let steps = [
+        ("4", FRIENDS),
+        ("1", SIGNAL_NUMBER_PROMPT),
+        (CID, DISPLAY_NAME_PROMPT),
+        ("Cid", NICKNAME_PROMPT),
+        ("West", BASE_PREMIUM_PROMPT),
+        ("3%", INTRODUCTION_MENU),
+        ("1", FRIEND_LIST),
+        ("1", REFERRAL_SHARE_PROMPT),
+        ("2.5%", DEFAULT_TRADE_AMOUNT_PROMPT),
+        ("10000", CUSTODY_MODE_MENU),
+        ("1", &confirm),
+        ("1", &added),
+    ];
+    for step in steps {
+        walk(&mut open(&folder), &[step]);
+    }
+    let introduced_by_ada = Some((ADA.to_owned(), "2.5%".to_owned()));
+    assert_eq!(introductions(&open(&folder)), [None, introduced_by_ada]);
 }

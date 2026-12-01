@@ -86,7 +86,7 @@ Ada
 trade or buy opens the menu
 Anything else stays a chat with me";
 
-const ADD_ADA: &str = "menu 4 1 +910000000001 Ada North 3% 10000 1 1";
+const ADD_ADA: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1 1";
 
 const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
 const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";

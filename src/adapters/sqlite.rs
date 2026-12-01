@@ -41,9 +41,13 @@ CREATE TABLE IF NOT EXISTS p1 (
     display_name TEXT NOT NULL,
     nickname TEXT NOT NULL,
     base_premium TEXT NOT NULL,
+    referring_p1 INTEGER REFERENCES p1 (id),
+    referral_share TEXT,
     default_trade_amount INTEGER NOT NULL,
-    custody_mode TEXT NOT NULL
+    custody_mode TEXT NOT NULL,
+    CHECK ((referring_p1 IS NULL) = (referral_share IS NULL))
 ) STRICT;
+CREATE UNIQUE INDEX IF NOT EXISTS p1_nickname ON p1 (nickname COLLATE NOCASE);
 CREATE TABLE IF NOT EXISTS screen (
     sender TEXT PRIMARY KEY NOT NULL,
     screen TEXT NOT NULL
@@ -62,6 +66,13 @@ CREATE TABLE IF NOT EXISTS awaiting_screen (
     sender TEXT PRIMARY KEY NOT NULL,
     send INTEGER NOT NULL
 ) STRICT;
+";
+
+/// Upgrades the `p1` table an `add-p1` build wrote.
+const REFERRAL_COLUMNS: &str = "
+ALTER TABLE p1 ADD COLUMN referring_p1 INTEGER REFERENCES p1 (id);
+ALTER TABLE p1 ADD COLUMN referral_share TEXT
+    CHECK ((referring_p1 IS NULL) = (referral_share IS NULL));
 ";
 
 type Appended = (LotEventId, Time, LotEvent);
@@ -101,6 +112,11 @@ impl Database {
         connection.execute_batch(TABLES)?;
         let mut database = Self { connection };
         let mut write = database.write()?;
+        let added =
+            "SELECT EXISTS (SELECT 1 FROM pragma_table_info('p1') WHERE name = 'referring_p1')";
+        if !write.transaction.query_row(added, (), |row| row.get(0))? {
+            write.transaction.execute_batch(REFERRAL_COLUMNS)?;
+        }
         write.queue_the_earlier_unanswered_reply()?;
         write.commit()?;
         Ok(database)

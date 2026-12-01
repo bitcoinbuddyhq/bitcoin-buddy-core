@@ -2,10 +2,13 @@ use serde_json::{Map, Value, json};
 
 use super::{NOT_ACCEPTED, number, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write};
-use crate::application::add_p1;
+use crate::application::{add_p1, nickname_taken};
 use crate::domain::lot::CustodyMode;
 use crate::domain::money::{Fiat, Percent, Rupees};
-use crate::domain::{BasePremium, DefaultTradeAmount, NotADefaultTradeAmount, P1, SignalNumber};
+use crate::domain::{
+    BasePremium, DefaultTradeAmount, Introduction, NotADefaultTradeAmount, P1, ReferralShare,
+    SignalNumber,
+};
 
 const ROWS: &str = "\
 1. Add
@@ -13,8 +16,14 @@ const ROWS: &str = "\
 3. Announce
 0. Go back";
 
+const INTRODUCTION_MENU: &str = "\
+5/8 Add the friend who introduced them? You can skip it.
+1. Enter
+2. Skip
+0. Go back";
+
 const CUSTODY_MODE_MENU: &str = "\
-6/7 Choose the custody mode.
+7/8 Choose the custody mode.
 1. Custody (You hold sats on their behalf)
 2. Self-custody (You send to their wallet)
 0. Go back";
@@ -41,9 +50,24 @@ struct Profile {
     base_premium: BasePremium,
 }
 
+/// A row of the friend list.
+#[derive(Clone, Debug)]
+struct Friend {
+    signal_number: SignalNumber,
+    nickname: String,
+}
+
+/// An introduction with the referring P1's nickname, which the confirm shows.
+#[derive(Debug)]
+struct Introduced {
+    referring_p1: Friend,
+    referral_share: ReferralShare,
+}
+
 #[derive(Debug)]
 struct Terms {
     profile: Profile,
+    introduction: Option<Introduced>,
     default_trade_amount: DefaultTradeAmount,
 }
 
@@ -54,7 +78,10 @@ enum Step {
     DisplayName(SignalNumber),
     Nickname(SignalNumber, String),
     BasePremium(Names),
-    DefaultTradeAmount(Profile),
+    IntroductionMenu(Profile),
+    FriendList(Profile, Vec<Friend>),
+    ReferralShare(Profile, Friend),
+    DefaultTradeAmount(Profile, Option<Introduced>),
     CustodyMode(Terms),
     Confirm(Terms, CustodyMode),
 }
@@ -144,6 +171,9 @@ impl Step {
             }
             (Self::DisplayName(number), _) => Self::Nickname(number, text.to_owned()),
             (Self::Nickname(number, _), "0") => Self::DisplayName(number),
+            (step @ Self::Nickname(..), _) if nickname_taken(write, text)? => {
+                return Ok(Next::Rejected(step, NICKNAME_TAKEN.to_owned()));
+            }
             (Self::Nickname(signal_number, display_name), _) => Self::BasePremium(Names {
                 signal_number,
                 display_name,
@@ -153,7 +183,7 @@ impl Step {
                 Self::Nickname(names.signal_number, names.display_name)
             }
             (Self::BasePremium(names), _) => match base_premium(text) {
-                Some(base_premium) => Self::DefaultTradeAmount(Profile {
+                Some(base_premium) => Self::IntroductionMenu(Profile {
                     names,
                     base_premium,
                 }),
@@ -164,17 +194,57 @@ impl Step {
                     ));
                 }
             },
-            (Self::DefaultTradeAmount(profile), "0") => Self::BasePremium(profile.names),
-            (Self::DefaultTradeAmount(profile), _) => match default_trade_amount(text) {
-                Ok(default_trade_amount) => Self::CustodyMode(Terms {
-                    profile,
-                    default_trade_amount,
-                }),
-                Err(rejected) => {
-                    return Ok(Next::Rejected(Self::DefaultTradeAmount(profile), rejected));
+            (Self::IntroductionMenu(profile), "0") => Self::BasePremium(profile.names),
+            (Self::IntroductionMenu(profile), "1") | (Self::ReferralShare(profile, _), "0") => {
+                let friends = friend_list(write)?;
+                if friends.is_empty() {
+                    let line = "There is no friend to choose.".to_owned();
+                    return Ok(Next::Rejected(Self::IntroductionMenu(profile), line));
                 }
+                Self::FriendList(profile, friends)
+            }
+            (Self::IntroductionMenu(profile), "2") => Self::DefaultTradeAmount(profile, None),
+            (Self::IntroductionMenu(profile), _) | (Self::FriendList(profile, _), "0") => {
+                Self::IntroductionMenu(profile)
+            }
+            (Self::FriendList(profile, friends), _) => {
+                let row = number(text).and_then(|row| usize::try_from(row).ok()?.checked_sub(1));
+                match row.and_then(|row| friends.get(row).cloned()) {
+                    Some(friend) => Self::ReferralShare(profile, friend),
+                    None => Self::FriendList(profile, friends),
+                }
+            }
+            (Self::ReferralShare(profile, referring_p1), _) => {
+                let Some(referral_share) = referral_share(text) else {
+                    let step = Self::ReferralShare(profile, referring_p1);
+                    return Ok(Next::Rejected(step, NOT_ACCEPTED.to_owned()));
+                };
+                let introduction = Introduced {
+                    referring_p1,
+                    referral_share,
+                };
+                Self::DefaultTradeAmount(profile, Some(introduction))
+            }
+            (Self::DefaultTradeAmount(profile, introduction), "0") => match introduction {
+                Some(introduction) => Self::ReferralShare(profile, introduction.referring_p1),
+                None => Self::IntroductionMenu(profile),
             },
-            (Self::CustodyMode(terms), "0") => Self::DefaultTradeAmount(terms.profile),
+            (Self::DefaultTradeAmount(profile, introduction), _) => {
+                match default_trade_amount(text) {
+                    Ok(default_trade_amount) => Self::CustodyMode(Terms {
+                        profile,
+                        introduction,
+                        default_trade_amount,
+                    }),
+                    Err(rejected) => {
+                        let step = Self::DefaultTradeAmount(profile, introduction);
+                        return Ok(Next::Rejected(step, rejected));
+                    }
+                }
+            }
+            (Self::CustodyMode(terms), "0") => {
+                Self::DefaultTradeAmount(terms.profile, terms.introduction)
+            }
             (Self::CustodyMode(terms), "1") => Self::Confirm(terms, CustodyMode::Custody),
             (Self::CustodyMode(terms), "2") => Self::Confirm(terms, CustodyMode::SelfCustody),
             (Self::Confirm(terms, _), "0") => Self::CustodyMode(terms),
@@ -187,11 +257,19 @@ impl Step {
 
     fn show(&self) -> String {
         let prompt = match self {
-            Self::SignalNumber => "1/7 Enter the Signal number, with the country code.",
-            Self::DisplayName(_) => "2/7 Enter the display name. They see this name.",
-            Self::Nickname(..) => "3/7 Enter the nickname. Only you see this name.",
-            Self::BasePremium(_) => "4/7 Enter the base premium, from 1% to 5%, like 3%.",
-            Self::DefaultTradeAmount(_) => "5/7 Enter the default trade amount, like 10,000.",
+            Self::SignalNumber => "1/8 Enter the Signal number, with the country code.",
+            Self::DisplayName(_) => "2/8 Enter the display name. They see this name.",
+            Self::Nickname(..) => "3/8 Enter the nickname. Only you see this name.",
+            Self::BasePremium(_) => "4/8 Enter the base premium, from 1% to 5%, like 3%.",
+            Self::ReferralShare(..) => "5/8 Enter the referral share, from 0% to 100%, like 50%.",
+            Self::DefaultTradeAmount(..) => "6/8 Enter the default trade amount, like 10,000.",
+            Self::IntroductionMenu(_) => return INTRODUCTION_MENU.to_owned(),
+            Self::FriendList(_, friends) => {
+                let rows = friends.iter().zip(1..);
+                let rows = rows.map(|(friend, row)| format!("\n{row}. {}", friend.nickname));
+                let rows: String = rows.collect();
+                return format!("5/8 Choose the friend who introduced them.{rows}\n0. Go back");
+            }
             Self::CustodyMode(_) => return CUSTODY_MODE_MENU.to_owned(),
             Self::Confirm(terms, custody_mode) => return confirm(terms, *custody_mode),
         };
@@ -211,8 +289,22 @@ impl Step {
             entered["base_premium"] = json!(profile.base_premium.get().to_string());
             entered
         };
+        let friend = |friend: &Friend| {
+            json!({
+                "signal_number": friend.signal_number.as_str(),
+                "nickname": friend.nickname,
+            })
+        };
+        let introduced = |entered: &Profile, introduction: Option<&Introduced>| {
+            let mut entered = profile(entered);
+            if let Some(introduction) = introduction {
+                entered["referring_p1"] = friend(&introduction.referring_p1);
+                entered["referral_share"] = json!(introduction.referral_share.get().to_string());
+            }
+            entered
+        };
         let terms = |terms: &Terms| {
-            let mut entered = profile(&terms.profile);
+            let mut entered = introduced(&terms.profile, terms.introduction.as_ref());
             entered["default_trade_amount"] = json!(terms.default_trade_amount.get().get());
             entered
         };
@@ -229,7 +321,21 @@ impl Step {
                 ("nickname", entered)
             }
             Self::BasePremium(entered) => ("base premium", names(entered)),
-            Self::DefaultTradeAmount(entered) => ("default trade amount", profile(entered)),
+            Self::IntroductionMenu(entered) => ("introduction menu", profile(entered)),
+            Self::FriendList(entered, friends) => {
+                let mut entered = profile(entered);
+                entered["friends"] = friends.iter().map(friend).collect();
+                ("friend list", entered)
+            }
+            Self::ReferralShare(entered, referring_p1) => {
+                let mut entered = profile(entered);
+                entered["referring_p1"] = friend(referring_p1);
+                ("referral share", entered)
+            }
+            Self::DefaultTradeAmount(entered, introduction) => (
+                "default trade amount",
+                introduced(entered, introduction.as_ref()),
+            ),
             Self::CustodyMode(entered) => ("custody mode", terms(entered)),
             Self::Confirm(entered, custody_mode) => {
                 let mut entered = terms(entered);
@@ -258,10 +364,31 @@ impl Step {
                 base_premium: base_premium(&text("base_premium")?)?,
             })
         };
+        let friend = |friend: &Value| {
+            Some(Friend {
+                signal_number: friend.get("signal_number")?.as_str()?.parse().ok()?,
+                nickname: friend.get("nickname")?.as_str()?.to_owned(),
+            })
+        };
+        let friends = || {
+            row.get("friends")?
+                .as_array()?
+                .iter()
+                .map(friend)
+                .collect::<Option<_>>()
+        };
+        let introduction = || match row.get("referring_p1") {
+            None => Some(None),
+            Some(referring_p1) => Some(Some(Introduced {
+                referring_p1: friend(referring_p1)?,
+                referral_share: referral_share(&text("referral_share")?)?,
+            })),
+        };
         let terms = || {
             let amount = Fiat::from(row.get("default_trade_amount")?.as_u64()?);
             Some(Terms {
                 profile: profile()?,
+                introduction: introduction()?,
                 default_trade_amount: amount.try_into().ok()?,
             })
         };
@@ -270,7 +397,10 @@ impl Step {
             "display name" => Self::DisplayName(signal_number()?),
             "nickname" => Self::Nickname(signal_number()?, text("display_name")?),
             "base premium" => Self::BasePremium(names()?),
-            "default trade amount" => Self::DefaultTradeAmount(profile()?),
+            "introduction menu" => Self::IntroductionMenu(profile()?),
+            "friend list" => Self::FriendList(profile()?, friends()?),
+            "referral share" => Self::ReferralShare(profile()?, friend(row.get("referring_p1")?)?),
+            "default trade amount" => Self::DefaultTradeAmount(profile()?, introduction()?),
             "custody mode" => Self::CustodyMode(terms()?),
             "confirm" => Self::Confirm(terms()?, text("custody_mode")?.parse().ok()?),
             _ => return None,
@@ -279,6 +409,7 @@ impl Step {
 }
 
 const ALREADY_A_FRIEND: &str = "That Signal number is already a friend.";
+const NICKNAME_TAKEN: &str = "That nickname is already taken.";
 
 fn signal_number(text: &str) -> Result<SignalNumber, String> {
     if let Some(rest) = text.strip_prefix("+91")
@@ -289,7 +420,22 @@ fn signal_number(text: &str) -> Result<SignalNumber, String> {
     text.parse().ok().ok_or_else(|| NOT_ACCEPTED.to_owned())
 }
 
+/// Each P1, by nickname ignoring case, then in the order P2 added them.
+fn friend_list(write: &Write<'_>) -> Result<Vec<Friend>, Error> {
+    let p1s = write.p1s()?.into_iter().map(|(_, p1)| Friend {
+        signal_number: p1.signal_number,
+        nickname: p1.nickname,
+    });
+    let mut friends: Vec<_> = p1s.collect();
+    friends.sort_by_cached_key(|friend| friend.nickname.to_lowercase());
+    Ok(friends)
+}
+
 fn base_premium(text: &str) -> Option<BasePremium> {
+    text.parse::<Percent>().ok()?.try_into().ok()
+}
+
+fn referral_share(text: &str) -> Option<ReferralShare> {
     text.parse::<Percent>().ok()?.try_into().ok()
 }
 
@@ -318,6 +464,10 @@ fn p1(terms: Terms, custody_mode: CustodyMode) -> P1 {
         display_name: names.display_name,
         nickname: names.nickname,
         base_premium,
+        introduction: terms.introduction.map(|introduction| Introduction {
+            referring_p1: introduction.referring_p1.signal_number,
+            referral_share: introduction.referral_share,
+        }),
         default_trade_amount: terms.default_trade_amount,
         custody_mode,
     }
@@ -328,12 +478,23 @@ fn confirm(terms: &Terms, custody_mode: CustodyMode) -> String {
         names,
         base_premium,
     } = &terms.profile;
+    let introduction = terms.introduction.as_ref().map_or_else(
+        || "No introduction".to_owned(),
+        |introduction| {
+            format!(
+                "Introduced by: {}\nReferral share: {}",
+                introduction.referring_p1.nickname,
+                introduction.referral_share.get()
+            )
+        },
+    );
     format!(
-        "7/7 Confirm this friend.\n\
+        "8/8 Confirm this friend.\n\
          Signal number: {}\n\
          Display name: {}\n\
          Nickname: {}\n\
          Base premium: {}\n\
+         {introduction}\n\
          Default trade amount: {}\n\
          Custody mode: {custody_mode}\n\
          1. Confirm\n\

@@ -91,7 +91,8 @@ impl Bb {
     }
 
     /// P2's add-a-P1 command. The welcome to that P1 goes on the outbound queue in the same write.
-    /// It adds none when a figure is out of range or a P1 already has that Signal number.
+    /// It adds none when a figure is out of range, a P1 already has that Signal number, or the
+    /// introduction names a Signal number that is not a P1.
     ///
     /// # Errors
     ///
@@ -164,14 +165,27 @@ fn record_lot(write: &mut Write<'_>, recorded: Recorded) -> Result<LotId, sqlite
     Ok(lot)
 }
 
-/// Records `p1` and queues its welcome, unless a P1 already has its Signal number.
 fn add_p1(write: &mut Write<'_>, p1: &P1) -> Result<Option<P1Id>, sqlite::Error> {
-    if write.p1_id(&p1.signal_number)?.is_some() {
+    if write.p1_id(&p1.signal_number)?.is_some() || nickname_taken(write, &p1.nickname)? {
+        return Ok(None);
+    }
+    if let Some(introduction) = &p1.introduction
+        && write.p1_id(&introduction.referring_p1)?.is_none()
+    {
         return Ok(None);
     }
     let id = write.add_p1(p1)?;
     write.queue(&p1.signal_number, &welcome(&p1.display_name))?;
     Ok(Some(id))
+}
+
+/// Whether a recorded P1 has `nickname`, ignoring case.
+fn nickname_taken(write: &Write<'_>, nickname: &str) -> Result<bool, sqlite::Error> {
+    let nickname = nickname.to_lowercase();
+    let p1s = write.p1s()?;
+    Ok(p1s
+        .iter()
+        .any(|(_, p1)| p1.nickname.to_lowercase() == nickname))
 }
 
 fn welcome(display_name: &str) -> String {

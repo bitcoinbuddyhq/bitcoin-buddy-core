@@ -7,6 +7,7 @@ use crate::money::{Fiat, Percent};
 /// The default minimum buy before P2 sets it.
 const DEFAULT_MINIMUM_BUY: u64 = 1_000;
 const MAXIMUM_BUY: u64 = 50_000;
+const OMITTED_REFERRAL_SHARE: Percent = Percent::whole(50);
 
 /// A P1, by the order P2 added them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,8 +20,16 @@ pub struct NewP1 {
     pub display_name: String,
     pub nickname: String,
     pub base_premium: Percent,
+    pub introduction: Option<NewIntroduction>,
     pub default_trade_amount: Fiat,
     pub custody_mode: CustodyMode,
+}
+
+/// The introduction P2 confirms for a new P1, whose referral share P2 may omit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewIntroduction {
+    pub referring_p1: SignalNumber,
+    pub referral_share: Option<Percent>,
 }
 
 /// A recorded P1.
@@ -30,8 +39,16 @@ pub struct P1 {
     pub display_name: String,
     pub nickname: String,
     pub base_premium: BasePremium,
+    pub introduction: Option<Introduction>,
     pub default_trade_amount: DefaultTradeAmount,
     pub custody_mode: CustodyMode,
+}
+
+/// The P1 who introduced a P1C, and that P1C's referral share.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Introduction {
+    pub referring_p1: SignalNumber,
+    pub referral_share: ReferralShare,
 }
 
 /// A base premium, from 1% through 5%.
@@ -58,6 +75,33 @@ impl TryFrom<Percent> for BasePremium {
             .contains(&percent)
             .then_some(Self(percent))
             .ok_or(NotABasePremium)
+    }
+}
+
+/// A referral share, from 0% through 100%.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReferralShare(Percent);
+
+/// A percent outside 0% through 100%.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotAReferralShare;
+
+impl ReferralShare {
+    #[must_use]
+    pub const fn get(self) -> Percent {
+        self.0
+    }
+}
+
+impl TryFrom<Percent> for ReferralShare {
+    type Error = NotAReferralShare;
+
+    fn try_from(percent: Percent) -> Result<Self, NotAReferralShare> {
+        let range = Percent::whole(0)..=Percent::whole(100);
+        range
+            .contains(&percent)
+            .then_some(Self(percent))
+            .ok_or(NotAReferralShare)
     }
 }
 
@@ -94,11 +138,26 @@ impl TryFrom<Fiat> for DefaultTradeAmount {
 }
 
 impl NewP1 {
-    /// The P1 P2 confirmed, when the base premium and the default trade amount are each in range.
+    /// The P1 P2 confirmed, when the base premium, any referral share, and the default trade
+    /// amount are each in range. An omitted referral share is 50%.
     #[must_use]
     pub fn checked(self) -> Option<P1> {
+        let introduction = match self.introduction {
+            Some(NewIntroduction {
+                referring_p1,
+                referral_share,
+            }) => Some(Introduction {
+                referring_p1,
+                referral_share: referral_share
+                    .unwrap_or(OMITTED_REFERRAL_SHARE)
+                    .try_into()
+                    .ok()?,
+            }),
+            None => None,
+        };
         Some(P1 {
             base_premium: self.base_premium.try_into().ok()?,
+            introduction,
             default_trade_amount: self.default_trade_amount.try_into().ok()?,
             signal_number: self.signal_number,
             display_name: self.display_name,
