@@ -109,6 +109,20 @@ Choose the friend to open.
 3. West, base premium 3%, referral share 50%
 0. Go back";
 
+const OPEN_A_FRIEND_WITH_EAST_DEACTIVATED: &str = "\
+Choose the friend to open.
+1. North, base premium 3%
+2. East, base premium 5%, deactivated
+3. West, base premium 3%, referral share 50%
+0. Go back";
+
+const OPEN_A_FRIEND_WITH_WEST_DEACTIVATED: &str = "\
+Choose the friend to open.
+1. North, base premium 3%
+2. East, base premium 5%
+3. West, base premium 3%, referral share 50%, deactivated
+0. Go back";
+
 const OPEN_A_FRIEND_WITH_ONLY_ADA: &str = "\
 Choose the friend to open.
 1. North, base premium 3%
@@ -149,6 +163,42 @@ Signal number: +910000000003
 Base premium: 3%
 Default trade amount: Rs. 10,000
 Custody mode: custody
+
+1. Default trade amount
+2. Deactivate
+3. SIP
+4. Base premium
+5. Referral share
+0. Go back";
+
+const DEACTIVATE_EAST: &str = "\
+Deactivate East?
+1. Confirm
+0. Go back";
+
+const BEA_S_DEACTIVATED_SCREEN: &str = "\
+Nickname: East
+Display name: Bea
+Signal number: +910000000002
+Base premium: 5%
+Default trade amount: Rs. 5,000
+Custody mode: self-custody
+Status: deactivated
+
+1. Default trade amount
+2. Deactivate
+3. SIP
+4. Base premium
+0. Go back";
+
+const CID_S_DEACTIVATED_SCREEN: &str = "\
+Nickname: West
+Display name: Cid
+Signal number: +910000000003
+Base premium: 3%
+Default trade amount: Rs. 10,000
+Custody mode: custody
+Status: deactivated
 
 1. Default trade amount
 2. Deactivate
@@ -218,6 +268,11 @@ fn not_accepted(prompt: &str) -> String {
 fn custody_modes(bb: &Bb) -> Vec<CustodyMode> {
     let p1s = bb.p1s().unwrap();
     p1s.into_iter().map(|(_, p1)| p1.custody_mode).collect()
+}
+
+fn deactivated(bb: &Bb) -> Vec<bool> {
+    let p1s = bb.p1s().unwrap();
+    p1s.into_iter().map(|(_, p1)| p1.deactivated).collect()
 }
 
 fn introductions(bb: &Bb) -> Vec<Option<(String, String)>> {
@@ -725,11 +780,11 @@ fn five_nine_and_hello_on_ada_s_screen_each_repeat_it() {
 }
 
 #[test]
-fn rows_1_to_4_on_a_friend_s_screen_answer_to_be_implemented() {
+fn rows_1_3_and_4_on_a_friend_s_screen_answer_to_be_implemented() {
     let (_folder, mut bb) = after_ada_bea_and_cid("2 1");
-    let replies = repeats(&mut bb, &["1", "2", "3", "4"]);
+    let replies = repeats(&mut bb, &["1", "3", "4"]);
     let to_be_implemented = Some(above("To be implemented.", ADA_S_SCREEN));
-    assert_eq!(replies, vec![to_be_implemented; 4]);
+    assert_eq!(replies, vec![to_be_implemented; 3]);
 }
 
 #[test]
@@ -787,4 +842,90 @@ fn a_restart_on_open_a_friend_s_list_and_on_cid_s_screen_changes_no_reply() {
     send_all(&mut open(&folder), &format!("{ADA_BEA_AND_CID_ADDED} 2"));
     walk(&mut open(&folder), &[("3", CID_S_SCREEN)]);
     walk(&mut open(&folder), &[("9", CID_S_SCREEN)]);
+}
+
+#[test]
+fn two_on_bea_s_screen_shows_the_deactivate_confirm() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 2");
+    assert_eq!(send(&mut bb, "2").as_deref(), Some(DEACTIVATE_EAST));
+}
+
+#[test]
+fn two_and_abc_on_the_deactivate_confirm_each_repeat_it() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 2 2");
+    let replies = repeats(&mut bb, &["2", "abc"]);
+    assert_eq!(replies, vec![Some(DEACTIVATE_EAST.to_owned()); 2]);
+}
+
+#[test]
+fn zero_on_the_deactivate_confirm_shows_bea_s_screen() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 2 2");
+    assert_eq!(send(&mut bb, "0").as_deref(), Some(BEA_S_SCREEN));
+}
+
+#[test]
+fn one_on_the_deactivate_confirm_deactivates_910000000002_and_replies_east_deactivated() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 2 2");
+    let reply = send(&mut bb, "1");
+    let east_deactivated = above("East deactivated.", BEA_S_DEACTIVATED_SCREEN);
+    assert_eq!(
+        (reply, deactivated(&bb)),
+        (Some(east_deactivated), vec![false, true, false])
+    );
+}
+
+#[test]
+fn two_on_a_deactivated_p1_s_screen_says_east_is_already_deactivated_and_records_nothing() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 2 2 1");
+    let reply = send(&mut bb, "2");
+    let already = above("East is already deactivated.", BEA_S_DEACTIVATED_SCREEN);
+    assert_eq!(
+        (reply, deactivated(&bb)),
+        (Some(already), vec![false, true, false])
+    );
+}
+
+#[test]
+fn zero_on_a_deactivated_p1_s_screen_shows_open_a_friend_s_list_with_east_deactivated() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 2 2 1");
+    assert_eq!(
+        send(&mut bb, "0").as_deref(),
+        Some(OPEN_A_FRIEND_WITH_EAST_DEACTIVATED)
+    );
+}
+
+#[test]
+fn two_then_one_on_cid_s_screen_deactivates_910000000003_and_replies_west_deactivated() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 3");
+    let reply = send_all(&mut bb, "2 1");
+    let west_deactivated = above("West deactivated.", CID_S_DEACTIVATED_SCREEN);
+    assert_eq!(
+        (reply, deactivated(&bb)),
+        (Some(west_deactivated), vec![false, false, true])
+    );
+}
+
+#[test]
+fn zero_on_cid_s_deactivated_screen_shows_open_a_friend_s_list_with_west_deactivated() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 3 2 1");
+    assert_eq!(
+        send(&mut bb, "0").as_deref(),
+        Some(OPEN_A_FRIEND_WITH_WEST_DEACTIVATED)
+    );
+}
+
+#[test]
+fn a_restart_on_bea_s_deactivate_confirm_then_1_deactivates_910000000002() {
+    let folder = Folder::fresh();
+    send_all(
+        &mut open(&folder),
+        &format!("{ADA_BEA_AND_CID_ADDED} 2 2 2"),
+    );
+    let mut bb = open(&folder);
+    let reply = send(&mut bb, "1");
+    let east_deactivated = above("East deactivated.", BEA_S_DEACTIVATED_SCREEN);
+    assert_eq!(
+        (reply, deactivated(&bb)),
+        (Some(east_deactivated), vec![false, true, false])
+    );
 }

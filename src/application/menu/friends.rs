@@ -2,7 +2,7 @@ use serde_json::{Map, Value, json};
 
 use super::{NOT_ACCEPTED, TO_BE_IMPLEMENTED, number};
 use crate::adapters::sqlite::{Error, Write};
-use crate::application::{add_p1, nickname_taken};
+use crate::application::{add_p1, deactivate_p1, nickname_taken};
 use crate::domain::lot::CustodyMode;
 use crate::domain::money::{Fiat, Percent, Rupees};
 use crate::domain::{
@@ -42,6 +42,7 @@ enum State {
     Friends,
     OpenAFriend,
     Friend(P1Id),
+    Deactivate(P1Id),
     Add(Box<Step>),
 }
 
@@ -127,11 +128,31 @@ impl Screen {
                 Some((id, _)) => (None, State::Friend(*id)),
                 None => (None, State::OpenAFriend),
             },
-            (State::Friend(id), "1" | "2" | "3" | "4") => (to_be_implemented(), State::Friend(id)),
+            (State::Friend(id), "1" | "3" | "4") => (to_be_implemented(), State::Friend(id)),
+            (State::Friend(id), "2") => match friend(write, id)? {
+                Some(p1) if p1.deactivated => (
+                    Some(format!("{} is already deactivated.", p1.nickname)),
+                    State::Friend(id),
+                ),
+                _ => (None, State::Deactivate(id)),
+            },
             (State::Friend(id), "5") if friend(write, id)?.as_ref().is_some_and(is_a_p1c) => {
                 (to_be_implemented(), State::Friend(id))
             }
-            (state @ (State::Friends | State::Friend(_)), _) => (None, state),
+            (State::Deactivate(id), "0") => (None, State::Friend(id)),
+            (State::Deactivate(id), "1") => match friend(write, id)? {
+                Some(p1) => {
+                    deactivate_p1(write, &p1.signal_number)?;
+                    (
+                        Some(format!("{} deactivated.", p1.nickname)),
+                        State::Friend(id),
+                    )
+                }
+                None => (None, State::OpenAFriend),
+            },
+            (state @ (State::Friends | State::Friend(_) | State::Deactivate(_)), _) => {
+                (None, state)
+            }
             (State::Add(step), _) => match step.answer(text, write)? {
                 Next::Friends => (None, State::Friends),
                 Next::Step(step) => (None, State::Add(Box::new(step))),
@@ -158,16 +179,19 @@ impl Screen {
             State::Friends => "Friends".to_owned(),
             State::OpenAFriend => "Open a friend".to_owned(),
             State::Friend(id) => format!("Friend {}", id.0),
+            State::Deactivate(id) => format!("Deactivate {}", id.0),
             State::Add(step) => step.stored(),
         }
     }
 
     pub(super) fn from_stored(stored: &str) -> Option<Self> {
-        let state = match (stored, stored.strip_prefix("Friend ")) {
-            ("Friends", _) => State::Friends,
-            ("Open a friend", _) => State::OpenAFriend,
-            (_, Some(id)) => State::Friend(P1Id(id.parse().ok()?)),
-            (_, None) => State::Add(Box::new(Step::from_stored(stored)?)),
+        let id = |id: &str| Some(P1Id(id.parse().ok()?));
+        let state = match stored {
+            "Friends" => State::Friends,
+            "Open a friend" => State::OpenAFriend,
+            _ if let Some(friend) = stored.strip_prefix("Friend ") => State::Friend(id(friend)?),
+            _ if let Some(p1) = stored.strip_prefix("Deactivate ") => State::Deactivate(id(p1)?),
+            _ => State::Add(Box::new(Step::from_stored(stored)?)),
         };
         Some(Self(state))
     }
@@ -179,6 +203,10 @@ fn show(state: State, write: &Write<'_>) -> Result<(State, String), Error> {
         State::OpenAFriend => open_a_friend(&write.p1s()?),
         State::Friend(id) => match friend(write, *id)? {
             Some(p1) => friend_screen(&p1),
+            None => return show(State::OpenAFriend, write),
+        },
+        State::Deactivate(id) => match friend(write, *id)? {
+            Some(p1) => format!("Deactivate {}?\n1. Confirm\n0. Go back", p1.nickname),
             None => return show(State::OpenAFriend, write),
         },
         State::Add(step) => step.show(),
@@ -210,8 +238,9 @@ fn open_a_friend(p1s: &[(P1Id, P1)]) -> String {
                 format!(", referral share {}", introduction.referral_share.get())
             });
         let base_premium = p1.base_premium.get();
+        let deactivated = if p1.deactivated { ", deactivated" } else { "" };
         format!(
-            "\n{row}. {}, base premium {base_premium}{referral_share}",
+            "\n{row}. {}, base premium {base_premium}{referral_share}{deactivated}",
             p1.nickname
         )
     });
@@ -225,13 +254,18 @@ fn friend_screen(p1: &P1) -> String {
     } else {
         ""
     };
+    let status = if p1.deactivated {
+        "\nStatus: deactivated"
+    } else {
+        ""
+    };
     format!(
         "Nickname: {}\n\
          Display name: {}\n\
          Signal number: {}\n\
          Base premium: {}\n\
          Default trade amount: {}\n\
-         Custody mode: {}\n\
+         Custody mode: {}{status}\n\
          \n\
          {FRIEND_ROWS}{referral_share}\n\
          0. Go back",
@@ -560,6 +594,7 @@ fn p1(terms: Terms, custody_mode: CustodyMode) -> P1 {
         }),
         default_trade_amount: terms.default_trade_amount,
         custody_mode,
+        deactivated: false,
     }
 }
 

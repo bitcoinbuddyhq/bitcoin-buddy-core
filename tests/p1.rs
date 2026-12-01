@@ -10,6 +10,11 @@ const ADA: &str = "1 +910000000001 Ada North 3% 10000 custody";
 const BEA: &str = "2 +910000000002 Bea East 5% 5000 self-custody";
 const CID_INTRODUCED_BY_ADA: &str =
     "2 +910000000003 Cid West 3% 10000 custody introduced by +910000000001";
+const CID_AFTER_ADA_AND_BEA: &str =
+    "3 +910000000003 Cid West 3% 10000 custody introduced by +910000000001, referral share 50%";
+const BEA_DEACTIVATED: &str = "2 +910000000002 Bea East 5% 5000 self-custody deactivated";
+const CID_DEACTIVATED: &str = "3 +910000000003 Cid West 3% 10000 custody \
+    introduced by +910000000001, referral share 50% deactivated";
 
 fn fresh() -> (Folder, Bb) {
     let folder = Folder::fresh();
@@ -68,8 +73,14 @@ fn add_after_ada(p1: NewP1) -> (Option<P1Id>, Vec<String>) {
     (added, p1s(&bb))
 }
 
-/// Each P1 as its id, Signal number, display name, nickname, base premium, default trade amount,
-/// and custody mode, then a P1C's referring P1 and referral share.
+fn after_ada_bea_and_cid() -> (Folder, Bb) {
+    let (folder, mut bb) = fresh();
+    for p1 in [ada(), bea(), cid(None)] {
+        bb.add_p1(p1).unwrap().unwrap();
+    }
+    (folder, bb)
+}
+
 fn p1s(bb: &Bb) -> Vec<String> {
     let row = |(id, p1): &(P1Id, P1)| {
         let amount = p1.default_trade_amount.get().get();
@@ -83,8 +94,9 @@ fn p1s(bb: &Bb) -> Vec<String> {
             ),
             None => String::new(),
         };
+        let deactivated = if p1.deactivated { " deactivated" } else { "" };
         format!(
-            "{} {number} {name} {nickname} {premium} {amount} {mode}{introduction}",
+            "{} {number} {name} {nickname} {premium} {amount} {mode}{introduction}{deactivated}",
             id.0
         )
     };
@@ -271,5 +283,52 @@ fn after_ada_the_database_file_refuses_another_p1_row_with_nickname_north() {
     assert_eq!(
         refused,
         Err("UNIQUE constraint failed: p1.nickname".to_owned())
+    );
+}
+
+#[test]
+fn deactivating_910000000002_keeps_that_p1_recorded_and_deactivated() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    let deactivated = bb.deactivate_p1(&"+910000000002".parse().unwrap());
+    assert_eq!(
+        (deactivated.unwrap(), p1s(&bb)),
+        (
+            Some(P1Id(2)),
+            vec![
+                ADA.to_owned(),
+                BEA_DEACTIVATED.to_owned(),
+                CID_AFTER_ADA_AND_BEA.to_owned()
+            ]
+        )
+    );
+}
+
+#[test]
+fn deactivating_910000000003_keeps_that_p1c_recorded_introduced_by_910000000001_and_deactivated() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    let deactivated = bb.deactivate_p1(&"+910000000003".parse().unwrap());
+    assert_eq!(
+        (deactivated.unwrap(), p1s(&bb)),
+        (
+            Some(P1Id(3)),
+            vec![ADA.to_owned(), BEA.to_owned(), CID_DEACTIVATED.to_owned()]
+        )
+    );
+}
+
+#[test]
+fn deactivating_910000000009_creates_no_p1() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    let deactivated = bb.deactivate_p1(&"+910000000009".parse().unwrap());
+    assert_eq!(
+        (deactivated.unwrap(), p1s(&bb)),
+        (
+            None,
+            vec![
+                ADA.to_owned(),
+                BEA.to_owned(),
+                CID_AFTER_ADA_AND_BEA.to_owned()
+            ]
+        )
     );
 }

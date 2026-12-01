@@ -29,8 +29,8 @@ impl Write<'_> {
         let introduction = p1.introduction.as_ref();
         self.transaction.execute(
             "INSERT INTO p1 (signal_number, display_name, nickname, base_premium, referring_p1,
-                referral_share, default_trade_amount, custody_mode)
-            VALUES (?1, ?2, ?3, ?4, (SELECT id FROM p1 WHERE signal_number = ?5), ?6, ?7, ?8)",
+                referral_share, default_trade_amount, custody_mode, deactivated)
+            VALUES (?1, ?2, ?3, ?4, (SELECT id FROM p1 WHERE signal_number = ?5), ?6, ?7, ?8, ?9)",
             (
                 p1.signal_number.as_str(),
                 &p1.display_name,
@@ -40,10 +40,17 @@ impl Write<'_> {
                 introduction.map(|introduction| introduction.referral_share.get().to_string()),
                 p1.default_trade_amount.get().get().cast_signed(),
                 custody_mode(p1.custody_mode),
+                p1.deactivated,
             ),
         )?;
         let id = u32::try_from(self.transaction.last_insert_rowid());
         Ok(P1Id(id.expect("P1 ids count up from 1")))
+    }
+
+    pub(crate) fn deactivate(&mut self, p1: P1Id) -> Result<(), Error> {
+        self.transaction
+            .execute("UPDATE p1 SET deactivated = 1 WHERE id = ?1", (p1.0,))?;
+        Ok(())
     }
 
     /// The P1 with `number`, while that P1 has not finished onboarding. None for a number that is
@@ -87,7 +94,7 @@ fn p1s(connection: &Connection) -> Result<Vec<(P1Id, P1)>, Error> {
     let mut p1s = connection.prepare_cached(
         "SELECT p1.id, p1.signal_number, p1.display_name, p1.nickname, p1.base_premium,
             p1.default_trade_amount, p1.custody_mode, referring.signal_number,
-            p1.referral_share
+            p1.referral_share, p1.deactivated
         FROM p1 LEFT JOIN p1 AS referring ON referring.id = p1.referring_p1
         ORDER BY p1.id",
     )?;
@@ -120,6 +127,7 @@ fn decode(row: &Row<'_>) -> rusqlite::Result<(P1Id, P1)> {
         introduction,
         default_trade_amount: Fiat::from(amount.cast_unsigned()).try_into().expect(wrote),
         custody_mode: decode_custody_mode(&mode).expect(wrote),
+        deactivated: row.get(9)?,
     };
     Ok((P1Id(id), p1))
 }

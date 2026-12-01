@@ -42,6 +42,7 @@ pub struct P1 {
     pub introduction: Option<Introduction>,
     pub default_trade_amount: DefaultTradeAmount,
     pub custody_mode: CustodyMode,
+    pub deactivated: bool,
 }
 
 /// The P1 who introduced a P1C, and that P1C's referral share.
@@ -218,6 +219,7 @@ impl NewP1 {
             display_name: self.display_name,
             nickname: self.nickname,
             custody_mode: self.custody_mode,
+            deactivated: false,
         })
     }
 }

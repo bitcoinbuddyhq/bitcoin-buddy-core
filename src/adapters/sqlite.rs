@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS p1 (
     referral_share TEXT,
     default_trade_amount INTEGER NOT NULL,
     custody_mode TEXT NOT NULL,
+    deactivated INTEGER NOT NULL DEFAULT 0 CHECK (deactivated IN (0, 1)),
     CHECK ((referring_p1 IS NULL) = (referral_share IS NULL))
 ) STRICT;
 CREATE UNIQUE INDEX IF NOT EXISTS p1_nickname ON p1 (nickname COLLATE NOCASE);

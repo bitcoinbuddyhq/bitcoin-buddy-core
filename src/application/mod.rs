@@ -9,7 +9,7 @@ use crate::adapters::clock;
 use crate::adapters::signal_cli::{Answer, Reason};
 use crate::adapters::sqlite::{self, Database, Write};
 use crate::domain::lot::{Lot, LotEvent, LotId, Recorded, Time};
-use crate::domain::{Message, NewP1, P1, P1Id};
+use crate::domain::{Message, NewP1, P1, P1Id, SignalNumber};
 
 pub use outbound::{Due, Outbound};
 
@@ -107,6 +107,19 @@ impl Bb {
         Ok(added)
     }
 
+    /// P2's deactivate-a-P1 command. The P1 stays recorded, introduction included. None for a
+    /// Signal number that is no P1's.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. No P1 is then deactivated.
+    pub fn deactivate_p1(&mut self, number: &SignalNumber) -> Result<Option<P1Id>, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let deactivated = deactivate_p1(&mut write, number)?;
+        write.commit()?;
+        Ok(deactivated)
+    }
+
     /// Each P1, in the order P2 added them.
     ///
     /// # Errors
@@ -176,6 +189,17 @@ fn add_p1(write: &mut Write<'_>, p1: &P1) -> Result<Option<P1Id>, sqlite::Error>
     }
     let id = write.add_p1(p1)?;
     write.queue(&p1.signal_number, &welcome(&p1.display_name))?;
+    Ok(Some(id))
+}
+
+fn deactivate_p1(
+    write: &mut Write<'_>,
+    number: &SignalNumber,
+) -> Result<Option<P1Id>, sqlite::Error> {
+    let Some(id) = write.p1_id(number)? else {
+        return Ok(None);
+    };
+    write.deactivate(id)?;
     Ok(Some(id))
 }
 
