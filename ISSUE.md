@@ -123,7 +123,7 @@ Not settled:
 
 ## 18. Should BB move its Signal client to presage?
 
-Settle this before Code item `on-device-check`, whose phone setup this would change.
+Settle this before Code item `verifiable-build`. It would change that item's Termux target and the phone setup of `on-device-check`.
 
 [ADR-0003](docs/adr/0003-phone-stack.md) keeps signal-cli over [presage](https://github.com/whisperfish/presage). presage inside the BB binary needs no Java and no Debian proot, so it would also settle 15. An Android 14 arm64 emulator ran a Termux-free APK containing presage and BB v0.0.52, and BB replied to a fixture P1.
 
@@ -135,3 +135,9 @@ Not settled:
 - Whether, on P2's phone, BB links, sends a welcome to a Signal number, replies to a P1 known only by UUID, and recovers after screen-off idle or after Android stops it.
 - Whether BB can ship under the AGPL.
 - Whether BB pins a git commit. presage's April 2026 fix that tells a timer turned off from messages that expire immediately is on main, after 0.7.0.
+
+## 19. Where is the BB binary published, and how is it signed?
+
+Settle this before Code item `publish-binary`.
+
+[ADR-0079](docs/adr/0079-publish-a-termux-binary-anyone-can-rebuild.md) says P2 installs a published binary that anyone can rebuild to the same SHA-256. It does not say where the binary and its SHA-256 are published, or which key signs them.
