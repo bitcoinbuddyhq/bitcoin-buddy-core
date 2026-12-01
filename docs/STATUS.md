@@ -4,4 +4,4 @@ The scaffold, the first domain-modeling slice, and the stack decision are done. 
 
 Project check, setup, and layout: [`tests/README.md`](../tests/README.md).
 
-**Next:** `rate-limit`: A rate-limited send goes again. The fake signal-cli rate-limits P2's sends to one number, holds its answers to P2's sends to one number, and holds a send until its recipient subscribes. Specified in [`messaging.md`](spec/messaging.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).
+**Next:** `onboarding`: Before Buy, a new P1 replies to each onboarding disclaimer. The welcome asks for `start`, which begins it. Specified in [`p1.md`](spec/p1.md), [`menu.md`](spec/menu.md), and [`offer.md`](spec/offer.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).
