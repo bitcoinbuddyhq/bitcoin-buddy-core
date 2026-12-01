@@ -294,7 +294,7 @@ fn lots_with_screenshots(bb: &Bb) -> Vec<(LotId, LotState, Fiat, Sats, Option<Fi
         let recorded = lot.recorded();
         let screenshot = match &recorded.offering {
             Offering::Offered(screenshot) => Some(screenshot.file().clone()),
-            Offering::NotOffered | Offering::OfferedBeforeScreenshots => None,
+            Offering::NotOffered => None,
         };
         let (cost, sats) = (recorded.purchase_cost, lot.net_sats());
         (*id, lot.state(), cost, sats, screenshot)

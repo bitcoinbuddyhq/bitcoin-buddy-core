@@ -110,7 +110,7 @@ fn offered_lots(bb: &Bb) -> Vec<(LotId, LotState, Sats, Option<File>)> {
     let figures = |(id, lot): &(LotId, Lot)| {
         let screenshot = match &lot.recorded().offering {
             Offering::Offered(screenshot) => Some(screenshot.file().clone()),
-            Offering::NotOffered | Offering::OfferedBeforeScreenshots => None,
+            Offering::NotOffered => None,
         };
         (*id, lot.state(), lot.net_sats(), screenshot)
     };
@@ -413,45 +413,6 @@ fn p2_at_the_confirm_of_an_offered_lot_records_it_with_its_screenshot_after_a_re
         Some(rate_png()),
     );
     assert_eq!(offered_lots(&bb), [offered]);
-}
-
-#[test]
-fn a_reply_an_earlier_bb_had_not_sent_goes_once_and_p2_waits_for_it() {
-    let folder = Folder::fresh();
-    let earlier = Connection::open(folder.path().join("bitcoin-buddy.db")).unwrap();
-    earlier
-        .execute_batch(
-            "CREATE TABLE screen (sender TEXT PRIMARY KEY NOT NULL, screen TEXT NOT NULL) STRICT;
-            CREATE TABLE unanswered_reply (
-                only INTEGER PRIMARY KEY CHECK (only = 1),
-                recipient TEXT NOT NULL,
-                body TEXT NOT NULL
-            ) STRICT;",
-        )
-        .unwrap();
-    earlier
-        .execute(
-            "INSERT INTO screen (sender, screen) VALUES (?1, 'P2 main')",
-            (P2,),
-        )
-        .unwrap();
-    earlier
-        .execute(
-            "INSERT INTO unanswered_reply (only, recipient, body) VALUES (1, ?1, ?2)",
-            (P2, P2_MAIN_MENU),
-        )
-        .unwrap();
-    drop(earlier);
-    let bb = open(&folder);
-    let mut bb = restart(bb, &folder);
-    let p2 = Sender::P2(P2.parse().unwrap());
-
-    bb.receive(&message(&p2, "3")).unwrap();
-    let sent = answer_sends(&mut bb);
-    assert_eq!(
-        (sent, send(&mut bb, &p2, "9").as_deref()),
-        (vec![P2_MAIN_MENU.to_owned()], Some(P2_MAIN_MENU))
-    );
 }
 
 #[test]

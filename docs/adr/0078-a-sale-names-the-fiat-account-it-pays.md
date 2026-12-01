@@ -1,6 +1,6 @@
 # A sale names the fiat account it pays
 
-P2 splits one lot's payments across several fiat accounts, and some accounts must receive an exact amount ([fiat account](../spec/fiat-account.md)). The lot recorded event lists the lot's fiat accounts, each with its account cap or payment slot when it has one, and each sale opened and each external sale names one of them by its place in that list. BB picks the account when the sale opens, so the pay screen shows one account the P1 can pay, and replay counts each account's fiat from the lot events alone. A lot event's row is never rewritten ([ADR-0073](0073-keep-each-lot-event-as-one-json-row.md)), so a row stored before this choice, which holds one fiat account and names none, reads as that one account.
+P2 splits one lot's payments across several fiat accounts, and some accounts must receive an exact amount ([fiat account](../spec/fiat-account.md)). The lot recorded event lists the lot's fiat accounts, each with its account cap or payment slot when it has one, and each sale opened and each external sale names one of them by its place in that list. BB picks the account when the sale opens, so the pay screen shows one account the P1 can pay, and replay counts each account's fiat from the lot events alone.
 
 ## Considered options
 

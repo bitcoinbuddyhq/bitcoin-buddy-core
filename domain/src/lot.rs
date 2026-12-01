@@ -81,7 +81,6 @@ pub struct Recorded {
 pub enum Offering {
     NotOffered,
     Offered(Screenshot),
-    OfferedBeforeScreenshots,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -94,34 +94,6 @@ impl Write<'_> {
         Ok(())
     }
 
-    /// A database a BB before the outbound queue wrote keeps its one reply signal-cli had not
-    /// answered in `unanswered_reply`, with the screen that reply shows already written.
-    pub(crate) fn queue_the_earlier_unanswered_reply(&mut self) -> Result<(), Error> {
-        let earlier = self.transaction.query_row(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'unanswered_reply'",
-            (),
-            |_| Ok(()),
-        );
-        if earlier.optional()?.is_none() {
-            return Ok(());
-        }
-        let reply =
-            self.transaction
-                .query_row("SELECT recipient, body FROM unanswered_reply", (), |row| {
-                    <(String, String)>::try_from(row)
-                });
-        if let Some((recipient, body)) = reply.optional()? {
-            let to = recipient
-                .parse()
-                .expect("BB reads only the replies it wrote");
-            let send = self.queue(&to, &body)?;
-            self.await_screen(&to, send)?;
-        }
-        self.transaction
-            .execute_batch("DROP TABLE unanswered_reply")?;
-        Ok(())
-    }
-
     pub(crate) fn kept_until(&mut self, send: SendId, time: Time) -> Result<(), Error> {
         self.transaction.execute(
             "UPDATE outbound SET not_before = ?2 WHERE id = ?1",

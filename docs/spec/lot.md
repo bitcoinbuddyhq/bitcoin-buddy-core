@@ -8,9 +8,9 @@ Each inventory lot has one lot ledger. It holds the lot's lot events in append o
 
 A lot event is one of these:
 
-- The lot recorded ([inventory](inventory.md)). It lists the lot's fiat accounts, with each account cap or payment slot ([fiat account](fiat-account.md)). One stored before fiat accounts holds one fiat account and reads as a split lot with that account ([ADR-0078](../adr/0078-a-sale-names-the-fiat-account-it-pays.md)).
+- The lot recorded ([inventory](inventory.md)). It lists the lot's fiat accounts, with each account cap or payment slot ([fiat account](fiat-account.md)).
 - The lot restored, from Code item `backup` ([backup](backup.md#restore)). It makes the lot a restored lot and changes no state and no figure. The lot ledger accepts it in every state.
-- A sale opened, by a sale a P1 opens ([sale](sale.md)) or by an offer acceptance ([offer](offer.md)). It names the P1 by BB's own id ([ADR-0074](../adr/0074-name-a-p1-in-a-lot-event-by-fss-own-id.md)), and keeps the sale's fiat, sats, price, fiat account, and the P1's custody mode from when it opens. One stored before fiat accounts names none, and is on the lot's one fiat account.
+- A sale opened, by a sale a P1 opens ([sale](sale.md)) or by an offer acceptance ([offer](offer.md)). It names the P1 by BB's own id ([ADR-0074](../adr/0074-name-a-p1-in-a-lot-event-by-fss-own-id.md)), and keeps the sale's fiat, sats, price, fiat account, and the P1's custody mode from when it opens.
 - I've paid for one sale.
 - A cancellation of one sale, by P2 or by the P1.
 - A sale expiry of one sale.

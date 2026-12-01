@@ -2,7 +2,7 @@
 
 `<spec>.toml` holds the seam cases of `docs/spec/<spec>.md`. `worked-lot.toml` holds the worked lot they share.
 
-- A root is a desk with no lot. One with `rows` is a desk whose file already holds those lot events of one lot, each as an earlier BB stored it. No change to the code changes such a row.
+- A root is a desk with no lot. One with `rows` is a desk whose file already holds those lot events of one lot, each as BB stores it.
 - An act is one command, lot event, or act on the database file, with its inputs.
 - `at` is a time after an earlier act. Without it, an act runs at the time of the act before it.
 - A sale's `price` and `sats` are its lot event's inputs, and what its command returns at `spot`. Sale expiry appends one lot event per sale, and its command names none. Adding a P1 and releasing a queued send append none.

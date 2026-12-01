@@ -97,11 +97,3 @@ Given the slot lot, send later on the `p2-upi1@fixture` payment slot for 900,000
 Given the slot lot and the P1's open sale of 46,480 on `p2-upi1@fixture`, saleable sats are 506,666. Send later on the `p2-upi2@fixture` payment slot for 506,666 sats and 33,000 fiat does not record. Recovered fiat stays 0. Reserved fiat stays 46,480. The lot stays open.
 
 Given the slot lot, send later on the `p2-upi2@fixture` payment slot for 412,500 sats and 33,000 fiat does not record. Send later there for 419,000 sats and 33,520 fiat records. Recovered fiat is 33,520. The P1C names 33,520. No sale opens. The P1 names 46,480. The sale opens on `p2-upi1@fixture`. The lot is closing.
-
-### Command: open a sale — a lot stored before fiat accounts
-
-The database file holds a lot recorded event with one fiat account, as an earlier BB stored it. A P1 names a fiat amount.
-
-This runs with Code item `split-lot`.
-
-Given that row with fiat account `p2-lot@fixture` and the worked lot's figures, the P1 names 46,480. The sale opens on `p2-lot@fixture`, with sale allocation 560,000 sats.

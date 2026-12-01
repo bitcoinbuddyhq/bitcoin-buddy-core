@@ -1,5 +1,4 @@
-//! A lot event as the kind and fields its row keeps. A row is never rewritten, so a key keeps its
-//! meaning, and a later key is one that older rows leave out.
+//! A lot event as the kind and fields its row keeps.
 
 use serde_json::{Map, Value, json};
 
@@ -120,24 +119,19 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
         sent => signed(sent).map(Some),
     };
     Some(match kind {
-        "lot recorded" => {
-            let purchase_cost = fiat("purchase_cost")?;
-            let acquisition_price = rate("acquisition_price")?;
-            let net_sats = sats("net_sats");
-            LotEvent::Recorded(Recorded {
-                net_sats: net_sats.unwrap_or_else(|| purchase_cost.sats_at(acquisition_price)),
-                purchase_cost,
-                acquisition_price,
-                base_price: rate("base_price")?,
-                fiat_account: text("fiat_account")?,
-                offering: match (row.get("offered")?.as_bool()?, row.get("screenshot")) {
-                    (false, _) => Offering::NotOffered,
-                    (true, None) => Offering::OfferedBeforeScreenshots,
-                    (true, Some(screenshot)) => Offering::Offered(self::screenshot(screenshot)?),
-                },
-                comment: text("comment"),
-            })
-        }
+        "lot recorded" => LotEvent::Recorded(Recorded {
+            net_sats: sats("net_sats")?,
+            purchase_cost: fiat("purchase_cost")?,
+            acquisition_price: rate("acquisition_price")?,
+            base_price: rate("base_price")?,
+            fiat_account: text("fiat_account")?,
+            offering: if row.get("offered")?.as_bool()? {
+                Offering::Offered(screenshot(row.get("screenshot")?)?)
+            } else {
+                Offering::NotOffered
+            },
+            comment: text("comment"),
+        }),
         "sale opened" => LotEvent::SaleOpened(SaleOpened {
             opened_by: match row.get("by")?.as_str()? {
                 "P1" => OpenedBy::P1,

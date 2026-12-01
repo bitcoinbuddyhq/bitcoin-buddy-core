@@ -72,13 +72,6 @@ CREATE TABLE IF NOT EXISTS awaiting_screen (
 ) STRICT;
 ";
 
-/// Upgrades the `p1` table an `add-p1` build wrote.
-const REFERRAL_COLUMNS: &str = "
-ALTER TABLE p1 ADD COLUMN referring_p1 INTEGER REFERENCES p1 (id);
-ALTER TABLE p1 ADD COLUMN referral_share TEXT
-    CHECK ((referring_p1 IS NULL) = (referral_share IS NULL));
-";
-
 type Appended = (LotEventId, Time, LotEvent);
 
 #[derive(Clone, Copy, Debug)]
@@ -119,20 +112,11 @@ impl Database {
     ///
     /// # Errors
     ///
-    /// SQLite cannot open the file, or cannot queue the reply an earlier BB had not sent.
+    /// SQLite cannot open the file.
     pub fn open(path: &Path) -> Result<Self, Error> {
         let connection = Connection::open(path)?;
         connection.execute_batch(TABLES)?;
-        let mut database = Self { connection };
-        let mut write = database.write()?;
-        let added =
-            "SELECT EXISTS (SELECT 1 FROM pragma_table_info('p1') WHERE name = 'referring_p1')";
-        if !write.transaction.query_row(added, (), |row| row.get(0))? {
-            write.transaction.execute_batch(REFERRAL_COLUMNS)?;
-        }
-        write.queue_the_earlier_unanswered_reply()?;
-        write.commit()?;
-        Ok(database)
+        Ok(Self { connection })
     }
 
     /// The lot-ledger seams' append-a-lot-event command: one lot event in a write of its own

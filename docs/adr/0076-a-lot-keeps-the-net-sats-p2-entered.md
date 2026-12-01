@@ -6,4 +6,3 @@ P2 records a lot from its net sats and its acquisition price ([inventory](../spe
 
 - Keep the purchase cost, and work the net sats back from it. 1,066,666 sats at 7,500,000 per bitcoin cost 79,999.95. Rounded down to 79,999, that cost buys 1,066,653 sats, so BB counts 13 sats fewer than the wallet holds. Rounded up, a cost can buy more sats than the wallet holds.
 - Enter the net sats and the fiat P2 paid, and work the price back. P2 agrees a price per bitcoin when buying, and enters the base price the same way.
-- Store the net sats and the price alone, and compute the purchase cost on each read. A lot event's row is never rewritten ([ADR-0073](0073-keep-each-lot-event-as-one-json-row.md)), and a row written before this choice holds a purchase cost and no net sats.

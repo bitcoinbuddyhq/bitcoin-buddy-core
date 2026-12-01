@@ -5,12 +5,12 @@ use std::path::{Path, PathBuf};
 use std::{fs, process};
 
 use bitcoin_buddy::adapters::sqlite::{Database, Error};
-use bitcoin_buddy::domain::P1Id;
 use bitcoin_buddy::domain::lot::{
     CancelledBy, CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering,
-    OpenedBy, PayoutTransaction, Recorded, SaleOpened, SaleState, Sending, Time,
+    OpenedBy, PayoutTransaction, Recorded, SaleOpened, SaleState, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
+use bitcoin_buddy::domain::{File, P1Id};
 use rusqlite::{Connection, ffi};
 use toml::{Table, Value};
 
@@ -212,7 +212,7 @@ impl<'c> Desk<'c> {
                     base_price: per_bitcoin(&terms["base_price"]),
                     fiat_account: text(&terms["fiat_account"]).to_owned(),
                     offering: if act.get("offered").and_then(Value::as_bool) == Some(true) {
-                        Offering::OfferedBeforeScreenshots
+                        Offering::Offered(rate_png())
                     } else {
                         Offering::NotOffered
                     },
@@ -390,6 +390,15 @@ fn transaction(signed: &Value) -> PayoutTransaction {
         txid: text(&signed["txid"]).to_owned(),
         onchain_fee: sats(&signed["onchain_fee"]),
     }
+}
+
+fn rate_png() -> Screenshot {
+    let file = File {
+        id: "9bd8f2c1.png".to_owned(),
+        name: "rate.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    };
+    Screenshot::try_from(&file).unwrap()
 }
 
 fn read_of_lot(lot: &Lot, read: &str) -> Value {

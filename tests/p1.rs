@@ -256,36 +256,6 @@ fn referral_share_101_percent_does_not_add_a_p1c() {
     );
 }
 
-/// The `p1` table and Ada as Code item `add-p1` wrote them.
-const ADD_P1_DATABASE: &str = "
-CREATE TABLE p1 (
-    id INTEGER PRIMARY KEY,
-    signal_number TEXT NOT NULL UNIQUE,
-    display_name TEXT NOT NULL,
-    nickname TEXT NOT NULL,
-    base_premium TEXT NOT NULL,
-    default_trade_amount INTEGER NOT NULL,
-    custody_mode TEXT NOT NULL
-) STRICT;
-INSERT INTO p1 VALUES (1, '+910000000001', 'Ada', 'North', '3%', 10000, 'custody');";
-
-#[test]
-fn a_database_file_add_p1_wrote_keeps_ada_and_records_bea_and_cid_across_a_second_open() {
-    let folder = Folder::fresh();
-    let path = folder.path().join("bitcoin-buddy.db");
-    Connection::open(&path)
-        .unwrap()
-        .execute_batch(ADD_P1_DATABASE)
-        .unwrap();
-    let mut bb = Bb::open(&path).unwrap();
-    bb.add_p1(bea()).unwrap().unwrap();
-    bb.add_p1(cid(None)).unwrap().unwrap();
-    drop(bb);
-    let cid =
-        "3 +910000000003 Cid West 3% 10000 custody introduced by +910000000001, referral share 50%";
-    assert_eq!(p1s(&Bb::open(&path).unwrap()), [ADA, BEA, cid]);
-}
-
 #[test]
 fn after_ada_the_database_file_refuses_another_p1_row_with_nickname_north() {
     let (folder, mut bb) = fresh();

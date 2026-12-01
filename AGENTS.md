@@ -62,6 +62,7 @@ If `.claude/settings.local.json` already exists, `mv -n` leaves both files. Merg
 - Work from this repo. Open `docs/inputs` only when the user explicitly asks for it.
 - Use seeded and fixture data. Commit config templates only — no live phone numbers, tokens, or live paths. Seeded fixture numbers are fine.
 - Ask before destructive git (`reset --hard`, `clean`, force-push, rebase of shared history).
+- Until Code item `publish-binary` lands, no database or backup needs to survive a new build. A schema or lot-event change edits the schema and the decoder, and adds no migration or fallback for an earlier build's rows.
 
 ## Commit messages
 
