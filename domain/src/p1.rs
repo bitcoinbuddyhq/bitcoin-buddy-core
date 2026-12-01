@@ -137,6 +137,61 @@ impl TryFrom<Fiat> for DefaultTradeAmount {
     }
 }
 
+/// An onboarding step, in the order a P1 answers them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OnboardingStep {
+    First,
+    Second,
+    Third,
+    Fourth,
+    Fifth,
+}
+
+/// A number outside 1 through 5.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotAnOnboardingStep;
+
+impl OnboardingStep {
+    /// The number the step shows, 1 through 5.
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        match self {
+            Self::First => 1,
+            Self::Second => 2,
+            Self::Third => 3,
+            Self::Fourth => 4,
+            Self::Fifth => 5,
+        }
+    }
+
+    /// The step after this one. None after the fifth, whose reply finishes onboarding.
+    #[must_use]
+    pub const fn next(self) -> Option<Self> {
+        match self {
+            Self::First => Some(Self::Second),
+            Self::Second => Some(Self::Third),
+            Self::Third => Some(Self::Fourth),
+            Self::Fourth => Some(Self::Fifth),
+            Self::Fifth => None,
+        }
+    }
+}
+
+impl TryFrom<u8> for OnboardingStep {
+    type Error = NotAnOnboardingStep;
+
+    fn try_from(number: u8) -> Result<Self, NotAnOnboardingStep> {
+        match number {
+            1 => Ok(Self::First),
+            2 => Ok(Self::Second),
+            3 => Ok(Self::Third),
+            4 => Ok(Self::Fourth),
+            5 => Ok(Self::Fifth),
+            _ => Err(NotAnOnboardingStep),
+        }
+    }
+}
+
 impl NewP1 {
     /// The P1 P2 confirmed, when the base premium, any referral share, and the default trade
     /// amount are each in range. An omitted referral share is 50%.

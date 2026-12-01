@@ -10,8 +10,8 @@ use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 
-use crate::domain::SignalNumber;
-use crate::domain::lot::{Lot, LotEvent, LotEventId, LotId, Refused, Time};
+use crate::domain::lot::{CustodyMode, Lot, LotEvent, LotEventId, LotId, Refused, Time};
+use crate::domain::{OnboardingStep, P1Id, SignalNumber};
 
 /// `REPLACE` removes a row and fires no delete trigger, so an insert that could conflict is refused.
 /// The `CHECK` names the other columns, so none can be dropped. `outbound` never reuses an id, so
@@ -48,6 +48,10 @@ CREATE TABLE IF NOT EXISTS p1 (
     CHECK ((referring_p1 IS NULL) = (referral_share IS NULL))
 ) STRICT;
 CREATE UNIQUE INDEX IF NOT EXISTS p1_nickname ON p1 (nickname COLLATE NOCASE);
+CREATE TABLE IF NOT EXISTS onboarding (
+    p1 INTEGER PRIMARY KEY REFERENCES p1 (id),
+    answered INTEGER NOT NULL CHECK (answered BETWEEN 1 AND 5)
+) STRICT;
 CREATE TABLE IF NOT EXISTS screen (
     sender TEXT PRIMARY KEY NOT NULL,
     screen TEXT NOT NULL
@@ -89,6 +93,15 @@ pub(crate) struct Queued {
     pub(crate) to: SignalNumber,
     pub(crate) body: String,
     pub(crate) not_before: Time,
+}
+
+/// A recorded P1 who has not finished onboarding, at the first step that P1 has not answered.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Onboarding {
+    pub(crate) p1: P1Id,
+    pub(crate) display_name: String,
+    pub(crate) custody_mode: CustodyMode,
+    pub(crate) step: OnboardingStep,
 }
 
 #[derive(Debug)]

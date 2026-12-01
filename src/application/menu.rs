@@ -1,13 +1,17 @@
 mod friends;
 mod inventory;
+mod onboarding;
 
-use crate::adapters::sqlite::{Error, Write};
-use crate::domain::{File, Message, Sender};
+use super::START_LINE;
+use crate::adapters::sqlite::{Error, Onboarding, Write};
+use crate::domain::{File, Message, OnboardingStep, Sender};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum P1Screen {
+enum P1Screen<'a> {
     Main,
     More,
+    /// The first onboarding step the P1 has not answered. Stored as `Onboarding`.
+    Step(&'a Onboarding),
 }
 
 #[derive(Debug)]
@@ -21,6 +25,14 @@ enum P2Screen {
 pub(super) struct Answer {
     pub(super) screen: Option<String>,
     pub(super) reply: Option<String>,
+}
+
+/// What a P1's message does: the screen after it, the reply, and the onboarding step it answered.
+#[derive(Debug)]
+struct P1Answer<'a> {
+    screen: Option<P1Screen<'a>>,
+    reply: Option<String>,
+    answered: Option<OnboardingStep>,
 }
 
 const P1_MAIN_MENU: &str = "\
@@ -79,26 +91,70 @@ fn number(text: &str) -> Option<u64> {
     unsigned.then(|| digits.parse().ok()).flatten()
 }
 
-impl P1Screen {
+impl<'a> P1Screen<'a> {
     const fn stored(self) -> &'static str {
         match self {
             Self::Main => "P1 main",
             Self::More => "More",
+            Self::Step(_) => "Onboarding",
         }
     }
 
-    fn from_stored(name: &str) -> Option<Self> {
-        match name {
+    /// `Onboarding` is a screen only while the P1 has not finished. Otherwise, like any stored
+    /// screen BB does not know, it is no screen.
+    fn from_stored(stored: &str, onboarding: Option<&'a Onboarding>) -> Option<Self> {
+        match stored {
             "P1 main" => Some(Self::Main),
             "More" => Some(Self::More),
+            "Onboarding" => onboarding.map(Self::Step),
             _ => None,
         }
     }
 
-    const fn menu(self) -> &'static str {
+    /// The screen's message: a menu, or the step's copy.
+    fn show(self) -> String {
         match self {
-            Self::Main => P1_MAIN_MENU,
-            Self::More => MORE_MENU,
+            Self::Main => P1_MAIN_MENU.to_owned(),
+            Self::More => MORE_MENU.to_owned(),
+            Self::Step(onboarding) => onboarding::step(onboarding, onboarding.step),
+        }
+    }
+}
+
+impl<'a> P1Answer<'a> {
+    /// Opens `screen` and shows it.
+    fn shows(screen: P1Screen<'a>) -> Self {
+        Self {
+            screen: Some(screen),
+            reply: Some(screen.show()),
+            answered: None,
+        }
+    }
+
+    /// Replies `reply`, with `screen` open after it.
+    fn replies(screen: Option<P1Screen<'a>>, reply: impl Into<String>) -> Self {
+        Self {
+            screen,
+            reply: Some(reply.into()),
+            answered: None,
+        }
+    }
+
+    /// No reply, with `screen` open after it.
+    const fn stays(screen: Option<P1Screen<'a>>) -> Self {
+        Self {
+            screen,
+            reply: None,
+            answered: None,
+        }
+    }
+}
+
+impl From<P1Answer<'_>> for Answer {
+    fn from(answer: P1Answer<'_>) -> Self {
+        Self {
+            screen: answer.screen.map(|screen| screen.stored().to_owned()),
+            reply: answer.reply,
         }
     }
 }
@@ -138,21 +194,25 @@ pub(super) fn answer(
                 reply: Some(reply),
             }
         }
-        Sender::Other(_) if !skipping => {
-            let (screen, reply) = p1(stored.and_then(P1Screen::from_stored), text);
-            Answer {
-                screen: screen.map(|screen| screen.stored().to_owned()),
-                reply: reply.map(str::to_owned),
+        Sender::Other(number) if !skipping || is_wake(text) || is_start(text) => {
+            let onboarding = write.onboarding(number)?;
+            let screen =
+                stored.and_then(|stored| P1Screen::from_stored(stored, onboarding.as_ref()));
+            let answer = match (skipping, onboarding.as_ref()) {
+                (false, onboarding) => p1(screen, text, onboarding),
+                (true, _) if is_wake(text) => P1Answer::shows(screen.unwrap_or(P1Screen::Main)),
+                (true, Some(onboarding)) => P1Answer::shows(P1Screen::Step(onboarding)),
+                (true, None) => {
+                    return Ok(Answer {
+                        screen: stored.map(str::to_owned),
+                        reply: None,
+                    });
+                }
+            };
+            if let (Some(step), Some(onboarding)) = (answer.answered, &onboarding) {
+                write.answered_step(onboarding.p1, step)?;
             }
-        }
-        Sender::Other(_) if is_wake(text) => {
-            let screen = stored
-                .and_then(P1Screen::from_stored)
-                .unwrap_or(P1Screen::Main);
-            Answer {
-                screen: Some(screen.stored().to_owned()),
-                reply: Some(screen.menu().to_owned()),
-            }
+            answer.into()
         }
         Sender::P2(_) | Sender::Other(_) => Answer {
             screen: stored.map(str::to_owned),
@@ -195,28 +255,59 @@ fn p2(
     })
 }
 
+/// `onboarding` is the sender's record while that P1 has not finished onboarding. A finished P1
+/// and a number that is no P1's both have none.
 #[must_use]
-fn p1(screen: Option<P1Screen>, text: &str) -> (Option<P1Screen>, Option<&'static str>) {
+fn p1<'a>(
+    screen: Option<P1Screen<'a>>,
+    text: &str,
+    onboarding: Option<&'a Onboarding>,
+) -> P1Answer<'a> {
     if is_wake(text) {
-        return (Some(P1Screen::Main), Some(P1_MAIN_MENU));
+        return P1Answer::shows(P1Screen::Main);
+    }
+    if let Some(onboarding) = onboarding
+        && is_start(text)
+    {
+        return P1Answer::shows(P1Screen::Step(onboarding));
     }
     match (screen, text) {
-        (Some(P1Screen::Main), "0") => (None, Some(BACK_REPLY)),
+        (Some(P1Screen::Step(onboarding)), _) if onboarding::answers(onboarding, text) => {
+            let (screen, reply) = match onboarding.step.next() {
+                Some(next) => (screen, onboarding::step(onboarding, next)),
+                None => (None, onboarding::FINISHED.to_owned()),
+            };
+            P1Answer {
+                screen,
+                reply: Some(reply),
+                answered: Some(onboarding.step),
+            }
+        }
+        (Some(P1Screen::Main), "1") if onboarding.is_some() => {
+            P1Answer::replies(screen, format!("{START_LINE}\n{P1_MAIN_MENU}"))
+        }
+        (Some(P1Screen::Main), "0") => P1Answer::replies(None, BACK_REPLY),
         (Some(P1Screen::Main), "1" | "2" | "3" | "4") => {
-            (screen, Some(TO_BE_IMPLEMENTED_ON_P1_MAIN))
+            P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_P1_MAIN)
         }
-        (Some(P1Screen::Main), "5") => (Some(P1Screen::More), Some(MORE_MENU)),
-        (Some(P1Screen::More), "0") => (Some(P1Screen::Main), Some(P1_MAIN_MENU)),
-        (Some(P1Screen::More), "1" | "2") => (screen, Some(TO_BE_IMPLEMENTED_ON_MORE)),
+        (Some(P1Screen::Main), "5") => P1Answer::shows(P1Screen::More),
+        (Some(P1Screen::More), "0") => P1Answer::shows(P1Screen::Main),
+        (Some(P1Screen::More), "1" | "2") => P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_MORE),
         (Some(P1Screen::More), "3" | "4" | "5" | "6" | "7" | "8" | "9") => {
-            (screen, Some(MORE_MENU))
+            P1Answer::replies(screen, MORE_MENU)
         }
-        (Some(P1Screen::Main | P1Screen::More) | None, _) => (screen, None),
+        (Some(P1Screen::Main | P1Screen::More | P1Screen::Step(_)) | None, _) => {
+            P1Answer::stays(screen)
+        }
     }
 }
 
 fn is_wake(text: &str) -> bool {
     text.eq_ignore_ascii_case("trade") || text.eq_ignore_ascii_case("buy")
+}
+
+fn is_start(text: &str) -> bool {
+    text.eq_ignore_ascii_case("start")
 }
 
 fn is_menu(text: &str) -> bool {

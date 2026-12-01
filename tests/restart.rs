@@ -2,9 +2,9 @@ mod sends;
 mod support;
 
 use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::domain::lot::{Lot, LotId, LotState, Offering};
+use bitcoin_buddy::domain::lot::{CustodyMode, Lot, LotId, LotState, Offering};
 use bitcoin_buddy::domain::money::{Fiat, Sats};
-use bitcoin_buddy::domain::{File, Message, Sender};
+use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
 use rusqlite::Connection;
 use sends::answer_sends;
 use support::Folder;
@@ -18,6 +18,10 @@ To be implemented.
 1. Sell
 2. Refer a friend
 0. Go back";
+
+const THIRD_STEP: &str = "\
+3/5 Bitcoin, not crypto. Other coins are gambling. You're here to retire early.
+Reply: Bitcoin only";
 
 const P2_MAIN_MENU: &str = "\
 1. Open sales (0)
@@ -125,6 +129,18 @@ fn worked_lot() -> (LotId, Fiat, Sats) {
     (LotId(1), 80_000.into(), 1_066_666.into())
 }
 
+fn ada() -> NewP1 {
+    NewP1 {
+        signal_number: P1.parse().unwrap(),
+        display_name: "Ada".to_owned(),
+        nickname: "North".to_owned(),
+        base_premium: "3%".parse().unwrap(),
+        introduction: None,
+        default_trade_amount: 10_000.into(),
+        custody_mode: CustodyMode::Custody,
+    }
+}
+
 fn store_screen(folder: &Folder, sender: &str, screen: &str) {
     let file = Connection::open(folder.path().join("bitcoin-buddy.db")).unwrap();
     file.execute(
@@ -148,6 +164,21 @@ fn a_p1_on_more_gets_to_be_implemented_for_1_after_a_restart() {
         send(&mut bb, &p1, "1").as_deref(),
         Some(TO_BE_IMPLEMENTED_ON_MORE)
     );
+}
+
+#[test]
+fn ada_on_the_second_onboarding_step_sees_the_third_for_4_years_after_a_restart() {
+    let folder = Folder::fresh();
+    let p1 = Sender::Other(P1.parse().unwrap());
+    let mut bb = open(&folder);
+    bb.add_p1(ada()).unwrap().unwrap();
+    answer_sends(&mut bb);
+    send(&mut bb, &p1, "start");
+    send(&mut bb, &p1, "sip");
+
+    let mut bb = restart(bb, &folder);
+
+    assert_eq!(send(&mut bb, &p1, "4 years").as_deref(), Some(THIRD_STEP));
 }
 
 #[test]

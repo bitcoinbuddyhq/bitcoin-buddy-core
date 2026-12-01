@@ -188,6 +188,12 @@ fn nickname_taken(write: &Write<'_>, nickname: &str) -> Result<bool, sqlite::Err
         .any(|(_, p1)| p1.nickname.to_lowercase() == nickname))
 }
 
+/// The welcome's last line, and the line Buy replies before the P1 finishes onboarding.
+const START_LINE: &str = "Type start to begin your bitcoin journey.";
+
 fn welcome(display_name: &str) -> String {
-    format!("{display_name}\ntrade or buy opens the menu\nAnything else stays a chat with me")
+    format!(
+        "{display_name}\ntrade or buy opens the menu\nAnything else stays a chat with me\n\
+        {START_LINE}"
+    )
 }

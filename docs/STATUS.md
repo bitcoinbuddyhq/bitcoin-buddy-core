@@ -4,4 +4,4 @@ The scaffold, the first domain-modeling slice, and the stack decision are done. 
 
 Project check, setup, and layout: [`tests/README.md`](../tests/README.md).
 
-**Next:** `onboarding`: Before Buy, a new P1 replies to each onboarding disclaimer. The welcome asks for `start`, which begins it. Specified in [`p1.md`](spec/p1.md), [`menu.md`](spec/menu.md), and [`offer.md`](spec/offer.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).
+**Next:** `backup`: Back up the database to the backup holder, encrypted to the backup key, and restore a backup on a phone. Desk and its Backups row land with it. Specified in [`backup.md`](spec/backup.md), [`menu.md`](spec/menu.md), [`messaging.md`](spec/messaging.md), [`clock.md`](spec/clock.md), and [`lot.md`](spec/lot.md). See [ADR-0065](adr/0065-send-backups-to-a-backup-holder.md) and [ADR-0067](adr/0067-a-restored-lot-pays-by-hand.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).

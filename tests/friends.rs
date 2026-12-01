@@ -80,12 +80,14 @@ Custody mode: custody
 const WELCOME: &str = "\
 Ada
 trade or buy opens the menu
-Anything else stays a chat with me";
+Anything else stays a chat with me
+Type start to begin your bitcoin journey.";
 
 const CID_S_WELCOME: &str = "\
 Cid
 trade or buy opens the menu
-Anything else stays a chat with me";
+Anything else stays a chat with me
+Type start to begin your bitcoin journey.";
 
 const TO_FRIENDS: &str = "menu 4";
 const TO_THE_SIGNAL_NUMBER_PROMPT: &str = "menu 4 1";

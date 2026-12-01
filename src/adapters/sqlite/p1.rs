@@ -1,9 +1,9 @@
 use rusqlite::{Connection, OptionalExtension, Row};
 
 use super::lot_event::{custody_mode, decode_custody_mode};
-use super::{Database, Error, Write};
+use super::{Database, Error, Onboarding, Write};
 use crate::domain::money::{Fiat, Percent};
-use crate::domain::{Introduction, P1, P1Id, SignalNumber};
+use crate::domain::{Introduction, OnboardingStep, P1, P1Id, SignalNumber};
 
 impl Database {
     pub(crate) fn p1s(&self) -> Result<Vec<(P1Id, P1)>, Error> {
@@ -44,6 +44,42 @@ impl Write<'_> {
         )?;
         let id = u32::try_from(self.transaction.last_insert_rowid());
         Ok(P1Id(id.expect("P1 ids count up from 1")))
+    }
+
+    /// The P1 with `number`, while that P1 has not finished onboarding. None for a number that is
+    /// no P1's, and for a P1 who answered the fifth step.
+    pub(crate) fn onboarding(&self, number: &SignalNumber) -> Result<Option<Onboarding>, Error> {
+        let row = self.transaction.query_row(
+            "SELECT p1.id, p1.display_name, p1.custody_mode, onboarding.answered
+            FROM p1 LEFT JOIN onboarding ON onboarding.p1 = p1.id
+            WHERE p1.signal_number = ?1",
+            (number.as_str(),),
+            |row| <(u32, String, String, Option<u8>)>::try_from(row),
+        );
+        let Some((id, display_name, mode, answered)) = row.optional()? else {
+            return Ok(None);
+        };
+        let wrote = "BB reads only the P1s it wrote";
+        let step = match answered {
+            None => Some(OnboardingStep::First),
+            Some(answered) => OnboardingStep::try_from(answered).expect(wrote).next(),
+        };
+        Ok(step.map(|step| Onboarding {
+            p1: P1Id(id),
+            display_name,
+            custody_mode: decode_custody_mode(&mode).expect(wrote),
+            step,
+        }))
+    }
+
+    /// Records that the P1 answered `step`. Recording the same step again changes nothing.
+    pub(crate) fn answered_step(&mut self, p1: P1Id, step: OnboardingStep) -> Result<(), Error> {
+        self.transaction.execute(
+            "INSERT INTO onboarding (p1, answered) VALUES (?1, ?2)
+            ON CONFLICT (p1) DO UPDATE SET answered = excluded.answered",
+            (p1.0, step.number()),
+        )?;
+        Ok(())
     }
 }
 

@@ -84,7 +84,8 @@ const COMMENT_MENU: &str = "\
 const WELCOME: &str = "\
 Ada
 trade or buy opens the menu
-Anything else stays a chat with me";
+Anything else stays a chat with me
+Type start to begin your bitcoin journey.";
 
 const ADD_ADA: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1 1";
 
