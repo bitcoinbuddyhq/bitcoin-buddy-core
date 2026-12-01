@@ -247,6 +247,29 @@ fn another_number_sets_the_backup_holder_and_backups_shows_the_key_and_the_holde
 }
 
 #[test]
+fn an_age_public_key_bb_cannot_encrypt_to_repeats_the_key_prompt_and_no_backup_falls_due() {
+    let (_folder, mut bb) = bb_at(&format!("{TO_BACKUPS} 2 {HOLDER} 1"));
+    bb.backup_due(Time(0)).unwrap();
+    answer_sends(&mut bb);
+
+    let reply = send(
+        &mut bb,
+        "age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq5cu47z",
+    );
+    bb.backup_due(Time(0)).unwrap();
+    let due = answer_sends(&mut bb);
+    let backups_after = send(&mut bb, "0");
+    assert_eq!(
+        (reply, due, backups_after),
+        (
+            Some(above("That was not accepted.", KEY_PROMPT)),
+            vec![],
+            Some(backups("not set", HOLDER))
+        )
+    );
+}
+
+#[test]
 fn backups_3_replies_backing_up_now_and_a_backup_falls_due() {
     let key = a_public_key();
     let (_folder, mut bb) = bb_at(&format!("{TO_THE_KEY_PROMPT} {key} 2 {HOLDER}"));

@@ -1006,6 +1006,8 @@ It prints the public key, which starts with age1. Enter that at Backups 1. Keep 
 
 Given P2 `+910000000000`, Backups `2` prompts `Enter the backup holder's Signal number, with the country code.`, with `0. Go back` on the line below it. `+910000000000` repeats the prompt with `The backup holder must be another number.` on the line above it, and records no backup holder. `+910000000005` replies `Backup holder set. Turn off disappearing messages in that chat.`, then Backups, and records that backup holder. Backups then shows `Backup key: ` and that key on its first line, and `Backup holder: +910000000005` on its second. `3` replies `Backing up now.`, then Backups. Given no backup key and no backup holder, Backups `3` replies `No backup sent. Set the backup key and the backup holder in Desk → Backups.`, then Backups.
 
+Given backup holder `+910000000005` and no backup key, `age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq5cu47z`, an age public key that BB cannot encrypt to, repeats the backup key prompt with `That was not accepted.` on the line above it. BB records no key, and no backup falls due.
+
 ### Command: I've paid
 
 A P1 marks I've paid on that P1's open sale.

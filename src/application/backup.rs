@@ -4,11 +4,14 @@
 use std::fmt;
 use std::str::FromStr;
 
+use x25519_dalek::x25519;
+
 use crate::adapters::signal_cli::MessageTimer;
 use crate::adapters::sqlite::{Error, SendId, SendKind, Write};
 use crate::domain::lot::Time;
 use crate::domain::{Attachment, SignalNumber};
 
+const ANY_SECRET: [u8; 32] = [1; 32];
 const FILE_NAME: &str = "bitcoin-buddy-backup.age";
 const BODY: &str = "Backup";
 const MAY_BE_DELETED: &str = "Backup sent, but Signal may delete it. Turn off disappearing messages in the backup holder's chat, then back up again in Desk → Backups.";
@@ -26,8 +29,17 @@ impl FromStr for BackupKey {
 
     fn from_str(text: &str) -> Result<Self, NotABackupKey> {
         let recipient = text.parse::<age::x25519::Recipient>().ok();
+        let recipient = recipient.filter(can_encrypt_to);
         recipient.map(Self).ok_or(NotABackupKey)
     }
+}
+
+/// age encrypts to a key with an X25519 exchange, and panics when the shared secret is all
+/// zeros. A low-order point gives all zeros with every secret, so one exchange finds it.
+fn can_encrypt_to(recipient: &age::x25519::Recipient) -> bool {
+    let (_, point) = bech32::decode(&recipient.to_string()).expect("age writes bech32");
+    let point: [u8; 32] = point.try_into().expect("an X25519 point is 32 bytes");
+    x25519(ANY_SECRET, point) != [0; 32]
 }
 
 impl fmt::Display for BackupKey {

@@ -141,3 +141,16 @@ Not settled:
 Settle this before Code item `publish-binary`.
 
 [ADR-0079](docs/adr/0079-publish-a-termux-binary-anyone-can-rebuild.md) says P2 installs a published binary that anyone can rebuild to the same SHA-256. It does not say where the binary and its SHA-256 are published, or which key signs them.
+
+## 20. Should `p1` store its percents as integers the database checks?
+
+Settle this before Code item `price-sale`, the first that reads the base premium to price a sale.
+
+`p1.base_premium` and `p1.referral_share` are TEXT holding `Percent`'s text, such as `3%` and `50%`. Only `BasePremium` and `ReferralShare` keep them in range, so a statement run on the database file can store `6%` or `abc`. The database file already refuses a duplicate nickname ([p1](docs/spec/p1.md)).
+
+Proposal:
+
+- Store each as INTEGER hundredths of a percent, as `Percent` holds it, so 2.5% is `250`. [ADR-0062](docs/adr/0062-give-sats-fiat-rates-and-percents-their-own-types.md) rules out a float.
+- CHECK base premium `100` through `500` (1% through 5%) and referral share `0` through `10000` (0% through 100%). A NULL referral share still passes.
+- SQLite cannot change a column's type or add a CHECK in place, so BB rebuilds `p1` and keeps each id, which lot events name a P1 by ([ADR-0074](docs/adr/0074-name-a-p1-in-a-lot-event-by-fss-own-id.md)). A file that `add-p1` or `add-p1c` wrote keeps every P1.
+- The database refusals become seam cases in p1.md, next to the nickname case.
