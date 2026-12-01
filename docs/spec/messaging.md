@@ -1,6 +1,6 @@
 # Messaging
 
-Signal is the only P1 and P2 UI. Production uses the JVM build of signal-cli ≥ 0.14.5 in a Debian proot, with JSON-RPC on loopback. signal-cli 0.14.5 requires Java 25 or later and a compatible native `libsignal-client` library. Its JVM distribution bundles the Linux library for x86_64. An aarch64 Debian proot needs a compatible Linux aarch64 library. [signal-cli requirements](https://github.com/AsamK/signal-cli/blob/v0.14.5/README.md#installation)
+Signal is the only P1 and P2 UI. Production uses the JVM build of signal-cli ≥ 0.14.5 in a Debian proot, with JSON-RPC on loopback ([ADR-0003](../adr/0003-phone-stack.md)). signal-cli 0.14.5 requires Java 25 or later and a compatible native `libsignal-client` library. Its JVM distribution bundles the Linux library for x86_64. An aarch64 Debian proot needs a compatible Linux aarch64 library. [signal-cli requirements](https://github.com/AsamK/signal-cli/blob/v0.14.5/README.md#installation)
 
 Development and end-to-end tests run the bot against a fake signal-cli.
 

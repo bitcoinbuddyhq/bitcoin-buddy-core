@@ -120,3 +120,18 @@ Not settled:
 
 - Whether the pick skips the account of that P1's sale cancelled before I've paid.
 - Whether P2 can mark one fiat account of a lot as not taking payment.
+
+## 18. Should BB move its Signal client to presage?
+
+Settle this before Code item `on-device-check`, whose phone setup this would change.
+
+[ADR-0003](docs/adr/0003-phone-stack.md) keeps signal-cli over [presage](https://github.com/whisperfish/presage). presage inside the BB binary needs no Java and no Debian proot, so it would also settle 15. An Android 14 arm64 emulator ran a Termux-free APK containing presage and BB v0.0.52, and BB replied to a fixture P1.
+
+Not settled:
+
+- Whether BB can use a presage store that keeps unrelated message bodies off disk and keeps protocol state and chat timers. presage saves each received message before BB sees it. A `save_message` that does nothing is the option to test.
+- Whether a backup's send carries the backup holder's disappearing-message timer.
+- Whether BB tells P2's Note to Self from P2's messages to friends, when both arrive as sent transcripts.
+- Whether, on P2's phone, BB links, sends a welcome to a Signal number, replies to a P1 known only by UUID, and recovers after screen-off idle or after Android stops it.
+- Whether BB can ship under the AGPL.
+- Whether BB pins a git commit. presage's April 2026 fix that tells a timer turned off from messages that expire immediately is on main, after 0.7.0.
