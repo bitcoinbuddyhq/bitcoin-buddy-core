@@ -1,10 +1,11 @@
+mod desk;
 mod friends;
 mod inventory;
 mod onboarding;
 
 use super::START_LINE;
 use crate::adapters::sqlite::{Error, Onboarding, Write};
-use crate::domain::{File, Message, OnboardingStep, Sender};
+use crate::domain::{File, Message, OnboardingStep, Sender, SignalNumber};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum P1Screen<'a> {
@@ -19,6 +20,7 @@ enum P2Screen {
     Main,
     Inventory(inventory::Screen),
     Friends(friends::Screen),
+    Desk(desk::Screen),
 }
 
 #[derive(Debug)]
@@ -167,6 +169,7 @@ impl P2Screen {
             Self::Main => "P2 main".to_owned(),
             Self::Inventory(screen) => screen.stored(),
             Self::Friends(screen) => screen.stored(),
+            Self::Desk(screen) => screen.stored(),
         }
     }
 
@@ -175,7 +178,8 @@ impl P2Screen {
             "P2 main" => Some(Self::Main),
             _ => inventory::Screen::from_stored(stored)
                 .map(Self::Inventory)
-                .or_else(|| friends::Screen::from_stored(stored).map(Self::Friends)),
+                .or_else(|| friends::Screen::from_stored(stored).map(Self::Friends))
+                .or_else(|| desk::Screen::from_stored(stored).map(Self::Desk)),
         }
     }
 }
@@ -188,9 +192,9 @@ pub(super) fn answer(
 ) -> Result<Answer, Error> {
     let text = message.text.as_deref().unwrap_or_default().trim();
     Ok(match &message.sender {
-        Sender::P2(_) if !skipping || is_menu(text) => {
+        Sender::P2(own) if !skipping || is_menu(text) => {
             let screen = stored.and_then(P2Screen::from_stored);
-            let (screen, reply) = p2(screen, text, &message.files, write)?;
+            let (screen, reply) = p2(screen, text, &message.files, own, write)?;
             Answer {
                 screen: Some(screen.stored()),
                 reply: Some(reply),
@@ -227,6 +231,7 @@ fn p2(
     screen: Option<P2Screen>,
     text: &str,
     files: &[File],
+    own: &SignalNumber,
     write: &mut Write<'_>,
 ) -> Result<(P2Screen, String), Error> {
     let main = (P2Screen::Main, P2_MAIN_MENU.to_owned());
@@ -242,7 +247,11 @@ fn p2(
             let (screen, reply) = friends::open();
             (P2Screen::Friends(screen), reply)
         }
-        (Some(P2Screen::Main), "1" | "2" | "5" | "6") => {
+        (Some(P2Screen::Main), "6") => {
+            let (screen, reply) = desk::open();
+            (P2Screen::Desk(screen), reply)
+        }
+        (Some(P2Screen::Main), "1" | "2" | "5") => {
             (P2Screen::Main, to_be_implemented(P2_MAIN_MENU))
         }
         (Some(P2Screen::Main) | None, _) => main,
@@ -252,6 +261,10 @@ fn p2(
         },
         (Some(P2Screen::Friends(screen)), _) => match screen.answer(text, write)? {
             Some((screen, reply)) => (P2Screen::Friends(screen), reply),
+            None => main,
+        },
+        (Some(P2Screen::Desk(screen)), _) => match screen.answer(text, own, write)? {
+            Some((screen, reply)) => (P2Screen::Desk(screen), reply),
             None => main,
         },
     })

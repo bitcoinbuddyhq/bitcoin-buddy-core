@@ -1,10 +1,12 @@
 //! signal-cli's JSON-RPC daemon as P2's phone runs it, plus multi-account requests for
 //! any other number. It reads the wire on its own and shares no wire code with the adapter.
 
+use std::collections::HashMap;
 use std::io;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
+use base64::prelude::{BASE64_STANDARD, Engine as _};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
@@ -12,7 +14,7 @@ use tokio::sync::mpsc::{self, UnboundedSender};
 use tokio::task::{JoinHandle, JoinSet};
 
 use crate::adapters::signal_cli::LoopbackUrl;
-use crate::domain::SignalNumber;
+use crate::domain::{Attachment, SignalNumber};
 
 const ACCEPT_PAUSE: Duration = Duration::from_millis(50);
 const INVALID_REQUEST: (i64, &str) = (-32600, "Invalid request");
@@ -36,6 +38,7 @@ pub struct Sent {
     pub from: SignalNumber,
     pub to: SignalNumber,
     pub body: String,
+    pub files: Vec<Attachment>,
 }
 
 impl FakeSignalCli {
@@ -56,6 +59,8 @@ impl FakeSignalCli {
             left_signal: Vec::new(),
             sent_off_signal: Vec::new(),
             network_failure: None,
+            message_timers: HashMap::new(),
+            list_contacts: ListContacts::Answer,
         }));
         let accept = tokio::spawn(accept_loop(listener, Arc::clone(&exchange)));
         Ok(Self {
@@ -171,6 +176,32 @@ impl FakeSignalCli {
     pub fn stop_failing_p2_sends(&self) {
         lock(&self.exchange).network_failure = None;
     }
+
+    /// Set the disappearing-messages timer of P2's chat with `number`. It is 0 until set.
+    pub fn set_message_timer(&self, number: &SignalNumber, seconds: u64) {
+        lock(&self.exchange)
+            .message_timers
+            .insert(number.clone(), seconds);
+    }
+
+    /// Reject each `listContacts` from now on.
+    pub fn reject_list_contacts(&self) {
+        lock(&self.exchange).list_contacts = ListContacts::Reject;
+    }
+
+    /// Leave each `listContacts` unanswered from now on.
+    pub fn hold_list_contacts(&self) {
+        lock(&self.exchange).list_contacts = ListContacts::Hold { held: false };
+    }
+
+    /// A `listContacts` waits unanswered.
+    #[must_use]
+    pub fn holds_list_contacts(&self) -> bool {
+        matches!(
+            lock(&self.exchange).list_contacts,
+            ListContacts::Hold { held: true }
+        )
+    }
 }
 
 impl Drop for FakeSignalCli {
@@ -192,6 +223,15 @@ struct Exchange {
     left_signal: Vec<SignalNumber>,
     sent_off_signal: Vec<Sent>,
     network_failure: Option<SignalNumber>,
+    message_timers: HashMap<SignalNumber, u64>,
+    list_contacts: ListContacts,
+}
+
+#[derive(Debug)]
+enum ListContacts {
+    Answer,
+    Reject,
+    Hold { held: bool },
 }
 
 #[derive(Debug)]
@@ -269,10 +309,18 @@ impl From<(i64, &'static str)> for Rejected {
 impl Exchange {
     fn answer(&mut self, line: &[u8], outbox: &UnboundedSender<String>, subscriptions: &mut u64) {
         let request: Value = serde_json::from_slice(line).unwrap_or_default();
+        if let ("listContacts", ListContacts::Hold { held }) = (
+            request["method"].as_str().unwrap_or_default(),
+            &mut self.list_contacts,
+        ) {
+            *held = true;
+            return;
+        }
         let params = &request["params"];
         let answer = match request["method"].as_str() {
             Some("subscribeReceive") => self.subscribe(params, outbox, subscriptions),
             Some("send") => self.send(params, outbox),
+            Some("listContacts") => self.list_contacts(params),
             Some(_) => Err(METHOD_NOT_FOUND.into()),
             None => Err(INVALID_REQUEST.into()),
         };
@@ -328,6 +376,11 @@ impl Exchange {
         }
         .ok_or(INVALID_REQUEST)?;
         let body = params["message"].as_str().ok_or(INVALID_REQUEST)?;
+        let attachments = params["attachments"]
+            .as_array()
+            .map_or(&[][..], Vec::as_slice);
+        let files: Option<Vec<_>> = attachments.iter().map(data_uri).collect();
+        let files = files.ok_or(INVALID_REQUEST)?;
         let (left_signal, recipients): (Vec<_>, Vec<_>) = recipients
             .into_iter()
             .partition(|to| self.left_signal.contains(to));
@@ -335,6 +388,7 @@ impl Exchange {
             from: from.clone(),
             to: to.clone(),
             body: body.to_owned(),
+            files: files.clone(),
         };
         self.sent_off_signal.extend(left_signal.iter().map(sent));
         if recipients.is_empty() && !left_signal.is_empty() {
@@ -365,6 +419,24 @@ impl Exchange {
             }
         }
         Ok(json!({"timestamp": self.timestamp}))
+    }
+
+    /// Each number in `recipient`, with its timer as `messageExpirationTime`.
+    fn list_contacts(&self, params: &Value) -> Answer {
+        if matches!(self.list_contacts, ListContacts::Reject) {
+            return Err(INVALID_REQUEST.into());
+        }
+        let numbers = params["recipient"].as_array().ok_or(INVALID_REQUEST)?;
+        let numbers: Option<Vec<_>> = numbers.iter().map(number).collect();
+        let contacts: Vec<_> = numbers
+            .ok_or(INVALID_REQUEST)?
+            .iter()
+            .map(|number| {
+                let timer = self.message_timers.get(number).copied().unwrap_or(0);
+                json!({"number": number.as_str(), "messageExpirationTime": timer})
+            })
+            .collect();
+        Ok(json!(contacts))
     }
 
     /// `"message"` is null for `None`, as signal-cli gives a message with no text.
@@ -414,6 +486,18 @@ impl Exchange {
 
 fn number(value: &Value) -> Option<SignalNumber> {
     value.as_str()?.parse().ok()
+}
+
+/// `data:<content type>;filename=<name>;base64,<data>`, one of the forms signal-cli reads.
+fn data_uri(attachment: &Value) -> Option<Attachment> {
+    let uri = attachment.as_str()?.strip_prefix("data:")?;
+    let (header, data) = uri.split_once(";base64,")?;
+    let name = header
+        .split(';')
+        .find_map(|part| part.strip_prefix("filename="))?;
+    let bytes = BASE64_STANDARD.decode(data).ok()?;
+    let name = name.to_owned();
+    Some(Attachment { name, bytes })
 }
 
 fn receive(subscription: u64, to: &SignalNumber, envelope: &Value) -> String {

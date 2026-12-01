@@ -6,12 +6,13 @@ use std::future::pending;
 
 use tokio::select;
 
-use crate::adapters::signal_cli::{self, Event, SignalCli};
+use crate::adapters::signal_cli::{self, Answer, Event, SignalCli};
 use crate::adapters::sqlite;
-use crate::application::{Due, Bb};
+use crate::application::{Due, Bb, Outbound};
 use crate::ports::Clock;
 
-/// Give BB each message signal-cli delivers, and send what the clock driver finds due.
+/// Give BB each message signal-cli delivers, run the backup-due clock command, and send what the
+/// clock driver finds due.
 ///
 /// One send waits for signal-cli's answer at a time, and the bot reads on meanwhile. It runs
 /// until the connection or a write fails.
@@ -28,7 +29,7 @@ use crate::ports::Clock;
 ///
 /// # Panics
 ///
-/// Panics when signal-cli answers a send the bot did not post.
+/// Panics when signal-cli answers a send or a timer read the bot did not post.
 pub async fn serve(
     mut signal: SignalCli,
     mut bb: Bb,
@@ -38,11 +39,14 @@ pub async fn serve(
     let mut in_flight = None;
     loop {
         let mut wake = None;
+        bb.backup_due(clock.now())?;
         if in_flight.is_none() {
             match bb.due(clock.now())? {
                 Due::Send(send) => {
-                    signal.post(send.to(), send.body()).await?;
-                    in_flight = Some(send);
+                    signal
+                        .post(send.to(), send.body(), send.attachment())
+                        .await?;
+                    in_flight = Some(InFlight::Send(send));
                 }
                 Due::At(time) => wake = Some(time),
                 Due::Nothing => {}
@@ -52,8 +56,26 @@ pub async fn serve(
             event = signal.next() => match event? {
                 Event::Message(message) => bb.receive(&message)?,
                 Event::Answered(answer) => {
-                    let send = in_flight.take().expect("the bot posted the send signal-cli answered");
+                    let Some(InFlight::Send(send)) = in_flight.take() else {
+                        panic!("the bot posted the send signal-cli answered");
+                    };
+                    let chat = match answer {
+                        Answer::Accepted => send.message_timer_to_read().cloned(),
+                        Answer::Rejected { .. } => None,
+                    };
                     bb.answered(send, &answer, clock.now())?;
+                    if let Some(chat) = chat {
+                        signal.post_message_timer(&chat).await?;
+                        in_flight = Some(InFlight::MessageTimer);
+                    }
+                }
+                Event::MessageTimer(timer) => {
+                    let Some(InFlight::MessageTimer) = in_flight.take() else {
+                        panic!("the bot posted the timer read signal-cli answered");
+                    };
+                    if let Some(timer) = timer {
+                        bb.backup_holder_chat_timer(timer)?;
+                    }
                 }
             },
             () = async {
@@ -64,6 +86,12 @@ pub async fn serve(
             } => {}
         }
     }
+}
+
+/// What waits for signal-cli's answer.
+enum InFlight {
+    Send(Outbound),
+    MessageTimer,
 }
 
 /// Why the bot stopped.

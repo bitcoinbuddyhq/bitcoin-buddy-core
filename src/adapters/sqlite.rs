@@ -1,6 +1,7 @@
 //! The one SQLite file. It keeps each lot ledger, each P1, each sender's screen, the messages the
-//! bot read and BB has not answered, and the outbound queue.
+//! bot read and BB has not answered, the outbound queue, and the backup key and backup holder.
 
+mod backup;
 mod lot_event;
 mod outbound;
 mod p1;
@@ -13,10 +14,13 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 use crate::domain::lot::{CustodyMode, Lot, LotEvent, LotEventId, LotId, Refused, Time};
 use crate::domain::{OnboardingStep, P1Id, SignalNumber};
 
+pub(crate) use backup::SendKind;
+
 /// `REPLACE` removes a row and fires no delete trigger, so an insert that could conflict is refused.
 /// The `CHECK` names the other columns, so none can be dropped. `outbound` never reuses an id, so
-/// the send an `awaiting_screen` row names is never a later one. `secure_delete` overwrites a
-/// removed row, so a message BB answered leaves none of its text in the file.
+/// the send an `awaiting_screen` row or the `backup` row names is never a later one, and that
+/// backup or reminder waits only while `outbound` holds it. `secure_delete` overwrites a removed
+/// row, so a message BB answered leaves none of its text in the file.
 const TABLES: &str = "
 PRAGMA journal_mode = WAL;
 PRAGMA secure_delete = ON;
@@ -71,6 +75,22 @@ CREATE TABLE IF NOT EXISTS awaiting_screen (
     sender TEXT PRIMARY KEY NOT NULL,
     send INTEGER NOT NULL
 ) STRICT;
+CREATE TABLE IF NOT EXISTS backup (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    age_key TEXT,
+    holder TEXT,
+    due INTEGER NOT NULL DEFAULT 0 CHECK (due IN (0, 1)),
+    sent_at INTEGER,
+    send INTEGER,
+    send_kind TEXT CHECK (send_kind IN ('backup', 'reminder')),
+    send_made_at INTEGER,
+    CHECK ((send IS NULL) = (send_kind IS NULL) AND (send IS NULL) = (send_made_at IS NULL))
+) STRICT;
+INSERT OR IGNORE INTO backup (id) VALUES (1);
+CREATE TABLE IF NOT EXISTS p2 (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    number TEXT NOT NULL
+) STRICT;
 ";
 
 type Appended = (LotEventId, Time, LotEvent);
@@ -78,7 +98,7 @@ type Appended = (LotEventId, Time, LotEvent);
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct InboxId(i64);
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SendId(i64);
 
 #[derive(Debug)]
@@ -117,7 +137,11 @@ impl Database {
     pub fn open(path: &Path) -> Result<Self, Error> {
         let connection = Connection::open(path)?;
         connection.execute_batch(TABLES)?;
-        Ok(Self { connection })
+        let mut database = Self { connection };
+        let mut write = database.write()?;
+        write.forget_the_backup_made_before_a_restart()?;
+        write.commit()?;
+        Ok(database)
     }
 
     /// The lot-ledger seams' append-a-lot-event command: one lot event in a write of its own

@@ -6,12 +6,13 @@ use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::str::FromStr;
 
+use base64::prelude::{BASE64_STANDARD, Engine as _};
 use serde_json::{Map, Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::domain::{File, Message, Sender, SignalNumber};
+use crate::domain::{Attachment, File, Message, Sender, SignalNumber};
 
 /// `tcp://`, a loopback IP, and a port. The default is `tcp://127.0.0.1:7583`.
 ///
@@ -100,8 +101,22 @@ pub struct SignalCli {
     /// `None` for signal-cli started with `-a`, which takes no `account` in a request.
     account: Option<SignalNumber>,
     last_id: u64,
-    awaiting: Option<u64>,
+    awaiting: Option<Awaiting>,
     read_during_call: VecDeque<Message>,
+}
+
+/// The request written last, while it waits for signal-cli's answer.
+#[derive(Debug)]
+struct Awaiting {
+    id: u64,
+    request: Request,
+}
+
+#[derive(Debug)]
+enum Request {
+    Send,
+    MessageTimer,
+    Call,
 }
 
 /// What signal-cli sent that BB reads.
@@ -110,6 +125,9 @@ pub enum Event {
     Message(Message),
     /// signal-cli's answer to the send posted last.
     Answered(Answer),
+    /// signal-cli's answer to [`SignalCli::post_message_timer`], `None` when signal-cli
+    /// rejected the read.
+    MessageTimer(Option<MessageTimer>),
 }
 
 /// signal-cli's answer to one send.
@@ -125,6 +143,12 @@ pub enum Answer {
     },
 }
 
+/// A message, or the answer to the request written last.
+enum Read {
+    Message(Message),
+    Answer(Request, Value),
+}
+
 /// What a rejection says about sending again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reason {
@@ -132,6 +156,13 @@ pub enum Reason {
     NetworkFailure,
     /// Any other rejection, including one with no `data`.
     Other,
+}
+
+/// A chat's disappearing-messages timer, as signal-cli's `messageExpirationTime` gives it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MessageTimer {
+    Off,
+    On,
 }
 
 impl SignalCli {
@@ -170,17 +201,48 @@ impl SignalCli {
         Ok(signal)
     }
 
-    /// Write a send of `body` to `recipient`, and return without waiting for the answer. The
-    /// answer comes from [`SignalCli::next`]. Post the next send after that answer.
+    /// Write a send of `body`, and of `file` when there is one, to `recipient`, and return
+    /// without waiting for the answer. The answer comes from [`SignalCli::next`]. Post the next
+    /// request after that answer.
     ///
     /// # Errors
     ///
     /// Returns an error when the connection fails.
-    pub async fn post(&mut self, recipient: &SignalNumber, body: &str) -> Result<(), Error> {
-        self.write("send", send_params(recipient, body)).await
+    pub async fn post(
+        &mut self,
+        recipient: &SignalNumber,
+        body: &str,
+        file: Option<&Attachment>,
+    ) -> Result<(), Error> {
+        let mut params = send_params(recipient, body);
+        if let Some(file) = file {
+            let mut uri = format!(
+                "data:application/octet-stream;filename={};base64,",
+                file.name
+            );
+            BASE64_STANDARD.encode_string(&file.bytes, &mut uri);
+            params.insert("attachments".to_owned(), json!([uri]));
+        }
+        self.write(Request::Send, "send", params).await
     }
 
-    /// The next message to this connection's account, or the answer to the send posted last.
+    /// Write a read of the disappearing-messages timer of P2's chat with `number`, and return
+    /// without waiting for the answer. The answer comes from [`SignalCli::next`]. Post it once
+    /// the send posted last has its answer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the connection fails.
+    pub async fn post_message_timer(&mut self, number: &SignalNumber) -> Result<(), Error> {
+        let mut params = Map::new();
+        params.insert("recipient".to_owned(), json!([number.as_str()]));
+        // Without it, signal-cli lists only P2's contacts, and the holder may not be one.
+        params.insert("allRecipients".to_owned(), Value::Bool(true));
+        self.write(Request::MessageTimer, "listContacts", params)
+            .await
+    }
+
+    /// The next message to this connection's account, or the answer to the request posted last.
     ///
     /// Cancel-safe, so a `select!` can wait on it beside another source.
     ///
@@ -195,15 +257,23 @@ impl SignalCli {
     }
 
     async fn read_event(&mut self) -> Result<Event, Error> {
+        Ok(match self.read_message_or_answer().await? {
+            Read::Message(message) => Event::Message(message),
+            Read::Answer(Request::Send, line) => Event::Answered(answer(&line)),
+            Read::Answer(Request::MessageTimer, line) => Event::MessageTimer(message_timer(&line)),
+            Read::Answer(Request::Call, _) => panic!("a call reads its own answer"),
+        })
+    }
+
+    async fn read_message_or_answer(&mut self) -> Result<Read, Error> {
         loop {
             let line = self.read().await?;
             if let Some(message) = message(&line) {
-                return Ok(Event::Message(message));
+                return Ok(Read::Message(message));
             }
             let id = line.get("id").and_then(Value::as_u64);
-            if id.is_some() && id == self.awaiting {
-                self.awaiting = None;
-                return Ok(Event::Answered(answer(&line)));
+            if let Some(awaiting) = self.awaiting.take_if(|awaiting| Some(awaiting.id) == id) {
+                return Ok(Read::Answer(awaiting.request, line));
             }
         }
     }
@@ -216,7 +286,8 @@ impl SignalCli {
     ///
     /// Returns an error when signal-cli rejects the send or the connection fails.
     pub async fn send(&mut self, recipient: &SignalNumber, body: &str) -> Result<(), Error> {
-        self.call("send", send_params(recipient, body)).await
+        self.call("send", send_params(recipient, body)).await?;
+        Ok(())
     }
 
     /// The next message to this connection's account: a data message from another number, or one
@@ -235,33 +306,43 @@ impl SignalCli {
         }
     }
 
-    async fn call(&mut self, method: &str, params: Map<String, Value>) -> Result<(), Error> {
-        self.write(method, params).await?;
+    /// The answer's `result`.
+    async fn call(&mut self, method: &str, params: Map<String, Value>) -> Result<Value, Error> {
+        self.write(Request::Call, method, params).await?;
         loop {
-            match self.read_event().await? {
-                Event::Message(message) => self.read_during_call.push_back(message),
-                Event::Answered(Answer::Accepted) => return Ok(()),
-                Event::Answered(Answer::Rejected { code, message, .. }) => {
-                    return Err(Error::Rejected { code, message });
+            match self.read_message_or_answer().await? {
+                Read::Message(message) => self.read_during_call.push_back(message),
+                Read::Answer(_, mut line) => {
+                    return match answer(&line) {
+                        Answer::Accepted => Ok(line["result"].take()),
+                        Answer::Rejected { code, message, .. } => {
+                            Err(Error::Rejected { code, message })
+                        }
+                    };
                 }
             }
         }
     }
 
-    async fn write(&mut self, method: &str, mut params: Map<String, Value>) -> Result<(), Error> {
+    async fn write(
+        &mut self,
+        request: Request,
+        method: &str,
+        mut params: Map<String, Value>,
+    ) -> Result<(), Error> {
         if let Some(account) = &self.account {
             params.insert("account".to_owned(), Value::from(account.as_str()));
         }
         self.last_id += 1;
         let id = self.last_id;
-        let mut request = json!({"jsonrpc": "2.0", "method": method, "id": id});
+        let mut line = json!({"jsonrpc": "2.0", "method": method, "id": id});
         if !params.is_empty() {
-            request["params"] = Value::Object(params);
+            line["params"] = Value::Object(params);
         }
         self.writer
-            .write_all(format!("{request}\n").as_bytes())
+            .write_all(format!("{line}\n").as_bytes())
             .await?;
-        self.awaiting = Some(id);
+        self.awaiting = Some(Awaiting { id, request });
         Ok(())
     }
 
@@ -303,6 +384,16 @@ fn answer(line: &Value) -> Answer {
         } else {
             Reason::Other
         },
+    }
+}
+
+fn message_timer(line: &Value) -> Option<MessageTimer> {
+    match answer(line) {
+        Answer::Accepted => Some(match line["result"][0]["messageExpirationTime"].as_u64() {
+            Some(1..) => MessageTimer::On,
+            Some(0) | None => MessageTimer::Off,
+        }),
+        Answer::Rejected { .. } => None,
     }
 }
 

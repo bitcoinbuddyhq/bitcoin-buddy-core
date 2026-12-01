@@ -94,9 +94,9 @@ fn p2_main_rows_before_their_code_items_answer_to_be_implemented() {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
     send(&mut bb, "menu");
-    let replies = ["1", "2", "6"].map(|digit| send(&mut bb, digit));
+    let replies = ["1", "2"].map(|digit| send(&mut bb, digit));
     assert_eq!(
         replies.each_ref().map(Option::as_deref),
-        [Some(TO_BE_IMPLEMENTED_ON_P2_MAIN); 3]
+        [Some(TO_BE_IMPLEMENTED_ON_P2_MAIN); 2]
     );
 }

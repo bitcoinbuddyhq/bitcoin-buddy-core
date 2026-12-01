@@ -14,7 +14,7 @@ mod p1;
 mod sender;
 mod signal_number;
 
-pub use message::{File, Message};
+pub use message::{Attachment, File, Message};
 pub use p1::{
     BasePremium, DefaultTradeAmount, Introduction, NewIntroduction, NewP1, NotABasePremium,
     NotADefaultTradeAmount, NotAReferralShare, NotAnOnboardingStep, OnboardingStep, P1, P1Id,

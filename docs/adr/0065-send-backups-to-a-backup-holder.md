@@ -2,7 +2,7 @@
 
 What P2 owes each P1 lives in one SQLite database on one phone ([ADR-0003](0003-phone-stack.md)), so a lost or broken phone loses it. BB sends each backup to the backup holder, a Signal number P2 names that is not P2's own, so the backup reaches another phone ([backup](../spec/backup.md)). BB encrypts the whole database with age to a public key P2 gives it. A public key lets BB encrypt with no secret on the phone or in Signal. age is a published format with its own tool, so the secret key opens a backup without BB.
 
-The `backup` Code item follows `add-p1`, which lands the outbound queue that a backup's send leaves on ([ADR-0057](0057-a-slice-follows-the-slices-that-create-its-givens.md)). That no longer holds. The outbound queue lands with Code item `outbound-queue`, before `add-p1`, because one slice with both was too large to review. `backup` still follows `add-p1`. It comes before any item that records what P2 owes a P1.
+The `backup` Code item follows `add-p1`, which lands the outbound queue that a backup's send leaves on ([ADR-0057](0057-a-slice-follows-the-slices-that-create-its-givens.md)). That no longer holds. The outbound queue lands with Code item `outbound-queue`, before `add-p1`, because one slice with both was too large to review. `backup` still follows `add-p1`. It is now three items, `backup`, `restore`, and `backup-schedule`, and each comes before any item that records what P2 owes a P1.
 
 ## Considered options
 

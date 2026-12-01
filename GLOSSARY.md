@@ -332,5 +332,8 @@ _Avoid_: passphrase, password
 The Signal number, other than P2's own, that BB sends each backup to.
 _Avoid_: backup contact, custodian
 
+**Reminder**:
+The message BB sends P2 in Note to Self in place of a backup while the backup key or the backup holder is not set.
+
 **Restored lot**:
 An inventory lot that a backup held when P2 restored it.

@@ -30,7 +30,7 @@ BB starts or the clock port's time moves, and the clock driver sends each clock 
 
 The clock driver lands with Code item `outbound-queue`, whose network-failure cases in [messaging](messaging.md) need it to release the outbound queue. Each case below names its Code item ([roadmap](../roadmap.md#code)).
 
-With Code item `backup`, given the backup key, the backup holder `+910000000005`, the backup made at 1 March 14:00 and sent, and the worked lot recorded at 1 March 15:00 ([backup](backup.md)), BB stops at 1 March 15:30 and starts at 1 March 18:00. One backup is queued to `+910000000005`. Once signal-cli accepts it, BB stops and starts again at 1 March 18:30, and no backup is queued.
+With Code item `backup-schedule`, given the backup key, the backup holder `+910000000005`, the backup made at 1 March 14:00 and sent, and the worked lot recorded at 1 March 15:00 ([backup](backup.md)), BB stops at 1 March 15:30 and starts at 1 March 18:00. One backup is queued to `+910000000005`. Once signal-cli accepts it, BB stops and starts again at 1 March 18:30, and no backup is queued.
 
 With Code item `payout-batch`, given the Electrum plugin is off, a lot that was recorded on 1 March at 15:00, and one completed self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` whose fiat P2 confirmed on 7 March at 10:00, BB stops at 8 March 14:00 and starts at 16 March 10:00. One manual payout batch of those 50,000 sats is returned. BB stops and starts again at 16 March 11:00, and no batch is returned. Standing alone, P2 confirmed that fiat on 9 March at 10:00. BB stops and starts again at 9 March 12:00, and no batch is returned. A clock at 15 March 15:00 returns that batch.
 

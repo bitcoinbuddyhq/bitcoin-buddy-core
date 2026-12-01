@@ -18,3 +18,10 @@ pub struct File {
     pub name: String,
     pub content_type: String,
 }
+
+/// A file BB attaches to a send.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Attachment {
+    pub name: String,
+    pub bytes: Vec<u8>,
+}

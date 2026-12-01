@@ -152,11 +152,13 @@ async fn the_fake_reads_one_before_two() -> Result<(), Box<dyn Error>> {
                 from: p2.clone(),
                 to: p1.clone(),
                 body: "one".to_owned(),
+                files: vec![],
             },
             Sent {
                 from: p2,
                 to: p1,
                 body: "two".to_owned(),
+                files: vec![],
             },
         ]
     );
@@ -209,6 +211,7 @@ async fn a_held_answer_keeps_p2s_send_waiting() -> Result<(), Box<dyn Error>> {
                 from: p2,
                 to: P1.parse()?,
                 body: "one".to_owned(),
+                files: vec![],
             }]
         )
     );

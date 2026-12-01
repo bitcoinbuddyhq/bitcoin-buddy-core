@@ -1,16 +1,18 @@
 //! Use cases. They call ports and contain no transport code.
 
+mod backup;
 mod menu;
 mod outbound;
 
 use std::path::Path;
 
 use crate::adapters::clock;
-use crate::adapters::signal_cli::{Answer, Reason};
-use crate::adapters::sqlite::{self, Database, Write};
+use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
+use crate::adapters::sqlite::{self, Database, SendId, Write};
 use crate::domain::lot::{Lot, LotEvent, LotId, Recorded, Time};
-use crate::domain::{Message, NewP1, P1, P1Id, SignalNumber};
+use crate::domain::{Attachment, Message, NewP1, P1, P1Id, Sender, SignalNumber};
 
+pub use backup::{BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber, Reminder};
 pub use outbound::{Due, Outbound};
 
 const RETRY_AFTER_MILLIS: i64 = 60_000;
@@ -19,6 +21,8 @@ const RETRY_AFTER_MILLIS: i64 = 60_000;
 #[derive(Debug)]
 pub struct Bb {
     database: Database,
+    /// The file of the latest backup BB made, with its send. BB keeps it in memory only.
+    backup_file: Option<(SendId, Attachment)>,
 }
 
 impl Bb {
@@ -29,7 +33,10 @@ impl Bb {
     /// SQLite cannot open the file.
     pub fn open(path: &Path) -> Result<Self, sqlite::Error> {
         let database = Database::open(path)?;
-        Ok(Self { database })
+        Ok(Self {
+            database,
+            backup_file: None,
+        })
     }
 
     /// Record `message`, then answer each message BB has not answered, this one last.
@@ -59,6 +66,9 @@ impl Bb {
             let stored = self.database.screen(number)?;
             let skipping = self.database.awaiting_screen(number)?;
             let mut write = self.database.write()?;
+            if matches!(message.sender, Sender::P2(_)) {
+                write.remember_p2(number)?;
+            }
             let answer = menu::answer(&message, stored.as_deref(), skipping, &mut write)?;
             write.screen(number, answer.screen.as_deref())?;
             if let Some(body) = &answer.reply {
@@ -136,7 +146,8 @@ impl Bb {
     ///
     /// The database cannot be read.
     pub fn due(&self, now: Time) -> Result<Due, sqlite::Error> {
-        Ok(outbound::release(self.database.outbound()?, now))
+        let queue = self.database.outbound()?;
+        Ok(outbound::release(queue, self.backup_file.as_ref(), now))
     }
 
     /// signal-cli answered `send`. A timestamp removes it. A network failure keeps it for 60
@@ -151,13 +162,14 @@ impl Bb {
         answer: &Answer,
         now: Time,
     ) -> Result<(), sqlite::Error> {
-        let id = send.0.id;
+        let id = send.queued.id;
         drop(send);
         let mut write = self.database.write()?;
         match answer {
             Answer::Accepted => {
                 write.dequeue(id)?;
                 write.stop_awaiting(id)?;
+                backup::accepted(&mut write, id)?;
             }
             Answer::Rejected {
                 reason: Reason::NetworkFailure,
@@ -169,6 +181,70 @@ impl Bb {
             } => write.dequeue(id)?,
         }
         write.commit()
+    }
+
+    /// The timer the bot read for the chat that [`Outbound::message_timer_to_read`] names, once
+    /// signal-cli accepted a backup. When disappearing messages are on, P2 gets the warning.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. P2 then gets no warning.
+    pub fn backup_holder_chat_timer(&mut self, timer: MessageTimer) -> Result<(), sqlite::Error> {
+        let mut write = self.database.write()?;
+        backup::holder_chat_timer(&mut write, timer)?;
+        write.commit()
+    }
+
+    /// P2's set-the-backup-key command. A backup falls due at once.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The backup key then stays as it was.
+    pub fn set_backup_key(&mut self, key: &BackupKey) -> Result<(), sqlite::Error> {
+        let mut write = self.database.write()?;
+        backup::set_key(&mut write, key)?;
+        write.commit()
+    }
+
+    /// P2's set-the-backup-holder command. A backup falls due at once.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The backup holder then stays as it was.
+    pub fn set_backup_holder(&mut self, holder: &BackupHolder) -> Result<(), sqlite::Error> {
+        let mut write = self.database.write()?;
+        backup::set_holder(&mut write, holder)?;
+        write.commit()
+    }
+
+    /// P2's back-up-now command. A backup falls due at once, unless the backup key or the backup
+    /// holder is not set.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. No backup then falls due.
+    pub fn back_up_now(&mut self) -> Result<BackUpNow, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let backed_up = backup::back_up_now(&mut write)?;
+        write.commit()?;
+        Ok(backed_up)
+    }
+
+    /// The backup-due clock command. While a backup is due and no backup or reminder waits for
+    /// signal-cli's answer, it queues the backup, or the reminder in its place.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The backup then stays due.
+    pub fn backup_due(&mut self, now: Time) -> Result<(), sqlite::Error> {
+        if !self.database.backup_is_due()? {
+            return Ok(());
+        }
+        let mut write = self.database.write()?;
+        let file = backup::due(&mut write, now)?;
+        write.commit()?;
+        self.backup_file = file;
+        Ok(())
     }
 }
 

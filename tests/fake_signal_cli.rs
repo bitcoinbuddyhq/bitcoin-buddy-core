@@ -22,6 +22,7 @@ use tokio::time::{sleep, timeout};
 const P2: &str = "+910000000000";
 const P1: &str = "+910000000001";
 const P1_WHO_LEAVES_SIGNAL: &str = "+910000000002";
+const HOLDER: &str = "+910000000005";
 const SCREEN_WAIT: Duration = Duration::from_secs(4);
 const QUIET: Duration = Duration::from_secs(2);
 
@@ -86,6 +87,9 @@ Ada
 trade or buy opens the menu
 Anything else stays a chat with me
 Type start to begin your bitcoin journey.";
+
+const SET_THE_HOLDER: &str = "No backup sent. Set the backup holder in Desk → Backups.";
+const MAY_BE_DELETED: &str = "Backup sent, but Signal may delete it. Turn off disappearing messages in the backup holder's chat, then back up again in Desk → Backups.";
 
 const ADD_ADA: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1 1";
 
@@ -256,6 +260,7 @@ async fn a_rejected_send_does_not_stop_the_bot() -> Result<(), Box<dyn Error>> {
                 from: p2,
                 to: leaver,
                 body: P1_MENU.to_owned(),
+                files: vec![],
             }],
             MORE_MENU
         )
@@ -509,6 +514,7 @@ async fn a_stop_right_after_the_write_that_adds_ada_sends_the_welcome_once_after
         from: p2,
         to: ada_number,
         body: WELCOME.to_owned(),
+        files: vec![],
     };
     assert_eq!((welcome.as_str(), to_ada), (WELCOME, vec![sent]));
     Ok(())
@@ -550,5 +556,151 @@ async fn a_welcome_failed_on_the_network_is_kept_and_goes_before_the_p1s_own_rep
         ),
         (P2_MAIN_MENU, true, WELCOME, P1_MENU, 2)
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_backup_reaches_the_backup_holder_as_its_file_and_p2_gets_the_warning_when_that_chat_has_disappearing_messages_on()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let holder: SignalNumber = HOLDER.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    fake.set_message_timer(&holder, 86_400);
+    let _bot = start(&fake, &folder).await?;
+    let secret = age::x25519::Identity::generate();
+    let mut note_to_self = note_to_self_after(&fake, &p2, "menu 6 5 1").await?;
+
+    note_to_self
+        .send(&p2, &secret.to_public().to_string())
+        .await?;
+    next_body(&mut note_to_self).await?;
+    let reminder = next_body(&mut note_to_self).await?;
+    note_to_self.send(&p2, "2").await?;
+    next_body(&mut note_to_self).await?;
+    note_to_self.send(&p2, HOLDER).await?;
+    next_body(&mut note_to_self).await?;
+    let warning = next_body(&mut note_to_self).await?;
+
+    let sent = fake.sent().into_iter().find(|sent| sent.to == holder);
+    let backup = sent.ok_or("no send to the backup holder")?;
+    let [file] = backup.files.as_slice() else {
+        return Err("the backup has one file".into());
+    };
+    let database = age::decrypt(&secret, &file.bytes)?;
+    assert_eq!(
+        (
+            reminder.as_str(),
+            backup.body.as_str(),
+            file.name.as_str(),
+            database.starts_with(b"SQLite format 3"),
+            warning.as_str()
+        ),
+        (
+            SET_THE_HOLDER,
+            "Backup",
+            "bitcoin-buddy-backup.age",
+            true,
+            MAY_BE_DELETED
+        )
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_rejected_read_of_the_backup_holders_chat_timer_sends_p2_no_warning_and_leaves_the_backup_sent()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let holder: SignalNumber = HOLDER.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    fake.set_message_timer(&holder, 86_400);
+    fake.reject_list_contacts();
+    let bot = start(&fake, &folder).await?;
+    let secret = age::x25519::Identity::generate();
+    let key = secret.to_public().to_string();
+    let mut note_to_self = note_to_self_after(&fake, &p2, &format!("menu 6 5 1 {key}")).await?;
+    next_body(&mut note_to_self).await?;
+    note_to_self.send(&p2, "2").await?;
+    next_body(&mut note_to_self).await?;
+    note_to_self.send(&p2, HOLDER).await?;
+    next_body(&mut note_to_self).await?;
+    let warned = !nothing_within_quiet(&mut note_to_self).await;
+    let mut p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
+
+    p1.send(&p2, "trade").await?;
+    let menu = next_body(&mut p1).await?;
+    stop(bot).await;
+    let _bot = start(&fake, &folder).await?;
+    p1.send(&p2, "trade").await?;
+    next_body(&mut p1).await?;
+    let backups = fake.sent().iter().filter(|sent| sent.to == holder).count();
+    assert_eq!((menu.as_str(), warned, backups), (P1_MENU, false, 1));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_trade_that_reaches_bb_during_the_timer_read_gets_the_p1_menu_after_the_connection_closes_and_bb_starts_again()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    fake.hold_list_contacts();
+    let bot = start(&fake, &folder).await?;
+    let key = age::x25519::Identity::generate().to_public().to_string();
+    let mut note_to_self = note_to_self_after(&fake, &p2, &format!("menu 6 5 1 {key}")).await?;
+    next_body(&mut note_to_self).await?;
+    note_to_self.send(&p2, "2").await?;
+    next_body(&mut note_to_self).await?;
+    note_to_self.send(&p2, HOLDER).await?;
+    next_body(&mut note_to_self).await?;
+    timeout(SCREEN_WAIT, async {
+        while !fake.holds_list_contacts() {
+            sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await?;
+    let mut p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
+    p1.send(&p2, "trade").await?;
+    next_body(&mut note_to_self).await?;
+
+    drop(fake);
+    let _ = timeout(SCREEN_WAIT, bot).await;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let mut p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
+    let _bot = start(&fake, &folder).await?;
+    assert_eq!(next_body(&mut p1).await?, P1_MENU);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_trade_that_reaches_bb_during_the_timer_read_gets_the_p1_menu_after_bb_is_killed_and_starts_again()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    fake.hold_list_contacts();
+    let bot = start(&fake, &folder).await?;
+    let key = age::x25519::Identity::generate().to_public().to_string();
+    let mut note_to_self = note_to_self_after(&fake, &p2, &format!("menu 6 5 1 {key}")).await?;
+    next_body(&mut note_to_self).await?;
+    note_to_self.send(&p2, "2").await?;
+    next_body(&mut note_to_self).await?;
+    note_to_self.send(&p2, HOLDER).await?;
+    next_body(&mut note_to_self).await?;
+    timeout(SCREEN_WAIT, async {
+        while !fake.holds_list_contacts() {
+            sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await?;
+    let mut p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
+    p1.send(&p2, "trade").await?;
+    next_body(&mut note_to_self).await?;
+    sleep(Duration::from_millis(200)).await;
+
+    stop(bot).await;
+    let _bot = start(&fake, &folder).await?;
+    assert_eq!(next_body(&mut p1).await?, P1_MENU);
     Ok(())
 }

@@ -226,6 +226,7 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
       1. Backup key — prompts for an age public key
       2. Backup holder — prompts for a Signal number
       3. Back up now
+      4. How to make a backup key — with age-keygen, on another device
       0. Go back
    0. Go back
 ```
@@ -250,7 +251,7 @@ Friends Add prompts, in this order, for the Signal number, the display name, the
 
 Reports, Wallet, and Phone answer `To be implemented.`. Status shows spot or that there is no spot, saleable sats, the open-sale count, reserved fiat, and purchase cost left. It has no uptime line and no SIP line. Status does not store a named amount, including across a restart. Two P1s naming amounts does not give Status an amount of its own, and a named amount that opens no sale leaves the lot Status already shows. Purchase cost left is the sum of every open lot's purchase cost left, and 0 when no lot is open, because it is for the lots a P1 can still buy from. The open-sale count is the count of open sales across all lots, the same count as Open sales `(n)`, including a sale on an offered lot or a closing lot. Saleable sats and reserved fiat are the sums across the Status lot set: when at least one lot is open, that set is every open lot plus every offered or closing lot that has an open sale; when no lot is open and at least one open sale exists, that set is every lot that has an open sale; when no lot is open and no open sale exists, that set is every offered lot when at least one lot is offered, and otherwise every settlement-pending, locked, and loss-closed lot. An open lot with no open sale stays in that set, including when open sales are on more than one lot, because dropping it would hide a lot that can still take a sale. With no inventory lot, saleable sats, the open-sale count, reserved fiat, and purchase cost left are 0. The worked Status cases are in the reply-on-an-open-screen seam. Default minimum buy prompts for the fiat amount ([set the default minimum buy](minimum-buy.md)). A confirm below 1,000 repeats that prompt, says the amount is below the default minimum buy, and does not replace the minimum. A confirm above 50,000 repeats that prompt, shows 50,000, and does not replace the minimum. An out-of-range confirm shows those words when an open sale, an offer that was not accepted and has not expired, or an offered or open lot would also block it. A confirm inside that range, while an open sale exists, an offer that was not accepted and has not expired exists, or a lot is offered or open, repeats that prompt and says each of those that is present. It does not replace the minimum. The words are: there is an open sale; an offer has not been accepted and has not expired; a lot is offered; a lot is open.
 
-Desk `5` is Backups. It shows the backup key and the backup holder, or says that either is not set ([backup](backup.md)). Backups `1` prompts for an age public key. A value that is not one, or that BB cannot encrypt to, repeats the prompt. A value that holds `AGE-SECRET-KEY-` is a secret key. It repeats the prompt with the reply in the seams, and BB records no key. An age public key sends the set-the-backup-key command. The reply is `Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.` Backups `2` prompts for a Signal number. P2's own number repeats the prompt with the reply in the seams. Another Signal number sends the set-the-backup-holder command. The reply is `Backup holder set. Turn off disappearing messages in that chat.` Backups `3` sends the back-up-now command, and the reply is `Backing up now.` When the backup key or the backup holder is not set, the reply is the reminder that names it ([backup](backup.md)), and no backup falls due.
+Desk `5` is Backups. It shows the backup key and the backup holder, or says that either is not set ([backup](backup.md)). Backups `1` prompts for an age public key. A value that is not one, or that BB cannot encrypt to, repeats the prompt. A value that holds `AGE-SECRET-KEY-` is a secret key. It repeats the prompt with the reply in the seams, and BB records no key. An age public key sends the set-the-backup-key command. The reply is `Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.`, then Backups. Backups `2` prompts for a Signal number. P2's own number repeats the prompt with the reply in the seams. Another Signal number sends the set-the-backup-holder command. The reply is `Backup holder set. Turn off disappearing messages in that chat.`, then Backups. Backups `3` sends the back-up-now command, and the reply is `Backing up now.`, then Backups. When the backup key or the backup holder is not set, the reply is the reminder that names it ([backup](backup.md)), then Backups, and no backup falls due. Backups `4` shows how to make a backup key with `age-keygen` on another device.
 
 ## Restart
 
@@ -286,7 +287,7 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | Friends and Add, with the welcome | `add-p1` |
 | Add's introduction menu and referral share prompt, and a taken nickname | `add-p1c` |
 | The welcome's start line, `start`, the onboarding steps, and Buy before onboarding is finished | `onboarding` |
-| Desk, and Desk → Backups with its two prompts and Back up now | `backup` |
+| Desk, and Desk → Backups with its two prompts, Back up now, and How to make a backup key | `backup` |
 | Open a friend, its list, and a friend's screen | `list-p1s` |
 | A friend's screen → Deactivate | `deactivate-p1` |
 | No reply: the P1 menu only for a recorded P1 who is not deactivated, the P2 menu still for P2, and no reply to any other number; a digit not on the P1 main menu repeats it | `no-reply` |
@@ -496,8 +497,6 @@ Default minimum buy prompts for the fiat amount. Confirming `999` repeats that p
 Given that P1 offer sent, and then an external sale of 1,000,000 sats for 40,000 fiat on that lot, recovered fiat is 40,000 and saleable sats left are 66,666. `1` says the fiat or the sats do not fit, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. The lot stays offered. Recovered fiat stays 40,000. Reserved fiat stays 0.
 
 Given the offered lot closed at a loss by send later of 946,416 sats for 59,151 fiat and send later of 120,250 sats for 4,810 fiat, recovered fiat is 63,961 and saleable sats are 0. The P1 offer was sent before that close. `1` says the lot is closed at a loss, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. The lot stays closed at a loss. Recovered fiat stays 63,961. Reserved fiat stays 0. When the 24 hours end, the offers expire and the lot stays closed at a loss.
-
-Given no backup key and no backup holder, Desk `5` says that neither is set. Backups `1` prompts for an age public key. `age1notakey` repeats the prompt, and BB records no key. The three lines of a key file that `age-keygen` writes, which start with `# created:`, then `# public key:` and a public key, then a line that starts with `AGE-SECRET-KEY-1`, repeat the prompt with `That is a secret key. Delete that message, and make a new key pair.` BB records no key. The public key of a key pair the case holds replies `Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.` and records that key. Given P2 `+910000000000`, Backups `2` and `+910000000000` repeat the prompt with `The backup holder must be another number.` and record no backup holder. `+910000000005` replies `Backup holder set. Turn off disappearing messages in that chat.` and records that backup holder. Desk `5` then shows that key and `+910000000005`. Backups `3` replies `Backing up now.` Given no backup key and no backup holder, Backups `3` replies `No backup sent. Set the backup key and the backup holder in Desk → Backups.`
 
 With Code item `outbound-queue`, given P1 `+910000000001` on More, before signal-cli has answered the send that showed More, `1` gets no reply and leaves More. `trade` sends More again. Once signal-cli answers the first of those two sends with a timestamp, `0` gets no reply. Once it answers the second, `0` shows the P1 main menu.
 
@@ -961,6 +960,50 @@ Status: deactivated
 ```
 
 `2` there replies `East is already deactivated.`, then that screen, and records nothing. `0` there shows Open a friend's list with `2. East, base premium 5%, deactivated` in place of `2. East, base premium 5%`. Standing alone, `2` then `1` on Cid's screen deactivates `+910000000003` and replies `West deactivated.`, then Cid's screen with `Status: deactivated` on the line after `Custody mode: custody`. `0` there shows Open a friend's list with `3. West, base premium 3%, referral share 50%, deactivated` in place of `3. West, base premium 3%, referral share 50%`.
+
+### Message: Desk and Backups
+
+P2 sends a digit or a value on Desk, on Backups, or on a Backups prompt.
+
+This runs with Code item `backup` ([roadmap](../roadmap.md)).
+
+Given P2 on the P2 main menu, `6` shows Desk:
+
+```
+1. Status
+2. Default minimum buy
+3. Wallet
+4. Phone
+5. Backups
+0. Go back
+```
+
+`9` and `hello` each repeat it. `0` and `menu` each show the P2 main menu. Until its Code item lands, each of `1` and `2` replies `To be implemented.`, then Desk.
+
+Given no backup key and no backup holder, Desk `5` shows Backups:
+
+```
+Backup key: not set
+Backup holder: not set
+1. Backup key
+2. Backup holder
+3. Back up now
+4. How to make a backup key
+0. Go back
+```
+
+`0` shows Desk. Backups `4` shows:
+
+```
+Make the backup key on a computer, not this phone. Install age 1.3 or later from age-encryption.org, then run:
+age-keygen -pq=false -o backup-key.txt
+It prints the public key, which starts with age1. Enter that at Backups 1. Keep backup-key.txt off this phone. It holds the secret key that opens each backup.
+0. Go back
+```
+
+`0` there shows Backups, and `9` repeats it. Backups `1` prompts `Enter the backup key, the age public key that starts with age1.`, with `0. Go back` on the line below it. `0` there shows Backups. `age1notakey` repeats the prompt with `That was not accepted.` on the line above it, and BB records no key. The three lines of a key file that `age-keygen` writes, which start with `# created:`, then `# public key:` and a public key, then a line that starts with `AGE-SECRET-KEY-1`, repeat the prompt with `That is a secret key. Delete that message, and make a new key pair.` on the line above it. BB records no key. The public key of a key pair the case holds replies `Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.`, then Backups, and records that key.
+
+Given P2 `+910000000000`, Backups `2` prompts `Enter the backup holder's Signal number, with the country code.`, with `0. Go back` on the line below it. `+910000000000` repeats the prompt with `The backup holder must be another number.` on the line above it, and records no backup holder. `+910000000005` replies `Backup holder set. Turn off disappearing messages in that chat.`, then Backups, and records that backup holder. Backups then shows `Backup key: ` and that key on its first line, and `Backup holder: +910000000005` on its second. `3` replies `Backing up now.`, then Backups. Given no backup key and no backup holder, Backups `3` replies `No backup sent. Set the backup key and the backup holder in Desk → Backups.`, then Backups.
 
 ### Command: I've paid
 

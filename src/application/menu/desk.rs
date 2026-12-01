@@ -1,0 +1,153 @@
+use super::{NOT_ACCEPTED, to_be_implemented};
+use crate::adapters::sqlite::{Error, Write};
+use crate::application::backup::{
+    self, BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber,
+};
+use crate::domain::SignalNumber;
+
+const DESK: &str = "\
+1. Status
+2. Default minimum buy
+3. Wallet
+4. Phone
+5. Backups
+0. Go back";
+
+const BACKUPS_ROWS: &str = "\
+1. Backup key
+2. Backup holder
+3. Back up now
+4. How to make a backup key
+0. Go back";
+
+const HOW_TO_MAKE_A_BACKUP_KEY: &str = "\
+Make the backup key on a computer, not this phone. Install age 1.3 or later from age-encryption.org, then run:
+age-keygen -pq=false -o backup-key.txt
+It prints the public key, which starts with age1. Enter that at Backups 1. Keep backup-key.txt off this phone. It holds the secret key that opens each backup.
+0. Go back";
+
+const KEY_PROMPT: &str = "\
+Enter the backup key, the age public key that starts with age1.
+0. Go back";
+
+const HOLDER_PROMPT: &str = "\
+Enter the backup holder's Signal number, with the country code.
+0. Go back";
+
+const SECRET_KEY: &str = "That is a secret key. Delete that message, and make a new key pair.";
+const OWN_NUMBER: &str = "The backup holder must be another number.";
+const KEY_SET: &str = "Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.";
+const HOLDER_SET: &str = "Backup holder set. Turn off disappearing messages in that chat.";
+const BACKING_UP: &str = "Backing up now.";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum State {
+    Desk,
+    Backups,
+    KeyPrompt,
+    HolderPrompt,
+    HowToMakeABackupKey,
+}
+
+/// Each screen with the name BB stores it by.
+const NAMES: [(State, &str); 5] = [
+    (State::Desk, "Desk"),
+    (State::Backups, "Backups"),
+    (State::KeyPrompt, "Backup key"),
+    (State::HolderPrompt, "Backup holder"),
+    (State::HowToMakeABackupKey, "How to make a backup key"),
+];
+
+#[derive(Debug)]
+pub(super) struct Screen(State);
+
+pub(super) fn open() -> (Screen, String) {
+    (Screen(State::Desk), DESK.to_owned())
+}
+
+impl Screen {
+    /// `None` is Back from Desk to the P2 main menu.
+    pub(super) fn answer(
+        self,
+        text: &str,
+        own: &SignalNumber,
+        write: &mut Write<'_>,
+    ) -> Result<Option<(Self, String)>, Error> {
+        let (above, state) = match (self.0, text) {
+            (State::Desk, "0") => return Ok(None),
+            (State::Desk, "1" | "2" | "3" | "4") => {
+                return Ok(Some((Self(State::Desk), to_be_implemented(DESK))));
+            }
+            (State::Desk, "5")
+            | (State::KeyPrompt | State::HolderPrompt | State::HowToMakeABackupKey, "0") => {
+                (None, State::Backups)
+            }
+            (State::Desk, _) | (State::Backups, "0") => (None, State::Desk),
+            (State::Backups, "1") => (None, State::KeyPrompt),
+            (State::Backups, "2") => (None, State::HolderPrompt),
+            (State::Backups, "3") => match backup::back_up_now(write)? {
+                BackUpNow::Due => (Some(BACKING_UP), State::Backups),
+                BackUpNow::Reminder(reminder) => (Some(reminder.text()), State::Backups),
+            },
+            (State::Backups, "4") | (State::HowToMakeABackupKey, _) => {
+                (None, State::HowToMakeABackupKey)
+            }
+            (State::Backups, _) => (None, State::Backups),
+            (State::KeyPrompt, _) if text.contains("AGE-SECRET-KEY-") => {
+                (Some(SECRET_KEY), State::KeyPrompt)
+            }
+            (State::KeyPrompt, _) => match text.parse::<BackupKey>() {
+                Ok(key) => {
+                    backup::set_key(write, &key)?;
+                    (Some(KEY_SET), State::Backups)
+                }
+                Err(NotABackupKey) => (Some(NOT_ACCEPTED), State::KeyPrompt),
+            },
+            (State::HolderPrompt, _) => {
+                match text.parse().map(|number| BackupHolder::new(number, own)) {
+                    Ok(Ok(holder)) => {
+                        backup::set_holder(write, &holder)?;
+                        (Some(HOLDER_SET), State::Backups)
+                    }
+                    Ok(Err(OwnNumber)) => (Some(OWN_NUMBER), State::HolderPrompt),
+                    Err(_) => (Some(NOT_ACCEPTED), State::HolderPrompt),
+                }
+            }
+        };
+        let screen = match state {
+            State::Desk => DESK.to_owned(),
+            State::Backups => backups(write)?,
+            State::KeyPrompt => KEY_PROMPT.to_owned(),
+            State::HolderPrompt => HOLDER_PROMPT.to_owned(),
+            State::HowToMakeABackupKey => HOW_TO_MAKE_A_BACKUP_KEY.to_owned(),
+        };
+        let reply = match above {
+            Some(line) => format!("{line}\n{screen}"),
+            None => screen,
+        };
+        Ok(Some((Self(state), reply)))
+    }
+
+    pub(super) fn stored(&self) -> String {
+        let named = NAMES.iter().find(|(state, _)| *state == self.0);
+        named.expect("NAMES lists every screen").1.to_owned()
+    }
+
+    pub(super) fn from_stored(stored: &str) -> Option<Self> {
+        let named = NAMES.iter().find(|(_, name)| *name == stored);
+        named.map(|(state, _)| Self(*state))
+    }
+}
+
+/// Backups shows what P2 has set as of this write.
+fn backups(write: &Write<'_>) -> Result<String, Error> {
+    let settings = backup::settings(write)?;
+    let not_set = || "not set".to_owned();
+    let key = settings.key.map_or_else(not_set, |key| key.to_string());
+    let holder = settings
+        .holder
+        .map_or_else(not_set, |holder| holder.to_string());
+    Ok(format!(
+        "Backup key: {key}\nBackup holder: {holder}\n{BACKUPS_ROWS}"
+    ))
+}
