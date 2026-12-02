@@ -30,6 +30,10 @@ pub fn restore(
     let image = decrypt(backup, secret_key)?;
     // The copy is in memory, so it fails only when the decrypted file is not a database BB wrote.
     let restored = restored_copy(&image).map_err(|_not_bbs| NotRestored::NotABbDatabase)?;
+    // A database may have been put there while restore waited for the secret key.
+    if Database::is_there(database)? {
+        return Err(NotRestored::DatabaseThere);
+    }
     restored.install(database)?;
     Ok(())
 }
