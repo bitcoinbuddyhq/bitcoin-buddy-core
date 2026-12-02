@@ -35,6 +35,14 @@ To be implemented.
 5. More
 0. Back to chat";
 
+const BUY: &str = "\
+1. Rs. 2,500
+2. Rs. 5,000
+3. Rs. 10,000
+4. Rs. 25,000
+5. Other amount
+0. Go back";
+
 const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
 To be implemented.
 1. Sell
@@ -118,18 +126,17 @@ fn back_on_more_shows_the_p1_main_menu() {
     let replies = [send(&mut bb, "0"), send(&mut bb, "1")];
     assert_eq!(
         replies.each_ref().map(Option::as_deref),
-        [Some(MAIN_MENU), Some(TO_BE_IMPLEMENTED_ON_MAIN)]
+        [Some(MAIN_MENU), Some(BUY)]
     );
 }
 
 #[test]
-fn main_menu_rows_before_their_code_items_answer_to_be_implemented() {
+fn purchases_on_the_p1_main_menu_answers_to_be_implemented() {
     let (_folder, mut bb) = ada_onboarded();
     send(&mut bb, "trade");
-    let replies = ["1", "3"].map(|digit| send(&mut bb, digit));
     assert_eq!(
-        replies.each_ref().map(Option::as_deref),
-        [Some(TO_BE_IMPLEMENTED_ON_MAIN); 2]
+        send(&mut bb, "3").as_deref(),
+        Some(TO_BE_IMPLEMENTED_ON_MAIN)
     );
 }
 
@@ -169,13 +176,12 @@ fn wake_words_ignore_spaces_and_line_breaks_around_them() {
 
 #[test]
 fn a_digit_with_spaces_around_it_answers_like_the_digit() {
-    let (_folder, mut bb) = ada_onboarded();
-    send(&mut bb, "trade");
-    let replies = [" 1", "1 "].map(|text| send(&mut bb, text));
-    assert_eq!(
-        replies.each_ref().map(Option::as_deref),
-        [Some(TO_BE_IMPLEMENTED_ON_MAIN); 2]
-    );
+    let replies = [" 1", "1 "].map(|text| {
+        let (_folder, mut bb) = ada_onboarded();
+        send(&mut bb, "trade");
+        send(&mut bb, text)
+    });
+    assert_eq!(replies.each_ref().map(Option::as_deref), [Some(BUY); 2]);
 }
 
 #[test]

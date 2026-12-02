@@ -468,6 +468,8 @@ One reply moves one screen. P1 main `1` shows Buy:
 0. Go back
 ```
 
+P1 main `1` with a space before it or after it shows Buy too.
+
 For Ada, on the worked lot with no spot, `1` is 2,500 and says there is no price. Confirm is not on the screen. No sale opens. The reply is:
 
 ```
@@ -572,8 +574,6 @@ To be implemented.
 5. More
 0. Back to chat
 ```
-
-P1 main `1` with a space before it or after it replies the same.
 
 A P2 later row runs with the Code item that lands its menu in the table above ([roadmap](../roadmap.md)).
 
