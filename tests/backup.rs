@@ -18,7 +18,7 @@ use bitcoin_buddy::domain::{Message, NewP1, Sender, SignalNumber};
 use rusqlite::Connection;
 use support::Folder;
 use tokio::io::AsyncWriteExt;
-use tokio::process::Command;
+use tokio::process::{Child, Command};
 use tokio::time::{sleep, timeout};
 
 const P2: &str = "+910000000000";
@@ -187,9 +187,9 @@ fn file_names(folder: &Path) -> Vec<String> {
     names
 }
 
-/// `bitcoin-buddy restore` as P2 runs it, with the key file `age-keygen` writes for `secret` on stdin:
-/// its exit status, and what it wrote on stderr.
-async fn restore(data: &Path, backup: &[u8], secret: &Identity) -> (Option<i32>, String) {
+/// `bitcoin-buddy restore` as P2 runs it, before P2 gives it the secret key: its home folder, which
+/// holds the backup file, and the restore.
+fn start_restore(data: &Path, backup: &[u8]) -> (Folder, Child) {
     let home = Folder::fresh();
     let file = home.path().join("bitcoin-buddy-backup.age");
     fs::write(&file, backup).unwrap();
@@ -197,7 +197,13 @@ async fn restore(data: &Path, backup: &[u8], secret: &Identity) -> (Option<i32>,
     restore.arg("restore").arg(file).arg("--data").arg(data);
     restore.env("HOME", home.path()).kill_on_drop(true);
     restore.stdin(Stdio::piped()).stdout(Stdio::null());
-    let mut restore = restore.stderr(Stdio::piped()).spawn().unwrap();
+    let restore = restore.stderr(Stdio::piped()).spawn().unwrap();
+    (home, restore)
+}
+
+/// Gives a started restore the key file `age-keygen` writes for `secret` on stdin: its exit
+/// status, and what it wrote on stderr.
+async fn give_the_secret_key(mut restore: Child, secret: &Identity) -> (Option<i32>, String) {
     let key_file = format!(
         "# created: 2026-03-01T14:00:00+05:30\n# public key: {}\n{}\n",
         secret.to_public(),
@@ -213,6 +219,29 @@ async fn restore(data: &Path, backup: &[u8], secret: &Identity) -> (Option<i32>,
     let out = timeout(WAIT, restore.wait_with_output()).await;
     let out = out.unwrap().unwrap();
     (out.status.code(), String::from_utf8(out.stderr).unwrap())
+}
+
+/// `bitcoin-buddy restore` as P2 runs it, with the key file `age-keygen` writes for `secret` on stdin:
+/// its exit status, and what it wrote on stderr.
+async fn restore(data: &Path, backup: &[u8], secret: &Identity) -> (Option<i32>, String) {
+    let (_home, restore) = start_restore(data, backup);
+    give_the_secret_key(restore, secret).await
+}
+
+/// A restore of the 15:20 backup into an empty folder, waiting for the secret key: the folder,
+/// the backup, its secret key, and the restore with its home folder.
+async fn a_restore_waiting_for_the_secret_key() -> (Folder, Vec<u8>, Identity, Folder, Child) {
+    let (backup, secret) = the_1520_backup_file();
+    let data = Folder::fresh();
+    let (home, restore) = start_restore(data.path(), &backup);
+    let holds_the_lock = async {
+        while !data.path().join("bitcoin-buddy.lock").exists() {
+            sleep(Duration::from_millis(20)).await;
+        }
+    };
+    // A restore that takes no lock fails the case's own assertion, so this wait may run out.
+    let _ = timeout(WAIT, holds_the_lock).await;
+    (data, backup, secret, home, restore)
 }
 
 /// `bitcoin-buddy` started with `--data` naming `data`, up to where the bot reads Signal: it opens the
@@ -538,13 +567,17 @@ fn a_backup_holder_set_with_no_backup_key_queues_the_reminder_that_names_the_key
 }
 
 #[tokio::test]
-async fn restore_into_an_empty_folder_exits_with_status_0_and_installs_only_bitcoin_buddy_db() {
+async fn restore_into_an_empty_folder_exits_with_status_0_and_leaves_only_bitcoin_buddy_db_and_its_lock()
+ {
     let (backup, secret) = the_1520_backup_file();
     let data = Folder::fresh();
     let (status, _stderr) = restore(data.path(), &backup, &secret).await;
     assert_eq!(
         (status, file_names(data.path())),
-        (Some(0), vec!["bitcoin-buddy.db".to_owned()])
+        (
+            Some(0),
+            vec!["bitcoin-buddy.db".to_owned(), "bitcoin-buddy.lock".to_owned()]
+        )
     );
 }
 
@@ -723,5 +756,45 @@ async fn a_p1_on_more_when_the_backup_was_made_gets_no_reply_for_1_and_the_p1_me
             reply(&mut bb, &from_ada(), "trade").as_deref()
         ),
         (Some(0), None, Some(P1_MENU))
+    );
+}
+
+#[tokio::test]
+async fn bitcoin_buddy_started_while_restore_waits_for_the_secret_key_exits_already_running_and_leaves_no_bitcoin_buddy_db()
+ {
+    let (data, _backup, _secret, home, _waiting) = a_restore_waiting_for_the_secret_key().await;
+    let mut bot = Command::new(env!("CARGO_BIN_EXE_bitcoin-buddy"));
+    bot.arg("--data").arg(data.path());
+    bot.args(["--signal-cli", "tcp://127.0.0.1:9"]);
+    bot.env("HOME", home.path()).kill_on_drop(true);
+    let out = timeout(WAIT, bot.stdin(Stdio::null()).output()).await;
+    let out = out.unwrap().unwrap();
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(
+        (
+            out.status.code(),
+            stderr.as_str(),
+            data.path().join("bitcoin-buddy.db").exists()
+        ),
+        (
+            Some(1),
+            "BB is already running for this data directory.\n",
+            false
+        )
+    );
+}
+
+#[tokio::test]
+async fn a_second_restore_while_restore_waits_for_the_secret_key_exits_with_status_1_and_leaves_no_bitcoin_buddy_db()
+ {
+    let (data, backup, secret, _home, _waiting) = a_restore_waiting_for_the_secret_key().await;
+    let (status, stderr) = restore(data.path(), &backup, &secret).await;
+    assert_eq!(
+        (
+            status,
+            stderr.contains("move the folder aside, and restore again"),
+            data.path().join("bitcoin-buddy.db").exists()
+        ),
+        (Some(1), true, false)
     );
 }
