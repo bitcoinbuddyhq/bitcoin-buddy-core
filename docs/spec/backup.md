@@ -62,7 +62,9 @@ P2 gets a backup file from the backup holder. `bitcoin-buddy restore` and a back
 
 Restore never changes a database that is there. Where the folder holds any of those files, restore exits with status 1, leaves them as they were, and says on stderr to stop `bitcoin-buddy`, move the folder aside, and restore again. A folder moved aside keeps its file names, so BB can still open it. Restore takes `bitcoin-buddy.lock` in the folder before it looks for those files, and holds it until it exits, so nothing puts a database there while restore waits for the secret key ([messaging](messaging.md)). Where another process holds that lock, restore exits with status 1 and says the same on stderr.
 
-Restore also exits with status 1, and writes a message on stderr, when the secret key does not open the backup, or when the decrypted file is not a BB database. It then installs nothing.
+Restore also exits with status 1, and writes a message on stderr, when the secret key does not open the backup, or when the decrypted file is not a BB database. It then installs nothing. Where the backup file is damaged, restore exits with status 1, says on stderr that the file is damaged and to get it again from the backup holder, not that the secret key does not open it, and installs nothing.
+
+The installed `bitcoin-buddy.db` holds no text of a send or a message that restore drops.
 
 Restore closes every screen in the backup ([ADR-0069](../adr/0069-a-screen-survives-a-restart.md)).
 
@@ -111,6 +113,10 @@ Given `bitcoin-buddy-backup.age` from the first case above and an empty folder, 
 Standing alone, P2 has added `+910000000001` with the values the add-a-P1 seam in [p1](p1.md) gives that number, and that welcome waits on the outbound queue behind another send when the backup is made. `bitcoin-buddy` started next on the restored folder has that P1 and sends no welcome. Standing alone, a `menu` from P2 that BB had read and not answered when the backup was made gets no reply from `bitcoin-buddy` started next on the restored folder. Standing alone, BB's reply to P2 waits on the outbound queue when the backup is made. `bitcoin-buddy` started next on the restored folder shows a `hello` from P2 the P2 main menu ([menu](menu.md)).
 
 With a secret key from another key pair, restore exits with status 1, and `bitcoin-buddy` started next has no inventory lot. A file encrypted to the backup key that is not a BB database also exits with status 1, and `bitcoin-buddy` started next has no inventory lot.
+
+Standing alone, `bitcoin-buddy-backup.age` with its last 100 bytes cut, restored with that secret key, exits with status 1, writes `This backup file is damaged. Get it again from the backup holder.` on stderr, and leaves no `bitcoin-buddy.db` there.
+
+Standing alone, the backup made while that welcome waits, decrypted with that secret key, holds `Type start to begin your bitcoin journey.`, and the restored `bitcoin-buddy.db` does not. Standing alone, P2 sends `zqxjSECRETzqxj`, and BB had read it and not answered it when the backup is made. Decrypted with that secret key, that backup holds `zqxjSECRETzqxj`, and the restored `bitcoin-buddy.db` does not.
 
 Given a folder whose desk has no lot but the second lot above, where BB was killed right after P2 recorded it, so `bitcoin-buddy.db-wal` holds that lot and `bitcoin-buddy.db` does not, restore of `bitcoin-buddy-backup.age` with that secret key exits with status 1, and both files are unchanged. That folder is moved aside to a new name. The same restore, with the same `--data`, then exits with status 0. `bitcoin-buddy` started next with that `--data` has the worked lot and not the second lot. `bitcoin-buddy` started with `--data` naming the moved folder has the second lot and not the worked lot. Standing alone, only `bitcoin-buddy.db` is moved out of that folder, which still holds `bitcoin-buddy.db-wal`. The same restore exits with status 1, and the folder holds no `bitcoin-buddy.db`.
 

@@ -315,15 +315,21 @@ fn a_backup_made_while_adas_welcome_waits_behind_another_send() -> (Vec<u8>, Ide
     (files.remove(0), secret)
 }
 
-/// A fault stops the write that answers P2's `menu`, so BB has read it and not answered it when
-/// the 15:20 backup is made.
 fn a_backup_made_while_a_menu_from_p2_is_read_and_not_answered() -> (Vec<u8>, Identity) {
+    a_backup_made_while_a_message_from_p2_is_read_and_not_answered("menu")
+}
+
+/// A fault stops the write that answers P2's `text`, so BB has read it and not answered it when
+/// the 15:20 backup is made.
+fn a_backup_made_while_a_message_from_p2_is_read_and_not_answered(
+    text: &str,
+) -> (Vec<u8>, Identity) {
     let (folder, mut bb, secret) = bb_with_a_backup_sent();
     let file = Connection::open(folder.path().join("bitcoin-buddy.db")).unwrap();
     let fault = "CREATE TRIGGER fault BEFORE INSERT ON screen
         BEGIN SELECT RAISE(FAIL, 'fault'); END";
     file.execute_batch(fault).unwrap();
-    let stopped = bb.receive(&message(&p2(), "menu"), Time(0), &NoSpot);
+    let stopped = bb.receive(&message(&p2(), text), Time(0), &NoSpot);
     file.execute_batch("DROP TRIGGER fault").unwrap();
     bb.back_up_now().unwrap();
     bb.backup_due(at(15, 20)).unwrap();
@@ -332,7 +338,7 @@ fn a_backup_made_while_a_menu_from_p2_is_read_and_not_answered() -> (Vec<u8>, Id
     assert_eq!(
         (stopped.is_err(), shown),
         (true, vec![backup_to(HOLDER), to_p2(P2_MAIN_MENU)]),
-        "BB had read the `menu` and not answered it when the backup was made"
+        "BB had read the message and not answered it when the backup was made"
     );
     (files.remove(0), secret)
 }
@@ -665,6 +671,59 @@ async fn restore_with_a_secret_key_from_another_key_pair_exits_with_status_1_and
             figures(&started_next(data.path()))
         ),
         (Some(1), false, vec![])
+    );
+}
+
+#[tokio::test]
+async fn restore_of_a_damaged_backup_exits_with_status_1_says_the_file_is_damaged_and_installs_nothing()
+ {
+    let (mut backup, secret) = the_1520_backup_file();
+    backup.truncate(backup.len() - 100);
+    let data = Folder::fresh();
+    let (status, stderr) = restore(data.path(), &backup, &secret).await;
+    assert_eq!(
+        (
+            status,
+            stderr.as_str(),
+            data.path().join("bitcoin-buddy.db").exists()
+        ),
+        (
+            Some(1),
+            "This backup file is damaged. Get it again from the backup holder.\n",
+            false
+        )
+    );
+}
+
+#[tokio::test]
+async fn the_restored_database_holds_no_text_of_a_welcome_restore_drops() {
+    let (backup, secret) = a_backup_made_while_adas_welcome_waits_behind_another_send();
+    let data = Folder::fresh();
+    restore(data.path(), &backup, &secret).await;
+    let installed = fs::read(data.path().join("bitcoin-buddy.db")).unwrap();
+    let welcome = "Type start to begin your bitcoin journey.";
+    assert_eq!(
+        (
+            holds(&age::decrypt(&secret, &backup).unwrap(), welcome),
+            holds(&installed, welcome)
+        ),
+        (true, false)
+    );
+}
+
+#[tokio::test]
+async fn the_restored_database_holds_no_text_of_a_message_restore_drops() {
+    let body = "zqxjSECRETzqxj";
+    let (backup, secret) = a_backup_made_while_a_message_from_p2_is_read_and_not_answered(body);
+    let data = Folder::fresh();
+    restore(data.path(), &backup, &secret).await;
+    let installed = fs::read(data.path().join("bitcoin-buddy.db")).unwrap();
+    assert_eq!(
+        (
+            holds(&age::decrypt(&secret, &backup).unwrap(), body),
+            holds(&installed, body)
+        ),
+        (true, false)
     );
 }
 

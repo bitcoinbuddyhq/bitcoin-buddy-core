@@ -2,6 +2,7 @@ use std::fmt;
 use std::io::{self, BufRead};
 use std::path::Path;
 
+use age::DecryptError;
 use age::x25519::Identity;
 
 use crate::adapters::clock;
@@ -50,9 +51,13 @@ fn decrypt(backup: &[u8], secret_key: impl BufRead) -> Result<Vec<u8>, NotRestor
         let line = line?;
         let key = line.trim();
         if !key.is_empty() && !key.starts_with('#') {
-            let secret = key.parse::<Identity>().ok();
-            let image = secret.and_then(|secret| age::decrypt(&secret, backup).ok());
-            return image.ok_or(NotRestored::KeyDoesNotOpen);
+            let secret = key
+                .parse::<Identity>()
+                .map_err(|_not_a_key| NotRestored::KeyDoesNotOpen)?;
+            return age::decrypt(&secret, backup).map_err(|err| match err {
+                DecryptError::NoMatchingKeys => NotRestored::KeyDoesNotOpen,
+                _damaged => NotRestored::Damaged,
+            });
         }
     }
     Err(NotRestored::KeyDoesNotOpen)
@@ -65,6 +70,8 @@ pub enum NotRestored {
     /// process holds its lock.
     DatabaseThere,
     KeyDoesNotOpen,
+    /// age cannot decrypt the file whole, for a reason other than the secret key.
+    Damaged,
     NotABbDatabase,
     Io(io::Error),
 }
@@ -76,6 +83,9 @@ impl fmt::Display for NotRestored {
                 "This folder holds a database. Stop bitcoin-buddy, move the folder aside, and restore again.",
             ),
             Self::KeyDoesNotOpen => f.write_str("That secret key does not open this backup."),
+            Self::Damaged => {
+                f.write_str("This backup file is damaged. Get it again from the backup holder.")
+            }
             Self::NotABbDatabase => f.write_str("This backup does not hold a BB database."),
             Self::Io(err) => write!(f, "The database was not installed: {err}"),
         }
