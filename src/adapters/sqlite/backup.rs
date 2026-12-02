@@ -1,6 +1,9 @@
+use std::fs::{self, File};
+use std::io::{self, Write as _};
 use std::ops::Deref;
+use std::path::{Path, PathBuf};
 
-use rusqlite::{MAIN_DB, OptionalExtension};
+use rusqlite::{Connection, MAIN_DB, OptionalExtension};
 
 use super::{Database, Error, SendId, Write};
 use crate::domain::SignalNumber;
@@ -18,6 +21,44 @@ impl Database {
         let due = "SELECT due AND NOT EXISTS (SELECT 1 FROM outbound WHERE id = backup.send)
             FROM backup";
         Ok(self.connection.query_row(due, (), |row| row.get(0))?)
+    }
+
+    /// The database file at `path`, its `-wal`, or its `-shm` is there.
+    pub(crate) fn is_there(path: &Path) -> io::Result<bool> {
+        for suffix in ["", "-wal", "-shm"] {
+            if beside(path, suffix).try_exists()? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// A database copy, as [`Write::database_copy`] makes it, opened in memory.
+    pub(crate) fn from_image(image: &[u8]) -> Result<Self, Error> {
+        let mut image = image.to_vec();
+        // An in-memory connection cannot read an image that carries the WAL marker.
+        if let Some(journal_mode) = image.get_mut(18..20) {
+            journal_mode.fill(1);
+        }
+        let mut connection = Connection::open_in_memory()?;
+        connection.deserialize_read_exact(MAIN_DB, image.as_slice(), image.len(), false)?;
+        connection.execute_batch("PRAGMA secure_delete = ON")?;
+        Ok(Self { connection })
+    }
+
+    /// Writes this database as the file at `path`, whole or not at all, and makes its folder
+    /// when that is missing.
+    pub(crate) fn install(&self, path: &Path) -> io::Result<()> {
+        let image = self.connection.serialize(MAIN_DB);
+        let image = image.expect("SQLite serializes a database it holds in memory");
+        if let Some(folder) = path.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let restoring = beside(path, "-restoring");
+        let mut file = File::create(&restoring)?;
+        file.write_all(&image)?;
+        file.sync_all()?;
+        fs::rename(restoring, path)
     }
 }
 
@@ -106,6 +147,18 @@ impl Write<'_> {
         Ok(())
     }
 
+    /// A restored database starts with no send, no message BB had read and not answered, and no
+    /// screen. An `awaiting_screen` row names a send, so it goes with the sends.
+    pub(crate) fn forget_what_a_restore_drops(&mut self) -> Result<(), Error> {
+        self.transaction.execute_batch(
+            "DELETE FROM outbound;
+            DELETE FROM inbox;
+            DELETE FROM screen;
+            DELETE FROM awaiting_screen;",
+        )?;
+        Ok(())
+    }
+
     /// A backup's file lives only in memory, so a backup made before a restart leaves the queue
     /// and is due again.
     pub(crate) fn forget_the_backup_made_before_a_restart(&mut self) -> Result<(), Error> {
@@ -116,4 +169,11 @@ impl Write<'_> {
         )?;
         Ok(())
     }
+}
+
+/// `path` with `suffix` after its file name, as SQLite names a database's `-wal` and `-shm`.
+fn beside(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(suffix);
+    name.into()
 }
