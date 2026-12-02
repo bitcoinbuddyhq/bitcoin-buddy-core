@@ -157,8 +157,9 @@ fn a_lot_restored_changes_no_state_or_figure(ledger: &Ledger) -> Held {
     let later = ledger.appended.iter().skip(1);
     let later = later.zip(ledger.shown.windows(2));
     let mut restored = later.filter(|((.., event), _)| *event == LotEvent::Restored);
-    let holds = restored
-        .all(|(_, shown)| shown[1].is_restored() && figures(&shown[1]) == figures(&shown[0]));
+    let holds = restored.all(|(_, shown)| {
+        shown[1].is_restored() && state_and_figures(&shown[1]) == state_and_figures(&shown[0])
+    });
     broken_unless(
         holds,
         "a lot restored changed the state or a figure, or made no restored lot",
@@ -172,8 +173,7 @@ fn a_lot_restored_changes_no_state_or_figure(ledger: &Ledger) -> Held {
     )
 }
 
-/// `Lot == Lot` would also compare whether the lot is a restored lot.
-fn figures(lot: &Lot) -> impl PartialEq {
+fn state_and_figures(lot: &Lot) -> impl PartialEq {
     (
         lot.state(),
         lot.net_sats(),

@@ -148,7 +148,7 @@ impl Write<'_> {
     }
 
     /// A restored database starts with no send, no message BB had read and not answered, and no
-    /// screen. An `awaiting_screen` row names a send, so it goes with the sends.
+    /// screen.
     pub(crate) fn forget_what_a_restore_drops(&mut self) -> Result<(), Error> {
         self.transaction.execute_batch(
             "DELETE FROM outbound;
@@ -171,7 +171,6 @@ impl Write<'_> {
     }
 }
 
-/// `path` with `suffix` after its file name, as SQLite names a database's `-wal` and `-shm`.
 fn beside(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(suffix);

@@ -85,7 +85,6 @@ async fn run() -> Result<(), Box<dyn Error>> {
     }
 }
 
-/// Takes `--data <folder>` out of `args`, wherever it stands.
 fn take_data(args: &mut Vec<String>) -> Result<Option<PathBuf>, &'static str> {
     let Some(at) = args.iter().position(|arg| arg == "--data") else {
         return Ok(None);
@@ -97,7 +96,6 @@ fn take_data(args: &mut Vec<String>) -> Result<Option<PathBuf>, &'static str> {
     }
 }
 
-/// The folder `--data` names, or `~/.bitcoin-buddy` without it.
 fn data_folder(data: Option<PathBuf>) -> Result<PathBuf, Box<dyn Error>> {
     data.map_or_else(|| in_home(DATA_FOLDER), Ok)
 }

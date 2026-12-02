@@ -1,5 +1,3 @@
-//! `bitcoin-buddy restore`.
-
 use std::fmt;
 use std::io::{self, BufRead};
 use std::path::Path;
@@ -29,7 +27,14 @@ pub fn restore(
         return Err(NotRestored::DatabaseThere);
     }
     let image = decrypt(backup, secret_key)?;
-    let mut restored = Database::from_image(&image)?;
+    // The copy is in memory, so it fails only when the decrypted file is not a database BB wrote.
+    let restored = restored_copy(&image).map_err(|_not_bbs| NotRestored::NotABbDatabase)?;
+    restored.install(database)?;
+    Ok(())
+}
+
+fn restored_copy(image: &[u8]) -> Result<Database, sqlite::Error> {
+    let mut restored = Database::from_image(image)?;
     let mut write = restored.write()?;
     let now = clock::now();
     for (lot, _) in write.lots()? {
@@ -37,8 +42,7 @@ pub fn restore(
     }
     write.forget_what_a_restore_drops()?;
     write.commit()?;
-    restored.install(database)?;
-    Ok(())
+    Ok(restored)
 }
 
 fn decrypt(backup: &[u8], secret_key: impl BufRead) -> Result<Vec<u8>, NotRestored> {
@@ -82,13 +86,5 @@ impl std::error::Error for NotRestored {}
 impl From<io::Error> for NotRestored {
     fn from(err: io::Error) -> Self {
         Self::Io(err)
-    }
-}
-
-/// The restore write runs on a copy in memory, so it fails only when the decrypted file is not a
-/// database BB wrote.
-impl From<sqlite::Error> for NotRestored {
-    fn from(_: sqlite::Error) -> Self {
-        Self::NotABbDatabase
     }
 }

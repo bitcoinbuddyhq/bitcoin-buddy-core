@@ -247,8 +247,7 @@ fn the_worked_lot_open() -> Figures {
     (LotId(1), LotState::Open, 1_066_666.into(), 80_000.into())
 }
 
-/// The second lot is the only lot of its desk, so it is lot 1 there.
-fn the_second_lot_open() -> Figures {
+fn the_second_lot_alone_open() -> Figures {
     (LotId(1), LotState::Open, 266_666.into(), 20_000.into())
 }
 
@@ -705,7 +704,7 @@ async fn restore_once_the_folder_is_moved_aside_gives_the_worked_lot_and_the_mov
         (
             Some(0),
             vec![the_worked_lot_open()],
-            vec![the_second_lot_open()]
+            vec![the_second_lot_alone_open()]
         )
     );
 }
