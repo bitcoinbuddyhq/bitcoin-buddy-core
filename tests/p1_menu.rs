@@ -126,10 +126,10 @@ fn back_on_more_shows_the_p1_main_menu() {
 fn main_menu_rows_before_their_code_items_answer_to_be_implemented() {
     let (_folder, mut bb) = ada_onboarded();
     send(&mut bb, "trade");
-    let replies = ["1", "3", "4"].map(|digit| send(&mut bb, digit));
+    let replies = ["1", "3"].map(|digit| send(&mut bb, digit));
     assert_eq!(
         replies.each_ref().map(Option::as_deref),
-        [Some(TO_BE_IMPLEMENTED_ON_MAIN); 3]
+        [Some(TO_BE_IMPLEMENTED_ON_MAIN); 2]
     );
 }
 

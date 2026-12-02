@@ -1,8 +1,9 @@
-//! The premium, and when BB fetches spot.
+//! The premium, the price of a named fiat amount, and when BB fetches spot.
 
 use crate::BasePremium;
 use crate::lot::Time;
-use crate::money::{Fiat, FiatPerBitcoin, Percent, SignedPercent};
+use crate::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedPercent};
+use crate::p1::{OutsideBuyBounds, outside_buy_bounds};
 
 const MINIMUM_PREMIUM: Percent = Percent::whole(1);
 /// A kept spot this old is fetched again.
@@ -39,6 +40,63 @@ pub fn spot_need(kept: Option<KeptSpot>, now: Time) -> SpotNeed {
                 .map(|kept| kept.spot),
         },
     }
+}
+
+/// A named fiat amount at the premium and the price a sale of it would open with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Priced {
+    pub fiat: Fiat,
+    pub premium: Percent,
+    /// Exact, not rounded to a whole fiat.
+    pub price: FiatPerBitcoin,
+}
+
+impl Priced {
+    /// The sats a sale of this fiat would take at this price, rounded down.
+    #[must_use]
+    pub fn sats(self) -> Sats {
+        self.fiat.sats_at(self.price)
+    }
+}
+
+/// Why a named fiat amount opens no sale.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoSale {
+    NoSpot,
+    BelowDefaultMinimumBuy(Fiat),
+    AboveMaximumBuy(Fiat),
+}
+
+impl From<OutsideBuyBounds> for NoSale {
+    fn from(why: OutsideBuyBounds) -> Self {
+        match why {
+            OutsideBuyBounds::BelowDefaultMinimumBuy(least) => Self::BelowDefaultMinimumBuy(least),
+            OutsideBuyBounds::AboveMaximumBuy(most) => Self::AboveMaximumBuy(most),
+        }
+    }
+}
+
+/// Prices `fiat` for a P1 with `base_premium` at `spot`.
+///
+/// # Errors
+///
+/// [`NoSale::NoSpot`] without a spot, else the buy bound `fiat` breaks.
+pub fn price_sale(
+    base_premium: BasePremium,
+    fiat: Fiat,
+    spot: Option<FiatPerBitcoin>,
+) -> Result<Priced, NoSale> {
+    let spot = spot.ok_or(NoSale::NoSpot)?;
+    if let Some(why) = outside_buy_bounds(fiat) {
+        return Err(why.into());
+    }
+    let trailing_buy_volume = fiat;
+    let premium = premium(base_premium, trailing_buy_volume);
+    Ok(Priced {
+        fiat,
+        premium,
+        price: spot.marked_up(premium),
+    })
 }
 
 /// That P1's base premium plus the volume adjustment for `trailing_buy_volume`, and at least 1%.

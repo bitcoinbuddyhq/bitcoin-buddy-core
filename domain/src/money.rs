@@ -97,6 +97,13 @@ impl Fiat {
     pub const fn get(self) -> u64 {
         self.0
     }
+
+    /// The sats this fiat buys at `rate`, rounded down to a whole sat.
+    #[must_use]
+    pub fn sats_at(self, rate: FiatPerBitcoin) -> Sats {
+        let scaled = u128::from(self.0) * u128::from(rate.sats.get());
+        Sats(scaled / u128::from(rate.fiat.get()))
+    }
 }
 
 impl From<u64> for Fiat {

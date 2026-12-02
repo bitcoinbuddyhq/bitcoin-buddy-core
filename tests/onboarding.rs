@@ -50,14 +50,13 @@ const MAIN_MENU: &str = "\
 5. More
 0. Back to chat";
 
-const TO_BE_IMPLEMENTED_ON_MAIN: &str = "\
-To be implemented.
-1. Buy
-2. Check bitcoin price
-3. Purchases
-4. FAQ
-5. More
-0. Back to chat";
+const BUY: &str = "\
+1. Rs. 2,500
+2. Rs. 5,000
+3. Rs. 10,000
+4. Rs. 25,000
+5. Other amount
+0. Go back";
 
 const BUY_BEFORE_ONBOARDING: &str = "\
 Type start to begin your bitcoin journey.
@@ -247,15 +246,12 @@ fn after_onboarding_start_gets_no_reply() {
 }
 
 #[test]
-fn after_onboarding_buy_on_the_p1_main_menu_answers_to_be_implemented() {
+fn after_onboarding_buy_on_the_p1_main_menu_shows_buy() {
     let (_folder, mut bb) = added(ada());
     walk(&mut bb, ADA, &THROUGH_ADA_S_ONBOARDING);
     assert_eq!(
         replies(&mut bb, ADA, &["trade", "1"]),
-        [
-            Some(MAIN_MENU.to_owned()),
-            Some(TO_BE_IMPLEMENTED_ON_MAIN.to_owned())
-        ]
+        [Some(MAIN_MENU.to_owned()), Some(BUY.to_owned())]
     );
 }
 

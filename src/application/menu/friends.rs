@@ -1,6 +1,8 @@
 use serde_json::{Map, Value, json};
 
-use super::{NOT_ACCEPTED, TO_BE_IMPLEMENTED, number};
+use super::{
+    NOT_ACCEPTED, TO_BE_IMPLEMENTED, above_maximum_buy, below_default_minimum_buy, number,
+};
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::{add_p1, deactivate_p1, nickname_taken};
 use crate::domain::lot::CustodyMode;
@@ -566,15 +568,8 @@ fn referral_share(text: &str) -> Option<ReferralShare> {
 fn default_trade_amount(text: &str) -> Result<DefaultTradeAmount, String> {
     let fiat = Fiat::from(number(text).ok_or_else(|| NOT_ACCEPTED.to_owned())?);
     fiat.try_into().map_err(|why| match why {
-        NotADefaultTradeAmount::BelowDefaultMinimumBuy(least) => {
-            format!(
-                "That is below the default minimum buy of {}.",
-                Rupees(least)
-            )
-        }
-        NotADefaultTradeAmount::AboveMaximumBuy(most) => {
-            format!("That is above the maximum buy of {}.", Rupees(most))
-        }
+        NotADefaultTradeAmount::BelowDefaultMinimumBuy(least) => below_default_minimum_buy(least),
+        NotADefaultTradeAmount::AboveMaximumBuy(most) => above_maximum_buy(most),
     })
 }
 

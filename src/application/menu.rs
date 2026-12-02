@@ -1,4 +1,6 @@
+mod buy;
 mod desk;
+mod faq;
 mod friends;
 mod inventory;
 mod onboarding;
@@ -15,6 +17,8 @@ enum P1Screen<'a> {
     More,
     /// The first onboarding step the P1 has not answered. Stored as `Onboarding`.
     Step(&'a Onboarding),
+    Buy(buy::Screen),
+    Faq,
 }
 
 #[derive(Debug)]
@@ -91,7 +95,7 @@ fn to_be_implemented(menu: &str) -> String {
 /// menu repeats with no such line.
 const NOT_ACCEPTED: &str = "That was not accepted.";
 
-/// The number P2 typed, in digits with or without commas.
+/// The number typed, in digits with or without commas.
 fn number(text: &str) -> Option<u64> {
     let digits = text.replace(',', "");
     // `u64` also takes a leading `+`, which this number does not.
@@ -99,12 +103,29 @@ fn number(text: &str) -> Option<u64> {
     unsigned.then(|| digits.parse().ok()).flatten()
 }
 
+fn is_digit(text: &str) -> bool {
+    matches!(text.as_bytes(), [b'0'..=b'9'])
+}
+
+fn below_default_minimum_buy(least: Fiat) -> String {
+    format!(
+        "That is below the default minimum buy of {}.",
+        Rupees(least)
+    )
+}
+
+fn above_maximum_buy(most: Fiat) -> String {
+    format!("That is above the maximum buy of {}.", Rupees(most))
+}
+
 impl<'a> P1Screen<'a> {
-    const fn stored(self) -> &'static str {
+    fn stored(self) -> String {
         match self {
-            Self::Main => "P1 main",
-            Self::More => "More",
-            Self::Step(_) => "Onboarding",
+            Self::Main => "P1 main".to_owned(),
+            Self::More => "More".to_owned(),
+            Self::Step(_) => "Onboarding".to_owned(),
+            Self::Buy(screen) => screen.stored(),
+            Self::Faq => "FAQ".to_owned(),
         }
     }
 
@@ -115,7 +136,8 @@ impl<'a> P1Screen<'a> {
             "P1 main" => Some(Self::Main),
             "More" => Some(Self::More),
             "Onboarding" => onboarding.map(Self::Step),
-            _ => None,
+            "FAQ" => Some(Self::Faq),
+            _ => buy::Screen::from_stored(stored).map(Self::Buy),
         }
     }
 
@@ -125,6 +147,8 @@ impl<'a> P1Screen<'a> {
             Self::Main => P1_MAIN_MENU.to_owned(),
             Self::More => MORE_MENU.to_owned(),
             Self::Step(onboarding) => onboarding::step(onboarding, onboarding.step),
+            Self::Buy(screen) => screen.show(),
+            Self::Faq => faq::MENU.to_owned(),
         }
     }
 }
@@ -161,7 +185,7 @@ impl<'a> P1Answer<'a> {
 impl From<P1Answer<'_>> for Answer {
     fn from(answer: P1Answer<'_>) -> Self {
         Self {
-            screen: answer.screen.map(|screen| screen.stored().to_owned()),
+            screen: answer.screen.map(P1Screen::stored),
             reply: answer.reply,
         }
     }
@@ -308,19 +332,22 @@ fn p1<'a>(
             P1Answer::replies(screen, format!("{START_LINE}\n{P1_MAIN_MENU}"))
         }
         (Some(P1Screen::Main), "0") => P1Answer::replies(None, BACK_REPLY),
+        (Some(P1Screen::Main), "1") => match buy::open(number, write)? {
+            Some(buy) => P1Answer::shows(P1Screen::Buy(buy)),
+            None => P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_P1_MAIN),
+        },
         (Some(P1Screen::Main), "2") => {
             P1Answer::replies(screen, check_price(number, write, oracle)?)
         }
-        (Some(P1Screen::Main), "1" | "3" | "4") => {
-            P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_P1_MAIN)
-        }
+        (Some(P1Screen::Main), "3") => P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_P1_MAIN),
+        (Some(P1Screen::Main), "4") => P1Answer::shows(P1Screen::Faq),
         (Some(P1Screen::Main), "5") => P1Answer::shows(P1Screen::More),
         (Some(P1Screen::Main), "6" | "7" | "8" | "9") => P1Answer::replies(screen, P1_MAIN_MENU),
         (Some(P1Screen::More), "0") => P1Answer::shows(P1Screen::Main),
         (Some(P1Screen::More), "1" | "2") => P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_MORE),
-        (Some(P1Screen::More), "3" | "4" | "5" | "6" | "7" | "8" | "9") => {
-            P1Answer::replies(screen, MORE_MENU)
-        }
+        (Some(P1Screen::More), _) if is_digit(text) => P1Answer::replies(screen, MORE_MENU),
+        (Some(P1Screen::Buy(buy)), _) => buy.answer(text, number, write, oracle)?,
+        (Some(P1Screen::Faq), _) => faq::answer(text),
         (Some(P1Screen::Main | P1Screen::More | P1Screen::Step(_)) | None, _) => {
             P1Answer::stays(screen)
         }

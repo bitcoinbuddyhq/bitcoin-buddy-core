@@ -128,12 +128,31 @@ impl TryFrom<Fiat> for DefaultTradeAmount {
     type Error = NotADefaultTradeAmount;
 
     fn try_from(fiat: Fiat) -> Result<Self, NotADefaultTradeAmount> {
-        match fiat.get() {
-            ..DEFAULT_MINIMUM_BUY => Err(NotADefaultTradeAmount::BelowDefaultMinimumBuy(
-                DEFAULT_MINIMUM_BUY.into(),
-            )),
-            DEFAULT_MINIMUM_BUY..=MAXIMUM_BUY => Ok(Self(fiat)),
-            _ => Err(NotADefaultTradeAmount::AboveMaximumBuy(MAXIMUM_BUY.into())),
+        outside_buy_bounds(fiat).map_or(Ok(Self(fiat)), |why| Err(why.into()))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum OutsideBuyBounds {
+    BelowDefaultMinimumBuy(Fiat),
+    AboveMaximumBuy(Fiat),
+}
+
+pub(crate) fn outside_buy_bounds(fiat: Fiat) -> Option<OutsideBuyBounds> {
+    match fiat.get() {
+        ..DEFAULT_MINIMUM_BUY => Some(OutsideBuyBounds::BelowDefaultMinimumBuy(
+            DEFAULT_MINIMUM_BUY.into(),
+        )),
+        DEFAULT_MINIMUM_BUY..=MAXIMUM_BUY => None,
+        _ => Some(OutsideBuyBounds::AboveMaximumBuy(MAXIMUM_BUY.into())),
+    }
+}
+
+impl From<OutsideBuyBounds> for NotADefaultTradeAmount {
+    fn from(why: OutsideBuyBounds) -> Self {
+        match why {
+            OutsideBuyBounds::BelowDefaultMinimumBuy(least) => Self::BelowDefaultMinimumBuy(least),
+            OutsideBuyBounds::AboveMaximumBuy(most) => Self::AboveMaximumBuy(most),
         }
     }
 }
