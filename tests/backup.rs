@@ -876,3 +876,21 @@ async fn restore_whose_folder_is_moved_aside_while_it_waits_gives_the_moved_fold
         (Some(0), vec![the_worked_lot_open()], vec![])
     );
 }
+
+#[tokio::test]
+async fn restore_exits_with_status_1_and_leaves_a_bitcoin_buddy_db_put_in_its_folder_while_it_waited_for_the_secret_key()
+ {
+    let (data, _backup, secret, _home, waiting) = a_restore_waiting_for_the_secret_key().await;
+    let put_there = data.path().join("bitcoin-buddy.db");
+    fs::write(&put_there, "a database P2 put here").unwrap();
+    let before = fs::read(&put_there).unwrap();
+    let (status, stderr) = give_the_secret_key(waiting, &secret).await;
+    assert_eq!(
+        (
+            status,
+            stderr.contains("move the folder aside, and restore again"),
+            fs::read(&put_there).unwrap() == before
+        ),
+        (Some(1), true, true)
+    );
+}
