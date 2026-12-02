@@ -54,6 +54,11 @@ fn a_sale_allocation_is_in_at_most_one_payout_batch() {
 }
 
 #[test]
+fn a_lot_restored_makes_the_lot_a_restored_lot_and_changes_no_state_or_figure() {
+    hold(a_lot_restored_changes_no_state_or_figure, FIXED_SEEDS);
+}
+
+#[test]
 #[ignore = "stress test: 1,000 new seeds, or the seed in LOT_LEDGER_SEED"]
 fn every_rule_holds_from_new_seeds() {
     let seeds = if let Ok(seed) = env::var("LOT_LEDGER_SEED") {
@@ -73,7 +78,8 @@ fn every_rule(ledger: &Ledger) -> Held {
     a_refusal_changes_nothing(ledger)?;
     sale_allocations_within_net_sats(ledger)?;
     fiat_within_the_purchase_cost(ledger)?;
-    sale_allocation_in_one_payout_batch(ledger)
+    sale_allocation_in_one_payout_batch(ledger)?;
+    a_lot_restored_changes_no_state_or_figure(ledger)
 }
 
 fn opening_again_changes_nothing(ledger: &Ledger) -> Held {
@@ -145,6 +151,34 @@ fn sale_allocation_in_one_payout_batch(ledger: &Ledger) -> Held {
     let mut paid = BTreeSet::new();
     let one = batches.flatten().all(|allocation| paid.insert(allocation));
     broken_unless(one, "a sale allocation is in two payout batches")
+}
+
+fn a_lot_restored_changes_no_state_or_figure(ledger: &Ledger) -> Held {
+    let later = ledger.appended.iter().skip(1);
+    let later = later.zip(ledger.shown.windows(2));
+    let mut restored = later.filter(|((.., event), _)| *event == LotEvent::Restored);
+    let holds = restored
+        .all(|(_, shown)| shown[1].is_restored() && figures(&shown[1]) == figures(&shown[0]));
+    broken_unless(
+        holds,
+        "a lot restored changed the state or a figure, or made no restored lot",
+    )
+}
+
+/// `Lot == Lot` would also compare whether the lot is a restored lot.
+fn figures(lot: &Lot) -> impl PartialEq {
+    (
+        lot.state(),
+        lot.net_sats(),
+        lot.saleable_sats(),
+        lot.purchase_cost_left(),
+        lot.recovered_fiat(),
+        lot.reserved_fiat(),
+        lot.custodial_sats(),
+        lot.acquisition_fee(),
+        lot.custody_reserve_payout_sats(),
+        lot.gross_profit_sats(),
+    )
 }
 
 fn broken_unless(holds: bool, broken: &str) -> Held {
@@ -288,6 +322,11 @@ impl Ledger {
                 }
                 Ok(())
             }
+            Err(Error::Refused)
+                if lot == LOT && event == LotEvent::Restored && !self.shown.is_empty() =>
+            {
+                Err("the lot ledger refused a lot restored".into())
+            }
             Err(Error::Refused) => Ok(()),
             Err(err) => Err(err.into()),
         }
@@ -296,11 +335,17 @@ impl Ledger {
     fn lot_event(&self, draw: &mut Draw) -> LotEvent {
         let Some(lot) = self.shown.last() else {
             let recorded = recorded(draw);
-            return draw.pick(&[recorded.clone(), recorded, LotEvent::OfferExpiry]);
+            let before = [
+                recorded.clone(),
+                recorded,
+                LotEvent::OfferExpiry,
+                LotEvent::Restored,
+            ];
+            return draw.pick(&before);
         };
         let fiat_left = lot.purchase_cost_left().get();
         let sats_left = u64::try_from(lot.saleable_sats().get()).unwrap();
-        match draw.below(26) {
+        match draw.below(27) {
             0 => recorded(draw),
             1..=6 => {
                 let (right, wrong) = match lot.state() {
@@ -356,10 +401,11 @@ impl Ledger {
                 sent: sent(draw),
             },
             22 => LotEvent::CustodyReservePayout { sent: sent(draw) },
-            _ => LotEvent::PayoutAcknowledgement {
+            23..=25 => LotEvent::PayoutAcknowledgement {
                 payout: self.place(draw, is_payout),
                 onchain_fee: draw.one_in(2).then(|| draw.fee().into()),
             },
+            _ => LotEvent::Restored,
         }
     }
 

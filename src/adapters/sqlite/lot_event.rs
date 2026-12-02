@@ -28,6 +28,7 @@ pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
             }
             ("lot recorded", fields)
         }
+        LotEvent::Restored => ("lot restored", json!({})),
         LotEvent::SaleOpened(sale) => {
             let fields = json!({
                 "by": match sale.opened_by {
@@ -132,6 +133,7 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
             },
             comment: text("comment"),
         }),
+        "lot restored" => LotEvent::Restored,
         "sale opened" => LotEvent::SaleOpened(SaleOpened {
             opened_by: match row.get("by")?.as_str()? {
                 "P1" => OpenedBy::P1,
