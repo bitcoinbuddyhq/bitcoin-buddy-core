@@ -95,15 +95,13 @@ Settle this before Code item `on-device-check`.
 
 signal-cli 0.14.5 requires Java 25 or later and a compatible native `libsignal-client` library. Its JVM distribution bundles the Linux library for x86_64. If P2's Debian proot runs on aarch64, provide a compatible Linux aarch64 library. Verify the daemon starts and BB can subscribe with the installed runtime and library on P2's phone. [Messaging](docs/spec/messaging.md) · [signal-cli requirements](https://github.com/AsamK/signal-cli/blob/v0.14.5/README.md#installation) · [Native library guide](https://github.com/AsamK/signal-cli/wiki/Provide-native-lib-for-libsignal)
 
-## 16. Does BB write a message from a sender it does not answer?
+## 16. Does BB keep what a P1 writes to P2 as a friend out of the SQLite file?
 
 **Review severity** High
 
-Settle this before Code item `no-reply`, the first item that tells a P1 from a sender who is neither P2 nor a P1.
+Settle this before Code item `on-device-check`, the first item that runs BB on P2's own account.
 
-The bot writes each message it gives BB to the SQLite file, and BB removes it in the write that answers it ([messaging](docs/spec/messaging.md)). That removal overwrites the message in `bitcoin-buddy.db`, but `bitcoin-buddy.db-wal` keeps its text until SQLite reuses that space or BB closes the database. Android usually stops BB without closing it. On P2's personal account, a copy of BB's folder can then hold conversations outside BB. [ADR 0072](docs/adr/0072-the-bot-runs-as-p2s-own-signal-account.md) says BB drops what it does not answer.
-
-Proposal: from `no-reply`, BB writes no message from a sender who is neither P2 nor a recorded P1 who is not deactivated, so that text reaches no file.
+The bot writes each message from P2 or a P1 who is not deactivated to the SQLite file, and BB removes it in the write that answers it ([messaging](docs/spec/messaging.md)). That removal overwrites the message in `bitcoin-buddy.db`, but `bitcoin-buddy.db-wal` keeps its text until SQLite reuses that space or BB closes the database. Android usually stops BB without closing it. A copy of BB's folder can then hold what a P1 wrote to P2 as a friend. The bot writes no message from any other sender.
 
 Not settled:
 

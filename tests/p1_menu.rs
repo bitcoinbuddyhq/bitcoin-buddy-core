@@ -1,11 +1,13 @@
+mod onboarded;
 mod sends;
 mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::Answer;
 use bitcoin_buddy::application::{Due, Bb};
-use bitcoin_buddy::domain::lot::Time;
-use bitcoin_buddy::domain::{Message, Sender};
+use bitcoin_buddy::domain::lot::{CustodyMode, Time};
+use bitcoin_buddy::domain::{Message, NewP1, Sender};
+use onboarded::add_onboarded;
 use sends::answer_sends;
 use support::Folder;
 
@@ -43,8 +45,20 @@ const BACK_REPLY: &str = "\
 Thanks for securing generational wealth.
 trade or buy opens the menu";
 
-fn open(folder: &Folder) -> Bb {
-    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+fn ada_onboarded() -> (Folder, Bb) {
+    let folder = Folder::fresh();
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    let ada = NewP1 {
+        signal_number: SENDER.parse().unwrap(),
+        display_name: "Ada".to_owned(),
+        nickname: "North".to_owned(),
+        base_premium: "3%".parse().unwrap(),
+        introduction: None,
+        default_trade_amount: 10_000.into(),
+        custody_mode: CustodyMode::Custody,
+    };
+    add_onboarded(&mut bb, ada);
+    (folder, bb)
 }
 
 fn receive(bb: &mut Bb, text: &str) {
@@ -69,8 +83,7 @@ fn send(bb: &mut Bb, text: &str) -> Option<String> {
 
 #[test]
 fn wake_words_show_the_p1_main_menu() {
-    let folder = Folder::fresh();
-    let mut bb = open(&folder);
+    let (_folder, mut bb) = ada_onboarded();
     assert_eq!(send(&mut bb, "trade").as_deref(), Some(MAIN_MENU));
     assert_eq!(send(&mut bb, "buy").as_deref(), Some(MAIN_MENU));
     assert_eq!(send(&mut bb, "TRADE").as_deref(), Some(MAIN_MENU));
@@ -78,15 +91,13 @@ fn wake_words_show_the_p1_main_menu() {
 
 #[test]
 fn text_with_no_screen_gets_no_reply() {
-    let folder = Folder::fresh();
-    let mut bb = open(&folder);
+    let (_folder, mut bb) = ada_onboarded();
     assert_eq!(send(&mut bb, "hello"), None);
 }
 
 #[test]
 fn back_on_the_p1_main_menu_returns_to_chat() {
-    let folder = Folder::fresh();
-    let mut bb = open(&folder);
+    let (_folder, mut bb) = ada_onboarded();
     send(&mut bb, "trade");
     assert_eq!(send(&mut bb, "0").as_deref(), Some(BACK_REPLY));
     assert_eq!(send(&mut bb, "hello"), None);
@@ -94,16 +105,14 @@ fn back_on_the_p1_main_menu_returns_to_chat() {
 
 #[test]
 fn main_menu_more_shows_sell_and_refer() {
-    let folder = Folder::fresh();
-    let mut bb = open(&folder);
+    let (_folder, mut bb) = ada_onboarded();
     send(&mut bb, "trade");
     assert_eq!(send(&mut bb, "5").as_deref(), Some(MORE_MENU));
 }
 
 #[test]
 fn back_on_more_shows_the_p1_main_menu() {
-    let folder = Folder::fresh();
-    let mut bb = open(&folder);
+    let (_folder, mut bb) = ada_onboarded();
     send(&mut bb, "trade");
     send(&mut bb, "5");
     let replies = [send(&mut bb, "0"), send(&mut bb, "1")];
@@ -115,8 +124,7 @@ fn back_on_more_shows_the_p1_main_menu() {
 
 #[test]
 fn main_menu_rows_before_their_code_items_answer_to_be_implemented() {
-    let folder = Folder::fresh();
-    let mut bb = open(&folder);
+    let (_folder, mut bb) = ada_onboarded();
     send(&mut bb, "trade");
     let replies = ["1", "3", "4"].map(|digit| send(&mut bb, digit));
     assert_eq!(
@@ -127,8 +135,7 @@ fn main_menu_rows_before_their_code_items_answer_to_be_implemented() {
 
 #[test]
 fn more_sell_answers_to_be_implemented() {
-    let folder = Folder::fresh();
-    let mut bb = open(&folder);
+    let (_folder, mut bb) = ada_onboarded();
     send(&mut bb, "trade");
     send(&mut bb, "5");
     assert_eq!(
@@ -139,8 +146,7 @@ fn more_sell_answers_to_be_implemented() {
 
 #[test]
 fn more_refer_a_friend_answers_to_be_implemented() {
-    let folder = Folder::fresh();
-    let mut bb = open(&folder);
+    let (_folder, mut bb) = ada_onboarded();
     send(&mut bb, "trade");
     send(&mut bb, "5");
     assert_eq!(
@@ -151,8 +157,10 @@ fn more_refer_a_friend_answers_to_be_implemented() {
 
 #[test]
 fn wake_words_ignore_spaces_and_line_breaks_around_them() {
-    let replies =
-        [" trade", "trade ", "trade\n"].map(|text| send(&mut open(&Folder::fresh()), text));
+    let replies = [" trade", "trade ", "trade\n"].map(|text| {
+        let (_folder, mut bb) = ada_onboarded();
+        send(&mut bb, text)
+    });
     assert_eq!(
         replies.each_ref().map(Option::as_deref),
         [Some(MAIN_MENU); 3]
@@ -161,8 +169,7 @@ fn wake_words_ignore_spaces_and_line_breaks_around_them() {
 
 #[test]
 fn a_digit_with_spaces_around_it_answers_like_the_digit() {
-    let folder = Folder::fresh();
-    let mut bb = open(&folder);
+    let (_folder, mut bb) = ada_onboarded();
     send(&mut bb, "trade");
     let replies = [" 1", "1 "].map(|text| send(&mut bb, text));
     assert_eq!(
@@ -172,9 +179,15 @@ fn a_digit_with_spaces_around_it_answers_like_the_digit() {
 }
 
 #[test]
+fn digit_9_on_the_p1_main_menu_repeats_it() {
+    let (_folder, mut bb) = ada_onboarded();
+    send(&mut bb, "trade");
+    assert_eq!(send(&mut bb, "9").as_deref(), Some(MAIN_MENU));
+}
+
+#[test]
 fn a_digit_not_on_more_repeats_more() {
-    let folder = Folder::fresh();
-    let mut bb = open(&folder);
+    let (_folder, mut bb) = ada_onboarded();
     send(&mut bb, "trade");
     send(&mut bb, "5");
     assert_eq!(send(&mut bb, "9").as_deref(), Some(MORE_MENU));
@@ -191,8 +204,7 @@ fn answer_the_oldest_send(bb: &mut Bb) -> Option<String> {
 
 #[test]
 fn trade_on_more_before_signal_cli_answers_the_send_that_showed_more_sends_more_again() {
-    let folder = Folder::fresh();
-    let mut bb = open(&folder);
+    let (_folder, mut bb) = ada_onboarded();
     send(&mut bb, "trade");
     for text in ["5", "1", "trade"] {
         receive(&mut bb, text);

@@ -1,18 +1,24 @@
+mod onboarded;
 mod sends;
 mod support;
+
+use std::path::{Path, PathBuf};
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::domain::lot::{CustodyMode, Lot, LotId, LotState, Offering, Time};
 use bitcoin_buddy::domain::money::{Fiat, Sats};
 use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
+use onboarded::add_onboarded;
 use rusqlite::Connection;
 use sends::answer_sends;
 use support::Folder;
 
 const P2: &str = "+910000000000";
 const P1: &str = "+910000000001";
-const P1_BACK_IN_CHAT: &str = "+910000000002";
+const BEA: &str = "+910000000002";
+const NEITHER_P2_NOR_A_P1: &str = "+910000000007";
+const CHAT: &str = "hello from a friend";
 
 const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
 To be implemented.
@@ -142,6 +148,32 @@ fn ada() -> NewP1 {
     }
 }
 
+fn bea() -> NewP1 {
+    NewP1 {
+        signal_number: BEA.parse().unwrap(),
+        display_name: "Bea".to_owned(),
+        nickname: "East".to_owned(),
+        base_premium: "5%".parse().unwrap(),
+        default_trade_amount: 5_000.into(),
+        custody_mode: CustodyMode::SelfCustody,
+        ..ada()
+    }
+}
+
+fn files_holding(folder: &Path, text: &str) -> Vec<PathBuf> {
+    let files = std::fs::read_dir(folder).unwrap();
+    let holds = |path: &PathBuf| {
+        let bytes = std::fs::read(path).unwrap();
+        bytes
+            .windows(text.len())
+            .any(|bytes| bytes == text.as_bytes())
+    };
+    files
+        .map(|file| file.unwrap().path())
+        .filter(holds)
+        .collect()
+}
+
 fn store_screen(folder: &Folder, sender: &str, screen: &str) {
     let file = Connection::open(folder.path().join("bitcoin-buddy.db")).unwrap();
     file.execute(
@@ -156,6 +188,7 @@ fn a_p1_on_more_gets_to_be_implemented_for_1_after_a_restart() {
     let folder = Folder::fresh();
     let p1 = Sender::Other(P1.parse().unwrap());
     let mut bb = open(&folder);
+    add_onboarded(&mut bb, ada());
     send(&mut bb, &p1, "trade");
     send(&mut bb, &p1, "5");
 
@@ -187,6 +220,7 @@ fn a_p1_with_no_screen_gets_no_reply_for_1_after_a_restart() {
     let folder = Folder::fresh();
     let p1 = Sender::Other(P1.parse().unwrap());
     let mut bb = open(&folder);
+    add_onboarded(&mut bb, ada());
     send(&mut bb, &p1, "trade");
     send(&mut bb, &p1, "0");
 
@@ -210,7 +244,9 @@ fn p2_with_no_screen_gets_the_p2_main_menu_for_1_after_a_restart() {
 fn a_p1_with_a_stored_screen_bb_does_not_know_gets_no_reply_for_1_after_a_restart() {
     let folder = Folder::fresh();
     let p1 = Sender::Other(P1.parse().unwrap());
-    drop(open(&folder));
+    let mut bb = open(&folder);
+    add_onboarded(&mut bb, ada());
+    drop(bb);
     store_screen(&folder, P1, "not a screen");
 
     let mut bb = open(&folder);
@@ -248,7 +284,9 @@ fn each_sender_is_on_its_own_screen_after_a_restart() {
     let p1 = Sender::Other(P1.parse().unwrap());
     let p2 = Sender::P2(P2.parse().unwrap());
     let mut bb = open(&folder);
-    let back_in_chat = Sender::Other(P1_BACK_IN_CHAT.parse().unwrap());
+    let back_in_chat = Sender::Other(BEA.parse().unwrap());
+    add_onboarded(&mut bb, ada());
+    add_onboarded(&mut bb, bea());
     send(&mut bb, &p1, "trade");
     send(&mut bb, &p1, "5");
     send(&mut bb, &p2, "menu");
@@ -420,22 +458,30 @@ fn p2_at_the_confirm_of_an_offered_lot_records_it_with_its_screenshot_after_a_re
 fn once_bb_closes_the_database_no_file_in_its_folder_holds_a_message_it_answered() {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
-    let text = "hello from a friend";
-    let reply = send(
-        &mut bb,
-        &Sender::Other("+910000000007".parse().unwrap()),
-        text,
-    );
+    bb.add_p1(ada()).unwrap().unwrap();
+    answer_sends(&mut bb);
+    let reply = send(&mut bb, &Sender::Other(P1.parse().unwrap()), CHAT);
     drop(bb);
-    let files = std::fs::read_dir(folder.path()).unwrap();
-    let holding: Vec<_> = files
-        .map(|file| file.unwrap().path())
-        .filter(|path| {
-            let bytes = std::fs::read(path).unwrap();
-            bytes
-                .windows(text.len())
-                .any(|bytes| bytes == text.as_bytes())
-        })
-        .collect();
-    assert_eq!((reply, holding), (None, vec![]));
+    assert_eq!((reply, files_holding(folder.path(), CHAT)), (None, vec![]));
+}
+
+#[test]
+fn while_bb_has_the_database_open_no_file_holds_a_message_from_a_number_that_is_no_p1s() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    let sender = Sender::Other(NEITHER_P2_NOR_A_P1.parse().unwrap());
+    let reply = send(&mut bb, &sender, CHAT);
+    assert_eq!((reply, files_holding(folder.path(), CHAT)), (None, vec![]));
+}
+
+#[test]
+fn while_bb_has_the_database_open_no_file_holds_a_message_from_a_deactivated_p1() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    bb.add_p1(bea()).unwrap().unwrap();
+    let deactivated = BEA.parse().unwrap();
+    bb.deactivate_p1(&deactivated).unwrap().unwrap();
+    answer_sends(&mut bb);
+    let reply = send(&mut bb, &Sender::Other(deactivated), CHAT);
+    assert_eq!((reply, files_holding(folder.path(), CHAT)), (None, vec![]));
 }

@@ -26,6 +26,7 @@ const P1: &str = "+910000000001";
 const P1_WHO_LEAVES_SIGNAL: &str = "+910000000002";
 const WREN: &str = "+910000000005";
 const HOLDER: &str = "+910000000005";
+const NEITHER_P2_NOR_A_P1: &str = "+910000000009";
 const SCREEN_WAIT: Duration = Duration::from_secs(4);
 const QUIET: Duration = Duration::from_secs(2);
 
@@ -95,6 +96,8 @@ const SET_THE_HOLDER: &str = "No backup sent. Set the backup holder in Desk → 
 const MAY_BE_DELETED: &str = "Backup sent, but Signal may delete it. Turn off disappearing messages in the backup holder's chat, then back up again in Desk → Backups.";
 
 const ADD_ADA: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1 1";
+const ADD_ADA_AND_BEA: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1 1 \
+    1 +910000000002 Bea East 5% 2 5000 2 1";
 
 const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
 const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";
@@ -150,6 +153,14 @@ async fn note_to_self_after(
     Ok(note_to_self)
 }
 
+async fn p2_adds(
+    fake: &FakeSignalCli,
+    p2: &SignalNumber,
+    messages: &str,
+) -> Result<(), Box<dyn Error>> {
+    note_to_self_after(fake, p2, messages).await.map(drop)
+}
+
 async fn note_to_self_at_the_screenshot_prompt(
     fake: &FakeSignalCli,
     p2: &SignalNumber,
@@ -178,6 +189,7 @@ async fn trade_from_a_p1_terminal_shows_the_p1_menu() -> Result<(), Box<dyn Erro
     let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let _bot = start(&fake, &folder).await?;
+    p2_adds(&fake, &p2, ADD_ADA).await?;
     let p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     let (mut keyboard, stdin) = duplex(64);
     let (stdout, mut screen) = duplex(1024);
@@ -198,6 +210,7 @@ async fn trade_posted_in_a_signal_group_chat_gets_no_reply() -> Result<(), Box<d
     let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let _bot = start(&fake, &folder).await?;
+    p2_adds(&fake, &p2, ADD_ADA).await?;
     let p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     let (mut keyboard, stdin) = duplex(64);
     let (stdout, mut screen) = duplex(1024);
@@ -220,6 +233,7 @@ async fn messages_that_reach_p2_before_signal_cli_answers_the_send_that_showed_t
     let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let _bot = start(&fake, &folder).await?;
+    p2_adds(&fake, &p2, ADD_ADA).await?;
     let mut p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     fake.hold_answers_to_p2_sends();
     p1.send(&p2, "trade").await?;
@@ -244,6 +258,7 @@ async fn a_rejected_send_does_not_stop_the_bot() -> Result<(), Box<dyn Error>> {
     let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let _bot = start(&fake, &folder).await?;
+    p2_adds(&fake, &p2, ADD_ADA_AND_BEA).await?;
     let mut p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     let leaver: SignalNumber = P1_WHO_LEAVES_SIGNAL.parse()?;
     let mut p1_who_leaves = SignalCli::connect_as(fake.url(), leaver.clone()).await?;
@@ -269,6 +284,27 @@ async fn a_rejected_send_does_not_stop_the_bot() -> Result<(), Box<dyn Error>> {
             MORE_MENU
         )
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn trade_from_a_terminal_subscribed_as_910000000009_gets_no_reply()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let neither = SignalCli::connect_as(fake.url(), NEITHER_P2_NOR_A_P1.parse()?).await?;
+    let (mut keyboard, stdin) = duplex(64);
+    let (stdout, mut screen) = duplex(1024);
+    let _terminal = tokio::spawn(terminal::run(neither, p2, BufReader::new(stdin), stdout));
+
+    keyboard.write_all(b"trade\n").await?;
+    drop(keyboard);
+
+    let mut shown = String::new();
+    timeout(SCREEN_WAIT, screen.read_to_string(&mut shown)).await??;
+    assert_eq!(shown, "");
     Ok(())
 }
 
@@ -353,6 +389,7 @@ async fn a_reply_signal_cli_had_not_answered_is_sent_again_after_a_restart()
     let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let bot = start(&fake, &folder).await?;
+    p2_adds(&fake, &p2, ADD_ADA).await?;
     let mut p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     fake.hold_answers_to_p2_sends();
     p1.send(&p2, "trade").await?;
@@ -657,6 +694,7 @@ async fn a_rejected_read_of_the_backup_holders_chat_timer_sends_p2_no_warning_an
     fake.set_message_timer(&holder, 86_400);
     fake.reject_list_contacts();
     let bot = start(&fake, &folder).await?;
+    p2_adds(&fake, &p2, ADD_ADA).await?;
     let secret = age::x25519::Identity::generate();
     let key = secret.to_public().to_string();
     let mut note_to_self = note_to_self_after(&fake, &p2, &format!("menu 6 5 1 {key}")).await?;
@@ -687,6 +725,7 @@ async fn a_trade_that_reaches_bb_during_the_timer_read_gets_the_p1_menu_after_th
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     fake.hold_list_contacts();
     let bot = start(&fake, &folder).await?;
+    p2_adds(&fake, &p2, ADD_ADA).await?;
     let key = age::x25519::Identity::generate().to_public().to_string();
     let mut note_to_self = note_to_self_after(&fake, &p2, &format!("menu 6 5 1 {key}")).await?;
     next_body(&mut note_to_self).await?;
@@ -721,6 +760,7 @@ async fn a_trade_that_reaches_bb_during_the_timer_read_gets_the_p1_menu_after_bb
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     fake.hold_list_contacts();
     let bot = start(&fake, &folder).await?;
+    p2_adds(&fake, &p2, ADD_ADA).await?;
     let key = age::x25519::Identity::generate().to_public().to_string();
     let mut note_to_self = note_to_self_after(&fake, &p2, &format!("menu 6 5 1 {key}")).await?;
     next_body(&mut note_to_self).await?;

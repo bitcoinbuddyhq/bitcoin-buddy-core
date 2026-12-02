@@ -1,9 +1,9 @@
 use rusqlite::{Connection, OptionalExtension, Row};
 
 use super::lot_event::{custody_mode, decode_custody_mode};
-use super::{Database, Error, Onboarding, Write};
+use super::{ActiveSender, Database, Error, Onboarding, Write};
 use crate::domain::money::{Fiat, Percent};
-use crate::domain::{Introduction, OnboardingStep, P1, P1Id, SignalNumber};
+use crate::domain::{Introduction, OnboardingStep, P1, P1Id, Sender, SignalNumber};
 
 /// The columns [`decode`] reads.
 const SELECT_P1: &str = "SELECT p1.id, p1.signal_number, p1.display_name, p1.nickname,
@@ -14,6 +14,10 @@ const SELECT_P1: &str = "SELECT p1.id, p1.signal_number, p1.display_name, p1.nic
 impl Database {
     pub(crate) fn p1s(&self) -> Result<Vec<(P1Id, P1)>, Error> {
         p1s(&self.connection)
+    }
+
+    pub(crate) fn active_sender(&self, sender: &Sender) -> Result<Option<ActiveSender>, Error> {
+        active_sender(&self.connection, sender)
     }
 }
 
@@ -69,30 +73,8 @@ impl Write<'_> {
         Ok(())
     }
 
-    /// The P1 with `number`, while that P1 has not finished onboarding. None for a number that is
-    /// no P1's, and for a P1 who answered the fifth step.
-    pub(crate) fn onboarding(&self, number: &SignalNumber) -> Result<Option<Onboarding>, Error> {
-        let row = self.transaction.query_row(
-            "SELECT p1.id, p1.display_name, p1.custody_mode, onboarding.answered
-            FROM p1 LEFT JOIN onboarding ON onboarding.p1 = p1.id
-            WHERE p1.signal_number = ?1",
-            (number.as_str(),),
-            |row| <(u32, String, String, Option<u8>)>::try_from(row),
-        );
-        let Some((id, display_name, mode, answered)) = row.optional()? else {
-            return Ok(None);
-        };
-        let wrote = "BB reads only the P1s it wrote";
-        let step = match answered {
-            None => Some(OnboardingStep::First),
-            Some(answered) => OnboardingStep::try_from(answered).expect(wrote).next(),
-        };
-        Ok(step.map(|step| Onboarding {
-            p1: P1Id(id),
-            display_name,
-            custody_mode: decode_custody_mode(&mode).expect(wrote),
-            step,
-        }))
+    pub(crate) fn active_sender(&self, sender: &Sender) -> Result<Option<ActiveSender>, Error> {
+        active_sender(&self.transaction, sender)
     }
 
     /// Records that the P1 answered `step`. Recording the same step again changes nothing.
@@ -104,6 +86,34 @@ impl Write<'_> {
         )?;
         Ok(())
     }
+}
+
+fn active_sender(connection: &Connection, sender: &Sender) -> Result<Option<ActiveSender>, Error> {
+    let number = match sender {
+        Sender::P2(_) => return Ok(Some(ActiveSender::P2)),
+        Sender::Other(number) => number,
+    };
+    let row = connection.query_row(
+        "SELECT p1.id, p1.display_name, p1.custody_mode, onboarding.answered
+        FROM p1 LEFT JOIN onboarding ON onboarding.p1 = p1.id
+        WHERE p1.signal_number = ?1 AND p1.deactivated = 0",
+        (number.as_str(),),
+        |row| <(u32, String, String, Option<u8>)>::try_from(row),
+    );
+    let Some((id, display_name, mode, answered)) = row.optional()? else {
+        return Ok(None);
+    };
+    let wrote = "BB reads only the P1s it wrote";
+    let step = match answered {
+        None => Some(OnboardingStep::First),
+        Some(answered) => OnboardingStep::try_from(answered).expect(wrote).next(),
+    };
+    Ok(Some(ActiveSender::P1(step.map(|step| Onboarding {
+        p1: P1Id(id),
+        display_name,
+        custody_mode: decode_custody_mode(&mode).expect(wrote),
+        step,
+    }))))
 }
 
 fn p1s(connection: &Connection) -> Result<Vec<(P1Id, P1)>, Error> {

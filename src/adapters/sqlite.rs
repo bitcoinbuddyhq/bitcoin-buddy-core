@@ -118,6 +118,12 @@ pub(crate) struct Queued {
     pub(crate) not_before: Time,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum ActiveSender {
+    P2,
+    P1(Option<Onboarding>),
+}
+
 /// A recorded P1 who has not finished onboarding, at the first step that P1 has not answered.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Onboarding {

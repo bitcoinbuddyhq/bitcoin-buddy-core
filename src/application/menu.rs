@@ -4,9 +4,9 @@ mod inventory;
 mod onboarding;
 
 use super::{START_LINE, SpotSource};
-use crate::adapters::sqlite::{Error, Onboarding, Write};
+use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
 use crate::domain::money::{Fiat, Rupees};
-use crate::domain::{File, Message, OnboardingStep, Sender, SignalNumber, pricing};
+use crate::domain::{File, Message, OnboardingStep, SignalNumber, pricing};
 use crate::ports::PriceOracle;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,39 +196,38 @@ pub(super) fn answer(
     oracle: SpotSource<'_, impl PriceOracle>,
 ) -> Result<Answer, Error> {
     let text = message.text.as_deref().unwrap_or_default().trim();
-    Ok(match &message.sender {
-        Sender::P2(own) if !skipping || is_menu(text) => {
+    let stays = || Answer {
+        screen: stored.map(str::to_owned),
+        reply: None,
+    };
+    let Some(sender) = write.active_sender(&message.sender)? else {
+        return Ok(stays());
+    };
+    let number = message.sender.number();
+    Ok(match sender {
+        ActiveSender::P2 if !skipping || is_menu(text) => {
             let screen = stored.and_then(P2Screen::from_stored);
-            let (screen, reply) = p2(screen, text, &message.files, own, write)?;
+            let (screen, reply) = p2(screen, text, &message.files, number, write)?;
             Answer {
                 screen: Some(screen.stored()),
                 reply: Some(reply),
             }
         }
-        Sender::Other(number) if !skipping || is_wake(text) || is_start(text) => {
-            let onboarding = write.onboarding(number)?;
+        ActiveSender::P1(onboarding) if !skipping || is_wake(text) || is_start(text) => {
             let screen =
                 stored.and_then(|stored| P1Screen::from_stored(stored, onboarding.as_ref()));
             let answer = match (skipping, onboarding.as_ref()) {
                 (false, onboarding) => p1(screen, text, onboarding, number, write, oracle)?,
                 (true, _) if is_wake(text) => P1Answer::shows(screen.unwrap_or(P1Screen::Main)),
                 (true, Some(onboarding)) => P1Answer::shows(P1Screen::Step(onboarding)),
-                (true, None) => {
-                    return Ok(Answer {
-                        screen: stored.map(str::to_owned),
-                        reply: None,
-                    });
-                }
+                (true, None) => return Ok(stays()),
             };
             if let (Some(step), Some(onboarding)) = (answer.answered, &onboarding) {
                 write.answered_step(onboarding.p1, step)?;
             }
             answer.into()
         }
-        Sender::P2(_) | Sender::Other(_) => Answer {
-            screen: stored.map(str::to_owned),
-            reply: None,
-        },
+        ActiveSender::P2 | ActiveSender::P1(_) => stays(),
     })
 }
 
@@ -276,7 +275,7 @@ fn p2(
 }
 
 /// `onboarding` is the sender's record while that P1 has not finished onboarding. A finished P1
-/// and a number that is no P1's both have none.
+/// has none.
 fn p1<'a>(
     screen: Option<P1Screen<'a>>,
     text: &str,
@@ -316,6 +315,7 @@ fn p1<'a>(
             P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_P1_MAIN)
         }
         (Some(P1Screen::Main), "5") => P1Answer::shows(P1Screen::More),
+        (Some(P1Screen::Main), "6" | "7" | "8" | "9") => P1Answer::replies(screen, P1_MAIN_MENU),
         (Some(P1Screen::More), "0") => P1Answer::shows(P1Screen::Main),
         (Some(P1Screen::More), "1" | "2") => P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_MORE),
         (Some(P1Screen::More), "3" | "4" | "5" | "6" | "7" | "8" | "9") => {
@@ -333,9 +333,9 @@ fn check_price(
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
 ) -> Result<String, Error> {
-    let Some(p1) = write.p1(number)? else {
-        return Ok(TO_BE_IMPLEMENTED_ON_P1_MAIN.to_owned());
-    };
+    let p1 = write
+        .p1(number)?
+        .expect("the menu answers only a recorded P1");
     let Some(spot) = oracle.spot(write)? else {
         return Ok(format!("{NO_PRICE}\n{P1_MAIN_MENU}"));
     };

@@ -1,9 +1,12 @@
+mod sends;
 mod support;
 
+use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::domain::lot::CustodyMode;
-use bitcoin_buddy::domain::{NewIntroduction, NewP1, P1, P1Id};
+use bitcoin_buddy::domain::lot::{CustodyMode, Time};
+use bitcoin_buddy::domain::{Message, NewIntroduction, NewP1, P1, P1Id, Sender};
 use rusqlite::Connection;
+use sends::answer_sends;
 use support::Folder;
 
 const ADA: &str = "1 +910000000001 Ada North 3% 10000 custody";
@@ -15,6 +18,22 @@ const CID_AFTER_ADA_AND_BEA: &str =
 const BEA_DEACTIVATED: &str = "2 +910000000002 Bea East 5% 5000 self-custody deactivated";
 const CID_DEACTIVATED: &str = "3 +910000000003 Cid West 3% 10000 custody \
     introduced by +910000000001, referral share 50% deactivated";
+
+const P1_MENU: &str = "\
+1. Buy
+2. Check bitcoin price
+3. Purchases
+4. FAQ
+5. More
+0. Back to chat";
+
+const P2_MAIN_MENU: &str = "\
+1. Open sales (0)
+2. Payouts (0)
+3. Inventory
+4. Friends
+5. Reports
+6. Desk";
 
 fn fresh() -> (Folder, Bb) {
     let folder = Folder::fresh();
@@ -79,6 +98,28 @@ fn after_ada_bea_and_cid() -> (Folder, Bb) {
         bb.add_p1(p1).unwrap().unwrap();
     }
     (folder, bb)
+}
+
+fn after_910000000002_is_deactivated() -> (Folder, Bb) {
+    let (folder, mut bb) = after_ada_bea_and_cid();
+    let bea = "+910000000002".parse().unwrap();
+    bb.deactivate_p1(&bea).unwrap().unwrap();
+    answer_sends(&mut bb);
+    (folder, bb)
+}
+
+fn other(number: &str) -> Sender {
+    Sender::Other(number.parse().unwrap())
+}
+
+fn send(bb: &mut Bb, sender: Sender, text: &str) -> Option<String> {
+    let message = Message {
+        sender,
+        text: Some(text.to_owned()),
+        files: vec![],
+    };
+    bb.receive(&message, Time(0), &NoSpot).unwrap();
+    answer_sends(bb).pop()
 }
 
 fn p1s(bb: &Bb) -> Vec<String> {
@@ -331,4 +372,30 @@ fn deactivating_910000000009_creates_no_p1() {
             ]
         )
     );
+}
+
+#[test]
+fn with_910000000002_deactivated_trade_from_910000000001_gets_the_p1_menu() {
+    let (_folder, mut bb) = after_910000000002_is_deactivated();
+    let reply = send(&mut bb, other("+910000000001"), "trade");
+    assert_eq!(reply.as_deref(), Some(P1_MENU));
+}
+
+#[test]
+fn with_910000000002_deactivated_menu_from_p2_gets_the_p2_main_menu() {
+    let (_folder, mut bb) = after_910000000002_is_deactivated();
+    let p2 = Sender::P2("+910000000000".parse().unwrap());
+    assert_eq!(send(&mut bb, p2, "menu").as_deref(), Some(P2_MAIN_MENU));
+}
+
+#[test]
+fn a_message_from_deactivated_910000000002_gets_no_reply() {
+    let (_folder, mut bb) = after_910000000002_is_deactivated();
+    assert_eq!(send(&mut bb, other("+910000000002"), "trade"), None);
+}
+
+#[test]
+fn a_message_from_910000000009_which_is_neither_p2_nor_a_p1_gets_no_reply() {
+    let (_folder, mut bb) = after_910000000002_is_deactivated();
+    assert_eq!(send(&mut bb, other("+910000000009"), "trade"), None);
 }

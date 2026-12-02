@@ -44,6 +44,9 @@ impl Bb {
 
     /// Record `message`, then answer each message BB has not answered, this one last.
     ///
+    /// BB answers only P2 and a recorded P1 who is not deactivated. A message from any other
+    /// sender is not written and gets no reply.
+    ///
     /// # Errors
     ///
     /// A write does not complete. A message it had not answered stays, and BB answers it first
@@ -54,7 +57,9 @@ impl Bb {
         now: Time,
         oracle: &impl PriceOracle,
     ) -> Result<(), sqlite::Error> {
-        self.database.store_unanswered(message)?;
+        if self.database.active_sender(&message.sender)?.is_some() {
+            self.database.store_unanswered(message)?;
+        }
         self.answer_read(now, oracle)
     }
 
@@ -67,6 +72,8 @@ impl Bb {
     ///
     /// A screen that needs spot reads the kept spot at `now`, or fetches spot from `oracle` in
     /// that message's write (ADR-0080).
+    ///
+    /// A message whose sender BB no longer answers gets no reply and leaves that sender's screen.
     ///
     /// # Errors
     ///
