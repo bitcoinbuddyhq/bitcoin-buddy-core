@@ -3,7 +3,7 @@ use rusqlite::{Connection, OptionalExtension, Row};
 use super::lot_event::{custody_mode, decode_custody_mode};
 use super::{ActiveSender, Database, Error, Onboarding, Write};
 use crate::domain::money::{Fiat, Percent};
-use crate::domain::{Introduction, OnboardingStep, P1, P1Id, Sender, SignalNumber};
+use crate::domain::{Introduction, OnboardingStep, P1, P1Id, P1Setting, Sender, SignalNumber};
 
 /// The columns [`decode`] reads.
 const SELECT_P1: &str = "SELECT p1.id, p1.signal_number, p1.display_name, p1.nickname,
@@ -71,6 +71,22 @@ impl Write<'_> {
         self.transaction
             .execute("UPDATE p1 SET deactivated = 1 WHERE id = ?1", (p1.0,))?;
         Ok(())
+    }
+
+    /// Records `setting` for `p1`. False, with nothing changed, for a P1 that is deactivated or
+    /// not recorded, because a deactivated P1's values do not change.
+    pub(crate) fn set_p1(&mut self, p1: P1Id, setting: P1Setting) -> Result<bool, Error> {
+        let changed = match setting {
+            P1Setting::DefaultTradeAmount(amount) => self.transaction.execute(
+                "UPDATE p1 SET default_trade_amount = ?2 WHERE id = ?1 AND deactivated = 0",
+                (p1.0, amount.get().get().cast_signed()),
+            )?,
+            P1Setting::BasePremium(premium) => self.transaction.execute(
+                "UPDATE p1 SET base_premium = ?2 WHERE id = ?1 AND deactivated = 0",
+                (p1.0, premium.get().to_string()),
+            )?,
+        };
+        Ok(changed == 1)
     }
 
     pub(crate) fn active_sender(&self, sender: &Sender) -> Result<Option<ActiveSender>, Error> {

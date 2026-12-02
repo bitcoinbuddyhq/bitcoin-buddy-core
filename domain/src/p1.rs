@@ -157,6 +157,13 @@ impl From<OutsideBuyBounds> for NotADefaultTradeAmount {
     }
 }
 
+/// A value P2 sets for one recorded P1, already in range.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum P1Setting {
+    DefaultTradeAmount(DefaultTradeAmount),
+    BasePremium(BasePremium),
+}
+
 /// An onboarding step, in the order a P1 answers them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OnboardingStep {

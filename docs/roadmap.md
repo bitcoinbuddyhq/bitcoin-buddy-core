@@ -16,7 +16,7 @@ One behavior per section. Name the seam.
 
 1. P2 records an inventory lot. Specified in [`inventory.md`](spec/inventory.md).
 2. P2 adds a P1. Specified in [`p1.md`](spec/p1.md).
-3. P2 sets one P1's default trade amount. Specified in [`p1.md`](spec/p1.md).
+3. P2 sets one P1's default trade amount or base premium. Specified in [`p1.md`](spec/p1.md).
 4. P2 deactivates a P1 only when that P1 has no open sale. Specified in [`p1.md`](spec/p1.md).
 5. P2 lists P1s. Specified in [`p1.md`](spec/p1.md).
 6. P2 announces to every P1 who is not deactivated. Specified in [`p1.md`](spec/p1.md).
@@ -97,7 +97,7 @@ The P1 menu is first. signal-cli on loopback and its fake follow it ([ADR-0063](
 22. `lot-closing`: Move the lot to closing. Specified in [`lot.md`](spec/lot.md), [`sale.md`](spec/sale.md), and [`external-sale.md`](spec/external-sale.md).
 23. `settlement-pending`: Move the lot to settlement pending when the purchase cost is recovered. Specified in [`lot.md`](spec/lot.md) and [`external-sale.md`](spec/external-sale.md).
 24. `oversized-request`: Reject an oversized request. Specified in [`sale.md`](spec/sale.md) and [`menu.md`](spec/menu.md).
-25. `default-trade-amount`: Set one P1's default trade amount. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
+25. `default-trade-amount`: Set one P1's default trade amount or base premium. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
 26. `announce`: Announce to every P1 who is not deactivated. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
 27. `send-offers`: Confirming an offered lot sends offers. Specified in [`offer.md`](spec/offer.md), [`menu.md`](spec/menu.md), and [`inventory.md`](spec/inventory.md).
 28. `accept-offer`: Accept an offer. The fake signal-cli holds its answers to P2's sends to one number. Specified in [`offer.md`](spec/offer.md), [`p1.md`](spec/p1.md), [`external-sale.md`](spec/external-sale.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).

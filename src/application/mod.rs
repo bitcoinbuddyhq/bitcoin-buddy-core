@@ -11,9 +11,12 @@ use crate::adapters::clock;
 use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
 use crate::adapters::sqlite::{self, Database, SendId, Write};
 use crate::domain::lot::{Lot, LotEvent, LotId, Recorded, Time};
-use crate::domain::money::FiatPerBitcoin;
+use crate::domain::money::{Fiat, FiatPerBitcoin, Percent};
 use crate::domain::pricing::{self, KeptSpot, SpotNeed};
-use crate::domain::{Attachment, Message, NewP1, P1, P1Id, Sender, SignalNumber};
+use crate::domain::{
+    Attachment, BasePremium, DefaultTradeAmount, Message, NewP1, P1, P1Id, P1Setting, Sender,
+    SignalNumber,
+};
 use crate::ports::PriceOracle;
 
 pub use backup::{BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber, Reminder};
@@ -153,6 +156,55 @@ impl Bb {
         let deactivated = deactivate_p1(&mut write, number)?;
         write.commit()?;
         Ok(deactivated)
+    }
+
+    /// P2's set-a-default-trade-amount command. None, and nothing recorded, for an amount below
+    /// the default minimum buy or above the maximum buy, a Signal number that is no P1's, or a
+    /// deactivated P1.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The default trade amount then stays as it was.
+    pub fn set_default_trade_amount(
+        &mut self,
+        number: &SignalNumber,
+        amount: Fiat,
+    ) -> Result<Option<P1Id>, sqlite::Error> {
+        let Ok(amount) = DefaultTradeAmount::try_from(amount) else {
+            return Ok(None);
+        };
+        self.set_p1(number, P1Setting::DefaultTradeAmount(amount))
+    }
+
+    /// P2's set-a-base-premium command. None, and nothing recorded, for a percent outside 1%
+    /// through 5%, a Signal number that is no P1's, or a deactivated P1.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The base premium then stays as it was.
+    pub fn set_base_premium(
+        &mut self,
+        number: &SignalNumber,
+        premium: Percent,
+    ) -> Result<Option<P1Id>, sqlite::Error> {
+        let Ok(premium) = BasePremium::try_from(premium) else {
+            return Ok(None);
+        };
+        self.set_p1(number, P1Setting::BasePremium(premium))
+    }
+
+    fn set_p1(
+        &mut self,
+        number: &SignalNumber,
+        setting: P1Setting,
+    ) -> Result<Option<P1Id>, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let set = match write.p1_id(number)? {
+            Some(id) if write.set_p1(id, setting)? => Some(id),
+            _ => None,
+        };
+        write.commit()?;
+        Ok(set)
     }
 
     /// Each P1, in the order P2 added them.

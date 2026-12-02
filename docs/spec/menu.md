@@ -200,7 +200,7 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
       1. Default trade amount
       2. Deactivate
       3. SIP (later)
-      4. Base premium (later)
+      4. Base premium
       5. Referral share (later) — a P1C only
       0. Go back
    3. Announce
@@ -247,7 +247,7 @@ Inventory lists each lot that is not locked above the rows, in the order the lot
 
 A lot's screen `3` is Edit the base price. The word floor is the avoided name for the default minimum buy. This row does not set that amount. It answers `To be implemented.`.
 
-Friends Add prompts, in this order, for the Signal number, the display name, the nickname, the base premium, the introduction menu, the referral share prompt only after an introduction is named, the default trade amount, and the custody mode, then confirm ([add a P1](p1.md)). A Signal number that starts with `+91` and does not have exactly 10 more digits repeats that prompt, says a `+91` number has 10 digits after `+91`, and does not record. A Signal number that is already a P1 repeats that prompt, says so, and does not record. A nickname another P1 has, ignoring case, repeats that prompt, says the name is taken, and does not record. Any other Signal number needs only the shape in [messaging](messaging.md). Enter on the introduction menu shows the friend list: each P1, P1Cs included, in alphabetical order of nickname, ignoring case, then in the order P2 added them. P2 types a row's number. A number that is not on that list repeats it. When there is no P1, Enter repeats the introduction menu and says there is no friend to choose. A referral share outside 0% through 100% repeats its prompt and does not record. The confirm shows each value entered, with the Signal number in full and the referring P1 by nickname, and says there is no introduction when it was skipped. A default trade amount below the default minimum buy repeats that prompt, says the amount is below the default minimum buy, and does not record. A default trade amount above 50,000 repeats that prompt, shows 50,000, and does not record. Friends shows no P1 above its rows. Open a friend lists each P1, in the order P2 added them, as the list-P1s command gives them ([list P1s](p1.md)), and a deactivated P1's row ends with `deactivated`. P2 types a row's number to open that friend's screen. A number that is not on that list repeats it. When there is no P1, it says there is no friend to open. A friend's screen shows that P1's nickname, display name, Signal number, base premium, default trade amount, and custody mode, then, for a deactivated P1, that it is deactivated, then a blank line and the rows. Its Default trade amount prompts for the new amount ([set a default trade amount](p1.md)). The same words repeat on that prompt, and the recorded amount stays as it was. Its Deactivate shows a confirm, and the confirm sends the deactivate-a-P1 command for that P1. On a deactivated P1, Deactivate says so and shows no confirm. While that P1 has an open sale, the confirm leaves them active and the sale open. SIP, Base premium, and Referral share answer `To be implemented.`. Referral share is on a P1C's screen only, and each row keeps its digit. Announce prompts for the message, the file menu, and confirm of the count ([announce](p1.md)).
+Friends Add prompts, in this order, for the Signal number, the display name, the nickname, the base premium, the introduction menu, the referral share prompt only after an introduction is named, the default trade amount, and the custody mode, then confirm ([add a P1](p1.md)). A Signal number that starts with `+91` and does not have exactly 10 more digits repeats that prompt, says a `+91` number has 10 digits after `+91`, and does not record. A Signal number that is already a P1 repeats that prompt, says so, and does not record. A nickname another P1 has, ignoring case, repeats that prompt, says the name is taken, and does not record. Any other Signal number needs only the shape in [messaging](messaging.md). Enter on the introduction menu shows the friend list: each P1, P1Cs included, in alphabetical order of nickname, ignoring case, then in the order P2 added them. P2 types a row's number. A number that is not on that list repeats it. When there is no P1, Enter repeats the introduction menu and says there is no friend to choose. A referral share outside 0% through 100% repeats its prompt and does not record. The confirm shows each value entered, with the Signal number in full and the referring P1 by nickname, and says there is no introduction when it was skipped. A default trade amount below the default minimum buy repeats that prompt, says the amount is below the default minimum buy, and does not record. A default trade amount above 50,000 repeats that prompt, shows 50,000, and does not record. Friends shows no P1 above its rows. Open a friend lists each P1, in the order P2 added them, as the list-P1s command gives them ([list P1s](p1.md)), and a deactivated P1's row ends with `deactivated`. P2 types a row's number to open that friend's screen. A number that is not on that list repeats it. When there is no P1, it says there is no friend to open. A friend's screen shows that P1's nickname, display name, Signal number, base premium, default trade amount, and custody mode, then, for a deactivated P1, that it is deactivated, then a blank line and the rows. Its Default trade amount prompts for the new amount ([set a default trade amount](p1.md)). The same words repeat on that prompt, and the recorded amount stays as it was. Its Base premium prompts for the new base premium ([set the base premium](p1.md)). A base premium outside 1% through 5% repeats that prompt, and the recorded base premium stays as it was. That prompt and Add's base premium prompt take a number with no `%` sign. A value with `%` repeats the prompt. On a deactivated P1, Default trade amount and Base premium say it is deactivated and show no prompt. Its Deactivate shows a confirm, and the confirm sends the deactivate-a-P1 command for that P1. On a deactivated P1, Deactivate says so and shows no confirm. While that P1 has an open sale, the confirm leaves them active and the sale open. SIP and Referral share answer `To be implemented.`. Referral share is on a P1C's screen only, and each row keeps its digit. Announce prompts for the message, the file menu, and confirm of the count ([announce](p1.md)).
 
 Reports, Wallet, and Phone answer `To be implemented.`. Status shows spot or that there is no spot, saleable sats, the open-sale count, reserved fiat, and purchase cost left. It has no uptime line and no SIP line. Status does not store a named amount, including across a restart. Two P1s naming amounts does not give Status an amount of its own, and a named amount that opens no sale leaves the lot Status already shows. Purchase cost left is the sum of every open lot's purchase cost left, and 0 when no lot is open, because it is for the lots a P1 can still buy from. The open-sale count is the count of open sales across all lots, the same count as Open sales `(n)`, including a sale on an offered lot or a closing lot. Saleable sats and reserved fiat are the sums across the Status lot set: when at least one lot is open, that set is every open lot plus every offered or closing lot that has an open sale; when no lot is open and at least one open sale exists, that set is every lot that has an open sale; when no lot is open and no open sale exists, that set is every offered lot when at least one lot is offered, and otherwise every settlement-pending, locked, and loss-closed lot. An open lot with no open sale stays in that set, including when open sales are on more than one lot, because dropping it would hide a lot that can still take a sale. With no inventory lot, saleable sats, the open-sale count, reserved fiat, and purchase cost left are 0. The worked Status cases are in the reply-on-an-open-screen seam. Default minimum buy prompts for the fiat amount ([set the default minimum buy](minimum-buy.md)). A confirm below 1,000 repeats that prompt, says the amount is below the default minimum buy, and does not replace the minimum. A confirm above 50,000 repeats that prompt, shows 50,000, and does not replace the minimum. An out-of-range confirm shows those words when an open sale, an offer that was not accepted and has not expired, or an offered or open lot would also block it. A confirm inside that range, while an open sale exists, an offer that was not accepted and has not expired exists, or a lot is offered or open, repeats that prompt and says each of those that is present. It does not replace the minimum. The words are: there is an open sale; an offer has not been accepted and has not expired; a lot is offered; a lot is open.
 
@@ -297,7 +297,7 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | Buy → Confirm, the address prompt, and the Pay screen; I've paid; the open-sale screen; the lot is not open; sats are not available for sale now; Open sales and its Note to Self alert; Desk → Status | `reserve-fiat` |
 | Open a lot → External sale, with the note's optional-field menu; Open a lot → Lot sales | `external-sale` |
 | Buy: the maximum available | `oversized-request` |
-| A friend's screen → Default trade amount | `default-trade-amount` |
+| A friend's screen → Default trade amount and Base premium | `default-trade-amount` |
 | Friends → Announce, with the file's optional-field menu | `announce` |
 | The offers Record a lot sends for an offered lot, and the offer screen | `send-offers` |
 | Offer `1` Accept and its address prompt | `accept-offer` |
@@ -451,7 +451,7 @@ Each screen below runs with the Code item the table above names, except these ca
 
 - Status: a case with an offer sent and not accepted runs with Code item `send-offers`, a case with an accepted offer with Code item `accept-offer`, a case with recovered fiat with Code item `external-sale`, and a case with a confirmed receipt with Code item `confirm-fiat`. A case with more than one of these runs with the latest. The other Status cases run with Code item `reserve-fiat`.
 - Buy: P2 Confirm fiat runs with Code item `confirm-fiat`. Cancel, before and after I've paid, and P2 Cancel run with Code item `cancel-sale`. A default minimum buy of 2,500 runs with Code item `default-minimum-buy`. The locked lot runs with Code item `lock-lot`. The offer that still accepts runs with Code item `accept-offer`.
-- Add and Default trade amount: a default minimum buy of `2500` runs with Code item `default-minimum-buy`.
+- Add: a default minimum buy of `2500` runs with Code item `default-minimum-buy`.
 - Custody-reserve payouts: the plugin-on cases run with Code item `electrum-send`, the lock with Code item `lock-lot`, and the lot closed at a loss with Code item `loss-close`.
 - Acquisition fee: the lot closed at a loss runs with Code item `loss-close`, and its plugin-on case with Code item `electrum-send`.
 - Offer: the pay screen and I've paid after the accept-an-offer command run with Code item `accept-offer`. The offer on a lot closed at a loss runs with Code item `loss-close`.
@@ -538,8 +538,6 @@ This Payouts `1` row runs with Code item `electrum-send` too. Given the Electrum
 
 P2 Add, at the Signal-number prompt, accepts `+910000000001`. `+91000000` repeats the prompt, says a `+91` number has 10 digits after `+91`, and does not record. `+9100000000011` does the same. `+10000000001` is accepted. Given Ada's values entered, the confirm shows `+910000000001`. Before the default minimum buy is set, it is `1000`. Default trade amount `999` repeats the prompt and says the amount is below the default minimum buy, and does not record. Default trade amount `1000` records. Default trade amount `2499` records. When the default minimum buy is `2500`, default trade amount `2499` repeats the prompt and says the amount is below the default minimum buy, and does not record. Default trade amount `2500` records. Default trade amount `50001` repeats the prompt and shows `Rs. 50,000`, and does not record. Record a lot, at the net-sats prompt, accepts `1066666`. Announce, at the message prompt, accepts `Desk note`.
 
-Default trade amount for Ada, whose recorded amount is `10000`, prompts for the new amount. Before the default minimum buy is set, `999` repeats that prompt, says the amount is below the default minimum buy, and leaves `10000`. Standing alone from `10000`, `1000` records `1000`. Standing alone from `10000`, `50001` repeats that prompt, shows `Rs. 50,000`, and leaves `10000`. When the default minimum buy is `2500`, standing alone from `10000`, `2499` repeats that prompt, says the amount is below the default minimum buy, and leaves `10000`. Standing alone from `10000`, `2500` records `2500`.
-
 Default minimum buy prompts for the fiat amount. Confirming `999` repeats that prompt, says the amount is below the default minimum buy, and leaves the default minimum buy `1000`. Confirming `50001` repeats that prompt, shows `Rs. 50,000`, and leaves the default minimum buy `1000`. Given an open sale, confirming `999` repeats that prompt, says the amount is below the default minimum buy, and leaves the default minimum buy `1000`. Given an open sale, confirming `50001` repeats that prompt, shows `Rs. 50,000`, and leaves the default minimum buy `1000`. Given an open sale, no offer that was not accepted and has not expired, and no offered or open lot, confirming `2500` repeats that prompt, says there is an open sale, and leaves the default minimum buy `1000`. Given an offered lot and an offer that was not accepted and has not expired, and no open sale, confirming `2500` repeats that prompt, says an offer has not been accepted and has not expired, says a lot is offered, and leaves the default minimum buy `1000`. Given an open lot, no open sale, and no offer that was not accepted and has not expired, confirming `2500` repeats that prompt, says a lot is open, and leaves the default minimum buy `1000`. Given an offered lot, no open sale, and no offer that was not accepted and has not expired, confirming `2500` repeats that prompt, says a lot is offered, and leaves the default minimum buy `1000`. Standing alone, with no open sale, no offer that was not accepted and has not expired, and no offered or open lot, confirming `2500` replaces the default minimum buy. It is `2500`.
 
 `1` on the worked P1's offer prompts for one mainnet address. The address prompt accepts `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. That address is the destination. The accept-an-offer command is sent and carries no destination. The open sale is fiat 46,480 and sale allocation 560,000 sats. Reserved fiat is 46,480. The lot stays offered. A Lightning invoice is refused, and the address prompt repeats. In custody mode, `1` sends the accept-an-offer command with no address and no destination. The pay screen shows fiat account `p2-lot@fixture` and 46,480. I've paid tells P2. The sale stays open. `0` on the offer is Back and reserves nothing. `0` on the address prompt returns to the offer and reserves nothing. A clock 24 hours after the lot was offered, with no acceptance, expires the offer. `1` says the offer has expired, does not ask for an address, and does not open a sale. Nothing is reserved.
@@ -589,7 +587,7 @@ To be implemented.
 6. Desk
 ```
 
-Each of these replies `To be implemented.` and shows the same menu: P1 Purchases `2` and `3`; P1 More `1` and `2`; Payout batch `2` Mark one paid and `3` Payment failed; Payouts `3` and `4`; a lot's screen `3`, `4`, and `5`; a friend's screen `3`, `4`, and `5`; P2 main `5` Reports; Desk `3` Wallet and `4` Phone. The digit of each row stays. Reports, Wallet, Phone, the referral payout, and SIP do not open.
+Each of these replies `To be implemented.` and shows the same menu: P1 Purchases `2` and `3`; P1 More `1` and `2`; Payout batch `2` Mark one paid and `3` Payment failed; Payouts `3` and `4`; a lot's screen `3`, `4`, and `5`; a friend's screen `3`; a P1C's screen `5`; P2 main `5` Reports; Desk `3` Wallet and `4` Phone. The digit of each row stays. Reports, Wallet, Phone, the referral payout, and SIP do not open.
 
 ### Message: Inventory and Record a lot
 
@@ -852,7 +850,7 @@ Given P2 on the P2 main menu, `4` shows Friends:
 
 `9` and `hello` each repeat it. `0` and `menu` each show the P2 main menu. Until its Code item lands, `3` replies `To be implemented.`, then Friends.
 
-Friends `1` prompts `1/8 Enter the Signal number, with the country code.` `+910000000001` prompts `2/8 Enter the display name. They see this name.` `Ada` prompts `3/8 Enter the nickname. Only you see this name.` `North` prompts `4/8 Enter the base premium, from 1% to 5%, like 3%.` `3%` shows the introduction menu:
+Friends `1` prompts `1/8 Enter the Signal number, with the country code.` `+910000000001` prompts `2/8 Enter the display name. They see this name.` `Ada` prompts `3/8 Enter the nickname. Only you see this name.` `North` prompts `4/8 Enter the base premium as a number from 1 to 5, like 3.` `3` shows the introduction menu:
 
 ```
 5/8 Add the friend who introduced them? You can skip it.
@@ -885,9 +883,9 @@ Custody mode: custody
 0. Go back
 ```
 
-`1` adds Ada, queues the welcome from adding Ada to `+910000000001`, and replies `North added.`, then Friends. Standing alone, `2` on the custody mode menu shows that confirm with `Custody mode: self-custody`, and `1` there adds Ada in self-custody. Standing alone, `2.5%` at the base premium prompt shows that confirm with `Base premium: 2.5%`, and `3` there shows it with `Base premium: 3%`. Standing alone, `10,000` at the default trade amount prompt shows that confirm.
+`1` adds Ada, queues the welcome from adding Ada to `+910000000001`, and replies `North added.`, then Friends. Standing alone, `2` on the custody mode menu shows that confirm with `Custody mode: self-custody`, and `1` there adds Ada in self-custody. Standing alone, `2.5` at the base premium prompt shows that confirm with `Base premium: 2.5%`, and `3` there shows it with `Base premium: 3%`. Standing alone, `10,000` at the default trade amount prompt shows that confirm.
 
-With Code item `add-p1c`, given Ada added, Friends `1`, `+910000000003`, `Cid`, `West`, and `3%` show the introduction menu. `1` shows the friend list:
+With Code item `add-p1c`, given Ada added, Friends `1`, `+910000000003`, `Cid`, `West`, and `3` show the introduction menu. `1` shows the friend list:
 
 ```
 5/8 Choose the friend who introduced them.
@@ -913,7 +911,7 @@ Custody mode: custody
 
 `1` adds Cid as a P1C introduced by `+910000000001`, with referral share `50%`, queues the welcome from adding Cid to `+910000000003`, and replies `West added.`, then Friends. Standing alone, `0%` at the referral share prompt shows that confirm with `Referral share: 0%`, and `1` there records `0%`. On the friend list, `2` and `abc` each repeat it. Standing alone, with Bea (`+910000000002`) added after Ada with the nickname `east`, the friend list shows `1. east` and `2. North`. `2` names Ada, and the confirm shows `Introduced by: North`. Given P2 adding Ada with no P1 recorded, `1` on the introduction menu repeats it with `There is no friend to choose.` on the line above. The referral share prompt repeats on `101%` and `abc`, with `That was not accepted.` on the line above.
 
-At the Signal number prompt, each `+91` number the reply-on-an-open-screen seam refuses repeats it with `A +91 number has 10 digits after +91.` on the line above. `910000000001` and `+0123` each repeat it with `That was not accepted.` on the line above. After Ada is added, `+910000000001` repeats it with `That Signal number is already a friend.` on the line above. The display name prompt and the nickname prompt each repeat on a message of three spaces, with `That was not accepted.` on the line above. With Code item `add-p1c`, after Ada is added, `North` and `north` each repeat the nickname prompt with `That nickname is already taken.` on the line above. `Menu` at the display name prompt shows the P2 main menu. The base premium prompt repeats on `0.5%`, `6%`, and `abc`, with `That was not accepted.` on the line above. At the default trade amount prompt, the amount below the default minimum buy in the reply-on-an-open-screen seam repeats it with `That is below the default minimum buy of Rs. 1,000.` on the line above, the amount above 50,000 there repeats it with `That is above the maximum buy of Rs. 50,000.` on the line above, and `abc` repeats it with `That was not accepted.` on the line above. `9` repeats the custody mode menu and the confirm.
+At the Signal number prompt, each `+91` number the reply-on-an-open-screen seam refuses repeats it with `A +91 number has 10 digits after +91.` on the line above. `910000000001` and `+0123` each repeat it with `That was not accepted.` on the line above. After Ada is added, `+910000000001` repeats it with `That Signal number is already a friend.` on the line above. The display name prompt and the nickname prompt each repeat on a message of three spaces, with `That was not accepted.` on the line above. With Code item `add-p1c`, after Ada is added, `North` and `north` each repeat the nickname prompt with `That nickname is already taken.` on the line above. `Menu` at the display name prompt shows the P2 main menu. The base premium prompt repeats on `0.5`, `6`, `3%`, and `abc`, with `That was not accepted.` on the line above. At the default trade amount prompt, the amount below the default minimum buy in the reply-on-an-open-screen seam repeats it with `That is below the default minimum buy of Rs. 1,000.` on the line above, the amount above 50,000 there repeats it with `That is above the maximum buy of Rs. 50,000.` on the line above, and `abc` repeats it with `That was not accepted.` on the line above. `9` repeats the custody mode menu and the confirm.
 
 `0` on each screen of Add returns to the screen before it, with the values entered before that screen. `0` on the Signal number prompt shows Friends. `0` on the confirm shows the custody mode menu.
 
@@ -952,7 +950,7 @@ Custody mode: custody
 0. Go back
 ```
 
-`5`, `9`, and `hello` each repeat it. Until Code item `default-trade-amount` lands, `1` replies `To be implemented.`, then that screen. `2` is in the Deactivate seam below. Each of `3` and `4` replies `To be implemented.`, then that screen. `0` shows Open a friend's list. `Menu` shows the P2 main menu.
+`5`, `9`, and `hello` each repeat it. `1` and `4` are in the Default trade amount and Base premium seam below. `2` is in the Deactivate seam below. `3` replies `To be implemented.`, then that screen. `0` shows Open a friend's list. `Menu` shows the P2 main menu.
 
 Standing alone, `2` on that list shows Bea's screen, which is Ada's screen with `East`, `Bea`, `+910000000002`, `5%`, `Rs. 5,000`, and `self-custody` in place of `North`, `Ada`, `+910000000001`, `3%`, `Rs. 10,000`, and `custody`. Standing alone, `3` on that list shows Cid's screen:
 
@@ -1008,6 +1006,50 @@ Status: deactivated
 ```
 
 `2` there replies `East is already deactivated.`, then that screen, and records nothing. `0` there shows Open a friend's list with `2. East, base premium 5%, deactivated` in place of `2. East, base premium 5%`. Standing alone, `2` then `1` on Cid's screen deactivates `+910000000003` and replies `West deactivated.`, then Cid's screen with `Status: deactivated` on the line after `Custody mode: custody`. `0` there shows Open a friend's list with `3. West, base premium 3%, referral share 50%, deactivated` in place of `3. West, base premium 3%, referral share 50%`.
+
+### Message: Default trade amount and Base premium
+
+P2 sends `1` or `4` on a friend's screen, then a value on its prompt.
+
+This runs with Code item `default-trade-amount`, except the cases with a default minimum buy of `2500`, which run with Code item `default-minimum-buy` ([roadmap](../roadmap.md)). Ada, Bea, and Cid are the three P1s of the Open a friend seam above.
+
+Given Ada, Bea, and Cid, `1` on Ada's screen prompts:
+
+```
+Enter the default trade amount, like 10,000.
+0. Go back
+```
+
+`0` shows Ada's screen. `25000` records Ada's default trade amount `25000` and replies:
+
+```
+Default trade amount set.
+Nickname: North
+Display name: Ada
+Signal number: +910000000001
+Base premium: 3%
+Default trade amount: Rs. 25,000
+Custody mode: custody
+
+1. Default trade amount
+2. Deactivate
+3. SIP
+4. Base premium
+0. Go back
+```
+
+Standing alone, `25,000` does the same. Before the default minimum buy is set, it is `1000`. Standing alone, `999` repeats the prompt with `That is below the default minimum buy of Rs. 1,000.` on the line above, and Ada's default trade amount stays `10000`. Standing alone, `1000` records `1000`. Standing alone, `50001` repeats the prompt with `That is above the maximum buy of Rs. 50,000.` on the line above, and the amount stays `10000`. `abc` repeats it with `That was not accepted.` on the line above. When the default minimum buy is `2500`, standing alone, `2499` repeats the prompt with `That is below the default minimum buy of Rs. 2,500.` on the line above and leaves `10000`, and `2500` records `2500`.
+
+`4` on Ada's screen prompts:
+
+```
+Enter the base premium as a number from 1 to 5, like 3.
+0. Go back
+```
+
+`0` shows Ada's screen. `4` records Ada's base premium `4%` and replies `Base premium set.`, then Ada's screen with `Base premium: 4%`. `0` there shows Open a friend's list with `1. North, base premium 4%`. Standing alone, `2.5` records `2.5%`. `0.5`, `6`, `4%`, and `abc` each repeat the prompt with `That was not accepted.` on the line above, and the base premium stays `3%`.
+
+Given Bea deactivated, `1` on Bea's screen replies `East is deactivated.`, then that screen, and records nothing. `4` there does the same.
 
 ### Message: Desk and Backups
 
@@ -1123,7 +1165,7 @@ Given P1 `+910000000001` on More, `1` replies `To be implemented.` and shows Mor
 
 Given P2 at Record a lot's acquisition-price prompt, with the net sats `1066666` entered, no lot is recorded. `7500000` prompts for the base price. `8000000`, then fiat account `p2-lot@fixture`, not offered, Skip, and confirm record the worked lot, with purchase cost 80,000 and net sats 1,066,666. Standing alone, a fault at the persistence port stops BB right after the write that records that lot. The next message, `1`, records no second lot. Standing alone, a fault at the persistence port stops that write before it completes. No lot is recorded, and P2 is still at that confirm. With the fault gone, `1` records one lot. Standing alone, BB restarts before every message from P2 main `3` to that confirm's `1`, and then before Open a lot's `2`, External sale's `1`, and `0`, once with the comment skipped and once with the comment `March buy`. No reply changes. Standing alone, with a second lot recorded, BB restarts at the lot-number prompt, and `2` shows the second lot's screen. BB restarts again, and `9` repeats that screen. The next case runs with Code item `offered-lot`. Standing alone, P2 is at the confirm of that lot as an offered lot, with screenshot `rate.png`, and BB restarts there. Confirm records one offered lot, with net sats 1,066,666 and screenshot `rate.png`.
 
-With Code item `add-p1`, BB restarts before every message from P2 main `4` to Add's confirm `1` for Ada, once in custody and once in self-custody. No reply changes, and one P1 is added in that custody mode. With Code item `add-p1c`, given Ada added, BB restarts before every message from P2 main `4` to Add's confirm `1` for Cid with referral share `2.5%`. No reply changes, and Cid is added as a P1C introduced by `+910000000001`, with referral share `2.5%`. With Code item `list-p1s`, given Ada, Bea, and Cid, BB restarts on Open a friend's list, and `3` shows Cid's screen. BB restarts again, and `9` repeats that screen. With Code item `deactivate-p1`, given Ada, Bea, and Cid, BB restarts on Bea's Deactivate confirm, and `1` deactivates `+910000000002` and replies `East deactivated.`, then Bea's screen with `Status: deactivated`.
+With Code item `add-p1`, BB restarts before every message from P2 main `4` to Add's confirm `1` for Ada, once in custody and once in self-custody. No reply changes, and one P1 is added in that custody mode. With Code item `add-p1c`, given Ada added, BB restarts before every message from P2 main `4` to Add's confirm `1` for Cid with referral share `2.5%`. No reply changes, and Cid is added as a P1C introduced by `+910000000001`, with referral share `2.5%`. With Code item `list-p1s`, given Ada, Bea, and Cid, BB restarts on Open a friend's list, and `3` shows Cid's screen. BB restarts again, and `9` repeats that screen. With Code item `deactivate-p1`, given Ada, Bea, and Cid, BB restarts on Bea's Deactivate confirm, and `1` deactivates `+910000000002` and replies `East deactivated.`, then Bea's screen with `Status: deactivated`. With Code item `default-trade-amount`, given Ada, Bea, and Cid, BB restarts at Ada's default trade amount prompt, and `25000` replies `Default trade amount set.`, then Ada's screen with `Default trade amount: Rs. 25,000`. BB restarts at Ada's base premium prompt, and `4` replies `Base premium set.`, then Ada's screen with `Base premium: 4%`.
 
 Given P2 adding `+910000000003`, at the introduction menu with the base premium `3%` accepted, `2` prompts for the default trade amount.
 

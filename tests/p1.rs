@@ -399,3 +399,184 @@ fn a_message_from_910000000009_which_is_neither_p2_nor_a_p1_gets_no_reply() {
     let (_folder, mut bb) = after_910000000002_is_deactivated();
     assert_eq!(send(&mut bb, other("+910000000009"), "trade"), None);
 }
+
+fn set_amount(bb: &mut Bb, number: &str, amount: u64) -> Option<P1Id> {
+    let number = number.parse().unwrap();
+    bb.set_default_trade_amount(&number, amount.into()).unwrap()
+}
+
+fn set_premium(bb: &mut Bb, number: &str, premium: &str) -> Option<P1Id> {
+    let number = number.parse().unwrap();
+    bb.set_base_premium(&number, premium.parse().unwrap())
+        .unwrap()
+}
+
+#[test]
+fn confirming_25000_for_910000000001_records_25000_and_910000000002_stays_5000() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    let set = set_amount(&mut bb, "+910000000001", 25_000);
+    assert_eq!(
+        (set, p1s(&bb)),
+        (
+            Some(P1Id(1)),
+            vec![
+                "1 +910000000001 Ada North 3% 25000 custody".to_owned(),
+                BEA.to_owned(),
+                CID_AFTER_ADA_AND_BEA.to_owned()
+            ]
+        )
+    );
+}
+
+#[test]
+fn confirming_8000_for_910000000009_creates_no_p1() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    let set = set_amount(&mut bb, "+910000000009", 8_000);
+    assert_eq!(
+        (set, p1s(&bb)),
+        (
+            None,
+            vec![
+                ADA.to_owned(),
+                BEA.to_owned(),
+                CID_AFTER_ADA_AND_BEA.to_owned()
+            ]
+        )
+    );
+}
+
+#[test]
+fn after_910000000002_is_deactivated_confirming_8000_leaves_5000() {
+    let (_folder, mut bb) = after_910000000002_is_deactivated();
+    let set = set_amount(&mut bb, "+910000000002", 8_000);
+    assert_eq!(
+        (set, p1s(&bb)),
+        (
+            None,
+            vec![
+                ADA.to_owned(),
+                BEA_DEACTIVATED.to_owned(),
+                CID_AFTER_ADA_AND_BEA.to_owned()
+            ]
+        )
+    );
+}
+
+#[test]
+fn confirming_50000_for_910000000001_records_50000() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    let set = set_amount(&mut bb, "+910000000001", 50_000);
+    let ada = "1 +910000000001 Ada North 3% 50000 custody";
+    assert_eq!((set, p1s(&bb)[0].as_str()), (Some(P1Id(1)), ada));
+}
+
+#[test]
+fn after_50000_confirming_50001_for_910000000001_leaves_50000() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    set_amount(&mut bb, "+910000000001", 50_000).unwrap();
+    let set = set_amount(&mut bb, "+910000000001", 50_001);
+    let ada = "1 +910000000001 Ada North 3% 50000 custody";
+    assert_eq!((set, p1s(&bb)[0].as_str()), (None, ada));
+}
+
+#[test]
+fn after_50000_confirming_999_for_910000000001_leaves_50000() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    set_amount(&mut bb, "+910000000001", 50_000).unwrap();
+    let set = set_amount(&mut bb, "+910000000001", 999);
+    let ada = "1 +910000000001 Ada North 3% 50000 custody";
+    assert_eq!((set, p1s(&bb)[0].as_str()), (None, ada));
+}
+
+#[test]
+fn confirming_1000_for_910000000002_records_1000() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    let set = set_amount(&mut bb, "+910000000002", 1_000);
+    let bea = "2 +910000000002 Bea East 5% 1000 self-custody";
+    assert_eq!((set, p1s(&bb)[1].as_str()), (Some(P1Id(2)), bea));
+}
+
+#[test]
+fn confirming_2499_for_910000000002_records_2499() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    let set = set_amount(&mut bb, "+910000000002", 2_499);
+    let bea = "2 +910000000002 Bea East 5% 2499 self-custody";
+    assert_eq!((set, p1s(&bb)[1].as_str()), (Some(P1Id(2)), bea));
+}
+
+#[test]
+fn confirming_4_percent_for_910000000001_records_4_percent_and_910000000002_stays_5_percent() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    let set = set_premium(&mut bb, "+910000000001", "4%");
+    assert_eq!(
+        (set, p1s(&bb)),
+        (
+            Some(P1Id(1)),
+            vec![
+                "1 +910000000001 Ada North 4% 10000 custody".to_owned(),
+                BEA.to_owned(),
+                CID_AFTER_ADA_AND_BEA.to_owned()
+            ]
+        )
+    );
+}
+
+#[test]
+fn confirming_4_percent_for_910000000009_creates_no_p1() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    let set = set_premium(&mut bb, "+910000000009", "4%");
+    assert_eq!(
+        (set, p1s(&bb)),
+        (
+            None,
+            vec![
+                ADA.to_owned(),
+                BEA.to_owned(),
+                CID_AFTER_ADA_AND_BEA.to_owned()
+            ]
+        )
+    );
+}
+
+#[test]
+fn after_910000000002_is_deactivated_confirming_4_percent_leaves_5_percent() {
+    let (_folder, mut bb) = after_910000000002_is_deactivated();
+    let set = set_premium(&mut bb, "+910000000002", "4%");
+    assert_eq!(
+        (set, p1s(&bb)),
+        (
+            None,
+            vec![
+                ADA.to_owned(),
+                BEA_DEACTIVATED.to_owned(),
+                CID_AFTER_ADA_AND_BEA.to_owned()
+            ]
+        )
+    );
+}
+
+#[test]
+fn confirming_2_5_percent_for_910000000001_records_2_5_percent() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    let set = set_premium(&mut bb, "+910000000001", "2.5%");
+    let ada = "1 +910000000001 Ada North 2.5% 10000 custody";
+    assert_eq!((set, p1s(&bb)[0].as_str()), (Some(P1Id(1)), ada));
+}
+
+#[test]
+fn after_2_5_percent_confirming_0_5_percent_for_910000000001_leaves_2_5_percent() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    set_premium(&mut bb, "+910000000001", "2.5%").unwrap();
+    let set = set_premium(&mut bb, "+910000000001", "0.5%");
+    let ada = "1 +910000000001 Ada North 2.5% 10000 custody";
+    assert_eq!((set, p1s(&bb)[0].as_str()), (None, ada));
+}
+
+#[test]
+fn after_2_5_percent_confirming_6_percent_for_910000000001_leaves_2_5_percent() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    set_premium(&mut bb, "+910000000001", "2.5%").unwrap();
+    let set = set_premium(&mut bb, "+910000000001", "6%");
+    let ada = "1 +910000000001 Ada North 2.5% 10000 custody";
+    assert_eq!((set, p1s(&bb)[0].as_str()), (None, ada));
+}

@@ -19,7 +19,7 @@ pub use message::{Attachment, File, Message};
 pub use p1::{
     BasePremium, DefaultTradeAmount, Introduction, NewIntroduction, NewP1, NotABasePremium,
     NotADefaultTradeAmount, NotAReferralShare, NotAnOnboardingStep, OnboardingStep, P1, P1Id,
-    ReferralShare,
+    P1Setting, ReferralShare,
 };
 pub use sender::Sender;
 pub use signal_number::{SignalNumber, SignalNumberError};

@@ -8,8 +8,8 @@ use crate::application::{add_p1, deactivate_p1, nickname_taken};
 use crate::domain::lot::CustodyMode;
 use crate::domain::money::{Fiat, Percent, Rupees};
 use crate::domain::{
-    BasePremium, DefaultTradeAmount, Introduction, NotADefaultTradeAmount, P1, P1Id, ReferralShare,
-    SignalNumber,
+    BasePremium, DefaultTradeAmount, Introduction, NotADefaultTradeAmount, P1, P1Id, P1Setting,
+    ReferralShare, SignalNumber,
 };
 
 const ROWS: &str = "\
@@ -45,8 +45,22 @@ enum State {
     OpenAFriend,
     Friend(P1Id),
     Deactivate(P1Id),
+    Prompt(P1Id, Prompt),
     Add(Box<Step>),
 }
+
+/// A friend's screen row that prompts for one value of that P1.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Prompt {
+    DefaultTradeAmount,
+    BasePremium,
+}
+
+/// Each prompt with its row's name. BB stores the prompt by that name, and its set line repeats it.
+const NAMES: [(Prompt, &str); 2] = [
+    (Prompt::DefaultTradeAmount, "Default trade amount"),
+    (Prompt::BasePremium, "Base premium"),
+];
 
 #[derive(Debug)]
 struct Names {
@@ -130,7 +144,9 @@ impl Screen {
                 Some((id, _)) => (None, State::Friend(*id)),
                 None => (None, State::OpenAFriend),
             },
-            (State::Friend(id), "1" | "3" | "4") => (to_be_implemented(), State::Friend(id)),
+            (State::Friend(id), "1") => open_prompt(write, id, Prompt::DefaultTradeAmount)?,
+            (State::Friend(id), "3") => (to_be_implemented(), State::Friend(id)),
+            (State::Friend(id), "4") => open_prompt(write, id, Prompt::BasePremium)?,
             (State::Friend(id), "2") => match friend(write, id)? {
                 Some(p1) if p1.deactivated => (
                     Some(format!("{} is already deactivated.", p1.nickname)),
@@ -141,7 +157,7 @@ impl Screen {
             (State::Friend(id), "5") if friend(write, id)?.as_ref().is_some_and(is_a_p1c) => {
                 (to_be_implemented(), State::Friend(id))
             }
-            (State::Deactivate(id), "0") => (None, State::Friend(id)),
+            (State::Deactivate(id) | State::Prompt(id, _), "0") => (None, State::Friend(id)),
             (State::Deactivate(id), "1") => match friend(write, id)? {
                 Some(p1) => {
                     deactivate_p1(write, &p1.signal_number)?;
@@ -151,6 +167,14 @@ impl Screen {
                     )
                 }
                 None => (None, State::OpenAFriend),
+            },
+            (State::Prompt(id, prompt), _) => match prompt.parse(text) {
+                Ok(setting) => {
+                    write.set_p1(id, setting)?;
+                    let set = format!("{} set.", prompt.name());
+                    (Some(set), State::Friend(id))
+                }
+                Err(line) => (Some(line), State::Prompt(id, prompt)),
             },
             (state @ (State::Friends | State::Friend(_) | State::Deactivate(_)), _) => {
                 (None, state)
@@ -182,6 +206,7 @@ impl Screen {
             State::OpenAFriend => "Open a friend".to_owned(),
             State::Friend(id) => format!("Friend {}", id.0),
             State::Deactivate(id) => format!("Deactivate {}", id.0),
+            State::Prompt(id, prompt) => format!("{} {}", prompt.name(), id.0),
             State::Add(step) => step.stored(),
         }
     }
@@ -193,6 +218,11 @@ impl Screen {
             "Open a friend" => State::OpenAFriend,
             _ if let Some(friend) = stored.strip_prefix("Friend ") => State::Friend(id(friend)?),
             _ if let Some(p1) = stored.strip_prefix("Deactivate ") => State::Deactivate(id(p1)?),
+            _ if let Some((name, p1)) = stored.rsplit_once(' ')
+                && let Some(prompt) = Prompt::named(name) =>
+            {
+                State::Prompt(id(p1)?, prompt)
+            }
             _ => State::Add(Box::new(Step::from_stored(stored)?)),
         };
         Some(Self(state))
@@ -211,9 +241,58 @@ fn show(state: State, write: &Write<'_>) -> Result<(State, String), Error> {
             Some(p1) => format!("Deactivate {}?\n1. Confirm\n0. Go back", p1.nickname),
             None => return show(State::OpenAFriend, write),
         },
+        State::Prompt(_, prompt) => prompt.show(),
         State::Add(step) => step.show(),
     };
     Ok((state, screen))
+}
+
+fn open_prompt(
+    write: &Write<'_>,
+    id: P1Id,
+    prompt: Prompt,
+) -> Result<(Option<String>, State), Error> {
+    Ok(match friend(write, id)? {
+        Some(p1) if p1.deactivated => (
+            Some(format!("{} is deactivated.", p1.nickname)),
+            State::Friend(id),
+        ),
+        _ => (None, State::Prompt(id, prompt)),
+    })
+}
+
+impl Prompt {
+    fn name(self) -> &'static str {
+        let named = NAMES.iter().find(|(prompt, _)| *prompt == self);
+        named.expect("NAMES lists every prompt").1
+    }
+
+    fn named(name: &str) -> Option<Self> {
+        let named = NAMES.iter().find(|(_, each)| *each == name);
+        named.map(|(prompt, _)| *prompt)
+    }
+
+    /// Add shows it after its step number.
+    fn show(self) -> String {
+        let prompt = match self {
+            Self::DefaultTradeAmount => "Enter the default trade amount, like 10,000.",
+            Self::BasePremium => "Enter the base premium as a number from 1 to 5, like 3.",
+        };
+        format!("{prompt}\n0. Go back")
+    }
+
+    /// The value `text` sets, or the line above the repeated prompt. Add's parsers, so both
+    /// refuse alike.
+    fn parse(self, text: &str) -> Result<P1Setting, String> {
+        match self {
+            Self::DefaultTradeAmount => {
+                default_trade_amount(text).map(P1Setting::DefaultTradeAmount)
+            }
+            Self::BasePremium => base_premium(text)
+                .map(P1Setting::BasePremium)
+                .ok_or_else(|| NOT_ACCEPTED.to_owned()),
+        }
+    }
 }
 
 fn friend(write: &Write<'_>, id: P1Id) -> Result<Option<P1>, Error> {
@@ -386,9 +465,11 @@ impl Step {
             Self::SignalNumber => "1/8 Enter the Signal number, with the country code.",
             Self::DisplayName(_) => "2/8 Enter the display name. They see this name.",
             Self::Nickname(..) => "3/8 Enter the nickname. Only you see this name.",
-            Self::BasePremium(_) => "4/8 Enter the base premium, from 1% to 5%, like 3%.",
+            Self::BasePremium(_) => return format!("4/8 {}", Prompt::BasePremium.show()),
             Self::ReferralShare(..) => "5/8 Enter the referral share, from 0% to 100%, like 50%.",
-            Self::DefaultTradeAmount(..) => "6/8 Enter the default trade amount, like 10,000.",
+            Self::DefaultTradeAmount(..) => {
+                return format!("6/8 {}", Prompt::DefaultTradeAmount.show());
+            }
             Self::IntroductionMenu(_) => return INTRODUCTION_MENU.to_owned(),
             Self::FriendList(_, friends) => {
                 let rows = friends.iter().zip(1..);
@@ -487,7 +568,11 @@ impl Step {
         let profile = || {
             Some(Profile {
                 names: names()?,
-                base_premium: base_premium(&text("base_premium")?)?,
+                base_premium: text("base_premium")?
+                    .parse::<Percent>()
+                    .ok()?
+                    .try_into()
+                    .ok()?,
             })
         };
         let friend = |friend: &Value| {
@@ -558,6 +643,9 @@ fn friend_list(write: &Write<'_>) -> Result<Vec<Friend>, Error> {
 }
 
 fn base_premium(text: &str) -> Option<BasePremium> {
+    if text.contains('%') {
+        return None;
+    }
     text.parse::<Percent>().ok()?.try_into().ok()
 }
 

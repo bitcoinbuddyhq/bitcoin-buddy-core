@@ -30,7 +30,8 @@ const SIGNAL_NUMBER_PROMPT: &str =
     "1/8 Enter the Signal number, with the country code.\n0. Go back";
 const DISPLAY_NAME_PROMPT: &str = "2/8 Enter the display name. They see this name.\n0. Go back";
 const NICKNAME_PROMPT: &str = "3/8 Enter the nickname. Only you see this name.\n0. Go back";
-const BASE_PREMIUM_PROMPT: &str = "4/8 Enter the base premium, from 1% to 5%, like 3%.\n0. Go back";
+const BASE_PREMIUM_PROMPT: &str =
+    "4/8 Enter the base premium as a number from 1 to 5, like 3.\n0. Go back";
 const REFERRAL_SHARE_PROMPT: &str =
     "5/8 Enter the referral share, from 0% to 100%, like 50%.\n0. Go back";
 const DEFAULT_TRADE_AMOUNT_PROMPT: &str =
@@ -93,15 +94,15 @@ Type start to begin your bitcoin journey.";
 const TO_FRIENDS: &str = "menu 4";
 const TO_THE_SIGNAL_NUMBER_PROMPT: &str = "menu 4 1";
 const TO_THE_BASE_PREMIUM_PROMPT: &str = "menu 4 1 +910000000001 Ada North";
-const TO_THE_INTRODUCTION_MENU: &str = "menu 4 1 +910000000001 Ada North 3%";
-const TO_THE_DEFAULT_TRADE_AMOUNT_PROMPT: &str = "menu 4 1 +910000000001 Ada North 3% 2";
-const TO_THE_CUSTODY_MODE_MENU: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000";
-const TO_THE_CONFIRM: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1";
-const ADA_ADDED: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1 1";
+const TO_THE_INTRODUCTION_MENU: &str = "menu 4 1 +910000000001 Ada North 3";
+const TO_THE_DEFAULT_TRADE_AMOUNT_PROMPT: &str = "menu 4 1 +910000000001 Ada North 3 2";
+const TO_THE_CUSTODY_MODE_MENU: &str = "menu 4 1 +910000000001 Ada North 3 2 10000";
+const TO_THE_CONFIRM: &str = "menu 4 1 +910000000001 Ada North 3 2 10000 1";
+const ADA_ADDED: &str = "menu 4 1 +910000000001 Ada North 3 2 10000 1 1";
 
-const ADA_BEA_AND_CID_ADDED: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1 1 \
-    1 +910000000002 Bea East 5% 2 5000 2 1 \
-    1 +910000000003 Cid West 3% 1 2 50% 10000 1 1";
+const ADA_BEA_AND_CID_ADDED: &str = "menu 4 1 +910000000001 Ada North 3 2 10000 1 1 \
+    1 +910000000002 Bea East 5 2 5000 2 1 \
+    1 +910000000003 Cid West 3 1 2 50% 10000 1 1";
 
 const OPEN_A_FRIEND: &str = "\
 Choose the friend to open.
@@ -208,11 +209,31 @@ Status: deactivated
 5. Referral share
 0. Go back";
 
-const TO_CID_S_INTRODUCTION_MENU: &str = "1 +910000000003 Cid West 3%";
-const TO_CID_S_FRIEND_LIST: &str = "1 +910000000003 Cid West 3% 1";
-const TO_CID_S_REFERRAL_SHARE_PROMPT: &str = "1 +910000000003 Cid West 3% 1 1";
-const TO_CID_S_CONFIRM: &str = "1 +910000000003 Cid West 3% 1 1 50% 10000 1";
-const BEA_ADDED_AS_EAST: &str = "1 +910000000002 Bea east 3% 2 10000 1 1";
+const NEW_DEFAULT_TRADE_AMOUNT_PROMPT: &str =
+    "Enter the default trade amount, like 10,000.\n0. Go back";
+const NEW_BASE_PREMIUM_PROMPT: &str =
+    "Enter the base premium as a number from 1 to 5, like 3.\n0. Go back";
+
+const DEFAULT_TRADE_AMOUNT_SET: &str = "\
+Default trade amount set.
+Nickname: North
+Display name: Ada
+Signal number: +910000000001
+Base premium: 3%
+Default trade amount: Rs. 25,000
+Custody mode: custody
+
+1. Default trade amount
+2. Deactivate
+3. SIP
+4. Base premium
+0. Go back";
+
+const TO_CID_S_INTRODUCTION_MENU: &str = "1 +910000000003 Cid West 3";
+const TO_CID_S_FRIEND_LIST: &str = "1 +910000000003 Cid West 3 1";
+const TO_CID_S_REFERRAL_SHARE_PROMPT: &str = "1 +910000000003 Cid West 3 1 1";
+const TO_CID_S_CONFIRM: &str = "1 +910000000003 Cid West 3 1 1 50% 10000 1";
+const BEA_ADDED_AS_EAST: &str = "1 +910000000002 Bea east 3 2 10000 1 1";
 
 fn open(folder: &Folder) -> Bb {
     Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
@@ -274,6 +295,23 @@ fn custody_modes(bb: &Bb) -> Vec<CustodyMode> {
 fn deactivated(bb: &Bb) -> Vec<bool> {
     let p1s = bb.p1s().unwrap();
     p1s.into_iter().map(|(_, p1)| p1.deactivated).collect()
+}
+
+fn amounts(bb: &Bb) -> Vec<u64> {
+    let p1s = bb.p1s().unwrap();
+    let amount = |(_, p1): (_, P1)| p1.default_trade_amount.get().get();
+    p1s.into_iter().map(amount).collect()
+}
+
+fn premiums(bb: &Bb) -> Vec<String> {
+    let p1s = bb.p1s().unwrap();
+    let premium = |(_, p1): (_, P1)| p1.base_premium.get().to_string();
+    p1s.into_iter().map(premium).collect()
+}
+
+fn base_premium_set() -> String {
+    let at_4_percent = ADA_S_SCREEN.replace("Base premium: 3%", "Base premium: 4%");
+    above("Base premium set.", &at_4_percent)
 }
 
 fn introductions(bb: &Bb) -> Vec<Option<(String, String)>> {
@@ -344,7 +382,7 @@ fn add_shows_its_eight_steps_in_order() {
             (ADA, DISPLAY_NAME_PROMPT),
             ("Ada", NICKNAME_PROMPT),
             ("North", BASE_PREMIUM_PROMPT),
-            ("3%", INTRODUCTION_MENU),
+            ("3", INTRODUCTION_MENU),
             ("2", DEFAULT_TRADE_AMOUNT_PROMPT),
             ("10000", CUSTODY_MODE_MENU),
             ("1", CONFIRM),
@@ -379,7 +417,7 @@ fn confirm_after_self_custody_adds_ada_in_self_custody() {
 
 #[test]
 fn the_confirm_shows_the_base_premium_with_its_percent() {
-    let confirms = ["2.5%", "3"].map(|base_premium| {
+    let confirms = ["2.5", "3"].map(|base_premium| {
         let (_folder, mut bb) = bb_at(TO_THE_BASE_PREMIUM_PROMPT);
         send_all(&mut bb, &format!("{base_premium} 2 10000 1"))
     });
@@ -479,10 +517,10 @@ fn menu_at_the_display_name_prompt_shows_the_p2_main_menu() {
 }
 
 #[test]
-fn the_base_premium_prompt_repeats_on_0_5_percent_6_percent_and_abc() {
+fn the_base_premium_prompt_repeats_on_0_5_6_3_percent_and_abc() {
     let (_folder, mut bb) = bb_at(TO_THE_BASE_PREMIUM_PROMPT);
-    let replies = repeats(&mut bb, &["0.5%", "6%", "abc"]);
-    assert_eq!(replies, vec![Some(not_accepted(BASE_PREMIUM_PROMPT)); 3]);
+    let replies = repeats(&mut bb, &["0.5", "6", "3%", "abc"]);
+    assert_eq!(replies, vec![Some(not_accepted(BASE_PREMIUM_PROMPT)); 4]);
 }
 
 #[test]
@@ -533,7 +571,7 @@ fn back_keeps_the_values_entered_before_the_screen_it_returns_to() {
     let (_folder, mut bb) = bb_at(TO_THE_CONFIRM);
     send_all(&mut bb, "0 0 0 0 0");
     assert_eq!(
-        send_all(&mut bb, "North 3% 2 10000 1").as_deref(),
+        send_all(&mut bb, "North 3 2 10000 1").as_deref(),
         Some(CONFIRM)
     );
 }
@@ -551,7 +589,7 @@ fn a_restart_before_every_message_of_add_changes_no_reply_and_adds_one_p1_in_tha
             (ADA, DISPLAY_NAME_PROMPT),
             ("Ada", NICKNAME_PROMPT),
             ("North", BASE_PREMIUM_PROMPT),
-            ("3%", INTRODUCTION_MENU),
+            ("3", INTRODUCTION_MENU),
             ("2", DEFAULT_TRADE_AMOUNT_PROMPT),
             ("10000", CUSTODY_MODE_MENU),
             (digit, confirm),
@@ -578,7 +616,7 @@ fn adding_cid_shows_the_introduction_menu_the_friend_list_and_prompts_then_cid_s
             (CID, DISPLAY_NAME_PROMPT),
             ("Cid", NICKNAME_PROMPT),
             ("West", BASE_PREMIUM_PROMPT),
-            ("3%", INTRODUCTION_MENU),
+            ("3", INTRODUCTION_MENU),
             ("1", FRIEND_LIST),
             ("1", REFERRAL_SHARE_PROMPT),
             ("50%", DEFAULT_TRADE_AMOUNT_PROMPT),
@@ -697,7 +735,7 @@ fn back_keeps_the_introduction_entered_before_the_screen_it_returns_to() {
 
 #[test]
 fn after_a_restart_at_the_introduction_menu_2_prompts_for_the_default_trade_amount() {
-    let (folder, bb) = bb_at("menu 4 1 +910000000003 Cid West 3%");
+    let (folder, bb) = bb_at("menu 4 1 +910000000003 Cid West 3");
     drop(bb);
     assert_eq!(
         send(&mut open(&folder), "2").as_deref(),
@@ -733,7 +771,7 @@ fn a_restart_before_every_message_of_adding_cid_changes_no_reply_and_adds_cid_as
         (CID, DISPLAY_NAME_PROMPT),
         ("Cid", NICKNAME_PROMPT),
         ("West", BASE_PREMIUM_PROMPT),
-        ("3%", INTRODUCTION_MENU),
+        ("3", INTRODUCTION_MENU),
         ("1", FRIEND_LIST),
         ("1", REFERRAL_SHARE_PROMPT),
         ("2.5%", DEFAULT_TRADE_AMOUNT_PROMPT),
@@ -781,11 +819,10 @@ fn five_nine_and_hello_on_ada_s_screen_each_repeat_it() {
 }
 
 #[test]
-fn rows_1_3_and_4_on_a_friend_s_screen_answer_to_be_implemented() {
+fn three_on_a_friend_s_screen_answers_to_be_implemented() {
     let (_folder, mut bb) = after_ada_bea_and_cid("2 1");
-    let replies = repeats(&mut bb, &["1", "3", "4"]);
-    let to_be_implemented = Some(above("To be implemented.", ADA_S_SCREEN));
-    assert_eq!(replies, vec![to_be_implemented; 3]);
+    let to_be_implemented = above("To be implemented.", ADA_S_SCREEN);
+    assert_eq!(send(&mut bb, "3"), Some(to_be_implemented));
 }
 
 #[test]
@@ -929,4 +966,183 @@ fn a_restart_on_bea_s_deactivate_confirm_then_1_deactivates_910000000002() {
         (reply, deactivated(&bb)),
         (Some(east_deactivated), vec![false, true, false])
     );
+}
+
+#[test]
+fn one_on_ada_s_screen_prompts_for_the_default_trade_amount() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1");
+    assert_eq!(
+        send(&mut bb, "1").as_deref(),
+        Some(NEW_DEFAULT_TRADE_AMOUNT_PROMPT)
+    );
+}
+
+#[test]
+fn zero_on_ada_s_default_trade_amount_prompt_shows_ada_s_screen() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1 1");
+    assert_eq!(send(&mut bb, "0").as_deref(), Some(ADA_S_SCREEN));
+}
+
+#[test]
+fn ada_s_default_trade_amount_prompt_records_25000_and_replies_default_trade_amount_set() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1 1");
+    let reply = send(&mut bb, "25000");
+    assert_eq!(
+        (reply.as_deref(), amounts(&bb)),
+        (Some(DEFAULT_TRADE_AMOUNT_SET), vec![25_000, 5_000, 10_000])
+    );
+}
+
+#[test]
+fn ada_s_default_trade_amount_prompt_records_25_000_with_a_comma() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1 1");
+    let reply = send(&mut bb, "25,000");
+    assert_eq!(
+        (reply.as_deref(), amounts(&bb)),
+        (Some(DEFAULT_TRADE_AMOUNT_SET), vec![25_000, 5_000, 10_000])
+    );
+}
+
+#[test]
+fn ada_s_default_trade_amount_prompt_repeats_on_999_and_says_below_the_default_minimum_buy() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1 1");
+    let reply = send(&mut bb, "999");
+    let below = above(
+        "That is below the default minimum buy of Rs. 1,000.",
+        NEW_DEFAULT_TRADE_AMOUNT_PROMPT,
+    );
+    assert_eq!(
+        (reply, amounts(&bb)),
+        (Some(below), vec![10_000, 5_000, 10_000])
+    );
+}
+
+#[test]
+fn ada_s_default_trade_amount_prompt_records_1000() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1 1");
+    send(&mut bb, "1000");
+    assert_eq!(amounts(&bb), [1_000, 5_000, 10_000]);
+}
+
+#[test]
+fn ada_s_default_trade_amount_prompt_repeats_on_50001_and_says_above_the_maximum_buy() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1 1");
+    let reply = send(&mut bb, "50001");
+    let above_the_maximum = above(
+        "That is above the maximum buy of Rs. 50,000.",
+        NEW_DEFAULT_TRADE_AMOUNT_PROMPT,
+    );
+    assert_eq!(
+        (reply, amounts(&bb)),
+        (Some(above_the_maximum), vec![10_000, 5_000, 10_000])
+    );
+}
+
+#[test]
+fn ada_s_default_trade_amount_prompt_repeats_on_abc() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1 1");
+    assert_eq!(
+        send(&mut bb, "abc"),
+        Some(not_accepted(NEW_DEFAULT_TRADE_AMOUNT_PROMPT))
+    );
+}
+
+#[test]
+fn four_on_ada_s_screen_prompts_for_the_base_premium() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1");
+    assert_eq!(send(&mut bb, "4").as_deref(), Some(NEW_BASE_PREMIUM_PROMPT));
+}
+
+#[test]
+fn zero_on_ada_s_base_premium_prompt_shows_ada_s_screen() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1 4");
+    assert_eq!(send(&mut bb, "0").as_deref(), Some(ADA_S_SCREEN));
+}
+
+#[test]
+fn ada_s_base_premium_prompt_records_4_percent_and_replies_base_premium_set() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1 4");
+    let reply = send(&mut bb, "4");
+    assert_eq!(
+        (reply, premiums(&bb)),
+        (
+            Some(base_premium_set()),
+            vec!["4%".to_owned(), "5%".to_owned(), "3%".to_owned()]
+        )
+    );
+}
+
+#[test]
+fn zero_after_base_premium_set_shows_open_a_friend_s_list_with_north_at_4_percent() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1 4 4");
+    let list = OPEN_A_FRIEND.replace("1. North, base premium 3%", "1. North, base premium 4%");
+    assert_eq!(send(&mut bb, "0"), Some(list));
+}
+
+#[test]
+fn ada_s_base_premium_prompt_records_2_5_percent() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1 4");
+    send(&mut bb, "2.5");
+    assert_eq!(premiums(&bb), ["2.5%", "5%", "3%"]);
+}
+
+#[test]
+fn ada_s_base_premium_prompt_repeats_on_0_5_6_4_percent_and_abc_and_leaves_3_percent() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1 4");
+    let replies = repeats(&mut bb, &["0.5", "6", "4%", "abc"]);
+    assert_eq!(
+        (replies, premiums(&bb)),
+        (
+            vec![Some(not_accepted(NEW_BASE_PREMIUM_PROMPT)); 4],
+            vec!["3%".to_owned(), "5%".to_owned(), "3%".to_owned()]
+        )
+    );
+}
+
+#[test]
+fn one_on_a_deactivated_p1_s_screen_says_east_is_deactivated_and_records_nothing() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 2 2 1");
+    let reply = send(&mut bb, "1");
+    let deactivated = above("East is deactivated.", BEA_S_DEACTIVATED_SCREEN);
+    assert_eq!(
+        (reply, amounts(&bb)),
+        (Some(deactivated), vec![10_000, 5_000, 10_000])
+    );
+}
+
+#[test]
+fn four_on_a_deactivated_p1_s_screen_says_east_is_deactivated_and_records_nothing() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 2 2 1");
+    let reply = send(&mut bb, "4");
+    let deactivated = above("East is deactivated.", BEA_S_DEACTIVATED_SCREEN);
+    assert_eq!(
+        (reply, premiums(&bb)),
+        (
+            Some(deactivated),
+            vec!["3%".to_owned(), "5%".to_owned(), "3%".to_owned()]
+        )
+    );
+}
+
+#[test]
+fn a_restart_at_ada_s_default_trade_amount_prompt_then_25000_replies_default_trade_amount_set() {
+    let folder = Folder::fresh();
+    send_all(
+        &mut open(&folder),
+        &format!("{ADA_BEA_AND_CID_ADDED} 2 1 1"),
+    );
+    assert_eq!(
+        send(&mut open(&folder), "25000").as_deref(),
+        Some(DEFAULT_TRADE_AMOUNT_SET)
+    );
+}
+
+#[test]
+fn a_restart_at_ada_s_base_premium_prompt_then_4_replies_base_premium_set() {
+    let folder = Folder::fresh();
+    send_all(
+        &mut open(&folder),
+        &format!("{ADA_BEA_AND_CID_ADDED} 2 1 4"),
+    );
+    assert_eq!(send(&mut open(&folder), "4"), Some(base_premium_set()));
 }

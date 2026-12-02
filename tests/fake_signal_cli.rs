@@ -95,9 +95,9 @@ Type start to begin your bitcoin journey.";
 const SET_THE_HOLDER: &str = "No backup sent. Set the backup holder in Desk → Backups.";
 const MAY_BE_DELETED: &str = "Backup sent, but Signal may delete it. Turn off disappearing messages in the backup holder's chat, then back up again in Desk → Backups.";
 
-const ADD_ADA: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1 1";
-const ADD_ADA_AND_BEA: &str = "menu 4 1 +910000000001 Ada North 3% 2 10000 1 1 \
-    1 +910000000002 Bea East 5% 2 5000 2 1";
+const ADD_ADA: &str = "menu 4 1 +910000000001 Ada North 3 2 10000 1 1";
+const ADD_ADA_AND_BEA: &str = "menu 4 1 +910000000001 Ada North 3 2 10000 1 1 \
+    1 +910000000002 Bea East 5 2 5000 2 1";
 
 const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
 const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";
