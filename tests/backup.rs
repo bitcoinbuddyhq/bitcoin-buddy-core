@@ -187,8 +187,8 @@ fn file_names(folder: &Path) -> Vec<String> {
     names
 }
 
-/// `bitcoin-buddy restore` as P2 runs it, with `secret` on stdin: its exit status, and what it wrote
-/// on stderr.
+/// `bitcoin-buddy restore` as P2 runs it, with the key file `age-keygen` writes for `secret` on stdin:
+/// its exit status, and what it wrote on stderr.
 async fn restore(data: &Path, backup: &[u8], secret: &Identity) -> (Option<i32>, String) {
     let home = Folder::fresh();
     let file = home.path().join("bitcoin-buddy-backup.age");
@@ -198,13 +198,17 @@ async fn restore(data: &Path, backup: &[u8], secret: &Identity) -> (Option<i32>,
     restore.env("HOME", home.path()).kill_on_drop(true);
     restore.stdin(Stdio::piped()).stdout(Stdio::null());
     let mut restore = restore.stderr(Stdio::piped()).spawn().unwrap();
-    let secret_key = format!("{}\n", secret.to_string().expose_secret());
+    let key_file = format!(
+        "# created: 2026-03-01T14:00:00+05:30\n# public key: {}\n{}\n",
+        secret.to_public(),
+        secret.to_string().expose_secret()
+    );
     // A restore that refuses the folder exits before it reads the secret key.
     let _ = restore
         .stdin
         .take()
         .unwrap()
-        .write_all(secret_key.as_bytes())
+        .write_all(key_file.as_bytes())
         .await;
     let out = timeout(WAIT, restore.wait_with_output()).await;
     let out = out.unwrap().unwrap();
@@ -605,6 +609,19 @@ async fn a_menu_bb_had_read_and_not_answered_when_the_backup_was_made_gets_no_re
 }
 
 #[tokio::test]
+async fn a_message_from_p2_whose_reply_waited_when_the_backup_was_made_shows_the_p2_main_menu_after_a_restore()
+ {
+    let (backup, secret) = a_backup_made_while_adas_welcome_waits_behind_another_send();
+    let data = Folder::fresh();
+    restore(data.path(), &backup, &secret).await;
+    let mut bb = started_next(data.path());
+    assert_eq!(
+        reply(&mut bb, &p2(), "hello").as_deref(),
+        Some(P2_MAIN_MENU)
+    );
+}
+
+#[tokio::test]
 async fn restore_with_a_secret_key_from_another_key_pair_exits_with_status_1_and_installs_no_lot() {
     let (backup, _secret) = the_1520_backup_file();
     let data = Folder::fresh();
@@ -654,6 +671,19 @@ async fn restore_into_a_folder_that_holds_a_database_exits_with_status_1_and_cha
             files() == before
         ),
         (Some(1), true, true)
+    );
+}
+
+#[tokio::test]
+async fn restore_into_a_folder_that_holds_only_bitcoin_buddy_db_wal_exits_with_status_1_and_installs_nothing()
+ {
+    let (home, desk) = a_desk_where_bb_was_killed_right_after_p2_recorded_the_second_lot().await;
+    fs::rename(desk.join("bitcoin-buddy.db"), home.path().join("bitcoin-buddy.db")).unwrap();
+    let (backup, secret) = the_1520_backup_file();
+    let (status, _stderr) = restore(&desk, &backup, &secret).await;
+    assert_eq!(
+        (status, desk.join("bitcoin-buddy.db").exists()),
+        (Some(1), false)
     );
 }
 

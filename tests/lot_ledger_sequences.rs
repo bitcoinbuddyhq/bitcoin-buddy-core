@@ -162,6 +162,13 @@ fn a_lot_restored_changes_no_state_or_figure(ledger: &Ledger) -> Held {
     broken_unless(
         holds,
         "a lot restored changed the state or a figure, or made no restored lot",
+    )?;
+    let is_lot_restored = |(.., event): &(_, _, LotEvent)| *event == LotEvent::Restored;
+    let first = ledger.appended.iter().position(is_lot_restored);
+    let before = &ledger.shown[..first.unwrap_or(ledger.shown.len())];
+    broken_unless(
+        before.iter().all(|lot| !lot.is_restored()),
+        "a lot is a restored lot before its lot restored",
     )
 }
 
