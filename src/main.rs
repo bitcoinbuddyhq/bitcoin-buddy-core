@@ -58,8 +58,12 @@ async fn run() -> Result<(), Box<dyn Error>> {
         (["restore", backup], data) => {
             let file = std::fs::read(backup).map_err(|err| format!("{backup}: {err}"))?;
             let folder = data_folder(data)?;
-            let _lock = lock(&folder)?.ok_or(NotRestored::DatabaseThere)?;
-            application::restore(&folder.join(DATABASE), &file, io::stdin().lock())?;
+            std::fs::create_dir_all(&folder)?;
+            // Restore enters the folder and names its files from there, so it still installs
+            // into that folder once the folder is moved aside.
+            std::env::set_current_dir(&folder)?;
+            let _lock = lock(Path::new("."))?.ok_or(NotRestored::DatabaseThere)?;
+            application::restore(Path::new(DATABASE), &file, io::stdin().lock())?;
             Ok(())
         }
         (["dev"], None) => dev(NoSpot).await,
