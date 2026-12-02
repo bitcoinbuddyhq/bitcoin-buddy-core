@@ -31,6 +31,7 @@ impl Time {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LotEvent {
     Recorded(Recorded),
+    Restored,
     SaleOpened(SaleOpened),
     IvePaid {
         sale: LotEventId,
@@ -280,6 +281,7 @@ impl Payout {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Lot {
     recorded: Recorded,
+    restored: bool,
     on_offer_since: Option<Time>,
     sales: BTreeMap<LotEventId, Sale>,
     external_sales: BTreeMap<LotEventId, ExternalSale>,
@@ -306,6 +308,7 @@ impl Lot {
             (None, LotEvent::Recorded(recorded)) => Ok(Self {
                 on_offer_since: (recorded.offering != Offering::NotOffered).then_some(at),
                 recorded,
+                restored: false,
                 sales: BTreeMap::new(),
                 external_sales: BTreeMap::new(),
                 acquisition_fee: None,
@@ -326,6 +329,7 @@ impl Lot {
         use LotState::{ClosedAtLoss, Closing, Offered, Open, SettlementPending};
         match event {
             LotEvent::Recorded(_) => return Err(Refused),
+            LotEvent::Restored => self.restored = true,
             LotEvent::SaleOpened(opened) => {
                 let takes = match opened.opened_by {
                     OpenedBy::P1 => self.is_in(&[Open]),
@@ -446,6 +450,11 @@ impl Lot {
     #[must_use]
     pub const fn recorded(&self) -> &Recorded {
         &self.recorded
+    }
+
+    #[must_use]
+    pub const fn is_restored(&self) -> bool {
+        self.restored
     }
 
     #[must_use]

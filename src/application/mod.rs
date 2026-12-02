@@ -3,6 +3,7 @@
 mod backup;
 mod menu;
 mod outbound;
+mod restore;
 
 use std::path::Path;
 
@@ -17,6 +18,7 @@ use crate::ports::PriceOracle;
 
 pub use backup::{BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber, Reminder};
 pub use outbound::{Due, Outbound};
+pub use restore::{NotRestored, restore};
 
 const RETRY_AFTER_MILLIS: i64 = 60_000;
 

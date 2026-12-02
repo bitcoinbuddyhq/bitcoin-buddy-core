@@ -216,7 +216,7 @@ BB keeps each lot ledger in the SQLite file. BB refuses there what the lot ledge
 
 A random sequence of lot events is appended to one lot's lot ledger, one at a time, in order. Other lots are recorded, and BB opens the database file again, at random points in it. Read queries give the lot's state and figures.
 
-This runs with Code item `lot-ledger`. The lot restored joins the sequences with Code item `restore` ([roadmap](../roadmap.md)).
+This runs with Code item `lot-ledger`. The lot restored joins the sequences with Code item `restore` ([roadmap](../roadmap.md)). The lot ledger accepts each one once the lot is recorded. It changes no state and no figure, and the lot is a restored lot from then on and not before.
 
 After each lot event, accepted or refused, guarantees 3, 4, 5, 6, and 7 of the [lot ledger](#lot-ledger) hold. Each time BB opens the database file again, guarantee 2 holds. Opening it after every lot event would hide an append that never committed, so a sequence has several lot events between two openings.
 

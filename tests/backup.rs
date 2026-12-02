@@ -2,23 +2,63 @@ mod sends;
 mod support;
 
 use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::Duration;
 
+use age::secrecy::ExposeSecret;
 use age::x25519::Identity;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
-use bitcoin_buddy::adapters::signal_cli::{Answer, MessageTimer, Reason};
+use bitcoin_buddy::adapters::signal_cli::{Answer, MessageTimer, Reason, SignalCli};
 use bitcoin_buddy::application::{BackupHolder, BackupKey, Due, Bb};
-use bitcoin_buddy::domain::lot::Time;
-use bitcoin_buddy::domain::{Message, Sender};
+use bitcoin_buddy::dev::FakeSignalCli;
+use bitcoin_buddy::domain::lot::{CustodyMode, LotId, LotState, Time};
+use bitcoin_buddy::domain::money::{Fiat, Sats};
+use bitcoin_buddy::domain::{Message, NewP1, Sender, SignalNumber};
 use rusqlite::Connection;
 use support::Folder;
+use tokio::io::AsyncWriteExt;
+use tokio::process::{Child, Command};
+use tokio::time::{sleep, timeout};
 
 const P2: &str = "+910000000000";
+const P1: &str = "+910000000001";
 const HOLDER: &str = "+910000000005";
 const NEW_HOLDER: &str = "+910000000006";
 const WORKED_LOT_RECORDED: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2 1";
+const SECOND_LOT_RECORDED: &str = "menu 3 1 266666 7500000 8000000 p2-lot@fixture 2 2 1";
+const WAIT: Duration = Duration::from_secs(4);
 const MAY_BE_DELETED: &str = "Backup sent, but Signal may delete it. Turn off disappearing messages in the backup holder's chat, then back up again in Desk → Backups.";
 const SET_THE_HOLDER: &str = "No backup sent. Set the backup holder in Desk → Backups.";
 const SET_THE_KEY: &str = "No backup sent. Set the backup key in Desk → Backups.";
+
+const P2_MAIN_MENU: &str = "\
+1. Open sales (0)
+2. Payouts (0)
+3. Inventory
+4. Friends
+5. Reports
+6. Desk";
+
+const WELCOME: &str = "\
+Ada
+trade or buy opens the menu
+Anything else stays a chat with me
+Type start to begin your bitcoin journey.";
+
+const P1_MENU: &str = "\
+1. Buy
+2. Check bitcoin price
+3. Purchases
+4. FAQ
+5. More
+0. Back to chat";
+
+const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
+To be implemented.
+1. Sell
+2. Refer a friend
+0. Go back";
 
 /// A send as its recipient, its body, and its file's name.
 type Shown = (String, String, Option<String>);
@@ -51,16 +91,31 @@ fn answer_sends(bb: &mut Bb, timer: Option<MessageTimer>) -> (Vec<Shown>, Vec<Ve
     (shown, files)
 }
 
-fn from_p2(bb: &mut Bb, messages: &str) {
-    for text in messages.split(' ') {
-        let message = Message {
-            sender: Sender::P2(P2.parse().unwrap()),
-            text: Some(text.to_owned()),
-            files: vec![],
-        };
-        bb.receive(&message, Time(0), &NoSpot).unwrap();
-        sends::answer_sends(bb);
+fn message(sender: &Sender, text: &str) -> Message {
+    Message {
+        sender: sender.clone(),
+        text: Some(text.to_owned()),
+        files: vec![],
     }
+}
+
+fn reply(bb: &mut Bb, sender: &Sender, text: &str) -> Option<String> {
+    bb.receive(&message(sender, text), Time(0), &NoSpot)
+        .unwrap();
+    sends::answer_sends(bb).pop()
+}
+
+fn p2() -> Sender {
+    Sender::P2(P2.parse().unwrap())
+}
+
+/// The reply to the last of `messages`.
+fn from_p2(bb: &mut Bb, messages: &str) -> Option<String> {
+    let mut last = None;
+    for text in messages.split(' ') {
+        last = reply(bb, &p2(), text);
+    }
+    last
 }
 
 fn key_pair() -> (Identity, BackupKey) {
@@ -118,6 +173,252 @@ fn the_1520_backup() -> (Folder, Bb, Identity, Vec<Shown>, Vec<Vec<u8>>) {
     (folder, bb, secret, shown, files)
 }
 
+fn the_1520_backup_file() -> (Vec<u8>, Identity) {
+    let (_folder, _bb, secret, _shown, mut files) = the_1520_backup();
+    (files.remove(0), secret)
+}
+
+fn file_names(folder: &Path) -> Vec<String> {
+    let entries = fs::read_dir(folder).unwrap();
+    let mut names: Vec<_> = entries
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+/// `bitcoin-buddy restore` as P2 runs it, before P2 gives it the secret key: its home folder, which
+/// holds the backup file, and the restore.
+fn start_restore(data: &Path, backup: &[u8]) -> (Folder, Child) {
+    let home = Folder::fresh();
+    let file = home.path().join("bitcoin-buddy-backup.age");
+    fs::write(&file, backup).unwrap();
+    let mut restore = Command::new(env!("CARGO_BIN_EXE_bitcoin-buddy"));
+    restore.arg("restore").arg(file).arg("--data").arg(data);
+    restore.env("HOME", home.path()).kill_on_drop(true);
+    restore.stdin(Stdio::piped()).stdout(Stdio::null());
+    let restore = restore.stderr(Stdio::piped()).spawn().unwrap();
+    (home, restore)
+}
+
+/// Gives a started restore the key file `age-keygen` writes for `secret` on stdin: its exit
+/// status, and what it wrote on stderr.
+async fn give_the_secret_key(mut restore: Child, secret: &Identity) -> (Option<i32>, String) {
+    let key_file = format!(
+        "# created: 2026-03-01T14:00:00+05:30\n# public key: {}\n{}\n",
+        secret.to_public(),
+        secret.to_string().expose_secret()
+    );
+    // A restore that refuses the folder exits before it reads the secret key.
+    let _ = restore
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(key_file.as_bytes())
+        .await;
+    let out = timeout(WAIT, restore.wait_with_output()).await;
+    let out = out.unwrap().unwrap();
+    (out.status.code(), String::from_utf8(out.stderr).unwrap())
+}
+
+/// `bitcoin-buddy restore` as P2 runs it, with the key file `age-keygen` writes for `secret` on stdin:
+/// its exit status, and what it wrote on stderr.
+async fn restore(data: &Path, backup: &[u8], secret: &Identity) -> (Option<i32>, String) {
+    let (_home, restore) = start_restore(data, backup);
+    give_the_secret_key(restore, secret).await
+}
+
+/// A restore of the 15:20 backup into an empty folder, waiting for the secret key: the folder,
+/// the backup, its secret key, and the restore with its home folder.
+async fn a_restore_waiting_for_the_secret_key() -> (Folder, Vec<u8>, Identity, Folder, Child) {
+    let (backup, secret) = the_1520_backup_file();
+    let data = Folder::fresh();
+    let (home, restore) = start_restore(data.path(), &backup);
+    let holds_the_lock = async {
+        while !data.path().join("bitcoin-buddy.lock").exists() {
+            sleep(Duration::from_millis(20)).await;
+        }
+    };
+    // A restore that takes no lock fails the case's own assertion, so this wait may run out.
+    let _ = timeout(WAIT, holds_the_lock).await;
+    (data, backup, secret, home, restore)
+}
+
+/// `bitcoin-buddy` started with `--data` naming `data`, up to where the bot reads Signal: it opens the
+/// database and answers each message it had read and not answered.
+fn started_next(data: &Path) -> Bb {
+    let mut bb = Bb::open(&data.join("bitcoin-buddy.db")).unwrap();
+    bb.answer_read(Time(0), &NoSpot).unwrap();
+    bb
+}
+
+/// `bitcoin-buddy` started next on an empty folder the 15:20 backup was restored into.
+async fn started_next_on_the_restored_1520_backup() -> (Folder, Bb, Identity) {
+    let (backup, secret) = the_1520_backup_file();
+    let data = Folder::fresh();
+    restore(data.path(), &backup, &secret).await;
+    let bb = started_next(data.path());
+    (data, bb, secret)
+}
+
+/// A lot as its state, its net sats, and its purchase cost left.
+type Figures = (LotId, LotState, Sats, Fiat);
+
+fn figures(bb: &Bb) -> Vec<Figures> {
+    let lots = bb.lots().unwrap();
+    let figures = lots
+        .iter()
+        .map(|(id, lot)| (*id, lot.state(), lot.net_sats(), lot.purchase_cost_left()));
+    figures.collect()
+}
+
+fn the_worked_lot_open() -> Figures {
+    (LotId(1), LotState::Open, 1_066_666.into(), 80_000.into())
+}
+
+fn the_second_lot_alone_open() -> Figures {
+    (LotId(1), LotState::Open, 266_666.into(), 20_000.into())
+}
+
+fn ada() -> NewP1 {
+    NewP1 {
+        signal_number: P1.parse().unwrap(),
+        display_name: "Ada".to_owned(),
+        nickname: "North".to_owned(),
+        base_premium: "3%".parse().unwrap(),
+        introduction: None,
+        default_trade_amount: 10_000.into(),
+        custody_mode: CustodyMode::Custody,
+    }
+}
+
+fn from_ada() -> Sender {
+    Sender::Other(P1.parse().unwrap())
+}
+
+/// P2 adds Ada while P2's main menu still waits for signal-cli's answer, so her welcome waits on
+/// the outbound queue behind it when the 15:20 backup is made.
+fn a_backup_made_while_adas_welcome_waits_behind_another_send() -> (Vec<u8>, Identity) {
+    let (_folder, mut bb, secret) = bb_with_a_backup_sent();
+    bb.receive(&message(&p2(), "menu"), Time(0), &NoSpot)
+        .unwrap();
+    bb.add_p1(ada()).unwrap().unwrap();
+    bb.back_up_now().unwrap();
+    bb.backup_due(at(15, 20)).unwrap();
+    let (shown, mut files) = answer_sends(&mut bb, None);
+    let welcome = (P1.to_owned(), WELCOME.to_owned(), None);
+    assert_eq!(
+        shown,
+        [to_p2(P2_MAIN_MENU), welcome, backup_to(HOLDER)],
+        "the welcome waited behind another send when the backup was made"
+    );
+    (files.remove(0), secret)
+}
+
+fn a_backup_made_while_a_menu_from_p2_is_read_and_not_answered() -> (Vec<u8>, Identity) {
+    a_backup_made_while_a_message_from_p2_is_read_and_not_answered("menu")
+}
+
+/// A fault stops the write that answers P2's `text`, so BB has read it and not answered it when
+/// the 15:20 backup is made.
+fn a_backup_made_while_a_message_from_p2_is_read_and_not_answered(
+    text: &str,
+) -> (Vec<u8>, Identity) {
+    let (folder, mut bb, secret) = bb_with_a_backup_sent();
+    let file = Connection::open(folder.path().join("bitcoin-buddy.db")).unwrap();
+    let fault = "CREATE TRIGGER fault BEFORE INSERT ON screen
+        BEGIN SELECT RAISE(FAIL, 'fault'); END";
+    file.execute_batch(fault).unwrap();
+    let stopped = bb.receive(&message(&p2(), text), Time(0), &NoSpot);
+    file.execute_batch("DROP TRIGGER fault").unwrap();
+    bb.back_up_now().unwrap();
+    bb.backup_due(at(15, 20)).unwrap();
+    bb.answer_read(Time(0), &NoSpot).unwrap();
+    let (shown, mut files) = answer_sends(&mut bb, None);
+    assert_eq!(
+        (stopped.is_err(), shown),
+        (true, vec![backup_to(HOLDER), to_p2(P2_MAIN_MENU)]),
+        "BB had read the message and not answered it when the backup was made"
+    );
+    (files.remove(0), secret)
+}
+
+/// P2 has added Ada, and she is on More when the 15:20 backup is made.
+fn a_backup_made_while_ada_is_on_more() -> (Vec<u8>, Identity) {
+    let (_folder, mut bb, secret) = bb_with_a_backup_sent();
+    bb.add_p1(ada()).unwrap().unwrap();
+    sends::answer_sends(&mut bb);
+    reply(&mut bb, &from_ada(), "trade");
+    reply(&mut bb, &from_ada(), "5");
+    bb.back_up_now().unwrap();
+    bb.backup_due(at(15, 20)).unwrap();
+    let (_shown, mut files) = answer_sends(&mut bb, None);
+    assert_eq!(
+        reply(&mut bb, &from_ada(), "1").as_deref(),
+        Some(TO_BE_IMPLEMENTED_ON_MORE),
+        "Ada was on More when the backup was made"
+    );
+    (files.remove(0), secret)
+}
+
+/// An SQLite database with one table of its own and none of BB's.
+fn an_sqlite_database_that_is_not_bbs() -> Vec<u8> {
+    let folder = Folder::fresh();
+    let path = folder.path().join("other.db");
+    let other = Connection::open(&path).unwrap();
+    other
+        .execute_batch("CREATE TABLE note (text TEXT)")
+        .unwrap();
+    drop(other);
+    fs::read(path).unwrap()
+}
+
+/// A desk with no lot but the second lot, where BB was killed right after P2 recorded it. The bot
+/// runs as the binary with `--data` naming the desk, and a killed process moves nothing from
+/// `bitcoin-buddy.db-wal` into `bitcoin-buddy.db`. Returns the home folder that holds the desk, and the
+/// desk.
+async fn a_desk_where_bb_was_killed_right_after_p2_recorded_the_second_lot() -> (Folder, PathBuf) {
+    let home = Folder::fresh();
+    let desk = home.path().join("desk");
+    let p2: SignalNumber = P2.parse().unwrap();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse().unwrap(), p2.clone());
+    let fake = fake.await.unwrap();
+    let mut bot = Command::new(env!("CARGO_BIN_EXE_bitcoin-buddy"));
+    bot.arg("--data").arg(&desk);
+    bot.args(["--signal-cli", &fake.url().to_string()]);
+    bot.env("HOME", home.path()).kill_on_drop(true);
+    let mut bot = bot
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let connected = async {
+        while fake.connections() < 1 {
+            sleep(Duration::from_millis(20)).await;
+        }
+    };
+    timeout(WAIT, connected).await.unwrap();
+    let mut note_to_self = SignalCli::connect_as(fake.url(), p2.clone()).await.unwrap();
+    let mut last = None;
+    for text in SECOND_LOT_RECORDED.split(' ') {
+        note_to_self.send(&p2, text).await.unwrap();
+        let reply = timeout(WAIT, note_to_self.receive()).await;
+        last = reply.unwrap().unwrap().text;
+    }
+    bot.kill().await.unwrap();
+    let holds_the_lot = |name| holds(&fs::read(desk.join(name)).unwrap(), "p2-lot@fixture");
+    assert_eq!(
+        (
+            last.is_some_and(|reply| reply.starts_with("Lot 1 recorded.")),
+            holds_the_lot("bitcoin-buddy.db-wal"),
+            holds_the_lot("bitcoin-buddy.db")
+        ),
+        (true, true, false),
+        "BB recorded the second lot, and only `bitcoin-buddy.db-wal` holds it"
+    );
+    (home, desk)
+}
+
 fn holds(bytes: &[u8], text: &str) -> bool {
     bytes
         .windows(text.len())
@@ -168,13 +469,8 @@ fn the_backup_file_decrypts_to_the_whole_database_with_a_change_wal_still_holds(
 #[test]
 fn making_a_backup_leaves_no_file_in_fss_folder_but_the_database_and_its_wal_and_shm() {
     let (folder, _bb, _secret, _shown, _files) = the_1520_backup();
-    let entries = fs::read_dir(folder.path()).unwrap();
-    let mut names: Vec<_> = entries
-        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
-        .collect();
-    names.sort();
     assert_eq!(
-        names,
+        file_names(folder.path()),
         ["bitcoin-buddy.db", "bitcoin-buddy.db-shm", "bitcoin-buddy.db-wal"]
     );
 }
@@ -274,4 +570,346 @@ fn a_backup_holder_set_with_no_backup_key_queues_the_reminder_that_names_the_key
     bb.set_backup_holder(&holder(HOLDER)).unwrap();
     bb.backup_due(at(13, 0)).unwrap();
     assert_eq!(answer_sends(&mut bb, None).0, [to_p2(SET_THE_KEY)]);
+}
+
+#[tokio::test]
+async fn restore_into_an_empty_folder_exits_with_status_0_and_leaves_only_bitcoin_buddy_db_and_its_lock()
+ {
+    let (backup, secret) = the_1520_backup_file();
+    let data = Folder::fresh();
+    let (status, _stderr) = restore(data.path(), &backup, &secret).await;
+    assert_eq!(
+        (status, file_names(data.path())),
+        (
+            Some(0),
+            vec!["bitcoin-buddy.db".to_owned(), "bitcoin-buddy.lock".to_owned()]
+        )
+    );
+}
+
+#[tokio::test]
+async fn bitcoin_buddy_started_next_on_a_restored_folder_has_the_worked_lot_open_with_its_figures() {
+    let (_data, bb, _secret) = started_next_on_the_restored_1520_backup().await;
+    assert_eq!(figures(&bb), [the_worked_lot_open()]);
+}
+
+#[tokio::test]
+async fn the_worked_lot_is_a_restored_lot_after_a_restore() {
+    let (_data, bb, _secret) = started_next_on_the_restored_1520_backup().await;
+    let lots = bb.lots().unwrap();
+    let restored: Vec<_> = lots.iter().map(|(_, lot)| lot.is_restored()).collect();
+    assert_eq!(restored, [true]);
+}
+
+#[tokio::test]
+async fn the_worked_lot_and_the_second_lot_are_restored_lots_after_a_restore() {
+    let (_folder, mut bb, secret) = bb_with_a_backup_sent();
+    from_p2(&mut bb, WORKED_LOT_RECORDED);
+    from_p2(&mut bb, SECOND_LOT_RECORDED);
+    bb.back_up_now().unwrap();
+    bb.backup_due(at(15, 20)).unwrap();
+    let (_shown, mut files) = answer_sends(&mut bb, None);
+    let data = Folder::fresh();
+    restore(data.path(), &files.remove(0), &secret).await;
+    let bb = started_next(data.path());
+    let lots = bb.lots().unwrap();
+    let restored: Vec<_> = lots
+        .iter()
+        .map(|(id, lot)| (*id, lot.is_restored()))
+        .collect();
+    assert_eq!(restored, [(LotId(1), true), (LotId(2), true)]);
+}
+
+#[tokio::test]
+async fn desk_backups_shows_the_backup_key_and_the_backup_holder_of_the_backup_after_a_restore() {
+    let (_data, mut bb, secret) = started_next_on_the_restored_1520_backup().await;
+    let backups = from_p2(&mut bb, "menu 6 5").unwrap();
+    let key_and_holder: Vec<_> = backups.lines().take(2).collect();
+    assert_eq!(
+        key_and_holder,
+        [
+            format!("Backup key: {}", secret.to_public()).as_str(),
+            "Backup holder: +910000000005"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_welcome_that_waited_on_the_outbound_queue_when_the_backup_was_made_is_not_sent_after_a_restore()
+ {
+    let (backup, secret) = a_backup_made_while_adas_welcome_waits_behind_another_send();
+    let data = Folder::fresh();
+    restore(data.path(), &backup, &secret).await;
+    let mut bb = started_next(data.path());
+    let p1s = bb.p1s().unwrap();
+    let p1s: Vec<_> = p1s
+        .iter()
+        .map(|(_, p1)| p1.signal_number.to_string())
+        .collect();
+    assert_eq!(
+        (p1s, sends::answer_sends_with_recipients(&mut bb)),
+        (vec![P1.to_owned()], vec![])
+    );
+}
+
+#[tokio::test]
+async fn a_menu_bb_had_read_and_not_answered_when_the_backup_was_made_gets_no_reply_after_a_restore()
+ {
+    let (backup, secret) = a_backup_made_while_a_menu_from_p2_is_read_and_not_answered();
+    let data = Folder::fresh();
+    let (status, _stderr) = restore(data.path(), &backup, &secret).await;
+    let mut bb = started_next(data.path());
+    assert_eq!(
+        (status, sends::answer_sends(&mut bb)),
+        (Some(0), Vec::<String>::new())
+    );
+}
+
+#[tokio::test]
+async fn a_message_from_p2_whose_reply_waited_when_the_backup_was_made_shows_the_p2_main_menu_after_a_restore()
+ {
+    let (backup, secret) = a_backup_made_while_adas_welcome_waits_behind_another_send();
+    let data = Folder::fresh();
+    restore(data.path(), &backup, &secret).await;
+    let mut bb = started_next(data.path());
+    assert_eq!(
+        reply(&mut bb, &p2(), "hello").as_deref(),
+        Some(P2_MAIN_MENU)
+    );
+}
+
+#[tokio::test]
+async fn restore_with_a_secret_key_from_another_key_pair_exits_with_status_1_and_installs_no_lot() {
+    let (backup, _secret) = the_1520_backup_file();
+    let data = Folder::fresh();
+    let (status, stderr) = restore(data.path(), &backup, &Identity::generate()).await;
+    assert_eq!(
+        (
+            status,
+            stderr.is_empty(),
+            figures(&started_next(data.path()))
+        ),
+        (Some(1), false, vec![])
+    );
+}
+
+#[tokio::test]
+async fn restore_of_a_damaged_backup_exits_with_status_1_says_the_file_is_damaged_and_installs_nothing()
+ {
+    let (mut backup, secret) = the_1520_backup_file();
+    backup.truncate(backup.len() - 100);
+    let data = Folder::fresh();
+    let (status, stderr) = restore(data.path(), &backup, &secret).await;
+    assert_eq!(
+        (
+            status,
+            stderr.as_str(),
+            data.path().join("bitcoin-buddy.db").exists()
+        ),
+        (
+            Some(1),
+            "This backup file is damaged. Get it again from the backup holder.\n",
+            false
+        )
+    );
+}
+
+#[tokio::test]
+async fn the_restored_database_holds_no_text_of_a_welcome_restore_drops() {
+    let (backup, secret) = a_backup_made_while_adas_welcome_waits_behind_another_send();
+    let data = Folder::fresh();
+    restore(data.path(), &backup, &secret).await;
+    let installed = fs::read(data.path().join("bitcoin-buddy.db")).unwrap();
+    let welcome = "Type start to begin your bitcoin journey.";
+    assert_eq!(
+        (
+            holds(&age::decrypt(&secret, &backup).unwrap(), welcome),
+            holds(&installed, welcome)
+        ),
+        (true, false)
+    );
+}
+
+#[tokio::test]
+async fn the_restored_database_holds_no_text_of_a_message_restore_drops() {
+    let body = "zqxjSECRETzqxj";
+    let (backup, secret) = a_backup_made_while_a_message_from_p2_is_read_and_not_answered(body);
+    let data = Folder::fresh();
+    restore(data.path(), &backup, &secret).await;
+    let installed = fs::read(data.path().join("bitcoin-buddy.db")).unwrap();
+    assert_eq!(
+        (
+            holds(&age::decrypt(&secret, &backup).unwrap(), body),
+            holds(&installed, body)
+        ),
+        (true, false)
+    );
+}
+
+#[tokio::test]
+async fn restore_of_a_file_that_is_not_an_bb_database_exits_with_status_1_and_installs_no_lot() {
+    let secret = Identity::generate();
+    let not_bbs = an_sqlite_database_that_is_not_bbs();
+    let backup = age::encrypt(&secret.to_public(), &not_bbs).unwrap();
+    let data = Folder::fresh();
+    let (status, stderr) = restore(data.path(), &backup, &secret).await;
+    assert_eq!(
+        (
+            status,
+            stderr.is_empty(),
+            figures(&started_next(data.path()))
+        ),
+        (Some(1), false, vec![])
+    );
+}
+
+#[tokio::test]
+async fn restore_into_a_folder_that_holds_a_database_exits_with_status_1_and_changes_neither_file()
+{
+    let (_home, desk) = a_desk_where_bb_was_killed_right_after_p2_recorded_the_second_lot().await;
+    let (backup, secret) = the_1520_backup_file();
+    let files = || {
+        let read = |name| fs::read(desk.join(name)).unwrap();
+        (read("bitcoin-buddy.db"), read("bitcoin-buddy.db-wal"))
+    };
+    let before = files();
+    let (status, stderr) = restore(&desk, &backup, &secret).await;
+    assert_eq!(
+        (
+            status,
+            stderr.contains("move the folder aside, and restore again"),
+            files() == before
+        ),
+        (Some(1), true, true)
+    );
+}
+
+#[tokio::test]
+async fn restore_into_a_folder_that_holds_only_bitcoin_buddy_db_wal_exits_with_status_1_and_installs_nothing()
+ {
+    let (home, desk) = a_desk_where_bb_was_killed_right_after_p2_recorded_the_second_lot().await;
+    fs::rename(desk.join("bitcoin-buddy.db"), home.path().join("bitcoin-buddy.db")).unwrap();
+    let (backup, secret) = the_1520_backup_file();
+    let (status, _stderr) = restore(&desk, &backup, &secret).await;
+    assert_eq!(
+        (status, desk.join("bitcoin-buddy.db").exists()),
+        (Some(1), false)
+    );
+}
+
+#[tokio::test]
+async fn restore_once_the_folder_is_moved_aside_gives_the_worked_lot_and_the_moved_folder_keeps_the_second_lot()
+ {
+    let (home, desk) = a_desk_where_bb_was_killed_right_after_p2_recorded_the_second_lot().await;
+    let (backup, secret) = the_1520_backup_file();
+    restore(&desk, &backup, &secret).await;
+    let moved = home.path().join("desk moved aside");
+    fs::rename(&desk, &moved).unwrap();
+    let (status, _stderr) = restore(&desk, &backup, &secret).await;
+    assert_eq!(
+        (
+            status,
+            figures(&started_next(&desk)),
+            figures(&started_next(&moved))
+        ),
+        (
+            Some(0),
+            vec![the_worked_lot_open()],
+            vec![the_second_lot_alone_open()]
+        )
+    );
+}
+
+#[tokio::test]
+async fn a_p1_on_more_when_the_backup_was_made_gets_no_reply_for_1_and_the_p1_menu_for_trade_after_a_restore()
+ {
+    let (backup, secret) = a_backup_made_while_ada_is_on_more();
+    let data = Folder::fresh();
+    let (status, _stderr) = restore(data.path(), &backup, &secret).await;
+    let mut bb = started_next(data.path());
+    assert_eq!(
+        (
+            status,
+            reply(&mut bb, &from_ada(), "1"),
+            reply(&mut bb, &from_ada(), "trade").as_deref()
+        ),
+        (Some(0), None, Some(P1_MENU))
+    );
+}
+
+#[tokio::test]
+async fn bitcoin_buddy_started_while_restore_waits_for_the_secret_key_exits_already_running_and_leaves_no_bitcoin_buddy_db()
+ {
+    let (data, _backup, _secret, home, _waiting) = a_restore_waiting_for_the_secret_key().await;
+    let mut bot = Command::new(env!("CARGO_BIN_EXE_bitcoin-buddy"));
+    bot.arg("--data").arg(data.path());
+    bot.args(["--signal-cli", "tcp://127.0.0.1:9"]);
+    bot.env("HOME", home.path()).kill_on_drop(true);
+    let out = timeout(WAIT, bot.stdin(Stdio::null()).output()).await;
+    let out = out.unwrap().unwrap();
+    let stderr = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(
+        (
+            out.status.code(),
+            stderr.as_str(),
+            data.path().join("bitcoin-buddy.db").exists()
+        ),
+        (
+            Some(1),
+            "BB is already running for this data directory.\n",
+            false
+        )
+    );
+}
+
+#[tokio::test]
+async fn a_second_restore_while_restore_waits_for_the_secret_key_exits_with_status_1_and_leaves_no_bitcoin_buddy_db()
+ {
+    let (data, backup, secret, _home, _waiting) = a_restore_waiting_for_the_secret_key().await;
+    let (status, stderr) = restore(data.path(), &backup, &secret).await;
+    assert_eq!(
+        (
+            status,
+            stderr.contains("move the folder aside, and restore again"),
+            data.path().join("bitcoin-buddy.db").exists()
+        ),
+        (Some(1), true, false)
+    );
+}
+
+#[tokio::test]
+async fn restore_whose_folder_is_moved_aside_while_it_waits_gives_the_moved_folder_the_worked_lot_and_the_first_data_no_inventory_lot()
+ {
+    let (data, _backup, secret, home, waiting) = a_restore_waiting_for_the_secret_key().await;
+    let moved = home.path().join("desk moved aside");
+    fs::rename(data.path(), &moved).unwrap();
+    fs::create_dir(data.path()).unwrap();
+    drop(started_next(data.path()));
+    let (status, _stderr) = give_the_secret_key(waiting, &secret).await;
+    assert_eq!(
+        (
+            status,
+            figures(&started_next(&moved)),
+            figures(&started_next(data.path()))
+        ),
+        (Some(0), vec![the_worked_lot_open()], vec![])
+    );
+}
+
+#[tokio::test]
+async fn restore_exits_with_status_1_and_leaves_a_bitcoin_buddy_db_put_in_its_folder_while_it_waited_for_the_secret_key()
+ {
+    let (data, _backup, secret, _home, waiting) = a_restore_waiting_for_the_secret_key().await;
+    let put_there = data.path().join("bitcoin-buddy.db");
+    fs::write(&put_there, "a database P2 put here").unwrap();
+    let before = fs::read(&put_there).unwrap();
+    let (status, stderr) = give_the_secret_key(waiting, &secret).await;
+    assert_eq!(
+        (
+            status,
+            stderr.contains("move the folder aside, and restore again"),
+            fs::read(&put_there).unwrap() == before
+        ),
+        (Some(1), true, true)
+    );
 }
