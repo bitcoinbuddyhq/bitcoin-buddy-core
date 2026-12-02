@@ -5,7 +5,7 @@ use crate::lot::CustodyMode;
 use crate::money::{Fiat, Percent};
 
 /// The default minimum buy before P2 sets it.
-const DEFAULT_MINIMUM_BUY: u64 = 1_000;
+pub(crate) const DEFAULT_MINIMUM_BUY: u64 = 1_000;
 const MAXIMUM_BUY: u64 = 50_000;
 const OMITTED_REFERRAL_SHARE: Percent = Percent::whole(50);
 

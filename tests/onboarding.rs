@@ -1,10 +1,11 @@
 mod sends;
 mod support;
 
-use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{Answer, Reason};
 use bitcoin_buddy::application::{Due, Bb};
+use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{CustodyMode, Time};
+use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
 use sends::answer_sends;
 use support::Folder;
@@ -111,6 +112,11 @@ fn added(p1: NewP1) -> (Folder, Bb) {
     (folder, bb)
 }
 
+/// The price oracle at spot 8,000,000 per bitcoin.
+fn at_8000000() -> FixedSpot {
+    FixedSpot::new(Some(FiatPerBitcoin::per_bitcoin(8_000_000.into()).unwrap()))
+}
+
 fn receive(bb: &mut Bb, from: &str, text: &str) {
     bb.receive(
         &Message {
@@ -119,7 +125,7 @@ fn receive(bb: &mut Bb, from: &str, text: &str) {
             files: vec![],
         },
         Time(0),
-        &NoSpot,
+        &at_8000000(),
     )
     .unwrap();
 }

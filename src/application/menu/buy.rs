@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 
 use super::{
-    NO_PRICE, NOT_ACCEPTED, P1Answer, P1Screen, above_maximum_buy, below_default_minimum_buy,
-    is_digit, number, to_be_implemented,
+    NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, above_maximum_buy,
+    below_default_minimum_buy, is_digit, number, to_be_implemented,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::SpotSource;
@@ -26,6 +26,10 @@ const NO_SALE_ROWS: &str = "\
 2. Change amount
 0. Go back";
 
+const GO_BACK: &str = "0. Go back";
+
+const SATS_NOT_AVAILABLE: &str = "Sats are not available for sale now.";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Screen {
     Amounts,
@@ -33,8 +37,28 @@ pub(super) enum Screen {
     Price(Result<Priced, NoSale>),
 }
 
-pub(super) fn open(number: &SignalNumber, write: &Write<'_>) -> Result<Option<Screen>, Error> {
-    Ok(write.p1(number)?.map(|_| Screen::Amounts))
+/// Buy, or why no amount opens a sale then the P1 main menu. None for a sender that is no P1.
+pub(super) fn open(
+    number: &SignalNumber,
+    write: &mut Write<'_>,
+    oracle: SpotSource<'_, impl PriceOracle>,
+) -> Result<Option<P1Answer<'static>>, Error> {
+    let Some(p1) = write.p1(number)? else {
+        return Ok(None);
+    };
+    let spot = oracle.spot(write)?;
+    let lots = write.lots()?;
+    let lots = lots.iter().map(|(_, lot)| lot);
+    let line = match pricing::price_default_minimum_buy(p1.base_premium, spot, lots) {
+        Ok(_) => return Ok(Some(P1Answer::shows(P1Screen::Buy(Screen::Amounts)))),
+        Err(NoSale::NoSpot) => NO_PRICE,
+        Err(NoSale::BelowBasePrice) => SATS_NOT_AVAILABLE,
+        Err(why @ (NoSale::BelowDefaultMinimumBuy(_) | NoSale::AboveMaximumBuy(_))) => {
+            panic!("the default minimum buy breaks no buy bound, not {why:?}")
+        }
+    };
+    let reply = format!("{line}\n{P1_MAIN_MENU}");
+    Ok(Some(P1Answer::replies(Some(P1Screen::Main), reply)))
 }
 
 impl Screen {
@@ -49,7 +73,8 @@ impl Screen {
         let open = Some(P1Screen::Buy(self));
         Ok(match (self, text) {
             (Self::Amounts, "0") => P1Answer::shows(P1Screen::Main),
-            (Self::Amounts, "5") | (Self::Price(_), "2") => shows(Self::OtherAmount),
+            (Self::Amounts, "5") | (Self::Price(Ok(_)), "2") => shows(Self::OtherAmount),
+            (Self::Price(Err(why)), "2") if offers_change_amount(why) => shows(Self::OtherAmount),
             (Self::OtherAmount | Self::Price(_), "0") => shows(Self::Amounts),
             (Self::Amounts, _) if let Some(fiat) = row(text) => price(fiat, sender, write, oracle)?,
             (Self::OtherAmount, _) => match number(text).filter(|&fiat| fiat != 0) {
@@ -84,8 +109,14 @@ impl Screen {
                     NoSale::NoSpot => NO_PRICE.to_owned(),
                     NoSale::BelowDefaultMinimumBuy(least) => below_default_minimum_buy(least),
                     NoSale::AboveMaximumBuy(most) => above_maximum_buy(most),
+                    NoSale::BelowBasePrice => SATS_NOT_AVAILABLE.to_owned(),
                 };
-                format!("{line}\n{NO_SALE_ROWS}")
+                let rows = if offers_change_amount(why) {
+                    NO_SALE_ROWS
+                } else {
+                    GO_BACK
+                };
+                format!("{line}\n{rows}")
             }
         }
     }
@@ -109,6 +140,9 @@ impl Screen {
             }
             Self::Price(Err(NoSale::AboveMaximumBuy(most))) => {
                 json!({ "no sale": "above the maximum buy", "bound": most.get() })
+            }
+            Self::Price(Err(NoSale::BelowBasePrice)) => {
+                json!({ "no sale": "below the base price" })
             }
         };
         stored["screen"] = json!("Buy: price");
@@ -143,6 +177,7 @@ impl Screen {
             Some(Some("above the maximum buy")) => {
                 Err(NoSale::AboveMaximumBuy(whole(&row, "bound")?.into()))
             }
+            Some(Some("below the base price")) => Err(NoSale::BelowBasePrice),
             Some(_) => return None,
         };
         Some(Self::Price(priced))
@@ -157,8 +192,13 @@ fn price(
 ) -> Result<P1Answer<'static>, Error> {
     let p1 = write.p1(sender)?.expect("only a P1 opens Buy");
     let spot = oracle.spot(write)?;
-    let priced = pricing::price_sale(p1.base_premium, fiat, spot);
+    let lots = write.lots()?;
+    let priced = pricing::price_sale(p1.base_premium, fiat, spot, lots.iter().map(|(_, lot)| lot));
     Ok(P1Answer::shows(P1Screen::Buy(Screen::Price(priced))))
+}
+
+const fn offers_change_amount(why: NoSale) -> bool {
+    !matches!(why, NoSale::BelowBasePrice)
 }
 
 fn row(text: &str) -> Option<Fiat> {

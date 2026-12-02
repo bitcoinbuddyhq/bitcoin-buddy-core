@@ -249,6 +249,10 @@ fn not_accepted(prompt: &str) -> String {
     format!("That was not accepted.\n{prompt}")
 }
 
+fn outside_the_price_range(prompt: &str) -> String {
+    format!("A price is from Rs. 1,00,000 to Rs. 10,00,00,000 per bitcoin.\n{prompt}")
+}
+
 fn lot_1_screen_with_the_comment() -> String {
     let fiat_account = "p2-lot@fixture\n";
     LOT_1_SCREEN.replace(fiat_account, "p2-lot@fixture\nComment: March buy\n")
@@ -438,6 +442,48 @@ fn the_reply_to_abc_at_the_net_sats_prompt_is_not_accepted_above_the_prompt() {
     assert_eq!(
         send(&mut bb, "abc").as_deref(),
         Some("That was not accepted.\n1/7 Enter the sats to sell.\n0. Go back")
+    );
+}
+
+#[test]
+fn the_acquisition_price_prompt_repeats_on_a_price_outside_the_range_with_the_range_above_it() {
+    let (_folder, mut bb) = bb_at("menu 3 1 1066666");
+    let replies = ["1", "99999", "100000001"].map(|text| send(&mut bb, text));
+    let expected = outside_the_price_range(ACQUISITION_PRICE_PROMPT);
+    assert_eq!(
+        replies.each_ref().map(Option::as_deref),
+        [Some(&*expected); 3]
+    );
+}
+
+#[test]
+fn the_base_price_prompt_repeats_on_a_price_outside_the_range_with_the_range_above_it() {
+    let (_folder, mut bb) = bb_at(TO_THE_BASE_PRICE_PROMPT);
+    let replies = ["1", "99999", "100000001"].map(|text| send(&mut bb, text));
+    let expected = outside_the_price_range(BASE_PRICE_PROMPT);
+    assert_eq!(
+        replies.each_ref().map(Option::as_deref),
+        [Some(&*expected); 3]
+    );
+}
+
+#[test]
+fn the_lowest_acquisition_price_and_the_highest_base_price_show_the_confirm() {
+    let (_folder, mut bb) = bb_at("menu 3 1 1066666");
+    let confirm = send_all(&mut bb, "100000 100000000 p2-lot@fixture 2 2");
+    assert_eq!(
+        line_starting(confirm.as_deref(), "Base price"),
+        Some("Base price: Rs. 10,00,00,000 per bitcoin")
+    );
+}
+
+#[test]
+fn the_highest_acquisition_price_and_the_lowest_base_price_show_the_confirm() {
+    let (_folder, mut bb) = bb_at("menu 3 1 1066666");
+    let confirm = send_all(&mut bb, "100000000 100000 p2-lot@fixture 2 2");
+    assert_eq!(
+        line_starting(confirm.as_deref(), "Base price"),
+        Some("Base price: Rs. 1,00,000 per bitcoin")
     );
 }
 

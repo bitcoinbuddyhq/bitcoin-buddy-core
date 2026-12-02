@@ -51,16 +51,6 @@ Settle this before Code item `on-device-check`.
 
 A bot reads the sender's screen before it opens its write. Two bots on one database once answered one digit on two screens, and one confirm recorded two lots. A second bot on one data directory now exits ([messaging](docs/spec/messaging.md)), so no case seen since needs the read inside the write.
 
-## 10. Does Record a lot refuse a base price of 1?
-
-Settle this before Code item `below-base-price`.
-
-The base-price prompt accepts `1`. The confirm shows `Base price: Rs. 1 per bitcoin`, and confirm stores it. A sale is refused only when its price is below that base price, so a base price of 1 refuses almost none. Edit the base price does not work yet.
-
-Not settled:
-
-- Whether the base-price prompt repeats on `1`.
-
 ## 12. Does BB check that signal-cli holds the screenshot?
 
 **Review severity** Medium
@@ -152,3 +142,15 @@ Proposal:
 - CHECK base premium `100` through `500` (1% through 5%) and referral share `0` through `10000` (0% through 100%). A NULL referral share still passes.
 - SQLite cannot change a column's type or add a CHECK in place, so BB rebuilds `p1` and keeps each id, which lot events name a P1 by ([ADR-0074](docs/adr/0074-name-a-p1-in-a-lot-event-by-fss-own-id.md)). A file that `add-p1` or `add-p1c` wrote keeps every P1.
 - The database refusals become seam cases in p1.md, next to the nickname case.
+
+## 21. Does Record a lot ask again for a price far from spot?
+
+Settle this before Code item `send-offers`, whose offers are priced from the base price.
+
+The acquisition-price and base-price prompts accept any price from Rs. 1,00,000 to Rs. 10,00,00,000 per bitcoin. That range stops `1`, but not one dropped or extra zero, such as `8,00,000` for `80,00,000`. Edit the base price does not work yet.
+
+Not settled:
+
+- Whether each prompt asks again when its price is more than 50% away from spot.
+
+What the prompts do when the oracle has no spot is a separate issue.

@@ -1,9 +1,9 @@
 //! The premium, the price of a named fiat amount, and when BB fetches spot.
 
 use crate::BasePremium;
-use crate::lot::Time;
+use crate::lot::{Lot, LotState, Time};
 use crate::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedPercent};
-use crate::p1::{OutsideBuyBounds, outside_buy_bounds};
+use crate::p1::{DEFAULT_MINIMUM_BUY, OutsideBuyBounds, outside_buy_bounds};
 
 const MINIMUM_PREMIUM: Percent = Percent::whole(1);
 /// A kept spot this old is fetched again.
@@ -65,6 +65,7 @@ pub enum NoSale {
     NoSpot,
     BelowDefaultMinimumBuy(Fiat),
     AboveMaximumBuy(Fiat),
+    BelowBasePrice,
 }
 
 impl From<OutsideBuyBounds> for NoSale {
@@ -76,15 +77,18 @@ impl From<OutsideBuyBounds> for NoSale {
     }
 }
 
-/// Prices `fiat` for a P1 with `base_premium` at `spot`.
+/// Prices `fiat` for a P1 with `base_premium` at `spot`, against `lots`.
 ///
 /// # Errors
 ///
-/// [`NoSale::NoSpot`] without a spot, else the buy bound `fiat` breaks.
-pub fn price_sale(
+/// [`NoSale::NoSpot`] without a spot, else the buy bound `fiat` breaks, else
+/// [`NoSale::BelowBasePrice`] when at least one lot is open and the price is below the base price
+/// of every open lot.
+pub fn price_sale<'l>(
     base_premium: BasePremium,
     fiat: Fiat,
     spot: Option<FiatPerBitcoin>,
+    lots: impl IntoIterator<Item = &'l Lot>,
 ) -> Result<Priced, NoSale> {
     let spot = spot.ok_or(NoSale::NoSpot)?;
     if let Some(why) = outside_buy_bounds(fiat) {
@@ -92,11 +96,35 @@ pub fn price_sale(
     }
     let trailing_buy_volume = fiat;
     let premium = premium(base_premium, trailing_buy_volume);
+    let price = spot.marked_up(premium);
+    let mut base_prices = lots
+        .into_iter()
+        .filter(|lot| lot.state() == LotState::Open)
+        .map(|lot| lot.recorded().base_price)
+        .peekable();
+    if base_prices.peek().is_some() && base_prices.all(|base_price| price.is_below(base_price)) {
+        return Err(NoSale::BelowBasePrice);
+    }
     Ok(Priced {
         fiat,
         premium,
-        price: spot.marked_up(premium),
+        price,
     })
+}
+
+/// Prices the default minimum buy, which has the highest price a P1 can get, for a P1 with
+/// `base_premium` at `spot`, against `lots`.
+///
+/// # Errors
+///
+/// [`NoSale::NoSpot`] or [`NoSale::BelowBasePrice`], as [`price_sale`] gives them. The default
+/// minimum buy breaks no buy bound.
+pub fn price_default_minimum_buy<'l>(
+    base_premium: BasePremium,
+    spot: Option<FiatPerBitcoin>,
+    lots: impl IntoIterator<Item = &'l Lot>,
+) -> Result<Priced, NoSale> {
+    price_sale(base_premium, DEFAULT_MINIMUM_BUY.into(), spot, lots)
 }
 
 /// That P1's base premium plus the volume adjustment for `trailing_buy_volume`, and at least 1%.

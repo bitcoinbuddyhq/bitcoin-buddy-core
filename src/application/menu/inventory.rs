@@ -1,3 +1,5 @@
+use std::ops::RangeInclusive;
+
 use serde_json::{Map, Value, json};
 
 use super::{NOT_ACCEPTED, number, to_be_implemented};
@@ -38,6 +40,9 @@ const COMMENT_MENU: &str = "\
 2. Skip
 0. Go back";
 
+/// The prices, in fiat per bitcoin, that Record a lot takes. A price outside them is a typo.
+const PRICES: RangeInclusive<u64> = 100_000..=100_000_000;
+
 #[derive(Debug)]
 pub(super) struct Screen(State);
 
@@ -53,7 +58,12 @@ enum Above {
     ToBeImplemented,
     NoLotToOpen,
     Recorded(LotId),
+    Rejected(Rejection),
+}
+
+enum Rejection {
     NotAccepted,
+    OutsidePriceRange,
 }
 
 /// Net sats at an acquisition price, with the purchase cost they come to, which is above 0. Only
@@ -106,7 +116,7 @@ enum Step {
 enum Next {
     List,
     Step(Step),
-    Rejected(Step),
+    Rejected(Step, Rejection),
     Record(Recorded),
 }
 
@@ -191,7 +201,10 @@ impl Screen {
             (State::LotNumber | State::Lot(_), "0") => (None, State::List),
             (State::LotNumber, _) => match text.parse().map(LotId) {
                 Ok(lot) if write.lot(lot)?.is_some() => (None, State::Lot(lot)),
-                _ => (Some(Above::NotAccepted), State::LotNumber),
+                _ => (
+                    Some(Above::Rejected(Rejection::NotAccepted)),
+                    State::LotNumber,
+                ),
             },
             (State::Lot(lot), "1" | "2" | "3" | "4" | "5") => {
                 (Some(Above::ToBeImplemented), State::Lot(lot))
@@ -200,9 +213,10 @@ impl Screen {
             (State::RecordALot(step), _) => match step.answer(text, files) {
                 Next::List => (None, State::List),
                 Next::Step(step) => (None, State::RecordALot(Box::new(step))),
-                Next::Rejected(step) => {
-                    (Some(Above::NotAccepted), State::RecordALot(Box::new(step)))
-                }
+                Next::Rejected(step, rejection) => (
+                    Some(Above::Rejected(rejection)),
+                    State::RecordALot(Box::new(step)),
+                ),
                 Next::Record(recorded) => {
                     let lot = record_lot(write, recorded)?;
                     (Some(Above::Recorded(lot)), State::List)
@@ -215,7 +229,12 @@ impl Screen {
             Some(Above::ToBeImplemented) => to_be_implemented(&screen),
             Some(Above::NoLotToOpen) => format!("There is no lot to open.\n{screen}"),
             Some(Above::Recorded(lot)) => format!("Lot {} recorded.\n{screen}", lot.0),
-            Some(Above::NotAccepted) => format!("{NOT_ACCEPTED}\n{screen}"),
+            Some(Above::Rejected(Rejection::NotAccepted)) => format!("{NOT_ACCEPTED}\n{screen}"),
+            Some(Above::Rejected(Rejection::OutsidePriceRange)) => format!(
+                "A price is from {} to {} per bitcoin.\n{screen}",
+                Rupees(Fiat::from(*PRICES.start())),
+                Rupees(Fiat::from(*PRICES.end())),
+            ),
         };
         Ok(Some((Self(state), reply)))
     }
@@ -246,22 +265,28 @@ impl Step {
             (Self::NetSats, "0") => return Next::List,
             (Self::NetSats, _) => match number(text) {
                 Some(sats) if sats > 0 => Self::AcquisitionPrice(sats.into()),
-                _ => return Next::Rejected(Self::NetSats),
+                _ => return Next::Rejected(Self::NetSats, Rejection::NotAccepted),
             },
             (Self::AcquisitionPrice(_), "0") => Self::NetSats,
             (Self::AcquisitionPrice(net_sats), _) => {
-                match price(text).and_then(|price| Acquired::new(net_sats, price)) {
-                    Some(acquired) => Self::BasePrice(acquired),
-                    None => return Next::Rejected(Self::AcquisitionPrice(net_sats)),
+                let acquired = price(text)
+                    .and_then(|price| Acquired::new(net_sats, price).ok_or(Rejection::NotAccepted));
+                match acquired {
+                    Ok(acquired) => Self::BasePrice(acquired),
+                    Err(rejection) => {
+                        return Next::Rejected(Self::AcquisitionPrice(net_sats), rejection);
+                    }
                 }
             }
             (Self::BasePrice(acquired), "0") => Self::AcquisitionPrice(acquired.net_sats),
             (Self::BasePrice(acquired), _) => match price(text) {
-                Some(base) => Self::FiatAccount(acquired, base),
-                None => return Next::Rejected(Self::BasePrice(acquired)),
+                Ok(base) => Self::FiatAccount(acquired, base),
+                Err(rejection) => return Next::Rejected(Self::BasePrice(acquired), rejection),
             },
             (Self::FiatAccount(acquired, _), "0") => Self::BasePrice(acquired),
-            (step @ (Self::FiatAccount(..) | Self::Comment(_)), "") => return Next::Rejected(step),
+            (step @ (Self::FiatAccount(..) | Self::Comment(_)), "") => {
+                return Next::Rejected(step, Rejection::NotAccepted);
+            }
             (Self::FiatAccount(acquired, base_price), _) => Self::Offered(Terms {
                 acquired,
                 base_price,
@@ -281,7 +306,7 @@ impl Step {
                         terms,
                         offered: Some(screenshot),
                     }),
-                    None => return Next::Rejected(Self::Screenshot(terms)),
+                    None => return Next::Rejected(Self::Screenshot(terms), Rejection::NotAccepted),
                 }
             }
             (Self::CommentMenu(draft), "0") => match draft.offered {
@@ -424,8 +449,14 @@ impl Step {
     }
 }
 
-fn price(text: &str) -> Option<FiatPerBitcoin> {
-    FiatPerBitcoin::per_bitcoin(number(text)?.into()).ok()
+fn price(text: &str) -> Result<FiatPerBitcoin, Rejection> {
+    let fiat = number(text).ok_or(Rejection::NotAccepted)?;
+    let price = FiatPerBitcoin::per_bitcoin(fiat.into()).or(Err(Rejection::NotAccepted))?;
+    if PRICES.contains(&fiat) {
+        Ok(price)
+    } else {
+        Err(Rejection::OutsidePriceRange)
+    }
 }
 
 fn whole(price: FiatPerBitcoin) -> Fiat {

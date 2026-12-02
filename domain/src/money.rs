@@ -189,6 +189,15 @@ impl FiatPerBitcoin {
         (self.fiat.get().into(), self.sats.get().into())
     }
 
+    /// Whether this rate is less fiat per bitcoin than `other`, exactly. Unlike `==`, it compares
+    /// values, not the fiat and sats each rate was made from.
+    #[must_use]
+    pub fn is_below(self, other: Self) -> bool {
+        let fiat = |rate: Self| u128::from(rate.fiat.get());
+        let sats = |rate: Self| u128::from(rate.sats.get());
+        fiat(self) * sats(other) < fiat(other) * sats(self)
+    }
+
     /// This rate marked up by `premium`, kept exact.
     ///
     /// # Panics

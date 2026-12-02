@@ -2,10 +2,11 @@ mod onboarded;
 mod sends;
 mod support;
 
-use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::Answer;
 use bitcoin_buddy::application::{Due, Bb};
+use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{CustodyMode, Time};
+use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
 use onboarded::add_onboarded;
 use sends::answer_sends;
@@ -69,6 +70,11 @@ fn ada_onboarded() -> (Folder, Bb) {
     (folder, bb)
 }
 
+/// The price oracle at spot 8,000,000 per bitcoin.
+fn at_8000000() -> FixedSpot {
+    FixedSpot::new(Some(FiatPerBitcoin::per_bitcoin(8_000_000.into()).unwrap()))
+}
+
 fn receive(bb: &mut Bb, text: &str) {
     let sender = Sender::Other(SENDER.parse().unwrap());
     let text = Some(text.to_owned());
@@ -79,7 +85,7 @@ fn receive(bb: &mut Bb, text: &str) {
             files: vec![],
         },
         Time(0),
-        &NoSpot,
+        &at_8000000(),
     )
     .unwrap();
 }

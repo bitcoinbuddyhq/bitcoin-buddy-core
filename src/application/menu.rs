@@ -332,8 +332,8 @@ fn p1<'a>(
             P1Answer::replies(screen, format!("{START_LINE}\n{P1_MAIN_MENU}"))
         }
         (Some(P1Screen::Main), "0") => P1Answer::replies(None, BACK_REPLY),
-        (Some(P1Screen::Main), "1") => match buy::open(number, write)? {
-            Some(buy) => P1Answer::shows(P1Screen::Buy(buy)),
+        (Some(P1Screen::Main), "1") => match buy::open(number, write, oracle)? {
+            Some(answer) => answer,
             None => P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_P1_MAIN),
         },
         (Some(P1Screen::Main), "2") => {

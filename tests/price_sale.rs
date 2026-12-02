@@ -123,6 +123,38 @@ That is above the maximum buy of Rs. 50,000.
 2. Change amount
 0. Go back";
 
+const SATS_NOT_AVAILABLE: &str = "\
+Sats are not available for sale now.
+0. Go back";
+
+const NO_PRICE_ON_THE_P1_MAIN_MENU: &str = "\
+There is no price now.
+1. Buy
+2. Check bitcoin price
+3. Purchases
+4. FAQ
+5. More
+0. Back to chat";
+
+const SATS_NOT_AVAILABLE_ON_THE_P1_MAIN_MENU: &str = "\
+Sats are not available for sale now.
+1. Buy
+2. Check bitcoin price
+3. Purchases
+4. FAQ
+5. More
+0. Back to chat";
+
+const SECOND: i64 = 1_000;
+const MINUTE: i64 = 60 * SECOND;
+
+const BUY_1_AT_SPOT_6000000_WITH_THE_NEWER_LOT: &str = "\
+Rs. 2,500 — 38,940 sats at Rs. 64,20,000 per bitcoin
+Your premium: 7%
+1. Confirm
+2. Change amount
+0. Go back";
+
 const FAQ: &str = "\
 1. Premium
 2. Privacy
@@ -187,6 +219,18 @@ fn worked_lot() -> Recorded {
     }
 }
 
+fn newer_lot() -> Recorded {
+    Recorded {
+        net_sats: 500_000.into(),
+        acquisition_price: spot(4_000_000),
+        purchase_cost: 20_000.into(),
+        base_price: spot(5_000_000),
+        fiat_account: "p2-newer@fixture".to_owned(),
+        offering: Offering::NotOffered,
+        comment: None,
+    }
+}
+
 fn spot(fiat_per_bitcoin: u64) -> FiatPerBitcoin {
     FiatPerBitcoin::per_bitcoin(fiat_per_bitcoin.into()).unwrap()
 }
@@ -231,12 +275,16 @@ impl<O: PriceOracle> Chat<O> {
     }
 
     fn send(&mut self, text: &str) -> Option<String> {
+        self.send_at(Time(0), text)
+    }
+
+    fn send_at(&mut self, now: Time, text: &str) -> Option<String> {
         let message = Message {
             sender: self.p1.clone(),
             text: Some(text.to_owned()),
             files: vec![],
         };
-        self.bb.receive(&message, Time(0), &self.oracle).unwrap();
+        self.bb.receive(&message, now, &self.oracle).unwrap();
         answer_sends(&mut self.bb).pop()
     }
 
@@ -362,12 +410,25 @@ fn other_amount_50000_is_within_the_maximum_buy_and_shows_602409_sats_price_8300
 }
 
 #[test]
-fn buy_1_on_the_worked_lot_with_no_spot_says_there_is_no_price_and_opens_no_sale() {
+fn buy_on_the_p1_main_menu_with_no_spot_says_there_is_no_price_then_the_p1_main_menu() {
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_p1_main_menu(&folder, NoSpot, ada());
     chat.bb.record_lot(worked_lot()).unwrap();
-    chat.walk(&["1"]);
     let reply = chat.send("1");
+    assert_eq!(
+        (reply.as_deref(), chat.reserved_fiat()),
+        (Some(NO_PRICE_ON_THE_P1_MAIN_MENU), vec![Fiat::from(0)])
+    );
+}
+
+#[test]
+fn buy_1_once_the_spot_buy_showed_at_is_past_65_minutes_with_no_spot_says_there_is_no_price() {
+    let folder = Folder::fresh();
+    let mut chat = at_8000000(&folder, ada());
+    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.walk(&["1"]);
+    chat.oracle.set(None);
+    let reply = chat.send_at(Time(65 * MINUTE + SECOND), "1");
     assert_eq!(
         (reply.as_deref(), chat.reserved_fiat()),
         (Some(NO_PRICE), vec![Fiat::from(0)])
@@ -375,12 +436,14 @@ fn buy_1_on_the_worked_lot_with_no_spot_says_there_is_no_price_and_opens_no_sale
 }
 
 #[test]
-fn other_amount_46480_with_no_spot_says_there_is_no_price_and_reserved_fiat_stays_0() {
+fn other_amount_46480_once_the_spot_buy_showed_at_is_past_65_minutes_with_no_spot_says_there_is_no_price()
+ {
     let folder = Folder::fresh();
-    let mut chat = Chat::on_the_p1_main_menu(&folder, NoSpot, wren());
+    let mut chat = at_8000000(&folder, wren());
     chat.bb.record_lot(worked_lot()).unwrap();
     chat.walk(&["1", "5"]);
-    let reply = chat.send("46480");
+    chat.oracle.set(None);
+    let reply = chat.send_at(Time(65 * MINUTE + SECOND), "46480");
     assert_eq!(
         (reply.as_deref(), chat.reserved_fiat()),
         (Some(NO_PRICE), vec![Fiat::from(0)])
@@ -420,6 +483,78 @@ fn other_amount_50001_says_above_the_maximum_buy_and_opens_no_sale() {
 }
 
 #[test]
+fn buy_on_the_p1_main_menu_at_spot_6000000_says_sats_are_not_available_then_the_p1_main_menu() {
+    let folder = Folder::fresh();
+    let oracle = FixedSpot::new(Some(spot(6_000_000)));
+    let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
+    chat.bb.record_lot(worked_lot()).unwrap();
+    let reply = chat.send("1");
+    assert_eq!(
+        (reply.as_deref(), chat.reserved_fiat()),
+        (
+            Some(SATS_NOT_AVAILABLE_ON_THE_P1_MAIN_MENU),
+            vec![Fiat::from(0)]
+        )
+    );
+}
+
+#[test]
+fn buy_on_the_p1_main_menu_at_spot_7600000_shows_buy() {
+    let folder = Folder::fresh();
+    let oracle = FixedSpot::new(Some(spot(7_600_000)));
+    let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
+    chat.bb.record_lot(worked_lot()).unwrap();
+    assert_eq!(chat.send("1").as_deref(), Some(BUY));
+}
+
+/// Wren on the Other amount prompt, Buy having shown at spot 8,000,000 per bitcoin, and spot
+/// since moved to 6,000,000 per bitcoin.
+fn other_amount_after_spot_moves_to_6000000(folder: &Folder) -> Chat<FixedSpot> {
+    let mut chat = at_8000000(folder, wren());
+    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.walk(&["1", "5"]);
+    chat.oracle.set(Some(spot(6_000_000)));
+    chat
+}
+
+#[test]
+fn other_amount_46480_after_spot_moves_to_6000000_says_sats_are_not_available_and_reserved_fiat_stays_0()
+ {
+    let folder = Folder::fresh();
+    let mut chat = other_amount_after_spot_moves_to_6000000(&folder);
+    let reply = chat.send_at(Time(5 * MINUTE), "46480");
+    assert_eq!(
+        (reply.as_deref(), chat.reserved_fiat()),
+        (Some(SATS_NOT_AVAILABLE), vec![Fiat::from(0)])
+    );
+}
+
+#[test]
+fn two_on_the_sats_not_available_screen_repeats_that_screen() {
+    let folder = Folder::fresh();
+    let mut chat = other_amount_after_spot_moves_to_6000000(&folder);
+    chat.send_at(Time(5 * MINUTE), "46480");
+    assert_eq!(
+        chat.send_at(Time(5 * MINUTE), "2").as_deref(),
+        Some(SATS_NOT_AVAILABLE)
+    );
+}
+
+#[test]
+fn buy_1_at_spot_6000000_with_a_newer_lot_at_base_price_5000000_shows_the_price_screen() {
+    let folder = Folder::fresh();
+    let oracle = FixedSpot::new(Some(spot(6_000_000)));
+    let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
+    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.bb.record_lot(newer_lot()).unwrap();
+    chat.walk(&["1"]);
+    assert_eq!(
+        chat.send("1").as_deref(),
+        Some(BUY_1_AT_SPOT_6000000_WITH_THE_NEWER_LOT)
+    );
+}
+
+#[test]
 fn a_value_that_is_not_a_fiat_amount_repeats_the_other_amount_prompt() {
     let folder = Folder::fresh();
     let mut chat = at_8000000(&folder, wren());
@@ -450,10 +585,15 @@ fn change_amount_on_the_price_screen_prompts_for_another_amount() {
 #[test]
 fn change_amount_with_no_price_prompts_for_another_amount() {
     let folder = Folder::fresh();
-    let mut chat = Chat::on_the_p1_main_menu(&folder, NoSpot, ada());
+    let mut chat = at_8000000(&folder, ada());
     chat.bb.record_lot(worked_lot()).unwrap();
-    chat.walk(&["1", "1"]);
-    assert_eq!(chat.send("2").as_deref(), Some(OTHER_AMOUNT));
+    chat.walk(&["1"]);
+    chat.oracle.set(None);
+    chat.send_at(Time(65 * MINUTE + SECOND), "1");
+    assert_eq!(
+        chat.send_at(Time(65 * MINUTE + SECOND), "2").as_deref(),
+        Some(OTHER_AMOUNT)
+    );
 }
 
 #[test]
