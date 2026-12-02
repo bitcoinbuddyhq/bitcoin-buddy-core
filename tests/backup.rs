@@ -602,6 +602,25 @@ async fn the_worked_lot_is_a_restored_lot_after_a_restore() {
 }
 
 #[tokio::test]
+async fn the_worked_lot_and_the_second_lot_are_restored_lots_after_a_restore() {
+    let (_folder, mut bb, secret) = bb_with_a_backup_sent();
+    from_p2(&mut bb, WORKED_LOT_RECORDED);
+    from_p2(&mut bb, SECOND_LOT_RECORDED);
+    bb.back_up_now().unwrap();
+    bb.backup_due(at(15, 20)).unwrap();
+    let (_shown, mut files) = answer_sends(&mut bb, None);
+    let data = Folder::fresh();
+    restore(data.path(), &files.remove(0), &secret).await;
+    let bb = started_next(data.path());
+    let lots = bb.lots().unwrap();
+    let restored: Vec<_> = lots
+        .iter()
+        .map(|(id, lot)| (*id, lot.is_restored()))
+        .collect();
+    assert_eq!(restored, [(LotId(1), true), (LotId(2), true)]);
+}
+
+#[tokio::test]
 async fn desk_backups_shows_the_backup_key_and_the_backup_holder_of_the_backup_after_a_restore() {
     let (_data, mut bb, secret) = started_next_on_the_restored_1520_backup().await;
     let backups = from_p2(&mut bb, "menu 6 5").unwrap();
