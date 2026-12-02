@@ -11,7 +11,7 @@ use std::process::ExitCode;
 use bitcoin_buddy::adapters::clock::SystemClock;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{self, LoopbackUrl, SignalCli};
-use bitcoin_buddy::application::{self, Bb};
+use bitcoin_buddy::application::{self, Bb, NotRestored};
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeSignalCli, FixedSpot, terminal};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
@@ -57,8 +57,9 @@ async fn run() -> Result<(), Box<dyn Error>> {
         }
         (["restore", backup], data) => {
             let file = std::fs::read(backup).map_err(|err| format!("{backup}: {err}"))?;
-            let database = data_folder(data)?.join(DATABASE);
-            application::restore(&database, &file, io::stdin().lock())?;
+            let folder = data_folder(data)?;
+            let _lock = lock(&folder)?.ok_or(NotRestored::DatabaseThere)?;
+            application::restore(&folder.join(DATABASE), &file, io::stdin().lock())?;
             Ok(())
         }
         (["dev"], None) => dev(NoSpot).await,
@@ -107,12 +108,19 @@ fn in_home(folder: &str) -> Result<PathBuf, Box<dyn Error>> {
 
 /// The returned file holds the folder's lock until it is dropped.
 fn open_bb(folder: &Path) -> Result<(File, Bb), Box<dyn Error>> {
+    let lock = lock(folder)?.ok_or(ALREADY_RUNNING)?;
+    Ok((lock, Bb::open(&folder.join(DATABASE))?))
+}
+
+/// Makes `folder` when it is missing and takes its lock, which the returned file holds until it
+/// is dropped. `None` means another process holds that lock.
+fn lock(folder: &Path) -> io::Result<Option<File>> {
     std::fs::create_dir_all(folder)?;
     let lock = File::create(folder.join("bitcoin-buddy.lock"))?;
     match lock.try_lock() {
-        Ok(()) => Ok((lock, Bb::open(&folder.join(DATABASE))?)),
-        Err(TryLockError::WouldBlock) => Err(ALREADY_RUNNING.into()),
-        Err(TryLockError::Error(err)) => Err(err.into()),
+        Ok(()) => Ok(Some(lock)),
+        Err(TryLockError::WouldBlock) => Ok(None),
+        Err(TryLockError::Error(err)) => Err(err),
     }
 }
 

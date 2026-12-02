@@ -46,14 +46,10 @@ impl Database {
         Ok(Self { connection })
     }
 
-    /// Writes this database as the file at `path`, whole or not at all, and makes its folder
-    /// when that is missing.
+    /// Writes this database as the file at `path`, whole or not at all.
     pub(crate) fn install(&self, path: &Path) -> io::Result<()> {
         let image = self.connection.serialize(MAIN_DB);
         let image = image.expect("SQLite serializes a database it holds in memory");
-        if let Some(folder) = path.parent() {
-            fs::create_dir_all(folder)?;
-        }
         let restoring = beside(path, "-restoring");
         let mut file = File::create(&restoring)?;
         file.write_all(&image)?;

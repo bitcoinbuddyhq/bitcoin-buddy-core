@@ -61,7 +61,8 @@ fn decrypt(backup: &[u8], secret_key: impl BufRead) -> Result<Vec<u8>, NotRestor
 /// Why `bitcoin-buddy restore` installed nothing. Its `Display` is the line it writes on stderr.
 #[derive(Debug)]
 pub enum NotRestored {
-    /// The folder holds `bitcoin-buddy.db`, `bitcoin-buddy.db-wal`, or `bitcoin-buddy.db-shm`.
+    /// The folder holds `bitcoin-buddy.db`, `bitcoin-buddy.db-wal`, or `bitcoin-buddy.db-shm`, or another
+    /// process holds its lock.
     DatabaseThere,
     KeyDoesNotOpen,
     NotABbDatabase,
