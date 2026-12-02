@@ -857,3 +857,22 @@ async fn a_second_restore_while_restore_waits_for_the_secret_key_exits_with_stat
         (Some(1), true, false)
     );
 }
+
+#[tokio::test]
+async fn restore_whose_folder_is_moved_aside_while_it_waits_gives_the_moved_folder_the_worked_lot_and_the_first_data_no_inventory_lot()
+ {
+    let (data, _backup, secret, home, waiting) = a_restore_waiting_for_the_secret_key().await;
+    let moved = home.path().join("desk moved aside");
+    fs::rename(data.path(), &moved).unwrap();
+    fs::create_dir(data.path()).unwrap();
+    drop(started_next(data.path()));
+    let (status, _stderr) = give_the_secret_key(waiting, &secret).await;
+    assert_eq!(
+        (
+            status,
+            figures(&started_next(&moved)),
+            figures(&started_next(data.path()))
+        ),
+        (Some(0), vec![the_worked_lot_open()], vec![])
+    );
+}
