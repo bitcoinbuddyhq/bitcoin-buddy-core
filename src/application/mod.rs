@@ -114,7 +114,7 @@ impl Bb {
     /// The write does not complete. No lot is then recorded.
     pub fn record_lot(&mut self, recorded: Recorded) -> Result<LotId, sqlite::Error> {
         let mut write = self.database.write()?;
-        let lot = record_lot(&mut write, recorded)?;
+        let lot = record_lot(&mut write, recorded, clock::now())?;
         write.commit()?;
         Ok(lot)
     }
@@ -140,7 +140,7 @@ impl Bb {
             return Ok(None);
         };
         let mut write = self.database.write()?;
-        let added = add_p1(&mut write, &p1)?;
+        let added = add_p1(&mut write, &p1, clock::now())?;
         write.commit()?;
         Ok(added)
     }
@@ -153,7 +153,7 @@ impl Bb {
     /// The write does not complete. No P1 is then deactivated.
     pub fn deactivate_p1(&mut self, number: &SignalNumber) -> Result<Option<P1Id>, sqlite::Error> {
         let mut write = self.database.write()?;
-        let deactivated = deactivate_p1(&mut write, number)?;
+        let deactivated = deactivate_p1(&mut write, number, clock::now())?;
         write.commit()?;
         Ok(deactivated)
     }
@@ -200,7 +200,7 @@ impl Bb {
     ) -> Result<Option<P1Id>, sqlite::Error> {
         let mut write = self.database.write()?;
         let set = match write.p1_id(number)? {
-            Some(id) if write.set_p1(id, setting)? => Some(id),
+            Some(id) if write.set_p1(id, setting, clock::now())? => Some(id),
             _ => None,
         };
         write.commit()?;
@@ -228,7 +228,8 @@ impl Bb {
     }
 
     /// signal-cli answered `send`. A timestamp removes it. A network failure keeps it for 60
-    /// seconds from `now`, and any other rejection drops it.
+    /// seconds from `now`, and any other rejection drops it. A rejected backup or reminder falls
+    /// due again an hour after BB made it, and a rejected backup gets P2 a note.
     ///
     /// # Errors
     ///
@@ -255,7 +256,10 @@ impl Bb {
             Answer::Rejected {
                 reason: Reason::Other,
                 ..
-            } => write.dequeue(id)?,
+            } => {
+                write.dequeue(id)?;
+                backup::rejected(&mut write, id)?;
+            }
         }
         write.commit()
     }
@@ -308,20 +312,21 @@ impl Bb {
     }
 
     /// The backup-due clock command. While a backup is due and no backup or reminder waits for
-    /// signal-cli's answer, it queues the backup, or the reminder in its place.
+    /// signal-cli's answer, it queues the backup, or the reminder in its place. Returns when the
+    /// next backup falls due, or None while one waits for signal-cli's answer or nothing names a
+    /// time.
     ///
     /// # Errors
     ///
     /// The write does not complete. The backup then stays due.
-    pub fn backup_due(&mut self, now: Time) -> Result<(), sqlite::Error> {
-        if !self.database.backup_is_due()? {
-            return Ok(());
+    pub fn backup_due(&mut self, now: Time) -> Result<Option<Time>, sqlite::Error> {
+        if self.database.backup_due_at()?.is_some_and(|at| at <= now) {
+            let mut write = self.database.write()?;
+            let file = backup::due(&mut write, now)?;
+            write.commit()?;
+            self.backup_file = file;
         }
-        let mut write = self.database.write()?;
-        let file = backup::due(&mut write, now)?;
-        write.commit()?;
-        self.backup_file = file;
-        Ok(())
+        self.database.backup_due_at()
     }
 }
 
@@ -350,13 +355,17 @@ impl<O: PriceOracle> SpotSource<'_, O> {
     }
 }
 
-fn record_lot(write: &mut Write<'_>, recorded: Recorded) -> Result<LotId, sqlite::Error> {
+fn record_lot(
+    write: &mut Write<'_>,
+    recorded: Recorded,
+    now: Time,
+) -> Result<LotId, sqlite::Error> {
     let lot = write.next_lot_id()?;
-    write.append(lot, clock::now(), LotEvent::Recorded(recorded))?;
+    write.append(lot, now, LotEvent::Recorded(recorded))?;
     Ok(lot)
 }
 
-fn add_p1(write: &mut Write<'_>, p1: &P1) -> Result<Option<P1Id>, sqlite::Error> {
+fn add_p1(write: &mut Write<'_>, p1: &P1, now: Time) -> Result<Option<P1Id>, sqlite::Error> {
     if write.p1_id(&p1.signal_number)?.is_some() || nickname_taken(write, &p1.nickname)? {
         return Ok(None);
     }
@@ -365,7 +374,7 @@ fn add_p1(write: &mut Write<'_>, p1: &P1) -> Result<Option<P1Id>, sqlite::Error>
     {
         return Ok(None);
     }
-    let id = write.add_p1(p1)?;
+    let id = write.add_p1(p1, now)?;
     write.queue(&p1.signal_number, &welcome(&p1.display_name))?;
     Ok(Some(id))
 }
@@ -373,11 +382,12 @@ fn add_p1(write: &mut Write<'_>, p1: &P1) -> Result<Option<P1Id>, sqlite::Error>
 fn deactivate_p1(
     write: &mut Write<'_>,
     number: &SignalNumber,
+    now: Time,
 ) -> Result<Option<P1Id>, sqlite::Error> {
     let Some(id) = write.p1_id(number)? else {
         return Ok(None);
     };
-    write.deactivate(id)?;
+    write.deactivate(id, now)?;
     Ok(Some(id))
 }
 

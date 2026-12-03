@@ -9,6 +9,10 @@ use super::{Database, Error, SendId, Write};
 use crate::domain::SignalNumber;
 use crate::domain::lot::Time;
 
+const AT_ONCE: i64 = 0;
+const AN_HOUR: i64 = 60 * 60 * 1000;
+const SEVEN_DAYS: i64 = 7 * 24 * AN_HOUR;
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum SendKind {
     Backup,
@@ -16,11 +20,13 @@ pub(crate) enum SendKind {
 }
 
 impl Database {
-    /// A backup is due, and no backup or reminder waits for signal-cli's answer.
-    pub(crate) fn backup_is_due(&self) -> Result<bool, Error> {
-        let due = "SELECT due AND NOT EXISTS (SELECT 1 FROM outbound WHERE id = backup.send)
-            FROM backup";
-        Ok(self.connection.query_row(due, (), |row| row.get(0))?)
+    /// When the next backup falls due. None while nothing names a time, and while a backup or
+    /// reminder waits for signal-cli's answer.
+    pub(crate) fn backup_due_at(&self) -> Result<Option<Time>, Error> {
+        let due_at = "SELECT due_at FROM backup
+            WHERE NOT EXISTS (SELECT 1 FROM outbound WHERE id = backup.send)";
+        let due_at = self.connection.query_row(due_at, (), |row| row.get(0));
+        Ok(due_at.optional()?.flatten().map(Time))
     }
 
     /// The database file at `path`, its `-wal`, or its `-shm` is there.
@@ -73,19 +79,33 @@ impl Write<'_> {
     }
 
     pub(crate) fn set_backup_key(&mut self, key: &str) -> Result<(), Error> {
-        self.transaction
-            .execute("UPDATE backup SET age_key = ?1, due = 1", (key,))?;
+        self.transaction.execute(
+            "UPDATE backup SET age_key = ?1, due_at = ?2",
+            (key, AT_ONCE),
+        )?;
         Ok(())
     }
 
     pub(crate) fn set_backup_holder(&mut self, holder: &SignalNumber) -> Result<(), Error> {
-        self.transaction
-            .execute("UPDATE backup SET holder = ?1, due = 1", (holder.as_str(),))?;
+        self.transaction.execute(
+            "UPDATE backup SET holder = ?1, due_at = ?2",
+            (holder.as_str(), AT_ONCE),
+        )?;
         Ok(())
     }
 
     pub(crate) fn ask_for_backup(&mut self) -> Result<(), Error> {
-        self.transaction.execute("UPDATE backup SET due = 1", ())?;
+        self.transaction
+            .execute("UPDATE backup SET due_at = ?1", (AT_ONCE,))?;
+        Ok(())
+    }
+
+    /// A change at `at`. A backup falls due an hour later, unless one falls due sooner.
+    pub(super) fn changed(&mut self, at: Time) -> Result<(), Error> {
+        self.transaction.execute(
+            "UPDATE backup SET due_at = min(coalesce(due_at, ?1), ?1)",
+            (at.0 + AN_HOUR,),
+        )?;
         Ok(())
     }
 
@@ -95,8 +115,8 @@ impl Write<'_> {
         Ok(self.transaction.serialize(MAIN_DB)?)
     }
 
-    /// BB made `send` at `made_at`, and it waits for signal-cli's answer. No backup is due until
-    /// P2 sets the backup key or the backup holder, or asks for one.
+    /// BB made `send` at `made_at`, and it waits for signal-cli's answer. It holds every change
+    /// so far, so none of them makes another fall due.
     pub(crate) fn made(
         &mut self,
         send: SendId,
@@ -108,20 +128,34 @@ impl Write<'_> {
             SendKind::Reminder => "reminder",
         };
         self.transaction.execute(
-            "UPDATE backup SET due = 0, send = ?1, send_kind = ?2, send_made_at = ?3",
+            "UPDATE backup SET due_at = NULL, send = ?1, send_kind = ?2, send_made_at = ?3",
             (send.0, kind, made_at.0),
         )?;
         Ok(())
     }
 
-    /// signal-cli accepted `send`. When it is the backup or reminder that waited, it is sent, at
-    /// the time BB made it.
+    /// signal-cli accepted `send`. When it is the backup or reminder that waited, the next falls
+    /// due seven days after BB made it, unless one falls due sooner.
     pub(crate) fn backup_sent(&mut self, send: SendId) -> Result<(), Error> {
         self.transaction.execute(
-            "UPDATE backup SET sent_at = send_made_at WHERE send = ?1",
-            (send.0,),
+            "UPDATE backup SET due_at = min(coalesce(due_at, send_made_at + ?2), send_made_at + ?2)
+            WHERE send = ?1",
+            (send.0, SEVEN_DAYS),
         )?;
         Ok(())
+    }
+
+    /// signal-cli rejected `send`. When it is the backup or reminder that waited, the next falls
+    /// due an hour after BB made it, unless one falls due sooner. True for a backup.
+    pub(crate) fn backup_rejected(&mut self, send: SendId) -> Result<bool, Error> {
+        let rejected = self.transaction.query_row(
+            "UPDATE backup SET due_at = min(coalesce(due_at, send_made_at + ?2), send_made_at + ?2)
+            WHERE send = ?1
+            RETURNING send_kind = 'backup'",
+            (send.0, AN_HOUR),
+            |row| row.get(0),
+        );
+        Ok(rejected.optional()?.unwrap_or(false))
     }
 
     /// The number P2's messages come from, once BB has read one.
@@ -143,9 +177,11 @@ impl Write<'_> {
         Ok(())
     }
 
-    /// A restored database starts with no send, no message BB had read and not answered, and no
-    /// screen.
+    /// A restored database starts with a backup due at once, and with no send, no message BB had
+    /// read and not answered, and no screen.
     pub(crate) fn forget_what_a_restore_drops(&mut self) -> Result<(), Error> {
+        self.transaction
+            .execute("UPDATE backup SET due_at = ?1", (AT_ONCE,))?;
         self.transaction.execute_batch(
             "DELETE FROM outbound;
             DELETE FROM inbox;
@@ -158,10 +194,14 @@ impl Write<'_> {
     /// A backup's file lives only in memory, so a backup made before a restart leaves the queue
     /// and is due again.
     pub(crate) fn forget_the_backup_made_before_a_restart(&mut self) -> Result<(), Error> {
-        self.transaction.execute_batch(
-            "UPDATE backup SET due = 1
-            WHERE send_kind = 'backup' AND send IN (SELECT id FROM outbound);
-            DELETE FROM outbound WHERE id = (SELECT send FROM backup WHERE send_kind = 'backup');",
+        self.transaction.execute(
+            "UPDATE backup SET due_at = ?1
+            WHERE send_kind = 'backup' AND send IN (SELECT id FROM outbound)",
+            (AT_ONCE,),
+        )?;
+        self.transaction.execute(
+            "DELETE FROM outbound WHERE id = (SELECT send FROM backup WHERE send_kind = 'backup')",
+            (),
         )?;
         Ok(())
     }

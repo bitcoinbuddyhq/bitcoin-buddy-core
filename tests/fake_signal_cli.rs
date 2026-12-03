@@ -5,14 +5,15 @@ use std::convert::Infallible;
 use std::error::Error;
 use std::time::Duration;
 
+use age::secrecy::ExposeSecret;
 use bitcoin_buddy::adapters::clock::SystemClock;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::SignalCli;
-use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::application::{BackupHolder, BackupKey, Bb, restore};
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, FixedSpot, Sent, terminal};
 use bitcoin_buddy::domain::lot::{CustodyMode, Time};
-use bitcoin_buddy::domain::money::FiatPerBitcoin;
+use bitcoin_buddy::domain::money::{FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::{File, Message, NewP1, Sender, SignalNumber};
 use bitcoin_buddy::ports::{Clock, PriceOracle};
 use sends::answer_sends;
@@ -101,6 +102,8 @@ const ADD_ADA_AND_BEA: &str = "menu 4 1 +910000000001 Ada North 3 2 10000 1 1 \
 
 const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
 const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";
+const WORKED_LOT_RECORDED: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2 1";
+const TO_THE_SECOND_LOTS_CONFIRM: &str = "menu 3 1 266666 7500000 8000000 p2-lot@fixture 2 2";
 
 const LOT_1_RECORDED: &str = "\
 Lot 1 recorded.
@@ -128,6 +131,45 @@ async fn start_on(
     let bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
     let signal = SignalCli::connect(fake.url()).await?;
     Ok(tokio::spawn(bot::serve(signal, bb, clock, oracle)))
+}
+
+/// 1 March at `hour`:`minute`.
+fn at(hour: i64, minute: i64) -> Time {
+    Time((hour * 60 + minute) * 60_000)
+}
+
+/// A backup key, backup holder `+910000000005`, a backup made at 1 March 14:00 and sent, and the
+/// worked lot recorded at 1 March 15:00, with BB stopped.
+fn the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(
+    folder: &Folder,
+    p2: &SignalNumber,
+) -> Result<age::x25519::Identity, Box<dyn Error>> {
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    let secret = age::x25519::Identity::generate();
+    bb.set_backup_key(&secret.to_public().to_string().parse::<BackupKey>().unwrap())?;
+    bb.set_backup_holder(&BackupHolder::new(HOLDER.parse()?, p2).unwrap())?;
+    bb.backup_due(at(14, 0))?;
+    answer_sends(&mut bb);
+    p2_wrote_at(&mut bb, p2, WORKED_LOT_RECORDED, at(15, 0))?;
+    Ok(secret)
+}
+
+fn p2_wrote_at(
+    bb: &mut Bb,
+    p2: &SignalNumber,
+    messages: &str,
+    now: Time,
+) -> Result<(), Box<dyn Error>> {
+    for text in messages.split(' ') {
+        let message = Message {
+            sender: Sender::P2(p2.clone()),
+            text: Some(text.to_owned()),
+            files: vec![],
+        };
+        bb.receive(&message, now, &NoSpot)?;
+        answer_sends(bb);
+    }
+    Ok(())
 }
 
 async fn stop(bot: Bot) {
@@ -782,5 +824,110 @@ async fn a_trade_that_reaches_bb_during_the_timer_read_gets_the_p1_menu_after_bb
     stop(bot).await;
     let _bot = start(&fake, &folder).await?;
     assert_eq!(next_body(&mut p1).await?, P1_MENU);
+    Ok(())
+}
+
+#[tokio::test]
+async fn with_no_message_a_backup_goes_to_the_backup_holder_when_the_clock_moves_from_1559_to_1600()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(&folder, &p2)?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2).await?;
+    let mut holder = SignalCli::connect_as(fake.url(), HOLDER.parse()?).await?;
+    let clock = FakeClock::new(at(15, 59));
+    let _bot = start_on(&fake, &folder, clock.clone(), NoSpot).await?;
+    let nothing_at_1559 = nothing_within_quiet(&mut holder).await;
+
+    clock.advance(Duration::from_secs(60));
+
+    let backup = timeout(SCREEN_WAIT, holder.receive())
+        .await
+        .ok()
+        .transpose()?;
+    let body = backup.and_then(|message| message.text);
+    assert_eq!((nothing_at_1559, body.as_deref()), (true, Some("Backup")));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_backup_goes_to_the_backup_holder_when_it_falls_due_while_a_kept_send_waits_to_go_again()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let ada_number: SignalNumber = P1.parse()?;
+    let folder = Folder::fresh();
+    the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(&folder, &p2)?;
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    p2_wrote_at(&mut bb, &p2, ADD_ADA, at(15, 0))?;
+    drop(bb);
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let mut ada = SignalCli::connect_as(fake.url(), ada_number.clone()).await?;
+    let mut holder = SignalCli::connect_as(fake.url(), HOLDER.parse()?).await?;
+    fake.fail_p2_sends_on_the_network(&ada_number);
+    let clock = FakeClock::new(at(15, 59));
+    clock.advance(Duration::from_secs(30));
+    let _bot = start_on(&fake, &folder, clock.clone(), NoSpot).await?;
+    ada.send(&p2, "trade").await?;
+    let nothing_at_155930 = nothing_within_quiet(&mut holder).await;
+
+    clock.advance(Duration::from_secs(30));
+
+    let backup = timeout(SCREEN_WAIT, holder.receive())
+        .await
+        .ok()
+        .transpose()?;
+    let body = backup.and_then(|message| message.text);
+    assert_eq!((nothing_at_155930, body.as_deref()), (true, Some("Backup")));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_backup_falling_due_while_another_send_waits_for_signal_clis_answer_gives_the_worked_lot_and_not_the_second_lot_when_restored()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let holder_number: SignalNumber = HOLDER.parse()?;
+    let folder = Folder::fresh();
+    let secret = the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(&folder, &p2)?;
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    let to_the_confirm = format!("{ADD_ADA} {TO_THE_SECOND_LOTS_CONFIRM}");
+    p2_wrote_at(&mut bb, &p2, &to_the_confirm, at(15, 0))?;
+    drop(bb);
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let mut ada = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
+    let mut holder = SignalCli::connect_as(fake.url(), holder_number.clone()).await?;
+    let clock = FakeClock::new(at(15, 59));
+    let _bot = start_on(&fake, &folder, clock.clone(), NoSpot).await?;
+    fake.hold_answers_to_p2_sends();
+    ada.send(&p2, "trade").await?;
+    next_body(&mut ada).await?;
+
+    clock.advance(Duration::from_secs(60));
+    sleep(QUIET).await;
+    clock.advance(Duration::from_secs(60));
+    fake.send_from_p2s_phone(&p2, "1");
+    sleep(QUIET).await;
+    clock.advance(Duration::from_secs(60));
+    fake.answer_held_sends();
+
+    next_body(&mut holder).await?;
+    let sent = fake
+        .sent()
+        .into_iter()
+        .find(|sent| sent.to == holder_number);
+    let backup = sent.ok_or("no send to the backup holder")?;
+    let [file] = backup.files.as_slice() else {
+        return Err("the backup has one file".into());
+    };
+    let restored = Folder::fresh();
+    let database = restored.path().join("bitcoin-buddy.db");
+    let secret_key = secret.to_string();
+    restore(
+        &database,
+        &file.bytes,
+        secret_key.expose_secret().as_bytes(),
+    )?;
+    let lots = Bb::open(&database)?.lots()?;
+    let net_sats: Vec<_> = lots.iter().map(|(_, lot)| lot.net_sats()).collect();
+    assert_eq!(net_sats, [Sats::from(1_066_666)]);
     Ok(())
 }

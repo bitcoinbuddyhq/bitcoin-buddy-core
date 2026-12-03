@@ -7,6 +7,7 @@ mod onboarding;
 
 use super::{START_LINE, SpotSource};
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
+use crate::domain::lot::Time;
 use crate::domain::money::{Fiat, Rupees};
 use crate::domain::{File, Message, OnboardingStep, SignalNumber, pricing};
 use crate::ports::PriceOracle;
@@ -228,10 +229,11 @@ pub(super) fn answer(
         return Ok(stays());
     };
     let number = message.sender.number();
+    let now = oracle.now;
     Ok(match sender {
         ActiveSender::P2 if !skipping || is_menu(text) => {
             let screen = stored.and_then(P2Screen::from_stored);
-            let (screen, reply) = p2(screen, text, &message.files, number, write)?;
+            let (screen, reply) = p2(screen, text, &message.files, number, write, now)?;
             Answer {
                 screen: Some(screen.stored()),
                 reply: Some(reply),
@@ -247,7 +249,7 @@ pub(super) fn answer(
                 (true, None) => return Ok(stays()),
             };
             if let (Some(step), Some(onboarding)) = (answer.answered, &onboarding) {
-                write.answered_step(onboarding.p1, step)?;
+                write.answered_step(onboarding.p1, step, now)?;
             }
             answer.into()
         }
@@ -261,6 +263,7 @@ fn p2(
     files: &[File],
     own: &SignalNumber,
     write: &mut Write<'_>,
+    now: Time,
 ) -> Result<(P2Screen, String), Error> {
     let main = (P2Screen::Main, P2_MAIN_MENU.to_owned());
     if is_menu(text) {
@@ -283,11 +286,11 @@ fn p2(
             (P2Screen::Main, to_be_implemented(P2_MAIN_MENU))
         }
         (Some(P2Screen::Main) | None, _) => main,
-        (Some(P2Screen::Inventory(screen)), _) => match screen.answer(text, files, write)? {
+        (Some(P2Screen::Inventory(screen)), _) => match screen.answer(text, files, write, now)? {
             Some((screen, reply)) => (P2Screen::Inventory(screen), reply),
             None => main,
         },
-        (Some(P2Screen::Friends(screen)), _) => match screen.answer(text, write)? {
+        (Some(P2Screen::Friends(screen)), _) => match screen.answer(text, write, now)? {
             Some((screen, reply)) => (P2Screen::Friends(screen), reply),
             None => main,
         },

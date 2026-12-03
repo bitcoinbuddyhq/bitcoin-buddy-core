@@ -82,8 +82,7 @@ CREATE TABLE IF NOT EXISTS backup (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     age_key TEXT,
     holder TEXT,
-    due INTEGER NOT NULL DEFAULT 0 CHECK (due IN (0, 1)),
-    sent_at INTEGER,
+    due_at INTEGER,
     send INTEGER,
     send_kind TEXT CHECK (send_kind IN ('backup', 'reminder')),
     send_made_at INTEGER,
@@ -240,6 +239,7 @@ impl Write<'_> {
             "INSERT INTO lot_event (place, lot, at, kind, fields) VALUES (?1, ?2, ?3, ?4, ?5)",
             (place.0, lot.0, at.0, kind, fields),
         )?;
+        self.changed(at)?;
         Ok(place)
     }
 

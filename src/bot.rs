@@ -39,8 +39,7 @@ pub async fn serve(
     bb.answer_read(clock.now(), &oracle)?;
     let mut in_flight = None;
     loop {
-        let mut wake = None;
-        bb.backup_due(clock.now())?;
+        let mut wake = bb.backup_due(clock.now())?;
         if in_flight.is_none() {
             match bb.due(clock.now())? {
                 Due::Send(send) => {
@@ -49,7 +48,7 @@ pub async fn serve(
                         .await?;
                     in_flight = Some(InFlight::Send(send));
                 }
-                Due::At(time) => wake = Some(time),
+                Due::At(time) => wake = Some(wake.map_or(time, |backup| backup.min(time))),
                 Due::Nothing => {}
             }
         }

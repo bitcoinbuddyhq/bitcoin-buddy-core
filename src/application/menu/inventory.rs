@@ -6,7 +6,7 @@ use super::{NOT_ACCEPTED, number, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::record_lot;
 use crate::domain::File;
-use crate::domain::lot::{self, Lot, LotId, LotState, Offering, Recorded};
+use crate::domain::lot::{self, Lot, LotId, LotState, Offering, Recorded, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
 
 const ROWS: &str = "\
@@ -188,6 +188,7 @@ impl Screen {
         text: &str,
         files: &[File],
         write: &mut Write<'_>,
+        now: Time,
     ) -> Result<Option<(Self, String)>, Error> {
         let (above, state) = match (self.0, text) {
             (State::List, "0") => return Ok(None),
@@ -218,7 +219,7 @@ impl Screen {
                     State::RecordALot(Box::new(step)),
                 ),
                 Next::Record(recorded) => {
-                    let lot = record_lot(write, recorded)?;
+                    let lot = record_lot(write, recorded, now)?;
                     (Some(Above::Recorded(lot)), State::List)
                 }
             },

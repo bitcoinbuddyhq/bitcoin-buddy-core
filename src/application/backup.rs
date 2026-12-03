@@ -15,6 +15,7 @@ const ANY_SECRET: [u8; 32] = [1; 32];
 const FILE_NAME: &str = "bitcoin-buddy-backup.age";
 const BODY: &str = "Backup";
 const MAY_BE_DELETED: &str = "Backup sent, but Signal may delete it. Turn off disappearing messages in the backup holder's chat, then back up again in Desk → Backups.";
+const NOT_REACHED: &str = "The backup did not reach the backup holder. BB tries again in an hour.";
 const P2_WROTE: &str = "only a message from P2 sets the backup key or the backup holder";
 
 /// An age public key BB can encrypt to: the X25519 recipient that `age-keygen` writes.
@@ -162,6 +163,15 @@ pub(super) fn due(write: &mut Write<'_>, now: Time) -> Result<Option<(SendId, At
 /// signal-cli accepted `send`.
 pub(super) fn accepted(write: &mut Write<'_>, send: SendId) -> Result<(), Error> {
     write.backup_sent(send)
+}
+
+/// signal-cli rejected `send`. For a backup, P2 gets the note.
+pub(super) fn rejected(write: &mut Write<'_>, send: SendId) -> Result<(), Error> {
+    if write.backup_rejected(send)? {
+        let p2 = write.p2()?.expect(P2_WROTE);
+        write.queue(&p2, NOT_REACHED)?;
+    }
+    Ok(())
 }
 
 /// When the backup holder's chat has disappearing messages on, P2 gets the warning.

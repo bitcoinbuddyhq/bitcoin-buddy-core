@@ -22,11 +22,11 @@ No backup sent. Set the backup key in Desk → Backups.
 No backup sent. Set the backup holder in Desk → Backups.
 ```
 
-A backup or a reminder is sent once signal-cli accepts its send. BB records each sent one with the time BB made it. A change is a lot event, a P1 record, the default minimum buy, the backup key, or the backup holder that BB writes. A spot and a screen are not.
+A backup or a reminder is sent once signal-cli accepts its send. BB records each sent one with the time BB made it. A change is a lot event, a P1 record, the default minimum buy, the backup key, or the backup holder that BB writes. Each onboarding disclaimer a P1 answers is a write to that P1's record ([p1](p1.md#onboarding)). A spot and a screen are not.
 
 A backup falls due in three cases:
 
-- One hour after the first change since BB made the latest sent backup or reminder. Until one has been sent, every change counts.
+- One hour after the first change since BB made the latest backup or reminder. Until BB has made one, every change counts.
 - At once, when P2 sets the backup key or the backup holder, or asks for a backup.
 - Seven days after BB made the latest sent backup or reminder.
 
@@ -98,9 +98,19 @@ Standing alone, `+910000000005` is off Signal, so signal-cli rejects the 16:00 s
 
 Standing alone, P2 asks for a backup at 1 March 15:20, and that backup is sent. The backup-due command at 1 March 16:00 queues nothing.
 
+Standing alone, P2 adds Ada from Friends ([menu](menu.md)) at 1 March 15:00 instead of recording the worked lot. The backup-due command at 1 March 15:59 queues nothing. At 1 March 16:00, it queues one backup to `+910000000005`.
+
+Standing alone, P2 adds Ada from Friends at 1 March 13:00, and sets Ada's default trade amount to 25,000 from Friends at 1 March 15:00 instead of recording the worked lot. The backup-due command at 1 March 15:59 queues nothing. At 1 March 16:00, it queues one backup to `+910000000005`. Standing alone, P2 sets Ada's base premium to 4% at 1 March 15:00 instead. The command at 1 March 15:59 queues nothing, and at 1 March 16:00 it queues one backup to `+910000000005`.
+
+Standing alone, P2 adds Ada from Friends at 1 March 13:00, and Ada finishes onboarding at 1 March 15:00 instead of P2 recording the worked lot. The backup-due command at 1 March 15:59 queues nothing. At 1 March 16:00, it queues one backup to `+910000000005`.
+
+With Code item `deactivate-p1`, standing alone, P2 adds Ada from Friends at 1 March 13:00, and deactivates Ada from Friends at 1 March 15:00 instead of recording the worked lot. The backup-due command at 1 March 15:59 queues nothing. At 1 March 16:00, it queues one backup to `+910000000005`.
+
+Standing alone, P2 asks for a backup at 1 March 16:00 while the 16:00 backup waits for signal-cli's answer. A second backup-due command at 1 March 16:00 queues nothing. signal-cli then rejects the 16:00 send, and the command at 1 March 16:01 queues one backup.
+
 Standing alone, the fake holds its answer to the 16:00 send, and BB stops before the fake answers. With BB started again, the backup-due command at 1 March 16:30 queues one backup.
 
-Given a new database, with no backup key and no backup holder, the backup-due command at 1 March 14:00 queues nothing. P2 records the worked lot at 1 March 15:00. The command at 1 March 15:59 queues nothing. At 1 March 16:00, it queues one send to P2, in Note to Self, with no file and body `No backup sent. Set the backup key and the backup holder in Desk → Backups.` Once signal-cli accepts it, the command at 1 March 17:00 queues nothing. Standing alone, P2 sets a backup key at 1 March 13:00, and the reminder for that is sent. The 16:00 body is `No backup sent. Set the backup holder in Desk → Backups.` Standing alone, P2 sets backup holder `+910000000005` at 1 March 13:00 instead, and the reminder for that is sent. The 16:00 body is `No backup sent. Set the backup key in Desk → Backups.`
+Given a new database, with no backup key and no backup holder, the backup-due command at 1 March 14:00 queues nothing. P2 records the worked lot at 1 March 15:00. The command at 1 March 15:59 queues nothing. At 1 March 16:00, it queues one send to P2, in Note to Self, with no file and body `No backup sent. Set the backup key and the backup holder in Desk → Backups.` Once signal-cli accepts it, the command at 1 March 17:00 queues nothing. With no change after that, it queues nothing at 8 March 15:59, and that reminder again at 8 March 16:00. Standing alone, signal-cli rejects the 16:00 reminder, and BB sends P2 nothing about it. The command at 1 March 16:59 queues nothing, and at 1 March 17:00 it queues that reminder again. Standing alone, P2 sets a backup key at 1 March 13:00, and the reminder for that is sent. The 16:00 body is `No backup sent. Set the backup holder in Desk → Backups.` Standing alone, P2 sets backup holder `+910000000005` at 1 March 13:00 instead, and the reminder for that is sent. The 16:00 body is `No backup sent. Set the backup key in Desk → Backups.`
 
 ### Command: restore a backup
 
@@ -108,7 +118,7 @@ P2 runs `bitcoin-buddy restore` with a backup file and gives the secret key on s
 
 This runs with Code item `restore` ([roadmap](../roadmap.md#code)).
 
-Given `bitcoin-buddy-backup.age` from the first case above and an empty folder, `bitcoin-buddy restore bitcoin-buddy-backup.age`, with `--data` naming that folder and that secret key on stdin, exits with status 0. `bitcoin-buddy` started next with that `--data` has the worked lot open, with net sats 1,066,666 and purchase cost left 80,000. The worked lot is a restored lot. Desk → Backups shows the key that file was encrypted to, and backup holder `+910000000005`. With Code item `backup-schedule`, the backup-due command at 2 March 10:00 queues one backup to `+910000000005`. Once signal-cli accepts it, the command at 2 March 11:00 queues nothing.
+Given `bitcoin-buddy-backup.age` from the first case above and an empty folder, `bitcoin-buddy restore bitcoin-buddy-backup.age`, with `--data` naming that folder and that secret key on stdin, exits with status 0. `bitcoin-buddy` started next with that `--data` has the worked lot open, with net sats 1,066,666 and purchase cost left 80,000. The worked lot is a restored lot. Desk → Backups shows the key that file was encrypted to, and backup holder `+910000000005`. With Code item `backup-schedule`, the backup-due command at 2 March 10:00 queues one backup to `+910000000005`. Once signal-cli accepts it, the command at 2 March 11:00 queues nothing. Standing alone, the file is the backup the backup-due command made at 1 March 16:00, an hour after the worked lot was recorded, and the backup-due command at 1 March 15:00, on a clock behind the one that made it, queues one backup to `+910000000005`.
 
 Standing alone, P2 records the second lot above after the worked lot and before asking for that backup. `bitcoin-buddy` started next on the restored folder has both lots, and each is a restored lot.
 

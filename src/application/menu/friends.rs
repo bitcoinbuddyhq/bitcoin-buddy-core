@@ -5,7 +5,7 @@ use super::{
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::{add_p1, deactivate_p1, nickname_taken};
-use crate::domain::lot::CustodyMode;
+use crate::domain::lot::{CustodyMode, Time};
 use crate::domain::money::{Fiat, Percent, Rupees};
 use crate::domain::{
     BasePremium, DefaultTradeAmount, Introduction, NotADefaultTradeAmount, P1, P1Id, P1Setting,
@@ -128,6 +128,7 @@ impl Screen {
         self,
         text: &str,
         write: &mut Write<'_>,
+        now: Time,
     ) -> Result<Option<(Self, String)>, Error> {
         let to_be_implemented = || Some(TO_BE_IMPLEMENTED.to_owned());
         let (above, state) = match (self.0, text) {
@@ -160,7 +161,7 @@ impl Screen {
             (State::Deactivate(id) | State::Prompt(id, _), "0") => (None, State::Friend(id)),
             (State::Deactivate(id), "1") => match friend(write, id)? {
                 Some(p1) => {
-                    deactivate_p1(write, &p1.signal_number)?;
+                    deactivate_p1(write, &p1.signal_number, now)?;
                     (
                         Some(format!("{} deactivated.", p1.nickname)),
                         State::Friend(id),
@@ -170,7 +171,7 @@ impl Screen {
             },
             (State::Prompt(id, prompt), _) => match prompt.parse(text) {
                 Ok(setting) => {
-                    write.set_p1(id, setting)?;
+                    write.set_p1(id, setting, now)?;
                     let set = format!("{} set.", prompt.name());
                     (Some(set), State::Friend(id))
                 }
@@ -183,7 +184,7 @@ impl Screen {
                 Next::Friends => (None, State::Friends),
                 Next::Step(step) => (None, State::Add(Box::new(step))),
                 Next::Rejected(step, line) => (Some(line), State::Add(Box::new(step))),
-                Next::Add(p1) => match add_p1(write, &p1)? {
+                Next::Add(p1) => match add_p1(write, &p1, now)? {
                     Some(_) => (Some(format!("{} added.", p1.nickname)), State::Friends),
                     None => (
                         Some(ALREADY_A_FRIEND.to_owned()),

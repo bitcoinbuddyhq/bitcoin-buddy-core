@@ -27,8 +27,16 @@ const HOLDER: &str = "+910000000005";
 const NEW_HOLDER: &str = "+910000000006";
 const WORKED_LOT_RECORDED: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2 1";
 const SECOND_LOT_RECORDED: &str = "menu 3 1 266666 7500000 8000000 p2-lot@fixture 2 2 1";
+const ADA_ADDED_FROM_FRIENDS: &str = "menu 4 1 +910000000001 Ada North 3 2 10000 1 1";
+/// From Friends, once Ada is added.
+const ADA_S_DEFAULT_TRADE_AMOUNT_SET_TO_25000: &str = "2 1 1 25000";
+/// From Friends, once Ada is added.
+const ADA_S_BASE_PREMIUM_SET_TO_4: &str = "2 1 4 4";
 const WAIT: Duration = Duration::from_secs(4);
 const MAY_BE_DELETED: &str = "Backup sent, but Signal may delete it. Turn off disappearing messages in the backup holder's chat, then back up again in Desk → Backups.";
+const NOT_REACHED: &str = "The backup did not reach the backup holder. BB tries again in an hour.";
+const SET_THE_KEY_AND_THE_HOLDER: &str =
+    "No backup sent. Set the backup key and the backup holder in Desk → Backups.";
 const SET_THE_HOLDER: &str = "No backup sent. Set the backup holder in Desk → Backups.";
 const SET_THE_KEY: &str = "No backup sent. Set the backup key in Desk → Backups.";
 
@@ -77,6 +85,11 @@ fn at(hour: i64, minute: i64) -> Time {
     Time((hour * 60 + minute) * 60_000)
 }
 
+/// `day` March at `hour`:`minute`.
+fn march(day: i64, hour: i64, minute: i64) -> Time {
+    at((day - 1) * 24 + hour, minute)
+}
+
 fn open(folder: &Folder) -> Bb {
     Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
 }
@@ -100,8 +113,11 @@ fn message(sender: &Sender, text: &str) -> Message {
 }
 
 fn reply(bb: &mut Bb, sender: &Sender, text: &str) -> Option<String> {
-    bb.receive(&message(sender, text), Time(0), &NoSpot)
-        .unwrap();
+    reply_at(bb, sender, text, Time(0))
+}
+
+fn reply_at(bb: &mut Bb, sender: &Sender, text: &str, now: Time) -> Option<String> {
+    bb.receive(&message(sender, text), now, &NoSpot).unwrap();
     sends::answer_sends(bb).pop()
 }
 
@@ -111,11 +127,32 @@ fn p2() -> Sender {
 
 /// The reply to the last of `messages`.
 fn from_p2(bb: &mut Bb, messages: &str) -> Option<String> {
+    from_p2_at(bb, Time(0), messages)
+}
+
+/// The reply to the last of `messages`, each received at `now`.
+fn from_p2_at(bb: &mut Bb, now: Time, messages: &str) -> Option<String> {
     let mut last = None;
     for text in messages.split(' ') {
-        last = reply(bb, &p2(), text);
+        last = reply_at(bb, &p2(), text, now);
     }
     last
+}
+
+/// What the backup-due command at `time` queues, each send accepted.
+fn queued_at(bb: &mut Bb, time: Time) -> Vec<Shown> {
+    bb.backup_due(time).unwrap();
+    answer_sends(bb, None).0
+}
+
+/// signal-cli gives `answer` to the send due at `now`, when one is. Its file's bytes, for a backup.
+fn answer_the_send_due(bb: &mut Bb, now: Time, answer: &Answer) -> Option<Vec<u8>> {
+    let Due::Send(send) = bb.due(now).unwrap() else {
+        return None;
+    };
+    let file = send.attachment().map(|file| file.bytes.clone());
+    bb.answered(send, answer, now).unwrap();
+    file
 }
 
 fn key_pair() -> (Identity, BackupKey) {
@@ -147,6 +184,18 @@ fn bb_with_a_backup_sent() -> (Folder, Bb, Identity) {
     (folder, bb, secret)
 }
 
+/// Ada added from Friends at 1 March 13:00, a backup key, backup holder `+910000000005`, and a
+/// backup made at 1 March 14:00 and sent.
+fn bb_with_ada_added_at_1300_and_a_backup_sent() -> (Folder, Bb) {
+    let (folder, mut bb) = bb_p2_wrote_menu();
+    from_p2_at(&mut bb, at(13, 0), ADA_ADDED_FROM_FRIENDS);
+    bb.set_backup_key(&key_pair().1).unwrap();
+    bb.set_backup_holder(&holder(HOLDER)).unwrap();
+    bb.backup_due(at(14, 0)).unwrap();
+    answer_sends(&mut bb, None);
+    (folder, bb)
+}
+
 /// Backup holder `+910000000005`, no backup key, and a reminder made at 1 March 14:00 and sent.
 fn bb_with_a_reminder_sent() -> (Folder, Bb) {
     let (folder, mut bb) = bb_p2_wrote_menu();
@@ -154,6 +203,48 @@ fn bb_with_a_reminder_sent() -> (Folder, Bb) {
     bb.backup_due(at(14, 0)).unwrap();
     answer_sends(&mut bb, None);
     (folder, bb)
+}
+
+/// That backup key and backup holder, a backup made at 1 March 14:00 and sent, and the worked lot
+/// recorded at 1 March 15:00.
+fn bb_with_the_worked_lot_recorded_at_1500() -> (Folder, Bb, Identity) {
+    let (folder, mut bb, secret) = bb_with_a_backup_sent();
+    from_p2_at(&mut bb, at(15, 0), WORKED_LOT_RECORDED);
+    (folder, bb, secret)
+}
+
+/// The 16:00 backup, which signal-cli rejects because `+910000000005` is off Signal, and what is
+/// sent after that rejection.
+fn the_1600_backup_rejected() -> (Folder, Bb, Identity, Vec<Shown>) {
+    let (folder, mut bb, secret) = bb_with_the_worked_lot_recorded_at_1500();
+    bb.backup_due(at(16, 0)).unwrap();
+    answer_the_send_due(&mut bb, at(16, 0), &off_signal());
+    let after_the_rejection = answer_sends(&mut bb, None).0;
+    (folder, bb, secret, after_the_rejection)
+}
+
+/// A new database, with no backup key and no backup holder, and the worked lot recorded at 1 March
+/// 15:00. signal-cli rejects the 16:00 reminder. Returns what is sent after that rejection.
+fn the_1600_reminder_rejected() -> (Folder, Bb, Vec<Shown>) {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    from_p2_at(&mut bb, at(15, 0), WORKED_LOT_RECORDED);
+    bb.backup_due(at(16, 0)).unwrap();
+    answer_the_send_due(&mut bb, at(16, 0), &off_signal());
+    let after_the_rejection = answer_sends(&mut bb, None).0;
+    (folder, bb, after_the_rejection)
+}
+
+/// The 16:00 backup waits on the outbound queue, kept there by a network failure, while P2 records
+/// the second lot at 16:01. signal-cli accepts it at 16:02. Returns that backup's file.
+fn the_1600_backup_accepted_after_the_second_lot_at_1601() -> (Folder, Bb, Identity, Option<Vec<u8>>)
+{
+    let (folder, mut bb, secret) = bb_with_the_worked_lot_recorded_at_1500();
+    bb.backup_due(at(16, 0)).unwrap();
+    answer_the_send_due(&mut bb, at(16, 0), &network_failure());
+    from_p2_at(&mut bb, at(16, 1), SECOND_LOT_RECORDED);
+    let file = answer_the_send_due(&mut bb, at(16, 2), &Answer::Accepted);
+    (folder, bb, secret, file)
 }
 
 /// P2 records the worked lot while a second connection holds a read transaction open, so no
@@ -261,6 +352,17 @@ async fn started_next_on_the_restored_1520_backup() -> (Folder, Bb, Identity) {
     (data, bb, secret)
 }
 
+/// Each backup file restored into an empty folder: the lots `bitcoin-buddy` started next has.
+async fn figures_once_restored(files: &[Vec<u8>], secret: &Identity) -> Vec<Vec<Figures>> {
+    let mut restored = vec![];
+    for file in files {
+        let data = Folder::fresh();
+        restore(data.path(), file, secret).await;
+        restored.push(figures(&started_next(data.path())));
+    }
+    restored
+}
+
 /// A lot as its state, its net sats, and its purchase cost left.
 type Figures = (LotId, LotState, Sats, Fiat);
 
@@ -278,6 +380,10 @@ fn the_worked_lot_open() -> Figures {
 
 fn the_second_lot_alone_open() -> Figures {
     (LotId(1), LotState::Open, 266_666.into(), 20_000.into())
+}
+
+fn the_second_lot_open() -> Figures {
+    (LotId(2), LotState::Open, 266_666.into(), 20_000.into())
 }
 
 fn ada() -> NewP1 {
@@ -433,6 +539,14 @@ fn off_signal() -> Answer {
     }
 }
 
+fn network_failure() -> Answer {
+    Answer::Rejected {
+        code: -1,
+        message: "Failed to send message".to_owned(),
+        reason: Reason::NetworkFailure,
+    }
+}
+
 #[test]
 fn a_backup_asked_for_is_queued_to_the_backup_holder_with_body_backup_and_its_file() {
     let (_folder, _bb, _secret, shown, _files) = the_1520_backup();
@@ -502,6 +616,7 @@ fn after_signal_cli_rejects_a_backup_the_backup_due_command_queues_nothing() {
         panic!("the backup is queued");
     };
     bb.answered(backup, &off_signal(), at(15, 20)).unwrap();
+    answer_sends(&mut bb, None);
     bb.backup_due(at(15, 20)).unwrap();
     assert_eq!(answer_sends(&mut bb, None).0, Vec::<Shown>::new());
 }
@@ -572,6 +687,285 @@ fn a_backup_holder_set_with_no_backup_key_queues_the_reminder_that_names_the_key
     assert_eq!(answer_sends(&mut bb, None).0, [to_p2(SET_THE_KEY)]);
 }
 
+#[test]
+fn a_backup_falls_due_one_hour_after_the_first_change_since_bb_made_the_latest_one() {
+    let (_folder, mut bb, _secret) = bb_with_the_worked_lot_recorded_at_1500();
+    let at_1559 = queued_at(&mut bb, at(15, 59));
+    let at_1600 = queued_at(&mut bb, at(16, 0));
+    assert_eq!((at_1559, at_1600), (vec![], vec![backup_to(HOLDER)]));
+}
+
+#[tokio::test]
+async fn the_backup_an_hour_after_a_change_gives_the_worked_lot_open_when_restored() {
+    let (_folder, mut bb, secret) = bb_with_the_worked_lot_recorded_at_1500();
+    bb.backup_due(at(16, 0)).unwrap();
+    let (_shown, files) = answer_sends(&mut bb, None);
+    assert_eq!(
+        figures_once_restored(&files, &secret).await,
+        [[the_worked_lot_open()]]
+    );
+}
+
+#[test]
+fn with_no_change_a_backup_falls_due_seven_days_after_bb_made_the_latest_sent_one() {
+    let (_folder, mut bb, _secret) = bb_with_the_worked_lot_recorded_at_1500();
+    queued_at(&mut bb, at(16, 0));
+    let at_1700 = queued_at(&mut bb, at(17, 0));
+    let at_8_march_1559 = queued_at(&mut bb, march(8, 15, 59));
+    let at_8_march_1600 = queued_at(&mut bb, march(8, 16, 0));
+    assert_eq!(
+        (at_1700, at_8_march_1559, at_8_march_1600),
+        (vec![], vec![], vec![backup_to(HOLDER)])
+    );
+}
+
+#[test]
+fn a_second_change_before_the_backup_falls_due_makes_one_backup_not_two() {
+    let (_folder, mut bb, _secret) = bb_with_the_worked_lot_recorded_at_1500();
+    from_p2_at(&mut bb, at(15, 30), SECOND_LOT_RECORDED);
+    assert_eq!(queued_at(&mut bb, at(16, 0)), [backup_to(HOLDER)]);
+}
+
+#[tokio::test]
+async fn the_one_backup_after_two_changes_gives_both_lots_open_when_restored() {
+    let (_folder, mut bb, secret) = bb_with_the_worked_lot_recorded_at_1500();
+    from_p2_at(&mut bb, at(15, 30), SECOND_LOT_RECORDED);
+    bb.backup_due(at(16, 0)).unwrap();
+    let (_shown, files) = answer_sends(&mut bb, None);
+    assert_eq!(
+        figures_once_restored(&files, &secret).await,
+        [[the_worked_lot_open(), the_second_lot_open()]]
+    );
+}
+
+#[tokio::test]
+async fn a_backup_that_waits_on_the_outbound_queue_gives_no_lot_recorded_after_bb_made_it_when_restored()
+ {
+    let (_folder, _bb, secret, file) = the_1600_backup_accepted_after_the_second_lot_at_1601();
+    assert_eq!(
+        figures_once_restored(file.as_slice(), &secret).await,
+        [[the_worked_lot_open()]]
+    );
+}
+
+#[test]
+fn a_change_while_a_backup_waits_makes_the_next_fall_due_one_hour_after_that_change() {
+    let (_folder, mut bb, _secret, _file) = the_1600_backup_accepted_after_the_second_lot_at_1601();
+    let at_1700 = queued_at(&mut bb, at(17, 0));
+    let at_1701 = queued_at(&mut bb, at(17, 1));
+    assert_eq!((at_1700, at_1701), (vec![], vec![backup_to(HOLDER)]));
+}
+
+#[tokio::test]
+async fn the_backup_an_hour_after_a_change_made_while_one_waited_gives_both_lots_when_restored() {
+    let (_folder, mut bb, secret, _file) = the_1600_backup_accepted_after_the_second_lot_at_1601();
+    bb.backup_due(at(17, 1)).unwrap();
+    let (_shown, files) = answer_sends(&mut bb, None);
+    assert_eq!(
+        figures_once_restored(&files, &secret).await,
+        [[the_worked_lot_open(), the_second_lot_open()]]
+    );
+}
+
+#[test]
+fn a_rejected_backup_gets_p2_the_note_that_bb_tries_again_in_an_hour() {
+    let (_folder, _bb, _secret, after_the_rejection) = the_1600_backup_rejected();
+    assert_eq!(after_the_rejection, [to_p2(NOT_REACHED)]);
+}
+
+#[test]
+fn a_rejected_backup_falls_due_again_one_hour_after_bb_made_it() {
+    let (_folder, mut bb, _secret, _) = the_1600_backup_rejected();
+    from_p2_at(&mut bb, at(16, 30), SECOND_LOT_RECORDED);
+    let at_1659 = queued_at(&mut bb, at(16, 59));
+    let at_1700 = queued_at(&mut bb, at(17, 0));
+    assert_eq!((at_1659, at_1700), (vec![], vec![backup_to(HOLDER)]));
+}
+
+#[tokio::test]
+async fn the_backup_that_goes_again_after_a_rejection_gives_both_lots_when_restored() {
+    let (_folder, mut bb, secret, _) = the_1600_backup_rejected();
+    from_p2_at(&mut bb, at(16, 30), SECOND_LOT_RECORDED);
+    bb.backup_due(at(17, 0)).unwrap();
+    let (_shown, files) = answer_sends(&mut bb, None);
+    assert_eq!(
+        figures_once_restored(&files, &secret).await,
+        [[the_worked_lot_open(), the_second_lot_open()]]
+    );
+}
+
+#[test]
+fn asking_for_a_backup_while_bb_waits_to_try_again_makes_one_fall_due_at_once() {
+    let (_folder, mut bb, _secret, _) = the_1600_backup_rejected();
+    bb.back_up_now().unwrap();
+    assert_eq!(queued_at(&mut bb, at(16, 20)), [backup_to(HOLDER)]);
+}
+
+#[test]
+fn a_backup_made_after_a_change_leaves_none_due_an_hour_after_that_change() {
+    let (_folder, mut bb, _secret) = bb_with_the_worked_lot_recorded_at_1500();
+    bb.back_up_now().unwrap();
+    let at_1520 = queued_at(&mut bb, at(15, 20));
+    let at_1600 = queued_at(&mut bb, at(16, 0));
+    assert_eq!((at_1520, at_1600), (vec![backup_to(HOLDER)], vec![]));
+}
+
+#[test]
+fn a_p1_p2_adds_from_friends_makes_a_backup_fall_due_one_hour_later() {
+    let (_folder, mut bb, _secret) = bb_with_a_backup_sent();
+    from_p2_at(&mut bb, at(15, 0), ADA_ADDED_FROM_FRIENDS);
+    let at_1559 = queued_at(&mut bb, at(15, 59));
+    let at_1600 = queued_at(&mut bb, at(16, 0));
+    assert_eq!((at_1559, at_1600), (vec![], vec![backup_to(HOLDER)]));
+}
+
+#[test]
+fn setting_a_p1s_default_trade_amount_from_friends_makes_a_backup_fall_due_one_hour_later() {
+    let (_folder, mut bb) = bb_with_ada_added_at_1300_and_a_backup_sent();
+    from_p2_at(&mut bb, at(15, 0), ADA_S_DEFAULT_TRADE_AMOUNT_SET_TO_25000);
+    let at_1559 = queued_at(&mut bb, at(15, 59));
+    let at_1600 = queued_at(&mut bb, at(16, 0));
+    assert_eq!((at_1559, at_1600), (vec![], vec![backup_to(HOLDER)]));
+}
+
+#[test]
+fn setting_a_p1s_base_premium_from_friends_makes_a_backup_fall_due_one_hour_later() {
+    let (_folder, mut bb) = bb_with_ada_added_at_1300_and_a_backup_sent();
+    from_p2_at(&mut bb, at(15, 0), ADA_S_BASE_PREMIUM_SET_TO_4);
+    let at_1559 = queued_at(&mut bb, at(15, 59));
+    let at_1600 = queued_at(&mut bb, at(16, 0));
+    assert_eq!((at_1559, at_1600), (vec![], vec![backup_to(HOLDER)]));
+}
+
+#[test]
+fn a_p1_who_finishes_onboarding_makes_a_backup_fall_due_one_hour_later() {
+    let (_folder, mut bb) = bb_with_ada_added_at_1300_and_a_backup_sent();
+    for text in [
+        "start",
+        "sip",
+        "4 years",
+        "Bitcoin only",
+        "Signal only",
+        "You hold it",
+    ] {
+        reply_at(&mut bb, &from_ada(), text, at(15, 0));
+    }
+    let at_1559 = queued_at(&mut bb, at(15, 59));
+    let at_1600 = queued_at(&mut bb, at(16, 0));
+    assert_eq!((at_1559, at_1600), (vec![], vec![backup_to(HOLDER)]));
+}
+
+#[test]
+fn a_backup_asked_for_while_one_waits_for_signal_clis_answer_is_queued_once_signal_cli_rejects_that_one()
+ {
+    let (_folder, mut bb, _secret) = bb_with_the_worked_lot_recorded_at_1500();
+    bb.backup_due(at(16, 0)).unwrap();
+    bb.back_up_now().unwrap();
+    bb.backup_due(at(16, 0)).unwrap();
+    answer_the_send_due(&mut bb, at(16, 0), &off_signal());
+    let (mut second_at_1600, _files) = answer_sends(&mut bb, None);
+    second_at_1600.retain(|(to, ..)| to == HOLDER);
+    let at_1601 = queued_at(&mut bb, at(16, 1));
+    assert_eq!((second_at_1600, at_1601), (vec![], vec![backup_to(HOLDER)]));
+}
+
+#[test]
+fn a_scheduled_backup_signal_cli_had_not_answered_when_bb_stopped_is_queued_after_a_restart() {
+    let (folder, mut bb, _secret) = bb_with_the_worked_lot_recorded_at_1500();
+    bb.backup_due(at(16, 0)).unwrap();
+    drop(bb);
+    let mut bb = open(&folder);
+    assert_eq!(queued_at(&mut bb, at(16, 30)), [backup_to(HOLDER)]);
+}
+
+#[test]
+fn a_backup_that_fell_due_while_bb_was_stopped_is_queued_once_when_bb_starts() {
+    let (folder, bb, _secret) = bb_with_the_worked_lot_recorded_at_1500();
+    drop(bb);
+    let mut bb = open(&folder);
+    let at_1800 = queued_at(&mut bb, at(18, 0));
+    drop(bb);
+    let mut bb = open(&folder);
+    let at_1830 = queued_at(&mut bb, at(18, 30));
+    assert_eq!((at_1800, at_1830), (vec![backup_to(HOLDER)], vec![]));
+}
+
+#[test]
+fn with_no_backup_key_or_holder_a_reminder_falls_due_one_hour_after_the_first_change() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    let at_1400 = queued_at(&mut bb, at(14, 0));
+    from_p2_at(&mut bb, at(15, 0), WORKED_LOT_RECORDED);
+    let at_1559 = queued_at(&mut bb, at(15, 59));
+    let at_1600 = queued_at(&mut bb, at(16, 0));
+    assert_eq!(
+        (at_1400, at_1559, at_1600),
+        (vec![], vec![], vec![to_p2(SET_THE_KEY_AND_THE_HOLDER)])
+    );
+}
+
+#[test]
+fn once_that_reminder_is_sent_none_falls_due_an_hour_later() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    from_p2_at(&mut bb, at(15, 0), WORKED_LOT_RECORDED);
+    let at_1600 = queued_at(&mut bb, at(16, 0));
+    let at_1700 = queued_at(&mut bb, at(17, 0));
+    assert_eq!(
+        (at_1600, at_1700),
+        (vec![to_p2(SET_THE_KEY_AND_THE_HOLDER)], vec![])
+    );
+}
+
+#[test]
+fn with_no_change_that_reminder_falls_due_again_seven_days_after_bb_made_the_sent_one() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    from_p2_at(&mut bb, at(15, 0), WORKED_LOT_RECORDED);
+    queued_at(&mut bb, at(16, 0));
+    let at_8_march_1559 = queued_at(&mut bb, march(8, 15, 59));
+    let at_8_march_1600 = queued_at(&mut bb, march(8, 16, 0));
+    assert_eq!(
+        (at_8_march_1559, at_8_march_1600),
+        (vec![], vec![to_p2(SET_THE_KEY_AND_THE_HOLDER)])
+    );
+}
+
+#[test]
+fn a_rejected_reminder_gets_p2_no_note() {
+    let (_folder, _bb, after_the_rejection) = the_1600_reminder_rejected();
+    assert_eq!(after_the_rejection, []);
+}
+
+#[test]
+fn a_rejected_reminder_falls_due_again_one_hour_after_bb_made_it() {
+    let (_folder, mut bb, _) = the_1600_reminder_rejected();
+    let at_1659 = queued_at(&mut bb, at(16, 59));
+    let at_1700 = queued_at(&mut bb, at(17, 0));
+    assert_eq!(
+        (at_1659, at_1700),
+        (vec![], vec![to_p2(SET_THE_KEY_AND_THE_HOLDER)])
+    );
+}
+
+#[test]
+fn the_reminder_an_hour_after_a_change_names_the_holder_when_only_the_key_is_set() {
+    let (_folder, mut bb) = bb_p2_wrote_menu();
+    bb.set_backup_key(&key_pair().1).unwrap();
+    queued_at(&mut bb, at(13, 0));
+    from_p2_at(&mut bb, at(15, 0), WORKED_LOT_RECORDED);
+    assert_eq!(queued_at(&mut bb, at(16, 0)), [to_p2(SET_THE_HOLDER)]);
+}
+
+#[test]
+fn the_reminder_an_hour_after_a_change_names_the_key_when_only_the_holder_is_set() {
+    let (_folder, mut bb) = bb_p2_wrote_menu();
+    bb.set_backup_holder(&holder(HOLDER)).unwrap();
+    queued_at(&mut bb, at(13, 0));
+    from_p2_at(&mut bb, at(15, 0), WORKED_LOT_RECORDED);
+    assert_eq!(queued_at(&mut bb, at(16, 0)), [to_p2(SET_THE_KEY)]);
+}
+
 #[tokio::test]
 async fn restore_into_an_empty_folder_exits_with_status_0_and_leaves_only_bitcoin_buddy_db_and_its_lock()
  {
@@ -632,6 +1026,35 @@ async fn desk_backups_shows_the_backup_key_and_the_backup_holder_of_the_backup_a
             "Backup holder: +910000000005"
         ]
     );
+}
+
+#[tokio::test]
+async fn after_a_restore_a_backup_that_was_due_falls_due_at_once() {
+    let (_data, mut bb, _secret) = started_next_on_the_restored_1520_backup().await;
+    assert_eq!(queued_at(&mut bb, march(2, 10, 0)), [backup_to(HOLDER)]);
+}
+
+#[tokio::test]
+async fn after_a_restore_once_that_backup_is_sent_none_falls_due_an_hour_later() {
+    let (_data, mut bb, _secret) = started_next_on_the_restored_1520_backup().await;
+    let at_2_march_1000 = queued_at(&mut bb, march(2, 10, 0));
+    let at_2_march_1100 = queued_at(&mut bb, march(2, 11, 0));
+    assert_eq!(
+        (at_2_march_1000, at_2_march_1100),
+        (vec![backup_to(HOLDER)], vec![])
+    );
+}
+
+#[tokio::test]
+async fn after_a_restore_on_a_clock_behind_the_one_that_made_the_backup_a_backup_falls_due_at_once()
+{
+    let (_folder, mut bb, secret) = bb_with_the_worked_lot_recorded_at_1500();
+    bb.backup_due(at(16, 0)).unwrap();
+    let (_shown, files) = answer_sends(&mut bb, None);
+    let data = Folder::fresh();
+    restore(data.path(), &files[0], &secret).await;
+    let mut bb = started_next(data.path());
+    assert_eq!(queued_at(&mut bb, at(15, 0)), [backup_to(HOLDER)]);
 }
 
 #[tokio::test]

@@ -2,6 +2,7 @@ use rusqlite::{Connection, OptionalExtension, Row};
 
 use super::lot_event::{custody_mode, decode_custody_mode};
 use super::{ActiveSender, Database, Error, Onboarding, Write};
+use crate::domain::lot::Time;
 use crate::domain::money::{Fiat, Percent};
 use crate::domain::{Introduction, OnboardingStep, P1, P1Id, P1Setting, Sender, SignalNumber};
 
@@ -45,7 +46,7 @@ impl Write<'_> {
         Ok(id.optional()?)
     }
 
-    pub(crate) fn add_p1(&mut self, p1: &P1) -> Result<P1Id, Error> {
+    pub(crate) fn add_p1(&mut self, p1: &P1, at: Time) -> Result<P1Id, Error> {
         let introduction = p1.introduction.as_ref();
         self.transaction.execute(
             "INSERT INTO p1 (signal_number, display_name, nickname, base_premium, referring_p1,
@@ -64,19 +65,20 @@ impl Write<'_> {
             ),
         )?;
         let id = u32::try_from(self.transaction.last_insert_rowid());
+        self.changed(at)?;
         Ok(P1Id(id.expect("P1 ids count up from 1")))
     }
 
-    pub(crate) fn deactivate(&mut self, p1: P1Id) -> Result<(), Error> {
+    pub(crate) fn deactivate(&mut self, p1: P1Id, at: Time) -> Result<(), Error> {
         self.transaction
             .execute("UPDATE p1 SET deactivated = 1 WHERE id = ?1", (p1.0,))?;
-        Ok(())
+        self.changed(at)
     }
 
-    /// Records `setting` for `p1`. False, with nothing changed, for a P1 that is deactivated or
-    /// not recorded, because a deactivated P1's values do not change.
-    pub(crate) fn set_p1(&mut self, p1: P1Id, setting: P1Setting) -> Result<bool, Error> {
-        let changed = match setting {
+    /// Records `setting` for `p1` as a change at `at`. False, with nothing changed, for a P1 that
+    /// is deactivated or not recorded, because a deactivated P1's values do not change.
+    pub(crate) fn set_p1(&mut self, p1: P1Id, setting: P1Setting, at: Time) -> Result<bool, Error> {
+        let rows = match setting {
             P1Setting::DefaultTradeAmount(amount) => self.transaction.execute(
                 "UPDATE p1 SET default_trade_amount = ?2 WHERE id = ?1 AND deactivated = 0",
                 (p1.0, amount.get().get().cast_signed()),
@@ -86,21 +88,29 @@ impl Write<'_> {
                 (p1.0, premium.get().to_string()),
             )?,
         };
-        Ok(changed == 1)
+        let set = rows == 1;
+        if set {
+            self.changed(at)?;
+        }
+        Ok(set)
     }
 
     pub(crate) fn active_sender(&self, sender: &Sender) -> Result<Option<ActiveSender>, Error> {
         active_sender(&self.transaction, sender)
     }
 
-    /// Records that the P1 answered `step`. Recording the same step again changes nothing.
-    pub(crate) fn answered_step(&mut self, p1: P1Id, step: OnboardingStep) -> Result<(), Error> {
+    pub(crate) fn answered_step(
+        &mut self,
+        p1: P1Id,
+        step: OnboardingStep,
+        at: Time,
+    ) -> Result<(), Error> {
         self.transaction.execute(
             "INSERT INTO onboarding (p1, answered) VALUES (?1, ?2)
             ON CONFLICT (p1) DO UPDATE SET answered = excluded.answered",
             (p1.0, step.number()),
         )?;
-        Ok(())
+        self.changed(at)
     }
 }
 
