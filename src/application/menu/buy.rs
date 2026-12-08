@@ -1,14 +1,17 @@
 use serde_json::{Value, json};
 
 use super::{
-    NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, above_maximum_buy,
+    NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, TO_BE_IMPLEMENTED, above_maximum_buy,
     below_default_minimum_buy, is_digit, number, to_be_implemented,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::SpotSource;
-use crate::domain::SignalNumber;
+use crate::application::sale::{self, Request, SaleOutcome};
+use crate::domain::lot::{Lot, LotEventId, LotId};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees};
 use crate::domain::pricing::{self, NoSale, Priced};
+use crate::domain::sale::{SaleRef, open_sale_of, open_sales};
+use crate::domain::{MainnetAddress, SignalNumber};
 use crate::ports::PriceOracle;
 
 const AMOUNTS: [u64; 4] = [2_500, 5_000, 10_000, 25_000];
@@ -28,13 +31,41 @@ const NO_SALE_ROWS: &str = "\
 
 const GO_BACK: &str = "0. Go back";
 
+const ADDRESS_PROMPT: &str = "\
+Enter your bitcoin address.
+0. Go back";
+
+const PAY_ROWS: &str = "\
+1. I've paid
+2. Cancel";
+
 const SATS_NOT_AVAILABLE: &str = "Sats are not available for sale now.";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+const LOT_NOT_OPEN: &str = "The lot is not open.";
+
+const ADD_LIQUIDITY: &str =
+    "Sats are not available for sale now. Add liquidity by recording an open lot.";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Screen {
     Amounts,
     OtherAmount,
-    Price(Result<Priced, NoSale>),
+    Price(Result<PriceShown, NoSale>),
+    Address(Priced),
+    Pay(Paying),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct PriceShown {
+    priced: Priced,
+    accepted_address: Option<MainnetAddress>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Paying {
+    sale: SaleRef,
+    fiat: Fiat,
+    account: String,
 }
 
 /// Buy, or why no amount opens a sale then the P1 main menu. None for a sender that is no P1.
@@ -53,12 +84,28 @@ pub(super) fn open(
         Ok(_) => return Ok(Some(P1Answer::shows(P1Screen::Buy(Screen::Amounts)))),
         Err(NoSale::NoSpot) => NO_PRICE,
         Err(NoSale::BelowBasePrice) => SATS_NOT_AVAILABLE,
-        Err(why @ (NoSale::BelowDefaultMinimumBuy(_) | NoSale::AboveMaximumBuy(_))) => {
-            panic!("the default minimum buy breaks no buy bound, not {why:?}")
-        }
+        Err(
+            why @ (NoSale::BelowDefaultMinimumBuy(_)
+            | NoSale::AboveMaximumBuy(_)
+            | NoSale::LotNotOpen
+            | NoSale::OnlyOfferedLots
+            | NoSale::DoesNotFit),
+        ) => panic!("the default minimum buy is priced without a lot, not {why:?}"),
     };
     let reply = format!("{line}\n{P1_MAIN_MENU}");
     Ok(Some(P1Answer::replies(Some(P1Screen::Main), reply)))
+}
+
+pub(super) fn open_sale_screen(
+    number: &SignalNumber,
+    write: &Write<'_>,
+) -> Result<Option<Screen>, Error> {
+    let Some(p1) = write.p1_id(number)? else {
+        return Ok(None);
+    };
+    let lots = write.lots()?;
+    let open = open_sale_of(p1, &lots);
+    Ok(open.map(|(sale, _)| Screen::Pay(paying(&lots, sale))))
 }
 
 impl Screen {
@@ -69,25 +116,40 @@ impl Screen {
         write: &mut Write<'_>,
         oracle: SpotSource<'_, impl PriceOracle>,
     ) -> Result<P1Answer<'static>, Error> {
-        let shows = |screen| P1Answer::shows(P1Screen::Buy(screen));
-        let open = Some(P1Screen::Buy(self));
-        Ok(match (self, text) {
+        let open = || Some(P1Screen::Buy(self.clone()));
+        Ok(match (&self, text) {
             (Self::Amounts, "0") => P1Answer::shows(P1Screen::Main),
             (Self::Amounts, "5") | (Self::Price(Ok(_)), "2") => shows(Self::OtherAmount),
-            (Self::Price(Err(why)), "2") if offers_change_amount(why) => shows(Self::OtherAmount),
+            (Self::Price(Err(why)), "2") if offers_change_amount(*why) => shows(Self::OtherAmount),
             (Self::OtherAmount | Self::Price(_), "0") => shows(Self::Amounts),
+            (Self::Address(priced), "0") => shows(Self::shown(*priced, None)),
             (Self::Amounts, _) if let Some(fiat) = row(text) => price(fiat, sender, write, oracle)?,
             (Self::OtherAmount, _) => match number(text).filter(|&fiat| fiat != 0) {
                 Some(fiat) => price(fiat.into(), sender, write, oracle)?,
-                None => P1Answer::replies(open, format!("{NOT_ACCEPTED}\n{OTHER_AMOUNT}")),
+                None => P1Answer::replies(open(), format!("{NOT_ACCEPTED}\n{OTHER_AMOUNT}")),
             },
-            (Self::Price(Ok(_)), "1") => P1Answer::replies(open, to_be_implemented(&self.show())),
-            _ if is_digit(text) => shows(self),
-            _ => P1Answer::stays(open),
+            (Self::Price(Ok(shown)), "1") => {
+                let address = shown.accepted_address.clone();
+                confirm(shown.priced, address, sender, write, oracle)?
+            }
+            (Self::Address(priced), _) => match text.parse() {
+                Ok(address) => confirm(*priced, Some(address), sender, write, oracle)?,
+                Err(_) => P1Answer::replies(open(), format!("{NOT_ACCEPTED}\n{ADDRESS_PROMPT}")),
+            },
+            (Self::Pay(_), "1" | "2") => P1Answer::replies(open(), to_be_implemented(&self.show())),
+            _ if is_digit(text) => shows(self.clone()),
+            _ => P1Answer::stays(open()),
         })
     }
 
-    pub(super) fn show(self) -> String {
+    const fn shown(priced: Priced, accepted_address: Option<MainnetAddress>) -> Self {
+        Self::Price(Ok(PriceShown {
+            priced,
+            accepted_address,
+        }))
+    }
+
+    pub(super) fn show(&self) -> String {
         match self {
             Self::Amounts => {
                 let rows = (1..).zip(AMOUNTS).map(|(row, fiat)| {
@@ -97,19 +159,28 @@ impl Screen {
                 format!("{}5. Other amount\n0. Go back", rows.collect::<String>())
             }
             Self::OtherAmount => OTHER_AMOUNT.to_owned(),
-            Self::Price(Ok(priced)) => format!(
+            Self::Price(Ok(PriceShown { priced, .. })) => format!(
                 "{} — {} sats at {} per bitcoin\nYour premium: {}\n{PRICE_ROWS}",
                 Rupees(priced.fiat),
                 priced.sats(),
                 Rupees(priced.price.nearest_per_bitcoin()),
                 priced.premium,
             ),
-            Self::Price(Err(why)) => {
+            Self::Address(_) => ADDRESS_PROMPT.to_owned(),
+            Self::Pay(paying) => {
+                let fiat = Rupees(paying.fiat);
+                format!("Pay {fiat} to {}.\n{PAY_ROWS}", paying.account)
+            }
+            &Self::Price(Err(why)) => {
                 let line = match why {
                     NoSale::NoSpot => NO_PRICE.to_owned(),
                     NoSale::BelowDefaultMinimumBuy(least) => below_default_minimum_buy(least),
                     NoSale::AboveMaximumBuy(most) => above_maximum_buy(most),
-                    NoSale::BelowBasePrice => SATS_NOT_AVAILABLE.to_owned(),
+                    NoSale::BelowBasePrice | NoSale::OnlyOfferedLots => {
+                        SATS_NOT_AVAILABLE.to_owned()
+                    }
+                    NoSale::LotNotOpen => LOT_NOT_OPEN.to_owned(),
+                    NoSale::DoesNotFit => TO_BE_IMPLEMENTED.to_owned(),
                 };
                 let rows = if offers_change_amount(why) {
                     NO_SALE_ROWS
@@ -121,18 +192,34 @@ impl Screen {
         }
     }
 
-    pub(super) fn stored(self) -> String {
+    pub(super) fn stored(&self) -> String {
         let mut stored = match self {
             Self::Amounts => return "Buy".to_owned(),
             Self::OtherAmount => return "Buy: Other amount".to_owned(),
-            Self::Price(Ok(priced)) => {
-                let (fiat, sats) = priced.price.ratio();
-                let sats = u64::try_from(sats.get()).expect("a rate's sats fit a u64");
-                json!({
-                    "fiat": priced.fiat.get(),
-                    "premium": priced.premium.to_string(),
-                    "price": { "fiat": fiat.get(), "sats": sats },
-                })
+            Self::Price(Ok(PriceShown {
+                priced,
+                accepted_address,
+            })) => {
+                let mut stored = encode_priced(*priced);
+                if let Some(address) = accepted_address {
+                    stored["address"] = json!(address.as_str());
+                }
+                stored
+            }
+            Self::Address(priced) => {
+                let mut stored = encode_priced(*priced);
+                stored["screen"] = json!("Buy: address");
+                return stored.to_string();
+            }
+            Self::Pay(paying) => {
+                let stored = json!({
+                    "screen": "Buy: pay",
+                    "lot": paying.sale.lot.0,
+                    "sale": paying.sale.sale.0,
+                    "fiat": paying.fiat.get(),
+                    "account": paying.account,
+                });
+                return stored.to_string();
             }
             Self::Price(Err(NoSale::NoSpot)) => json!({ "no sale": "no spot" }),
             Self::Price(Err(NoSale::BelowDefaultMinimumBuy(least))) => {
@@ -144,6 +231,9 @@ impl Screen {
             Self::Price(Err(NoSale::BelowBasePrice)) => {
                 json!({ "no sale": "below the base price" })
             }
+            Self::Price(Err(NoSale::LotNotOpen)) => json!({ "no sale": "the lot is not open" }),
+            Self::Price(Err(NoSale::OnlyOfferedLots)) => json!({ "no sale": "only offered lots" }),
+            Self::Price(Err(NoSale::DoesNotFit)) => json!({ "no sale": "does not fit" }),
         };
         stored["screen"] = json!("Buy: price");
         stored.to_string()
@@ -156,20 +246,34 @@ impl Screen {
             _ => {}
         }
         let row: Value = serde_json::from_str(stored).ok()?;
-        if row.get("screen")?.as_str()? != "Buy: price" {
-            return None;
-        }
         let whole = |value: &Value, key: &str| value.get(key)?.as_u64();
-        let priced = match row.get("no sale").map(Value::as_str) {
-            None => {
-                let price = row.get("price")?;
-                let (fiat, sats) = (whole(price, "fiat")?, whole(price, "sats")?);
-                Ok(Priced {
-                    fiat: whole(&row, "fiat")?.into(),
-                    premium: row.get("premium")?.as_str()?.parse().ok()?,
-                    price: FiatPerBitcoin::new(fiat.into(), sats.into()).ok()?,
-                })
+        let small = |key: &str| u32::try_from(whole(&row, key)?).ok();
+        match row.get("screen")?.as_str()? {
+            "Buy: price" => {}
+            "Buy: address" => return Some(Self::Address(decode_priced(&row)?)),
+            "Buy: pay" => {
+                let sale = SaleRef {
+                    lot: LotId(small("lot")?),
+                    sale: LotEventId(small("sale")?),
+                };
+                let fiat = whole(&row, "fiat")?.into();
+                let account = row.get("account")?.as_str()?.to_owned();
+                return Some(Self::Pay(Paying {
+                    sale,
+                    fiat,
+                    account,
+                }));
             }
+            _ => return None,
+        }
+        let shown = match row.get("no sale").map(Value::as_str) {
+            None => Ok(PriceShown {
+                priced: decode_priced(&row)?,
+                accepted_address: match row.get("address") {
+                    Some(address) => Some(address.as_str()?.parse().ok()?),
+                    None => None,
+                },
+            }),
             Some(Some("no spot")) => Err(NoSale::NoSpot),
             Some(Some("below the default minimum buy")) => {
                 Err(NoSale::BelowDefaultMinimumBuy(whole(&row, "bound")?.into()))
@@ -178,9 +282,68 @@ impl Screen {
                 Err(NoSale::AboveMaximumBuy(whole(&row, "bound")?.into()))
             }
             Some(Some("below the base price")) => Err(NoSale::BelowBasePrice),
+            Some(Some("the lot is not open")) => Err(NoSale::LotNotOpen),
+            Some(Some("only offered lots")) => Err(NoSale::OnlyOfferedLots),
+            Some(Some("does not fit")) => Err(NoSale::DoesNotFit),
             Some(_) => return None,
         };
-        Some(Self::Price(priced))
+        Some(Self::Price(shown))
+    }
+}
+
+fn shows(screen: Screen) -> P1Answer<'static> {
+    P1Answer::shows(P1Screen::Buy(screen))
+}
+
+fn encode_priced(priced: Priced) -> Value {
+    let (fiat, sats) = priced.price.ratio();
+    let sats = u64::try_from(sats.get()).expect("a rate's sats fit a u64");
+    json!({
+        "fiat": priced.fiat.get(),
+        "premium": priced.premium.to_string(),
+        "price": { "fiat": fiat.get(), "sats": sats },
+    })
+}
+
+fn decode_priced(row: &Value) -> Option<Priced> {
+    let whole = |value: &Value, key: &str| value.get(key)?.as_u64();
+    let price = row.get("price")?;
+    let (fiat, sats) = (whole(price, "fiat")?, whole(price, "sats")?);
+    Some(Priced {
+        fiat: whole(row, "fiat")?.into(),
+        premium: row.get("premium")?.as_str()?.parse().ok()?,
+        price: FiatPerBitcoin::new(fiat.into(), sats.into()).ok()?,
+    })
+}
+
+fn confirm(
+    priced: Priced,
+    address: Option<MainnetAddress>,
+    sender: &SignalNumber,
+    write: &mut Write<'_>,
+    oracle: SpotSource<'_, impl PriceOracle>,
+) -> Result<P1Answer<'static>, Error> {
+    let request = Request::AtPrice(priced);
+    let outcome = sale::open_sale(write, oracle, sender, request, address.clone())?;
+    Ok(match outcome.expect("the menu answers only an active P1") {
+        SaleOutcome::Opened { sale, .. } | SaleOutcome::HasOpenSale(sale) => {
+            shows(Screen::Pay(paying(&write.lots()?, sale)))
+        }
+        SaleOutcome::AddressNeeded => shows(Screen::Address(priced)),
+        SaleOutcome::PriceMoved(moved) => shows(Screen::shown(moved, address)),
+        SaleOutcome::NoSale(why) => no_sale_alerting_p2(why, write)?,
+    })
+}
+
+fn paying(lots: &[(LotId, Lot)], sale: SaleRef) -> Paying {
+    let open = open_sales(lots).find(|(open, _)| *open == sale);
+    let (_, opened) = open.expect("the pay screen shows an open sale");
+    let lot = lots.iter().find(|(lot, _)| *lot == sale.lot);
+    let (_, lot) = lot.expect("an open sale's lot is recorded");
+    Paying {
+        sale,
+        fiat: opened.fiat,
+        account: lot.recorded().fiat_account.clone(),
     }
 }
 
@@ -193,12 +356,23 @@ fn price(
     let p1 = write.p1(sender)?.expect("only a P1 opens Buy");
     let spot = oracle.spot(write)?;
     let lots = write.lots()?;
-    let priced = pricing::price_sale(p1.base_premium, fiat, spot, lots.iter().map(|(_, lot)| lot));
-    Ok(P1Answer::shows(P1Screen::Buy(Screen::Price(priced))))
+    Ok(match pricing::opening(p1.base_premium, fiat, spot, &lots) {
+        Ok(opening) => shows(Screen::shown(opening.priced, None)),
+        Err(why) => no_sale_alerting_p2(why, write)?,
+    })
+}
+
+fn no_sale_alerting_p2(why: NoSale, write: &mut Write<'_>) -> Result<P1Answer<'static>, Error> {
+    if why == NoSale::OnlyOfferedLots
+        && let Some(p2) = write.p2()?
+    {
+        write.queue(&p2, ADD_LIQUIDITY)?;
+    }
+    Ok(shows(Screen::Price(Err(why))))
 }
 
 const fn offers_change_amount(why: NoSale) -> bool {
-    !matches!(why, NoSale::BelowBasePrice)
+    !matches!(why, NoSale::BelowBasePrice | NoSale::OnlyOfferedLots)
 }
 
 fn row(text: &str) -> Option<Fiat> {

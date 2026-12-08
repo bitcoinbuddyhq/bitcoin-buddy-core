@@ -4,6 +4,7 @@ mod backup;
 mod menu;
 mod outbound;
 mod restore;
+mod sale;
 
 use std::path::Path;
 
@@ -13,15 +14,17 @@ use crate::adapters::sqlite::{self, Database, SendId, Write};
 use crate::domain::lot::{Lot, LotEvent, LotId, Recorded, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Percent};
 use crate::domain::pricing::{self, KeptSpot, SpotNeed};
+use crate::domain::sale::open_sale_of;
 use crate::domain::{
-    Attachment, BasePremium, DefaultTradeAmount, Message, NewP1, P1, P1Id, P1Setting, Sender,
-    SignalNumber,
+    Attachment, BasePremium, DefaultTradeAmount, MainnetAddress, Message, NewP1, P1, P1Id,
+    P1Setting, Sender, SignalNumber,
 };
 use crate::ports::PriceOracle;
 
 pub use backup::{BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber, Reminder};
 pub use outbound::{Due, Outbound};
 pub use restore::{NotRestored, restore};
+pub use sale::{Request, SaleOutcome};
 
 const RETRY_AFTER_MILLIS: i64 = 60_000;
 
@@ -146,16 +149,45 @@ impl Bb {
     }
 
     /// P2's deactivate-a-P1 command. The P1 stays recorded, introduction included. None for a
-    /// Signal number that is no P1's.
+    /// Signal number that is no P1's, and for a P1 with an open sale, who stays active.
     ///
     /// # Errors
     ///
     /// The write does not complete. No P1 is then deactivated.
     pub fn deactivate_p1(&mut self, number: &SignalNumber) -> Result<Option<P1Id>, sqlite::Error> {
         let mut write = self.database.write()?;
-        let deactivated = deactivate_p1(&mut write, number, clock::now())?;
+        let Some(id) = write.p1_id(number)? else {
+            return Ok(None);
+        };
+        let deactivation = deactivate_p1(&mut write, id, clock::now())?;
         write.commit()?;
-        Ok(deactivated)
+        Ok((deactivation == Deactivation::Deactivated).then_some(id))
+    }
+
+    /// A P1's open-a-sale command. The sale opens on the oldest open lot the amount fits, reserves
+    /// its fiat, and takes its sale allocation from that lot. None for a Signal number that is no
+    /// P1's, or a deactivated P1. Spot is the kept spot at `now`, or a fetch from `oracle` in this
+    /// command's write (ADR-0080).
+    ///
+    /// A self-custody P1's sale is paid to `destination`. A custody P1's sale has none, and one
+    /// given is not kept.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. No sale is then opened.
+    pub fn open_sale(
+        &mut self,
+        p1: &SignalNumber,
+        request: Request,
+        destination: Option<MainnetAddress>,
+        now: Time,
+        oracle: &impl PriceOracle,
+    ) -> Result<Option<SaleOutcome>, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let spot = SpotSource { oracle, now };
+        let outcome = sale::open_sale(&mut write, spot, p1, request, destination)?;
+        write.commit()?;
+        Ok(outcome)
     }
 
     /// P2's set-a-default-trade-amount command. None, and nothing recorded, for an amount below
@@ -379,16 +411,22 @@ fn add_p1(write: &mut Write<'_>, p1: &P1, now: Time) -> Result<Option<P1Id>, sql
     Ok(Some(id))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Deactivation {
+    Deactivated,
+    HasOpenSale,
+}
+
 fn deactivate_p1(
     write: &mut Write<'_>,
-    number: &SignalNumber,
+    p1: P1Id,
     now: Time,
-) -> Result<Option<P1Id>, sqlite::Error> {
-    let Some(id) = write.p1_id(number)? else {
-        return Ok(None);
-    };
-    write.deactivate(id, now)?;
-    Ok(Some(id))
+) -> Result<Deactivation, sqlite::Error> {
+    if open_sale_of(p1, &write.lots()?).is_some() {
+        return Ok(Deactivation::HasOpenSale);
+    }
+    write.deactivate(p1, now)?;
+    Ok(Deactivation::Deactivated)
 }
 
 /// Whether a recorded P1 has `nickname`, ignoring case.

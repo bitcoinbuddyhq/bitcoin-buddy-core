@@ -56,6 +56,12 @@ _Avoid_: non-custodial
 **Custody mode**:
 The custody arrangement P2 selects when adding a P1: custody or self-custody.
 
+**Mainnet address**:
+A bitcoin mainnet address whose checksum holds: a `bc1` address of segwit version 0 or 1, or a legacy address that starts with `1` or `3`. A Lightning invoice is not one.
+
+**Destination**:
+The mainnet address a self-custody purchase is paid to. A custody purchase has none.
+
 **Custodial sats**:
 The exact sats from a P1's completed purchases in custody mode that P2 holds and owes to that P1, plus referral commission sats a referral payout adds for a referring P1 in custody mode. It is that sum, counted in sats.
 _Avoid_: custodial total

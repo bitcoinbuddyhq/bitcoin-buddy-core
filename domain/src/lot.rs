@@ -6,7 +6,7 @@ use core::fmt;
 use core::str::FromStr;
 
 use crate::money::{Fiat, FiatPerBitcoin, Sats, SignedSats};
-use crate::{File, P1Id};
+use crate::{File, MainnetAddress, P1Id};
 
 /// An inventory lot, by the order the lots were recorded in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,7 +52,7 @@ pub enum LotEvent {
         sats: Sats,
     },
     ReserveAddress {
-        address: String,
+        address: MainnetAddress,
     },
     PayoutBatch {
         allocations: BTreeSet<LotEventId>,
@@ -113,10 +113,36 @@ impl Screenshot {
 pub struct SaleOpened {
     pub opened_by: OpenedBy,
     pub p1: P1Id,
-    pub custody_mode: CustodyMode,
+    pub custody: SaleCustody,
     pub fiat: Fiat,
     pub sats: Sats,
     pub price: FiatPerBitcoin,
+}
+
+/// The P1's custody mode when the sale opened. A self-custody purchase is paid to its destination,
+/// and a custody purchase has none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SaleCustody {
+    Custody,
+    SelfCustody { destination: MainnetAddress },
+}
+
+impl SaleCustody {
+    #[must_use]
+    pub const fn mode(&self) -> CustodyMode {
+        match self {
+            Self::Custody => CustodyMode::Custody,
+            Self::SelfCustody { .. } => CustodyMode::SelfCustody,
+        }
+    }
+
+    #[must_use]
+    pub const fn destination(&self) -> Option<&MainnetAddress> {
+        match self {
+            Self::Custody => None,
+            Self::SelfCustody { destination } => Some(destination),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -171,7 +197,7 @@ pub struct ExternalSale {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Sending {
-    Now { recipient: String },
+    Now { recipient: MainnetAddress },
     Later,
 }
 
@@ -222,7 +248,7 @@ impl Sale {
     }
 
     fn is_purchase_in(&self, mode: CustodyMode) -> bool {
-        self.is_completed_purchase() && self.opened.custody_mode == mode
+        self.is_completed_purchase() && self.opened.custody.mode() == mode
     }
 
     fn is_marked_paid(&self) -> bool {
@@ -286,7 +312,7 @@ pub struct Lot {
     sales: BTreeMap<LotEventId, Sale>,
     external_sales: BTreeMap<LotEventId, ExternalSale>,
     acquisition_fee: Option<Sats>,
-    reserve_address: Option<String>,
+    reserve_address: Option<MainnetAddress>,
     payouts: BTreeMap<LotEventId, Payout>,
     in_payout_batches: BTreeSet<LotEventId>,
     custody_reserve_payout: bool,
@@ -332,12 +358,14 @@ impl Lot {
             LotEvent::Restored => self.restored = true,
             LotEvent::SaleOpened(opened) => {
                 let takes = match opened.opened_by {
-                    OpenedBy::P1 => self.is_in(&[Open]),
+                    OpenedBy::P1 => self.takes_p1_sale(opened.fiat, opened.sats),
                     OpenedBy::OfferAcceptance => {
-                        self.is_in(&[Offered]) && !self.is_offer_expiry_due(at)
+                        self.is_in(&[Offered])
+                            && !self.is_offer_expiry_due(at)
+                            && self.fits_sale(opened.fiat, opened.sats)
                     }
                 };
-                accept_if(takes && self.fits(opened.fiat, opened.sats))?;
+                accept_if(takes)?;
                 let sale = Sale {
                     opened,
                     opened_at: at,
@@ -354,11 +382,7 @@ impl Lot {
                 self.open_sale(sale)?.state = SaleState::CompletedPurchase;
             }
             LotEvent::ExternalSale(sale) => {
-                accept_if(
-                    self.is_in(&[Offered, Open])
-                        && self.fits(sale.fiat, sale.sats)
-                        && !matches!(&sale.send, Sending::Now { recipient } if recipient.is_empty()),
-                )?;
+                accept_if(self.is_in(&[Offered, Open]) && self.fits(sale.fiat, sale.sats))?;
                 self.external_sales.insert(id, sale);
             }
             LotEvent::OfferExpiry => {
@@ -375,8 +399,7 @@ impl Lot {
             }
             LotEvent::ReserveAddress { address } => {
                 accept_if(
-                    !address.is_empty()
-                        && self.is_in(&[SettlementPending, ClosedAtLoss])
+                    self.is_in(&[SettlementPending, ClosedAtLoss])
                         && self.reserve_address.is_none()
                         && self.owes_custody_reserve_payout(),
                 )?;
@@ -419,6 +442,10 @@ impl Lot {
 
     fn fits(&self, fiat: Fiat, sats: Sats) -> bool {
         fiat <= self.purchase_cost_left() && Sats::default() < sats && sats <= self.saleable_sats()
+    }
+
+    fn fits_sale(&self, fiat: Fiat, sats: Sats) -> bool {
+        Fiat::default() < fiat && self.fits(fiat, sats)
     }
 
     fn open_sale(&mut self, id: LotEventId) -> Result<&mut Sale, Refused> {
@@ -481,6 +508,18 @@ impl Lot {
     #[must_use]
     pub fn sale_state(&self, id: LotEventId) -> Option<SaleState> {
         Some(self.sales.get(&id)?.state)
+    }
+
+    /// Whether this lot's lot ledger takes a sale a P1 opens with `fiat` and `sats`.
+    #[must_use]
+    pub fn takes_p1_sale(&self, fiat: Fiat, sats: Sats) -> bool {
+        self.is_in(&[LotState::Open]) && self.fits_sale(fiat, sats)
+    }
+
+    /// Each open sale of this lot, in the order they opened.
+    pub fn open_sales(&self) -> impl Iterator<Item = (LotEventId, &SaleOpened)> {
+        let open = self.sales.iter().filter(|(_, sale)| sale.is_open());
+        open.map(|(id, sale)| (*id, &sale.opened))
     }
 
     #[must_use]

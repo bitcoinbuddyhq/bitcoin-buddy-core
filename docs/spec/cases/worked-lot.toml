@@ -19,7 +19,6 @@ referral_share = "50%"
 xy2k = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
 ar0s = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
 reserve_address = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
-none = ""
 
 [terms.worked]
 net_sats = 1_066_666

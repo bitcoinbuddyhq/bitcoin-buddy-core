@@ -3,5 +3,9 @@ name = "bitcoin-buddy-domain"
 edition = "2024"
 description = "Inventory, custody, and pricing"
 
+[dependencies]
+bech32 = { version = "0.11.1", default-features = false, features = ["alloc"] }
+sha2 = { version = "0.10.9", default-features = false }
+
 [lints]
 workspace = true

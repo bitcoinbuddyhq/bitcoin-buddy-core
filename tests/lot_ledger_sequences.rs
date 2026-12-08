@@ -9,11 +9,11 @@ use std::{env, fs, process, thread};
 
 use bitcoin_buddy::adapters::sqlite::{Database, Error};
 use bitcoin_buddy::domain::lot::{
-    CancelledBy, CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering,
-    OpenedBy, PayoutTransaction, Recorded, SaleOpened, SaleState, Screenshot, Sending, Time,
+    CancelledBy, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, OpenedBy,
+    PayoutTransaction, Recorded, SaleCustody, SaleOpened, SaleState, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
-use bitcoin_buddy::domain::{File, P1Id};
+use bitcoin_buddy::domain::{File, MainnetAddress, P1Id};
 
 const LOT: LotId = LotId(0);
 const HOUR: i64 = 3_600_000;
@@ -362,7 +362,12 @@ impl Ledger {
                 LotEvent::SaleOpened(SaleOpened {
                     opened_by: draw.pick(&[right, right, right, wrong]),
                     p1: P1Id(1),
-                    custody_mode: draw.pick(&[CustodyMode::Custody, CustodyMode::SelfCustody]),
+                    custody: draw.pick(&[
+                        SaleCustody::Custody,
+                        SaleCustody::SelfCustody {
+                            destination: address("bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"),
+                        },
+                    ]),
                     fiat: draw.part(fiat_left).into(),
                     sats: draw.part(sats_left).into(),
                     price: per_bitcoin(8_300_000),
@@ -374,7 +379,7 @@ impl Ledger {
                 send: draw.pick(&[
                     Sending::Later,
                     Sending::Now {
-                        recipient: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq".to_owned(),
+                        recipient: address("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"),
                     },
                 ]),
             }),
@@ -399,7 +404,7 @@ impl Ledger {
                 sats: draw.fee().into(),
             },
             18 => LotEvent::ReserveAddress {
-                address: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4".to_owned(),
+                address: address("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"),
             },
             19..=21 => LotEvent::PayoutBatch {
                 allocations: (0..=draw.below(3))
@@ -473,6 +478,10 @@ fn rate_png() -> Screenshot {
 
 fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
     FiatPerBitcoin::new(fiat.into(), 100_000_000.into()).unwrap()
+}
+
+fn address(text: &str) -> MainnetAddress {
+    text.parse().unwrap()
 }
 
 fn sent(draw: &mut Draw) -> Option<PayoutTransaction> {

@@ -1,7 +1,7 @@
 //! The premium, the price of a named fiat amount, and when BB fetches spot.
 
 use crate::BasePremium;
-use crate::lot::{Lot, LotState, Time};
+use crate::lot::{Lot, LotId, LotState, Time};
 use crate::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedPercent};
 use crate::p1::{DEFAULT_MINIMUM_BUY, OutsideBuyBounds, outside_buy_bounds};
 
@@ -66,6 +66,12 @@ pub enum NoSale {
     BelowDefaultMinimumBuy(Fiat),
     AboveMaximumBuy(Fiat),
     BelowBasePrice,
+    /// No lot is open, and at most one is offered.
+    LotNotOpen,
+    /// No lot is open, and at least two are offered.
+    OnlyOfferedLots,
+    /// A lot is open at this price, and the amount fits on none.
+    DoesNotFit,
 }
 
 impl From<OutsideBuyBounds> for NoSale {
@@ -77,6 +83,48 @@ impl From<OutsideBuyBounds> for NoSale {
     }
 }
 
+/// A sale a named fiat amount opens: its price, and the lot it opens on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Opening {
+    pub priced: Priced,
+    pub lot: LotId,
+}
+
+/// The sale `fiat` opens for a P1 with `base_premium` at `spot`, on the oldest of `lots` it fits.
+///
+/// # Errors
+///
+/// [`NoSale::NoSpot`] without a spot, else the buy bound `fiat` breaks, else
+/// [`NoSale::BelowBasePrice`] when the price is below the base price of every open lot, else
+/// [`NoSale::LotNotOpen`] or [`NoSale::OnlyOfferedLots`] when no lot is open, else
+/// [`NoSale::DoesNotFit`].
+pub fn opening(
+    base_premium: BasePremium,
+    fiat: Fiat,
+    spot: Option<FiatPerBitcoin>,
+    lots: &[(LotId, Lot)],
+) -> Result<Opening, NoSale> {
+    let priced = price_sale(base_premium, fiat, spot, lots.iter().map(|(_, lot)| lot))?;
+    let is = |state| move |(_, lot): &&(LotId, Lot)| lot.state() == state;
+    let mut open = lots.iter().filter(is(LotState::Open)).peekable();
+    if open.peek().is_none() {
+        let offered = lots.iter().filter(is(LotState::Offered)).count();
+        return Err(match offered {
+            0 | 1 => NoSale::LotNotOpen,
+            _ => NoSale::OnlyOfferedLots,
+        });
+    }
+    let oldest = open.find(|(_, lot)| fits(priced, lot));
+    let opening = oldest.map(|(lot, _)| Opening { priced, lot: *lot });
+    opening.ok_or(NoSale::DoesNotFit)
+}
+
+fn fits(priced: Priced, lot: &Lot) -> bool {
+    !priced.price.is_below(lot.recorded().base_price)
+        && priced.fiat.buys_at_most(priced.price, lot.saleable_sats())
+        && lot.takes_p1_sale(priced.fiat, priced.sats())
+}
+
 /// Prices `fiat` for a P1 with `base_premium` at `spot`, against `lots`.
 ///
 /// # Errors
@@ -84,7 +132,7 @@ impl From<OutsideBuyBounds> for NoSale {
 /// [`NoSale::NoSpot`] without a spot, else the buy bound `fiat` breaks, else
 /// [`NoSale::BelowBasePrice`] when at least one lot is open and the price is below the base price
 /// of every open lot.
-pub fn price_sale<'l>(
+fn price_sale<'l>(
     base_premium: BasePremium,
     fiat: Fiat,
     spot: Option<FiatPerBitcoin>,

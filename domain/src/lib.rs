@@ -1,20 +1,20 @@
 //! Inventory, custody, and pricing. No I/O.
-//!
-//! `no_std` and no dependencies leave no I/O to call. `extern crate std` or a
-//! dependency would bring it back.
 
 #![no_std]
 
 extern crate alloc;
 
+mod address;
 pub mod lot;
 mod message;
 pub mod money;
 mod p1;
 pub mod pricing;
+pub mod sale;
 mod sender;
 mod signal_number;
 
+pub use address::{MainnetAddress, NotAMainnetAddress};
 pub use message::{Attachment, File, Message};
 pub use p1::{
     BasePremium, DefaultTradeAmount, Introduction, NewIntroduction, NewP1, NotABasePremium,

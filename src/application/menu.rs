@@ -9,10 +9,10 @@ use super::{START_LINE, SpotSource};
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
 use crate::domain::lot::Time;
 use crate::domain::money::{Fiat, Rupees};
-use crate::domain::{File, Message, OnboardingStep, SignalNumber, pricing};
+use crate::domain::{File, Message, OnboardingStep, SignalNumber, pricing, sale};
 use crate::ports::PriceOracle;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum P1Screen<'a> {
     Main,
     More,
@@ -78,8 +78,7 @@ const BACK_REPLY: &str = "\
 Thanks for securing generational wealth.
 trade or buy opens the menu";
 
-const P2_MAIN_MENU: &str = "\
-1. Open sales (0)
+const P2_MAIN_MENU_BELOW_OPEN_SALES: &str = "\
 2. Payouts (0)
 3. Inventory
 4. Friends
@@ -120,7 +119,7 @@ fn above_maximum_buy(most: Fiat) -> String {
 }
 
 impl<'a> P1Screen<'a> {
-    fn stored(self) -> String {
+    fn stored(&self) -> String {
         match self {
             Self::Main => "P1 main".to_owned(),
             Self::More => "More".to_owned(),
@@ -143,7 +142,7 @@ impl<'a> P1Screen<'a> {
     }
 
     /// The screen's message: a menu, or the step's copy.
-    fn show(self) -> String {
+    fn show(&self) -> String {
         match self {
             Self::Main => P1_MAIN_MENU.to_owned(),
             Self::More => MORE_MENU.to_owned(),
@@ -158,8 +157,8 @@ impl<'a> P1Answer<'a> {
     /// Opens `screen` and shows it.
     fn shows(screen: P1Screen<'a>) -> Self {
         Self {
-            screen: Some(screen),
             reply: Some(screen.show()),
+            screen: Some(screen),
             answered: None,
         }
     }
@@ -186,7 +185,7 @@ impl<'a> P1Answer<'a> {
 impl From<P1Answer<'_>> for Answer {
     fn from(answer: P1Answer<'_>) -> Self {
         Self {
-            screen: answer.screen.map(P1Screen::stored),
+            screen: answer.screen.as_ref().map(P1Screen::stored),
             reply: answer.reply,
         }
     }
@@ -257,6 +256,13 @@ pub(super) fn answer(
     })
 }
 
+fn p2_main_menu(write: &Write<'_>) -> Result<String, Error> {
+    let open = sale::open_sales(&write.lots()?).count();
+    Ok(format!(
+        "1. Open sales ({open})\n{P2_MAIN_MENU_BELOW_OPEN_SALES}"
+    ))
+}
+
 fn p2(
     screen: Option<P2Screen>,
     text: &str,
@@ -265,9 +271,9 @@ fn p2(
     write: &mut Write<'_>,
     now: Time,
 ) -> Result<(P2Screen, String), Error> {
-    let main = (P2Screen::Main, P2_MAIN_MENU.to_owned());
+    let main = |write: &Write<'_>| Ok::<_, Error>((P2Screen::Main, p2_main_menu(write)?));
     if is_menu(text) {
-        return Ok(main);
+        return main(write);
     }
     Ok(match (screen, text) {
         (Some(P2Screen::Main), "3") => {
@@ -283,20 +289,20 @@ fn p2(
             (P2Screen::Desk(screen), reply)
         }
         (Some(P2Screen::Main), "1" | "2" | "5") => {
-            (P2Screen::Main, to_be_implemented(P2_MAIN_MENU))
+            (P2Screen::Main, to_be_implemented(&p2_main_menu(write)?))
         }
-        (Some(P2Screen::Main) | None, _) => main,
+        (Some(P2Screen::Main) | None, _) => main(write)?,
         (Some(P2Screen::Inventory(screen)), _) => match screen.answer(text, files, write, now)? {
             Some((screen, reply)) => (P2Screen::Inventory(screen), reply),
-            None => main,
+            None => main(write)?,
         },
         (Some(P2Screen::Friends(screen)), _) => match screen.answer(text, write, now)? {
             Some((screen, reply)) => (P2Screen::Friends(screen), reply),
-            None => main,
+            None => main(write)?,
         },
         (Some(P2Screen::Desk(screen)), _) => match screen.answer(text, own, write)? {
             Some((screen, reply)) => (P2Screen::Desk(screen), reply),
-            None => main,
+            None => main(write)?,
         },
     })
 }
@@ -312,14 +318,15 @@ fn p1<'a>(
     oracle: SpotSource<'_, impl PriceOracle>,
 ) -> Result<P1Answer<'a>, Error> {
     if is_wake(text) {
-        return Ok(P1Answer::shows(P1Screen::Main));
+        let pay = buy::open_sale_screen(number, write)?;
+        return Ok(P1Answer::shows(pay.map_or(P1Screen::Main, P1Screen::Buy)));
     }
     if let Some(onboarding) = onboarding
         && is_start(text)
     {
         return Ok(P1Answer::shows(P1Screen::Step(onboarding)));
     }
-    Ok(match (screen, text) {
+    Ok(match (screen.clone(), text) {
         (Some(P1Screen::Step(onboarding)), _) if onboarding::answers(onboarding, text) => {
             let (screen, reply) = match onboarding.step.next() {
                 Some(next) => (screen, onboarding::step(onboarding, next)),

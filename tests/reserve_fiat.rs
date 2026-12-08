@@ -1,0 +1,898 @@
+mod sends;
+mod support;
+
+use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
+use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::domain::lot::{CustodyMode, LotState, Offering, Recorded, Screenshot, Time};
+use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
+use bitcoin_buddy::domain::pricing::Priced;
+use bitcoin_buddy::domain::{File, Message, NewP1, Sender, SignalNumber};
+use bitcoin_buddy::ports::PriceOracle;
+use sends::{answer_sends, answer_sends_with_recipients};
+use support::Folder;
+
+const P2: &str = "+910000000000";
+const WREN: &str = "+910000000005";
+const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
+
+const SECOND: i64 = 1_000;
+const MINUTE: i64 = 60 * SECOND;
+
+const BUY_1: &str = "\
+Rs. 2,500 — 29,205 sats at Rs. 85,60,000 per bitcoin
+Your premium: 7%
+1. Confirm
+2. Change amount
+0. Go back";
+
+const ADDRESS_PROMPT: &str = "\
+Enter your bitcoin address.
+0. Go back";
+
+const NOT_ACCEPTED_AT_THE_ADDRESS_PROMPT: &str = "\
+That was not accepted.
+Enter your bitcoin address.
+0. Go back";
+
+const PAY_2500: &str = "\
+Pay Rs. 2,500 to p2-lot@fixture.
+1. I've paid
+2. Cancel";
+
+const TO_BE_IMPLEMENTED_ON_PAY_2500: &str = "\
+To be implemented.
+Pay Rs. 2,500 to p2-lot@fixture.
+1. I've paid
+2. Cancel";
+
+const PAY_46480: &str = "\
+Pay Rs. 46,480 to p2-lot@fixture.
+1. I've paid
+2. Cancel";
+
+const TO_BE_IMPLEMENTED_ON_PAY_46480: &str = "\
+To be implemented.
+Pay Rs. 46,480 to p2-lot@fixture.
+1. I've paid
+2. Cancel";
+
+const PAY_1000: &str = "\
+Pay Rs. 1,000 to p2-lot@fixture.
+1. I've paid
+2. Cancel";
+
+const OTHER_AMOUNT_46480_AT_SPOT_10000000: &str = "\
+Rs. 46,480 — 448,000 sats at Rs. 1,03,75,000 per bitcoin
+Your premium: 3.75%
+1. Confirm
+2. Change amount
+0. Go back";
+
+const OTHER_AMOUNT_46480: &str = "\
+Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
+Your premium: 3.75%
+1. Confirm
+2. Change amount
+0. Go back";
+
+const LOT_NOT_OPEN: &str = "\
+The lot is not open.
+2. Change amount
+0. Go back";
+
+const SATS_NOT_AVAILABLE: &str = "\
+Sats are not available for sale now.
+0. Go back";
+
+const ADD_LIQUIDITY: &str =
+    "Sats are not available for sale now. Add liquidity by recording an open lot.";
+
+const NO_PRICE: &str = "\
+There is no price now.
+2. Change amount
+0. Go back";
+
+const P2_MAIN_MENU_WITH_ONE_OPEN_SALE: &str = "\
+1. Open sales (1)
+2. Payouts (0)
+3. Inventory
+4. Friends
+5. Reports
+6. Desk";
+
+const SIGNAL_NUMBER_PROMPT: &str =
+    "1/8 Enter the Signal number, with the country code.\n0. Go back";
+
+fn wren() -> NewP1 {
+    NewP1 {
+        signal_number: WREN.parse().unwrap(),
+        display_name: "Wren".to_owned(),
+        nickname: "Wren".to_owned(),
+        base_premium: "4%".parse().unwrap(),
+        introduction: None,
+        default_trade_amount: 46_480.into(),
+        custody_mode: CustodyMode::SelfCustody,
+    }
+}
+
+fn wren_in_custody() -> NewP1 {
+    NewP1 {
+        custody_mode: CustodyMode::Custody,
+        ..wren()
+    }
+}
+
+fn worked_lot() -> Recorded {
+    Recorded {
+        net_sats: 1_066_666.into(),
+        acquisition_price: spot(7_500_000),
+        purchase_cost: 80_000.into(),
+        base_price: spot(8_000_000),
+        fiat_account: "p2-lot@fixture".to_owned(),
+        offering: Offering::NotOffered,
+        comment: None,
+    }
+}
+
+fn offered_lot() -> Recorded {
+    let file = File {
+        id: "9bd8f2c1.png".to_owned(),
+        name: "rate.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    };
+    Recorded {
+        offering: Offering::Offered(Screenshot::try_from(&file).unwrap()),
+        ..worked_lot()
+    }
+}
+
+fn newer_lot() -> Recorded {
+    Recorded {
+        net_sats: 266_666.into(),
+        acquisition_price: spot(7_500_000),
+        purchase_cost: 20_000.into(),
+        base_price: spot(8_000_000),
+        fiat_account: "p2-newer@fixture".to_owned(),
+        offering: Offering::NotOffered,
+        comment: None,
+    }
+}
+
+fn newer_lot_at_base_price_5000000() -> Recorded {
+    Recorded {
+        net_sats: 500_000.into(),
+        acquisition_price: spot(4_000_000),
+        purchase_cost: 20_000.into(),
+        base_price: spot(5_000_000),
+        fiat_account: "p2-newer@fixture".to_owned(),
+        offering: Offering::NotOffered,
+        comment: None,
+    }
+}
+
+fn spot(fiat_per_bitcoin: u64) -> FiatPerBitcoin {
+    FiatPerBitcoin::per_bitcoin(fiat_per_bitcoin.into()).unwrap()
+}
+
+fn number(text: &str) -> SignalNumber {
+    text.parse().unwrap()
+}
+
+fn open(folder: &Folder) -> Bb {
+    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+}
+
+type OpenSale = (u64, u128, Option<String>);
+
+struct Chat<O> {
+    bb: Bb,
+    oracle: O,
+    p1: Sender,
+}
+
+impl<O: PriceOracle> Chat<O> {
+    fn on_the_p1_main_menu(folder: &Folder, oracle: O, p1: NewP1) -> Self {
+        let fifth_reply = match p1.custody_mode {
+            CustodyMode::Custody => "You hold it",
+            CustodyMode::SelfCustody => "I hold it",
+        };
+        let sender = Sender::Other(p1.signal_number.clone());
+        let mut bb = open(folder);
+        bb.add_p1(p1).unwrap().unwrap();
+        answer_sends(&mut bb);
+        let mut chat = Self {
+            bb,
+            oracle,
+            p1: sender,
+        };
+        chat.walk(&[
+            "start",
+            "sip",
+            "4 years",
+            "Bitcoin only",
+            "Signal only",
+            fifth_reply,
+            "trade",
+        ]);
+        chat
+    }
+
+    fn send(&mut self, text: &str) -> Option<String> {
+        self.send_at(Time(0), text)
+    }
+
+    fn send_at(&mut self, now: Time, text: &str) -> Option<String> {
+        let message = Message {
+            sender: self.p1.clone(),
+            text: Some(text.to_owned()),
+            files: vec![],
+        };
+        self.bb.receive(&message, now, &self.oracle).unwrap();
+        answer_sends(&mut self.bb).pop()
+    }
+
+    fn walk(&mut self, texts: &[&str]) {
+        for text in texts {
+            self.send(text);
+        }
+    }
+
+    fn p2_sends(&mut self, text: &str) -> Option<String> {
+        let message = Message {
+            sender: Sender::P2(number(P2)),
+            text: Some(text.to_owned()),
+            files: vec![],
+        };
+        self.bb.receive(&message, Time(0), &self.oracle).unwrap();
+        answer_sends(&mut self.bb).pop()
+    }
+
+    fn restart(self, folder: &Folder) -> Self {
+        drop(self.bb);
+        Self {
+            bb: open(folder),
+            oracle: self.oracle,
+            p1: self.p1,
+        }
+    }
+
+    fn wren_opens_a_sale(&mut self, fiat: u64) -> Option<SaleOutcome> {
+        let destination = Some(ADDRESS.parse().unwrap());
+        let request = Request::Fiat(fiat.into());
+        let bb = &mut self.bb;
+        bb.open_sale(&number(WREN), request, destination, Time(0), &self.oracle)
+            .unwrap()
+    }
+
+    fn reserved_fiat(&self) -> Vec<u64> {
+        let lots = self.bb.lots().unwrap();
+        lots.iter()
+            .map(|(_, lot)| lot.reserved_fiat().get())
+            .collect()
+    }
+
+    fn open_sales(&self) -> Vec<Vec<OpenSale>> {
+        let lots = self.bb.lots().unwrap();
+        let sales = lots.iter().map(|(_, lot)| {
+            let open = lot.open_sales().map(|(_, sale)| {
+                let destination = sale.custody.destination().map(ToString::to_string);
+                (sale.fiat.get(), sale.sats.get(), destination)
+            });
+            open.collect()
+        });
+        sales.collect()
+    }
+}
+
+fn worked_lot_at_8000000(folder: &Folder, p1: NewP1) -> Chat<FixedSpot> {
+    let mut chat = Chat::on_the_p1_main_menu(folder, FixedSpot::new(Some(spot(8_000_000))), p1);
+    chat.bb.record_lot(worked_lot()).unwrap();
+    chat
+}
+
+fn premium_and_price(outcome: Option<&SaleOutcome>) -> (String, Option<u64>) {
+    let Some(SaleOutcome::Opened { priced, .. }) = outcome else {
+        panic!("no sale opened: {outcome:?}");
+    };
+    let Priced { premium, price, .. } = priced;
+    let price = price.whole_per_bitcoin().map(Fiat::get);
+    (premium.to_string(), price)
+}
+
+fn states(chat: &Chat<FixedSpot>) -> Vec<LotState> {
+    let lots = chat.bb.lots().unwrap();
+    lots.iter().map(|(_, lot)| lot.state()).collect()
+}
+
+#[test]
+fn naming_46480_opens_a_sale_at_premium_3_75_percent_and_price_8300000_for_560000_sats_and_reserves_46480()
+ {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    let opened = premium_and_price(chat.wren_opens_a_sale(46_480).as_ref());
+    assert_eq!(
+        (
+            opened,
+            chat.open_sales(),
+            chat.reserved_fiat(),
+            states(&chat)
+        ),
+        (
+            ("3.75%".to_owned(), Some(8_300_000)),
+            vec![vec![(46_480, 560_000, Some(ADDRESS.to_owned()))]],
+            vec![46_480],
+            vec![LotState::Open]
+        )
+    );
+}
+
+#[test]
+fn with_that_open_sale_the_same_p1_naming_2500_opens_no_sale_and_reserved_fiat_stays_46480() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.wren_opens_a_sale(46_480);
+    chat.wren_opens_a_sale(2_500);
+    assert_eq!(
+        (chat.open_sales(), chat.reserved_fiat()),
+        (
+            vec![vec![(46_480, 560_000, Some(ADDRESS.to_owned()))]],
+            vec![46_480]
+        )
+    );
+}
+
+#[test]
+fn with_that_open_sale_and_another_open_lot_the_same_p1_naming_2500_opens_no_sale_on_either_lot() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.wren_opens_a_sale(46_480);
+    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.wren_opens_a_sale(2_500);
+    assert_eq!(chat.reserved_fiat(), vec![46_480, 0]);
+}
+
+#[test]
+fn at_base_premium_5_percent_naming_4860_opens_56250_sats_at_premium_8_percent_and_price_8640000_and_reserves_4860()
+ {
+    let folder = Folder::fresh();
+    let p1 = NewP1 {
+        base_premium: "5%".parse().unwrap(),
+        ..wren()
+    };
+    let mut chat = worked_lot_at_8000000(&folder, p1);
+    let opened = premium_and_price(chat.wren_opens_a_sale(4_860).as_ref());
+    assert_eq!(
+        (opened, chat.open_sales(), chat.reserved_fiat()),
+        (
+            ("8%".to_owned(), Some(8_640_000)),
+            vec![vec![(4_860, 56_250, Some(ADDRESS.to_owned()))]],
+            vec![4_860]
+        )
+    );
+}
+
+#[test]
+fn naming_2500_opens_29205_sats_at_premium_7_percent_and_price_8560000_and_reserves_2500() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    let opened = premium_and_price(chat.wren_opens_a_sale(2_500).as_ref());
+    assert_eq!(
+        (
+            opened,
+            chat.open_sales(),
+            chat.reserved_fiat(),
+            states(&chat)
+        ),
+        (
+            ("7%".to_owned(), Some(8_560_000)),
+            vec![vec![(2_500, 29_205, Some(ADDRESS.to_owned()))]],
+            vec![2_500],
+            vec![LotState::Open]
+        )
+    );
+}
+
+#[test]
+fn naming_1000_the_default_minimum_buy_opens_11682_sats_at_premium_7_percent_and_price_8560000_and_reserves_1000()
+ {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    let opened = premium_and_price(chat.wren_opens_a_sale(1_000).as_ref());
+    assert_eq!(
+        (
+            opened,
+            chat.open_sales(),
+            chat.reserved_fiat(),
+            states(&chat)
+        ),
+        (
+            ("7%".to_owned(), Some(8_560_000)),
+            vec![vec![(1_000, 11_682, Some(ADDRESS.to_owned()))]],
+            vec![1_000],
+            vec![LotState::Open]
+        )
+    );
+}
+
+#[test]
+fn with_a_newer_open_lot_naming_2500_opens_on_the_worked_lot_and_leaves_the_newer_lot_untouched() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.bb.record_lot(newer_lot()).unwrap();
+    let opened = premium_and_price(chat.wren_opens_a_sale(2_500).as_ref());
+    let lots = chat.bb.lots().unwrap();
+    let newer_saleable_sats = lots[1].1.saleable_sats().get();
+    assert_eq!(
+        (
+            opened,
+            chat.open_sales(),
+            chat.reserved_fiat(),
+            newer_saleable_sats
+        ),
+        (
+            ("7%".to_owned(), Some(8_560_000)),
+            vec![vec![(2_500, 29_205, Some(ADDRESS.to_owned()))], vec![]],
+            vec![2_500, 0],
+            266_666
+        )
+    );
+}
+
+#[test]
+fn at_spot_6000000_naming_2500_opens_on_the_newer_lot_at_base_price_5000000_not_the_worked_lot() {
+    let folder = Folder::fresh();
+    let oracle = FixedSpot::new(Some(spot(6_000_000)));
+    let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
+    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.bb
+        .record_lot(newer_lot_at_base_price_5000000())
+        .unwrap();
+    let opened = premium_and_price(chat.wren_opens_a_sale(2_500).as_ref());
+    assert_eq!(
+        (opened, chat.open_sales(), chat.reserved_fiat()),
+        (
+            ("7%".to_owned(), Some(6_420_000)),
+            vec![vec![], vec![(2_500, 38_940, Some(ADDRESS.to_owned()))]],
+            vec![0, 2_500]
+        )
+    );
+}
+
+#[test]
+fn zero_on_the_address_prompt_shows_that_price_screen() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.walk(&["1", "1", "1"]);
+    assert_eq!(chat.send("0").as_deref(), Some(BUY_1));
+}
+
+#[test]
+fn the_address_prompt_takes_bc1qxy2k_and_opens_2500_for_29205_sats_with_that_destination_then_shows_the_pay_screen()
+ {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.walk(&["1", "1", "1"]);
+    let reply = chat.send(ADDRESS);
+    assert_eq!(
+        (reply.as_deref(), chat.open_sales(), chat.reserved_fiat()),
+        (
+            Some(PAY_2500),
+            vec![vec![(2_500, 29_205, Some(ADDRESS.to_owned()))]],
+            vec![2_500]
+        )
+    );
+}
+
+#[test]
+fn one_and_two_on_the_pay_screen_answer_to_be_implemented_then_the_pay_screen_and_zero_repeats_it()
+{
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.walk(&["1", "1", "1", ADDRESS]);
+    let replies = ["1", "2", "0"].map(|text| chat.send(text));
+    assert_eq!(
+        replies.each_ref().map(Option::as_deref),
+        [
+            Some(TO_BE_IMPLEMENTED_ON_PAY_2500),
+            Some(TO_BE_IMPLEMENTED_ON_PAY_2500),
+            Some(PAY_2500)
+        ]
+    );
+}
+
+#[test]
+fn during_that_sale_buy_and_trade_each_show_the_pay_screen() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.walk(&["1", "1", "1", ADDRESS]);
+    let replies = ["buy", "trade"].map(|text| chat.send(text));
+    assert_eq!(
+        replies.each_ref().map(Option::as_deref),
+        [Some(PAY_2500), Some(PAY_2500)]
+    );
+}
+
+#[test]
+fn during_that_sale_the_p2_main_menu_s_first_row_is_open_sales_1() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.walk(&["1", "1", "1", ADDRESS]);
+    assert_eq!(
+        chat.p2_sends("menu").as_deref(),
+        Some(P2_MAIN_MENU_WITH_ONE_OPEN_SALE)
+    );
+}
+
+#[test]
+fn the_address_prompt_also_takes_a_bc1p_a_1_and_a_3_address_and_each_opens_2500_with_that_destination()
+ {
+    let addresses = [
+        "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0",
+        "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2",
+        "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy",
+    ];
+    let opened = addresses.map(|address| {
+        let folder = Folder::fresh();
+        let mut chat = worked_lot_at_8000000(&folder, wren());
+        chat.walk(&["1", "1", "1", address]);
+        chat.open_sales()
+    });
+    let sale = |address: &str| vec![vec![(2_500, 29_205, Some(address.to_owned()))]];
+    assert_eq!(opened, addresses.map(sale));
+}
+
+#[test]
+fn the_address_prompt_refuses_a_1_address_whose_checksum_fails() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.walk(&["1", "1", "1"]);
+    let reply = chat.send("1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN3");
+    assert_eq!(
+        (reply.as_deref(), chat.reserved_fiat()),
+        (Some(NOT_ACCEPTED_AT_THE_ADDRESS_PROMPT), vec![0])
+    );
+}
+
+#[test]
+fn the_address_prompt_refuses_a_segwit_version_2_address() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.walk(&["1", "1", "1"]);
+    let reply = chat.send("bc1z0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vq2tdauy");
+    assert_eq!(
+        (reply.as_deref(), chat.reserved_fiat()),
+        (Some(NOT_ACCEPTED_AT_THE_ADDRESS_PROMPT), vec![0])
+    );
+}
+
+#[test]
+fn the_address_prompt_refuses_a_failed_checksum_a_testnet_address_and_a_lightning_invoice() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.walk(&["1", "1", "1"]);
+    let replies = [
+        "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlj",
+        "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx",
+        "lnbc2500u1pvjluezpp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypq",
+    ]
+    .map(|text| chat.send(text));
+    assert_eq!(
+        (
+            replies.each_ref().map(Option::as_deref),
+            chat.reserved_fiat()
+        ),
+        ([Some(NOT_ACCEPTED_AT_THE_ADDRESS_PROMPT); 3], vec![0])
+    );
+}
+
+#[test]
+fn other_amount_46480_then_confirm_and_bc1qxy2k_opens_46480_for_560000_sats_with_that_destination()
+{
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.walk(&["1", "5", "46480", "1"]);
+    let reply = chat.send(ADDRESS);
+    assert_eq!(
+        (reply.as_deref(), chat.open_sales(), chat.reserved_fiat()),
+        (
+            Some(PAY_46480),
+            vec![vec![(46_480, 560_000, Some(ADDRESS.to_owned()))]],
+            vec![46_480]
+        )
+    );
+}
+
+#[test]
+fn in_custody_confirm_on_other_amount_46480_opens_the_sale_with_no_address_and_no_destination() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren_in_custody());
+    chat.walk(&["1", "5", "46480"]);
+    let reply = chat.send("1");
+    assert_eq!(
+        (reply.as_deref(), chat.open_sales(), chat.reserved_fiat()),
+        (
+            Some(PAY_46480),
+            vec![vec![(46_480, 560_000, None)]],
+            vec![46_480]
+        )
+    );
+}
+
+#[test]
+fn other_amount_1000_then_confirm_and_bc1qxy2k_opens_1000_and_reserves_1000() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.walk(&["1", "5", "1000", "1"]);
+    let reply = chat.send(ADDRESS);
+    assert_eq!(
+        (reply.as_deref(), chat.open_sales(), chat.reserved_fiat()),
+        (
+            Some(PAY_1000),
+            vec![vec![(1_000, 11_682, Some(ADDRESS.to_owned()))]],
+            vec![1_000]
+        )
+    );
+}
+
+#[test]
+fn given_the_worked_p1_s_open_sale_of_46480_buy_shows_that_sale() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.walk(&["1", "5", "46480", "1", ADDRESS]);
+    assert_eq!(chat.send("buy").as_deref(), Some(PAY_46480));
+}
+
+#[test]
+fn the_pay_screen_is_the_open_sale_s_pay_screen_after_bb_stops_and_starts_again() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.walk(&["1", "5", "46480", "1", ADDRESS]);
+    let mut chat = chat.restart(&folder);
+    assert_eq!(
+        chat.send("1").as_deref(),
+        Some(TO_BE_IMPLEMENTED_ON_PAY_46480)
+    );
+}
+
+#[test]
+fn with_one_offered_lot_and_no_open_lot_other_amount_2500_says_the_lot_is_not_open() {
+    let folder = Folder::fresh();
+    let oracle = FixedSpot::new(Some(spot(8_000_000)));
+    let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
+    chat.bb.record_lot(offered_lot()).unwrap();
+    chat.walk(&["1", "5"]);
+    let reply = chat.send("2500");
+    assert_eq!(
+        (reply.as_deref(), chat.reserved_fiat()),
+        (Some(LOT_NOT_OPEN), vec![0])
+    );
+}
+
+fn two_offered_lots(folder: &Folder) -> Chat<FixedSpot> {
+    let oracle = FixedSpot::new(Some(spot(8_000_000)));
+    let mut chat = Chat::on_the_p1_main_menu(folder, oracle, wren());
+    chat.bb.record_lot(offered_lot()).unwrap();
+    chat.bb.record_lot(offered_lot()).unwrap();
+    chat.p2_sends("menu");
+    chat.p2_sends("4");
+    chat.walk(&["1", "5"]);
+    chat
+}
+
+#[test]
+fn with_two_offered_lots_and_no_open_lot_other_amount_2500_says_sats_are_not_available_and_tells_p2_to_add_liquidity_leaving_p2_s_screen()
+ {
+    let folder = Folder::fresh();
+    let mut chat = two_offered_lots(&folder);
+    let message = Message {
+        sender: chat.p1.clone(),
+        text: Some("2500".to_owned()),
+        files: vec![],
+    };
+    chat.bb.receive(&message, Time(0), &chat.oracle).unwrap();
+    let sends = answer_sends_with_recipients(&mut chat.bb);
+    let to = |number: &str| {
+        let sends = sends.iter().filter(|(to, _)| to == number);
+        sends.map(|(_, body)| body.clone()).collect::<Vec<_>>()
+    };
+    let (to_wren, to_p2) = (to(WREN), to(P2));
+    let p2_screen = chat.p2_sends("1");
+    assert_eq!(
+        (to_wren, to_p2, p2_screen.as_deref(), chat.reserved_fiat()),
+        (
+            vec![SATS_NOT_AVAILABLE.to_owned()],
+            vec![ADD_LIQUIDITY.to_owned()],
+            Some(SIGNAL_NUMBER_PROMPT),
+            vec![0, 0]
+        )
+    );
+}
+
+fn on_the_46480_price_screen(folder: &Folder, p1: NewP1) -> Chat<FixedSpot> {
+    let mut chat = worked_lot_at_8000000(folder, p1);
+    chat.walk(&["1", "5", "46480"]);
+    chat
+}
+
+fn after_a_restart_spot_is_now(
+    chat: Chat<FixedSpot>,
+    folder: &Folder,
+    fiat_per_bitcoin: u64,
+) -> Chat<FixedSpot> {
+    let chat = chat.restart(folder);
+    chat.oracle.set(Some(spot(fiat_per_bitcoin)));
+    chat
+}
+
+const FIVE_MINUTES: Time = Time(5 * MINUTE);
+
+#[test]
+fn after_a_restart_with_spot_now_10000000_confirm_shows_448000_sats_at_price_10375000_and_opens_no_sale()
+ {
+    let folder = Folder::fresh();
+    let chat = on_the_46480_price_screen(&folder, wren());
+    let mut chat = after_a_restart_spot_is_now(chat, &folder, 10_000_000);
+    let reply = chat.send_at(FIVE_MINUTES, "1");
+    assert_eq!(
+        (reply.as_deref(), chat.reserved_fiat()),
+        (Some(OTHER_AMOUNT_46480_AT_SPOT_10000000), vec![0])
+    );
+}
+
+#[test]
+fn after_that_moved_price_confirm_leads_to_the_address_prompt_and_bc1qxy2k_opens_46480_for_448000_sats()
+ {
+    let folder = Folder::fresh();
+    let chat = on_the_46480_price_screen(&folder, wren());
+    let mut chat = after_a_restart_spot_is_now(chat, &folder, 10_000_000);
+    chat.send_at(FIVE_MINUTES, "1");
+    let prompt = chat.send_at(FIVE_MINUTES, "1");
+    chat.send_at(FIVE_MINUTES, ADDRESS);
+    assert_eq!(
+        (prompt.as_deref(), chat.open_sales()),
+        (
+            Some(ADDRESS_PROMPT),
+            vec![vec![(46_480, 448_000, Some(ADDRESS.to_owned()))]]
+        )
+    );
+}
+
+#[test]
+fn after_a_restart_a_custody_p1_s_confirm_at_spot_10000000_shows_the_new_price_then_opens_448000_sats_with_no_destination()
+ {
+    let folder = Folder::fresh();
+    let chat = on_the_46480_price_screen(&folder, wren_in_custody());
+    let mut chat = after_a_restart_spot_is_now(chat, &folder, 10_000_000);
+    let replies = ["1", "1"].map(|text| chat.send_at(FIVE_MINUTES, text));
+    assert_eq!(
+        (replies.each_ref().map(Option::as_deref), chat.open_sales()),
+        (
+            [Some(OTHER_AMOUNT_46480_AT_SPOT_10000000), Some(PAY_46480)],
+            vec![vec![(46_480, 448_000, None)]]
+        )
+    );
+}
+
+#[test]
+fn after_a_restart_with_spot_now_6000000_confirm_says_sats_are_not_available_and_opens_no_sale() {
+    let folder = Folder::fresh();
+    let chat = on_the_46480_price_screen(&folder, wren());
+    let mut chat = after_a_restart_spot_is_now(chat, &folder, 6_000_000);
+    let reply = chat.send_at(FIVE_MINUTES, "1");
+    assert_eq!(
+        (reply.as_deref(), chat.reserved_fiat()),
+        (Some(SATS_NOT_AVAILABLE), vec![0])
+    );
+}
+
+#[test]
+fn after_a_restart_with_no_spot_now_confirm_says_there_is_no_price_and_opens_no_sale() {
+    let folder = Folder::fresh();
+    let chat = on_the_46480_price_screen(&folder, wren());
+    let mut chat = chat.restart(&folder);
+    chat.oracle.set(None);
+    let reply = chat.send_at(Time(65 * MINUTE + SECOND), "1");
+    assert_eq!(
+        (reply.as_deref(), chat.reserved_fiat()),
+        (Some(NO_PRICE), vec![0])
+    );
+}
+
+#[test]
+fn after_a_restart_at_the_address_prompt_bc1qxy2k_opens_46480_for_560000_sats() {
+    let folder = Folder::fresh();
+    let mut chat = on_the_46480_price_screen(&folder, wren());
+    chat.send("1");
+    let mut chat = chat.restart(&folder);
+    chat.send(ADDRESS);
+    assert_eq!(
+        chat.open_sales(),
+        vec![vec![(46_480, 560_000, Some(ADDRESS.to_owned()))]]
+    );
+}
+
+#[test]
+fn in_custody_at_spot_10000000_then_8000000_confirm_on_other_amount_46480_shows_560000_sats_at_price_8300000_and_opens_no_sale()
+ {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren_in_custody());
+    chat.oracle.set(Some(spot(10_000_000)));
+    chat.walk(&["1", "5", "46480"]);
+    chat.oracle.set(Some(spot(8_000_000)));
+    let reply = chat.send_at(FIVE_MINUTES, "1");
+    assert_eq!(
+        (reply.as_deref(), chat.reserved_fiat()),
+        (Some(OTHER_AMOUNT_46480), vec![0])
+    );
+}
+
+fn at_the_address_prompt_spot_moves_to_10000000(folder: &Folder, restart: bool) -> Chat<FixedSpot> {
+    let mut chat = on_the_46480_price_screen(folder, wren());
+    chat.send("1");
+    if restart {
+        chat = chat.restart(folder);
+    }
+    chat.oracle.set(Some(spot(10_000_000)));
+    chat
+}
+
+#[test]
+fn after_a_restart_at_the_address_prompt_with_spot_now_10000000_the_address_shows_the_new_price_and_opens_no_sale()
+ {
+    let folder = Folder::fresh();
+    let mut chat = at_the_address_prompt_spot_moves_to_10000000(&folder, true);
+    let reply = chat.send_at(FIVE_MINUTES, ADDRESS);
+    assert_eq!(
+        (reply.as_deref(), chat.reserved_fiat()),
+        (Some(OTHER_AMOUNT_46480_AT_SPOT_10000000), vec![0])
+    );
+}
+
+#[test]
+fn after_that_address_confirm_opens_46480_for_448000_sats_with_that_destination_and_does_not_ask_for_the_address()
+ {
+    let folder = Folder::fresh();
+    let mut chat = at_the_address_prompt_spot_moves_to_10000000(&folder, true);
+    chat.send_at(FIVE_MINUTES, ADDRESS);
+    let reply = chat.send_at(FIVE_MINUTES, "1");
+    assert_eq!(
+        (reply.as_deref(), chat.open_sales()),
+        (
+            Some(PAY_46480),
+            vec![vec![(46_480, 448_000, Some(ADDRESS.to_owned()))]]
+        )
+    );
+}
+
+#[test]
+fn with_no_restart_spot_moving_to_10000000_on_the_price_screen_gives_those_same_replies() {
+    let folder = Folder::fresh();
+    let mut chat = on_the_46480_price_screen(&folder, wren());
+    chat.oracle.set(Some(spot(10_000_000)));
+    let replies = ["1", "1", ADDRESS].map(|text| chat.send_at(FIVE_MINUTES, text));
+    assert_eq!(
+        (replies.each_ref().map(Option::as_deref), chat.open_sales()),
+        (
+            [
+                Some(OTHER_AMOUNT_46480_AT_SPOT_10000000),
+                Some(ADDRESS_PROMPT),
+                Some(PAY_46480)
+            ],
+            vec![vec![(46_480, 448_000, Some(ADDRESS.to_owned()))]]
+        )
+    );
+}
+
+#[test]
+fn with_no_restart_spot_moving_to_10000000_at_the_address_prompt_gives_those_same_replies() {
+    let folder = Folder::fresh();
+    let mut chat = at_the_address_prompt_spot_moves_to_10000000(&folder, false);
+    let replies = [ADDRESS, "1"].map(|text| chat.send_at(FIVE_MINUTES, text));
+    assert_eq!(
+        (replies.each_ref().map(Option::as_deref), chat.open_sales()),
+        (
+            [Some(OTHER_AMOUNT_46480_AT_SPOT_10000000), Some(PAY_46480)],
+            vec![vec![(46_480, 448_000, Some(ADDRESS.to_owned()))]]
+        )
+    );
+}

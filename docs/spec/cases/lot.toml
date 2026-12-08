@@ -6,14 +6,14 @@ new_database_file = true
 [root.desk_kept_file]
 rows = [
   { at = 1_793_545_200_000, kind = "lot recorded", fields = '''{"net_sats":1066666,"purchase_cost":80000,"acquisition_price":[7500000,100000000],"base_price":[8000000,100000000],"fiat_account":"p2-lot@fixture","offered":true,"screenshot":{"id":"9bd8f2c1.png","file_name":"rate.png","content_type":"image/png"}}''' },
-  { at = 1_793_548_800_000, kind = "sale opened", fields = '''{"by":"offer acceptance","p1":1,"custody_mode":"self-custody","fiat":46480,"sats":560000,"price":[8300000,100000000]}''' },
+  { at = 1_793_548_800_000, kind = "sale opened", fields = '''{"by":"offer acceptance","p1":1,"custody_mode":"self-custody","destination":"bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh","fiat":46480,"sats":560000,"price":[8300000,100000000]}''' },
   { at = 1_793_548_800_000, kind = "cancellation", fields = '''{"sale":1,"by":"P1"}''' },
   { at = 1_793_552_400_000, kind = "sale opened", fields = '''{"by":"offer acceptance","p1":2,"custody_mode":"custody","fiat":33520,"sats":400000,"price":[8380000,100000000]}''' },
   { at = 1_793_631_600_000, kind = "offer expiry", fields = '''{}''' },
   { at = 1_793_638_800_000, kind = "sale expiry", fields = '''{"sale":3}''' },
   { at = 1_793_638_800_000, kind = "sale opened", fields = '''{"by":"P1","p1":2,"custody_mode":"custody","fiat":33520,"sats":320000,"price":[10475000,100000000]}''' },
   { at = 1_793_638_800_000, kind = "cancellation", fields = '''{"sale":6,"by":"P2"}''' },
-  { at = 1_793_638_800_000, kind = "sale opened", fields = '''{"by":"P1","p1":1,"custody_mode":"self-custody","fiat":46480,"sats":560000,"price":[8300000,100000000]}''' },
+  { at = 1_793_638_800_000, kind = "sale opened", fields = '''{"by":"P1","p1":1,"custody_mode":"self-custody","destination":"bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh","fiat":46480,"sats":560000,"price":[8300000,100000000]}''' },
   { at = 1_793_638_800_000, kind = "I've paid", fields = '''{"sale":8}''' },
   { at = 1_793_638_800_000, kind = "fiat confirmation", fields = '''{"sale":8}''' },
   { at = 1_793_638_800_000, kind = "external sale", fields = '''{"fiat":4000,"sats":50000,"send":{"now":"bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"}}''' },
@@ -66,15 +66,20 @@ sats = 0
 fiat = 4_000
 send = "later"
 
-[act.send_now_to_no_address]
-kind = "record an external sale"
+[act.p1_opens_sale_for_no_fiat]
+kind = "open a sale"
+p1 = "p1"
+fiat = 0
+price = 8_560_000
 sats = 50_000
-fiat = 4_000
-send = { now = "none" }
 
-[act.give_no_reserve_address]
-kind = "give the reserve address"
-address = "none"
+[act.accept_offer_for_no_fiat]
+kind = "accept an offer"
+p1 = "p1"
+at = "1h after record_offered_lot"
+fiat = 0
+price = 8_300_000
+sats = 50_000
 
 [act.external_sale_for_no_fiat]
 kind = "record an external sale"
@@ -384,10 +389,11 @@ case = [
   { refuse = "external_sale_over_purchase_cost", given = "recorded" },
   { refuse = "external_sale_over_saleable_sats", given = "recorded" },
   { refuse = "external_sale_for_no_sats", given = "recorded" },
-  { refuse = "send_now_to_no_address", given = "recorded" },
+  { refuse = "p1_opens_sale_for_no_fiat", given = "recorded" },
   { refuse = "external_sale_for_no_fiat", given = "locked" },
   { refuse = "p1_opens_sale", given = "locked" },
   { refuse = "p1_opens_sale", given = "offered" },
+  { refuse = "accept_offer_for_no_fiat", given = "offered" },
   { refuse = "accept_p1_offer_when_expiry_is_due", given = "offered" },
   { refuse = "accept_p1_offer_late", given = "offer_expired" },
   { refuse = "early_offer_expiry", given = "offered" },
@@ -404,7 +410,6 @@ case = [
   { refuse = "enter_acquisition_fee", given = "nofee_locked" },
   { refuse = "give_reserve_address", given = "both_open_with_fee" },
   { refuse = "give_reserve_address", given = "sent_out" },
-  { refuse = "give_no_reserve_address", given = "settlement_pending" },
   { refuse = "custody_reserve_payout", given = "p1c_rest_confirmed" },
   { refuse = "custody_reserve_payout", given = "reserve_given" },
   { refuse = "custody_reserve_payout", given = "batch_returned_reserve_given" },

@@ -78,23 +78,7 @@ Your premium: 3.75%
 2. Change amount
 0. Go back";
 
-const CONFIRM_ON_BUY_1: &str = "\
-To be implemented.
-Rs. 2,500 — 29,205 sats at Rs. 85,60,000 per bitcoin
-Your premium: 7%
-1. Confirm
-2. Change amount
-0. Go back";
-
 const OTHER_AMOUNT_46480: &str = "\
-Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
-Your premium: 3.75%
-1. Confirm
-2. Change amount
-0. Go back";
-
-const CONFIRM_ON_OTHER_AMOUNT_46480: &str = "\
-To be implemented.
 Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 Your premium: 3.75%
 1. Confirm
@@ -106,6 +90,10 @@ Rs. 4,860 — 56,250 sats at Rs. 86,40,000 per bitcoin
 Your premium: 8%
 1. Confirm
 2. Change amount
+0. Go back";
+
+const ADDRESS_PROMPT: &str = "\
+Enter your bitcoin address.
 0. Go back";
 
 const NO_PRICE: &str = "\
@@ -309,21 +297,23 @@ impl<O: PriceOracle> Chat<O> {
     }
 }
 
-fn at_8000000(folder: &Folder, p1: NewP1) -> Chat<FixedSpot> {
-    Chat::on_the_p1_main_menu(folder, FixedSpot::new(Some(spot(8_000_000))), p1)
+fn worked_lot_at_8000000(folder: &Folder, p1: NewP1) -> Chat<FixedSpot> {
+    let mut chat = Chat::on_the_p1_main_menu(folder, FixedSpot::new(Some(spot(8_000_000))), p1);
+    chat.bb.record_lot(worked_lot()).unwrap();
+    chat
 }
 
 #[test]
 fn buy_on_the_p1_main_menu_shows_its_six_rows() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     assert_eq!(chat.send("1").as_deref(), Some(BUY));
 }
 
 #[test]
 fn buy_1_shows_fiat_2500_29205_sats_price_8560000_premium_7_percent_and_confirm() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1"]);
     assert_eq!(chat.send("1").as_deref(), Some(BUY_1));
 }
@@ -331,7 +321,7 @@ fn buy_1_shows_fiat_2500_29205_sats_price_8560000_premium_7_percent_and_confirm(
 #[test]
 fn buy_2_shows_fiat_5000_59523_sats_price_8400000_premium_5_percent_and_confirm() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1"]);
     assert_eq!(chat.send("2").as_deref(), Some(BUY_2));
 }
@@ -339,7 +329,7 @@ fn buy_2_shows_fiat_5000_59523_sats_price_8400000_premium_5_percent_and_confirm(
 #[test]
 fn buy_3_shows_fiat_10000_120192_sats_price_8320000_premium_4_percent_and_confirm() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1"]);
     assert_eq!(chat.send("3").as_deref(), Some(BUY_3));
 }
@@ -347,7 +337,7 @@ fn buy_3_shows_fiat_10000_120192_sats_price_8320000_premium_4_percent_and_confir
 #[test]
 fn buy_4_shows_fiat_25000_301204_sats_price_8300000_premium_3_75_percent_and_confirm() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1"]);
     assert_eq!(chat.send("4").as_deref(), Some(BUY_4));
 }
@@ -359,7 +349,7 @@ fn buy_4_at_base_premium_1_percent_holds_the_premium_at_1_percent_price_8080000_
         base_premium: "1%".parse().unwrap(),
         ..wren()
     };
-    let mut chat = at_8000000(&folder, p1);
+    let mut chat = worked_lot_at_8000000(&folder, p1);
     chat.walk(&["1"]);
     assert_eq!(
         chat.send("4").as_deref(),
@@ -370,7 +360,7 @@ fn buy_4_at_base_premium_1_percent_holds_the_premium_at_1_percent_price_8080000_
 #[test]
 fn buy_5_prompts_for_another_amount() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1"]);
     assert_eq!(chat.send("5").as_deref(), Some(OTHER_AMOUNT));
 }
@@ -379,7 +369,7 @@ fn buy_5_prompts_for_another_amount() {
 fn other_amount_46480_shows_fiat_46480_560000_sats_price_8300000_premium_3_75_percent_and_confirm()
 {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "5"]);
     assert_eq!(chat.send("46480").as_deref(), Some(OTHER_AMOUNT_46480));
 }
@@ -392,7 +382,7 @@ fn other_amount_4860_at_base_premium_5_percent_shows_premium_8_percent_price_864
         base_premium: "5%".parse().unwrap(),
         ..wren()
     };
-    let mut chat = at_8000000(&folder, p1);
+    let mut chat = worked_lot_at_8000000(&folder, p1);
     chat.walk(&["1", "5"]);
     assert_eq!(
         chat.send("4860").as_deref(),
@@ -404,7 +394,7 @@ fn other_amount_4860_at_base_premium_5_percent_shows_premium_8_percent_price_864
 fn other_amount_50000_is_within_the_maximum_buy_and_shows_602409_sats_price_8300000_premium_3_75_percent()
  {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "5"]);
     assert_eq!(chat.send("50000").as_deref(), Some(OTHER_AMOUNT_50000));
 }
@@ -424,8 +414,7 @@ fn buy_on_the_p1_main_menu_with_no_spot_says_there_is_no_price_then_the_p1_main_
 #[test]
 fn buy_1_once_the_spot_buy_showed_at_is_past_65_minutes_with_no_spot_says_there_is_no_price() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, ada());
-    chat.bb.record_lot(worked_lot()).unwrap();
+    let mut chat = worked_lot_at_8000000(&folder, ada());
     chat.walk(&["1"]);
     chat.oracle.set(None);
     let reply = chat.send_at(Time(65 * MINUTE + SECOND), "1");
@@ -439,8 +428,7 @@ fn buy_1_once_the_spot_buy_showed_at_is_past_65_minutes_with_no_spot_says_there_
 fn other_amount_46480_once_the_spot_buy_showed_at_is_past_65_minutes_with_no_spot_says_there_is_no_price()
  {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
-    chat.bb.record_lot(worked_lot()).unwrap();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "5"]);
     chat.oracle.set(None);
     let reply = chat.send_at(Time(65 * MINUTE + SECOND), "46480");
@@ -453,8 +441,7 @@ fn other_amount_46480_once_the_spot_buy_showed_at_is_past_65_minutes_with_no_spo
 #[test]
 fn other_amount_999_says_below_the_default_minimum_buy_and_the_lot_stays_open() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
-    chat.bb.record_lot(worked_lot()).unwrap();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "5"]);
     let reply = chat.send("999");
     let lots = chat.bb.lots().unwrap();
@@ -472,8 +459,7 @@ fn other_amount_999_says_below_the_default_minimum_buy_and_the_lot_stays_open() 
 #[test]
 fn other_amount_50001_says_above_the_maximum_buy_and_opens_no_sale() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
-    chat.bb.record_lot(worked_lot()).unwrap();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "5"]);
     let reply = chat.send("50001");
     assert_eq!(
@@ -510,8 +496,7 @@ fn buy_on_the_p1_main_menu_at_spot_7600000_shows_buy() {
 /// Wren on the Other amount prompt, Buy having shown at spot 8,000,000 per bitcoin, and spot
 /// since moved to 6,000,000 per bitcoin.
 fn other_amount_after_spot_moves_to_6000000(folder: &Folder) -> Chat<FixedSpot> {
-    let mut chat = at_8000000(folder, wren());
-    chat.bb.record_lot(worked_lot()).unwrap();
+    let mut chat = worked_lot_at_8000000(folder, wren());
     chat.walk(&["1", "5"]);
     chat.oracle.set(Some(spot(6_000_000)));
     chat
@@ -557,7 +542,7 @@ fn buy_1_at_spot_6000000_with_a_newer_lot_at_base_price_5000000_shows_the_price_
 #[test]
 fn a_value_that_is_not_a_fiat_amount_repeats_the_other_amount_prompt() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "5"]);
     let replies = ["abc", "00"].map(|text| chat.send(text));
     assert_eq!(
@@ -569,7 +554,7 @@ fn a_value_that_is_not_a_fiat_amount_repeats_the_other_amount_prompt() {
 #[test]
 fn back_on_the_other_amount_prompt_shows_buy() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "5"]);
     assert_eq!(chat.send("0").as_deref(), Some(BUY));
 }
@@ -577,7 +562,7 @@ fn back_on_the_other_amount_prompt_shows_buy() {
 #[test]
 fn change_amount_on_the_price_screen_prompts_for_another_amount() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "1"]);
     assert_eq!(chat.send("2").as_deref(), Some(OTHER_AMOUNT));
 }
@@ -585,8 +570,7 @@ fn change_amount_on_the_price_screen_prompts_for_another_amount() {
 #[test]
 fn change_amount_with_no_price_prompts_for_another_amount() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, ada());
-    chat.bb.record_lot(worked_lot()).unwrap();
+    let mut chat = worked_lot_at_8000000(&folder, ada());
     chat.walk(&["1"]);
     chat.oracle.set(None);
     chat.send_at(Time(65 * MINUTE + SECOND), "1");
@@ -599,17 +583,17 @@ fn change_amount_with_no_price_prompts_for_another_amount() {
 #[test]
 fn back_on_the_price_screen_shows_buy() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "1"]);
     assert_eq!(chat.send("0").as_deref(), Some(BUY));
 }
 
 #[test]
-fn confirm_on_the_price_screen_answers_to_be_implemented_then_that_screen() {
+fn confirm_on_the_price_screen_asks_for_the_bitcoin_address() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "1"]);
-    assert_eq!(chat.send("1").as_deref(), Some(CONFIRM_ON_BUY_1));
+    assert_eq!(chat.send("1").as_deref(), Some(ADDRESS_PROMPT));
 }
 
 #[test]
@@ -654,20 +638,18 @@ fn back_on_faq_shows_the_p1_main_menu() {
 #[test]
 fn after_bb_stops_and_starts_at_the_other_amount_prompt_46480_shows_its_price_screen() {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "5"]);
     let mut chat = chat.restart(&folder);
     assert_eq!(chat.send("46480").as_deref(), Some(OTHER_AMOUNT_46480));
 }
 
 #[test]
-fn the_price_screen_is_the_same_after_bb_stops_and_starts_again() {
+fn with_spot_still_8000000_confirm_on_the_price_screen_after_bb_stops_and_starts_again_asks_for_the_bitcoin_address()
+ {
     let folder = Folder::fresh();
-    let mut chat = at_8000000(&folder, wren());
+    let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "5", "46480"]);
     let mut chat = chat.restart(&folder);
-    assert_eq!(
-        chat.send("1").as_deref(),
-        Some(CONFIRM_ON_OTHER_AMOUNT_46480)
-    );
+    assert_eq!(chat.send("1").as_deref(), Some(ADDRESS_PROMPT));
 }

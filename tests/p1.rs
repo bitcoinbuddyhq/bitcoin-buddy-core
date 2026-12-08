@@ -1,10 +1,15 @@
+mod onboarded;
 mod sends;
 mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
-use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::domain::lot::{CustodyMode, Time};
+use bitcoin_buddy::application::{Bb, Request};
+use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
+use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{Message, NewIntroduction, NewP1, P1, P1Id, Sender};
+use bitcoin_buddy::ports::PriceOracle;
+use onboarded::add_onboarded;
 use rusqlite::Connection;
 use sends::answer_sends;
 use support::Folder;
@@ -34,6 +39,10 @@ const P2_MAIN_MENU: &str = "\
 4. Friends
 5. Reports
 6. Desk";
+
+const ADDRESS_PROMPT: &str = "\
+Enter your bitcoin address.
+0. Go back";
 
 fn fresh() -> (Folder, Bb) {
     let folder = Folder::fresh();
@@ -113,13 +122,43 @@ fn other(number: &str) -> Sender {
 }
 
 fn send(bb: &mut Bb, sender: Sender, text: &str) -> Option<String> {
+    send_with(bb, &NoSpot, sender, text)
+}
+
+fn send_with(bb: &mut Bb, oracle: &impl PriceOracle, sender: Sender, text: &str) -> Option<String> {
     let message = Message {
         sender,
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, Time(0), &NoSpot).unwrap();
+    bb.receive(&message, Time(0), oracle).unwrap();
     answer_sends(bb).pop()
+}
+
+fn at_8000000() -> FixedSpot {
+    let spot = FiatPerBitcoin::per_bitcoin(8_000_000.into()).unwrap();
+    FixedSpot::new(Some(spot))
+}
+
+fn worked_lot() -> Recorded {
+    let rate = |fiat: u64| FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap();
+    Recorded {
+        net_sats: 1_066_666.into(),
+        acquisition_price: rate(7_500_000),
+        purchase_cost: 80_000.into(),
+        base_price: rate(8_000_000),
+        fiat_account: "p2-lot@fixture".to_owned(),
+        offering: Offering::NotOffered,
+        comment: None,
+    }
+}
+
+fn reservations(bb: &Bb) -> Vec<(u64, usize)> {
+    let lots = bb.lots().unwrap();
+    let lot = |(_, lot): &(_, bitcoin_buddy::domain::lot::Lot)| {
+        (lot.reserved_fiat().get(), lot.open_sales().count())
+    };
+    lots.iter().map(lot).collect()
 }
 
 fn p1s(bb: &Bb) -> Vec<String> {
@@ -371,6 +410,54 @@ fn deactivating_910000000009_creates_no_p1() {
                 CID_AFTER_ADA_AND_BEA.to_owned()
             ]
         )
+    );
+}
+
+#[test]
+fn given_an_open_sale_of_46480_for_910000000001_deactivating_it_leaves_that_p1_active_and_the_sale_open()
+ {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    bb.record_lot(worked_lot()).unwrap();
+    let ada = "+910000000001".parse().unwrap();
+    let request = Request::Fiat(46_480.into());
+    bb.open_sale(&ada, request, None, Time(0), &at_8000000())
+        .unwrap();
+    bb.deactivate_p1(&ada).unwrap();
+    assert_eq!(
+        (p1s(&bb), reservations(&bb)),
+        (
+            vec![
+                ADA.to_owned(),
+                BEA.to_owned(),
+                CID_AFTER_ADA_AND_BEA.to_owned()
+            ],
+            vec![(46_480, 1)]
+        )
+    );
+}
+
+#[test]
+fn a_bitcoin_address_from_910000000002_deactivated_at_the_address_prompt_gets_no_reply_and_opens_no_sale()
+ {
+    let (_folder, mut bb) = fresh();
+    bb.add_p1(ada()).unwrap().unwrap();
+    add_onboarded(&mut bb, bea());
+    bb.add_p1(cid(None)).unwrap().unwrap();
+    bb.record_lot(worked_lot()).unwrap();
+    let oracle = at_8000000();
+    for text in ["trade", "1", "1"] {
+        send_with(&mut bb, &oracle, other("+910000000002"), text);
+    }
+    let prompt = send_with(&mut bb, &oracle, other("+910000000002"), "1");
+    bb.deactivate_p1(&"+910000000002".parse().unwrap())
+        .unwrap()
+        .unwrap();
+    answer_sends(&mut bb);
+    let address = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
+    let reply = send_with(&mut bb, &oracle, other("+910000000002"), address);
+    assert_eq!(
+        (prompt.as_deref(), reply, reservations(&bb)),
+        (Some(ADDRESS_PROMPT), None, vec![(0, 0)])
     );
 }
 

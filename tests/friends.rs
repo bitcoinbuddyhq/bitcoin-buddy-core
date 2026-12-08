@@ -2,8 +2,10 @@ mod sends;
 mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
-use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::domain::lot::{CustodyMode, Time};
+use bitcoin_buddy::application::{Bb, Request};
+use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
+use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{Message, P1, Sender};
 use sends::{answer_sends, answer_sends_with_recipients};
 use support::Folder;
@@ -949,6 +951,41 @@ fn zero_on_cid_s_deactivated_screen_shows_open_a_friend_s_list_with_west_deactiv
     assert_eq!(
         send(&mut bb, "0").as_deref(),
         Some(OPEN_A_FRIEND_WITH_WEST_DEACTIVATED)
+    );
+}
+
+fn open_ada_s_sale_of_46480(bb: &mut Bb) {
+    let rate = |fiat: u64| FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap();
+    bb.record_lot(Recorded {
+        net_sats: 1_066_666.into(),
+        acquisition_price: rate(7_500_000),
+        purchase_cost: 80_000.into(),
+        base_price: rate(8_000_000),
+        fiat_account: "p2-lot@fixture".to_owned(),
+        offering: Offering::NotOffered,
+        comment: None,
+    })
+    .unwrap();
+    let oracle = FixedSpot::new(Some(rate(8_000_000)));
+    let request = Request::Fiat(46_480.into());
+    bb.open_sale(&ADA.parse().unwrap(), request, None, Time(0), &oracle)
+        .unwrap();
+}
+
+#[test]
+fn given_ada_s_open_sale_2_then_1_on_ada_s_screen_says_north_has_an_open_sale_and_stays_active() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 1");
+    open_ada_s_sale_of_46480(&mut bb);
+    let reply = send_all(&mut bb, "2 1");
+    let lots = bb.lots().unwrap();
+    let reserved: Vec<_> = lots
+        .iter()
+        .map(|(_, lot)| lot.reserved_fiat().get())
+        .collect();
+    let stays_active = above("North has an open sale and stays active.", ADA_S_SCREEN);
+    assert_eq!(
+        (reply, deactivated(&bb), reserved),
+        (Some(stays_active), vec![false, false, false], vec![46_480])
     );
 }
 

@@ -491,7 +491,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "bitcoin-buddy"
-version = "0.0.90"
+version = "0.0.91"
 dependencies = [
  "age",
  "base64",
@@ -507,6 +507,10 @@ dependencies = [
 [[package]]
 name = "bitcoin-buddy-domain"
 version = "0.0.0"
+dependencies = [
+ "bech32",
+ "sha2 0.10.9",
+]
 
 [[package]]
 name = "futures"

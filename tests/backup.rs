@@ -32,6 +32,8 @@ const ADA_ADDED_FROM_FRIENDS: &str = "menu 4 1 +910000000001 Ada North 3 2 10000
 const ADA_S_DEFAULT_TRADE_AMOUNT_SET_TO_25000: &str = "2 1 1 25000";
 /// From Friends, once Ada is added.
 const ADA_S_BASE_PREMIUM_SET_TO_4: &str = "2 1 4 4";
+/// From Friends, once Ada is added.
+const ADA_DEACTIVATED: &str = "2 1 2 1";
 const WAIT: Duration = Duration::from_secs(4);
 const MAY_BE_DELETED: &str = "Backup sent, but Signal may delete it. Turn off disappearing messages in the backup holder's chat, then back up again in Desk → Backups.";
 const NOT_REACHED: &str = "The backup did not reach the backup holder. BB tries again in an hour.";
@@ -832,6 +834,15 @@ fn setting_a_p1s_default_trade_amount_from_friends_makes_a_backup_fall_due_one_h
 fn setting_a_p1s_base_premium_from_friends_makes_a_backup_fall_due_one_hour_later() {
     let (_folder, mut bb) = bb_with_ada_added_at_1300_and_a_backup_sent();
     from_p2_at(&mut bb, at(15, 0), ADA_S_BASE_PREMIUM_SET_TO_4);
+    let at_1559 = queued_at(&mut bb, at(15, 59));
+    let at_1600 = queued_at(&mut bb, at(16, 0));
+    assert_eq!((at_1559, at_1600), (vec![], vec![backup_to(HOLDER)]));
+}
+
+#[test]
+fn deactivating_a_p1_from_friends_makes_a_backup_fall_due_one_hour_later() {
+    let (_folder, mut bb) = bb_with_ada_added_at_1300_and_a_backup_sent();
+    from_p2_at(&mut bb, at(15, 0), ADA_DEACTIVATED);
     let at_1559 = queued_at(&mut bb, at(15, 59));
     let at_1600 = queued_at(&mut bb, at(16, 0));
     assert_eq!((at_1559, at_1600), (vec![], vec![backup_to(HOLDER)]));

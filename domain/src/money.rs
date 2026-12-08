@@ -104,6 +104,15 @@ impl Fiat {
         let scaled = u128::from(self.0) * u128::from(rate.sats.get());
         Sats(scaled / u128::from(rate.fiat.get()))
     }
+
+    /// Whether the sats this fiat buys at `rate`, before they are rounded down to a whole sat, are
+    /// at most `sats`.
+    #[must_use]
+    pub fn buys_at_most(self, rate: FiatPerBitcoin, sats: Sats) -> bool {
+        let bought = u128::from(self.0) * u128::from(rate.sats.get());
+        let room = sats.0.checked_mul(u128::from(rate.fiat.get()));
+        room.is_none_or(|room| bought <= room)
+    }
 }
 
 impl From<u64> for Fiat {
@@ -196,6 +205,12 @@ impl FiatPerBitcoin {
         let fiat = |rate: Self| u128::from(rate.fiat.get());
         let sats = |rate: Self| u128::from(rate.sats.get());
         fiat(self) * sats(other) < fiat(other) * sats(self)
+    }
+
+    /// Whether this rate is the same fiat per bitcoin as `other`, exactly.
+    #[must_use]
+    pub fn is_same_rate(self, other: Self) -> bool {
+        !self.is_below(other) && !other.is_below(self)
     }
 
     /// This rate marked up by `premium`, kept exact.

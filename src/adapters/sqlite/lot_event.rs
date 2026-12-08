@@ -4,10 +4,10 @@ use serde_json::{Map, Value, json};
 
 use crate::domain::lot::{
     CancelledBy, CustodyMode, ExternalSale, LotEvent, LotEventId, Offering, OpenedBy,
-    PayoutTransaction, Recorded, SaleOpened, Screenshot, Sending,
+    PayoutTransaction, Recorded, SaleCustody, SaleOpened, Screenshot, Sending,
 };
 use crate::domain::money::{Fiat, FiatPerBitcoin, Sats};
-use crate::domain::{File, P1Id};
+use crate::domain::{File, MainnetAddress, P1Id};
 
 pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
     let (kind, fields) = match event {
@@ -30,17 +30,20 @@ pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
         }
         LotEvent::Restored => ("lot restored", json!({})),
         LotEvent::SaleOpened(sale) => {
-            let fields = json!({
+            let mut fields = json!({
                 "by": match sale.opened_by {
                     OpenedBy::P1 => "P1",
                     OpenedBy::OfferAcceptance => "offer acceptance",
                 },
                 "p1": sale.p1.0,
-                "custody_mode": custody_mode(sale.custody_mode),
+                "custody_mode": custody_mode(sale.custody.mode()),
                 "fiat": sale.fiat.get(),
                 "sats": sale.sats.get(),
                 "price": rate(sale.price),
             });
+            if let Some(destination) = sale.custody.destination() {
+                fields["destination"] = json!(destination.as_str());
+            }
             ("sale opened", fields)
         }
         LotEvent::IvePaid { sale } => ("I've paid", json!({ "sale": sale.0 })),
@@ -58,7 +61,7 @@ pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
                 "fiat": sale.fiat.get(),
                 "sats": sale.sats.get(),
                 "send": match &sale.send {
-                    Sending::Now { recipient } => json!({ "now": recipient }),
+                    Sending::Now { recipient } => json!({ "now": recipient.as_str() }),
                     Sending::Later => json!("later"),
                 },
             });
@@ -66,7 +69,9 @@ pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
         }
         LotEvent::OfferExpiry => ("offer expiry", json!({})),
         LotEvent::AcquisitionFee { sats } => ("acquisition fee", json!({ "sats": sats.get() })),
-        LotEvent::ReserveAddress { address } => ("reserve address", json!({ "address": address })),
+        LotEvent::ReserveAddress { address } => {
+            ("reserve address", json!({ "address": address.as_str() }))
+        }
         LotEvent::PayoutBatch { allocations, sent } => {
             let allocations: Vec<_> = allocations.iter().map(|id| id.0).collect();
             let sent = sent.as_ref().map(transaction);
@@ -113,6 +118,7 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
         let (fiat, sats) = serde_json::from_value::<(u64, u64)>(row.get(key)?.clone()).ok()?;
         FiatPerBitcoin::new(fiat.into(), sats.into()).ok()
     };
+    let address = |key| row.get(key)?.as_str()?.parse::<MainnetAddress>().ok();
     let small = |key| u32::try_from(number(key)?).ok();
     let id = |key| small(key).map(LotEventId);
     let transaction = || match row.get("sent")? {
@@ -141,7 +147,13 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
                 _ => return None,
             },
             p1: P1Id(small("p1")?),
-            custody_mode: decode_custody_mode(row.get("custody_mode")?.as_str()?)?,
+            custody: match decode_custody_mode(row.get("custody_mode")?.as_str()?)? {
+                CustodyMode::Custody if row.contains_key("destination") => return None,
+                CustodyMode::Custody => SaleCustody::Custody,
+                CustodyMode::SelfCustody => SaleCustody::SelfCustody {
+                    destination: address("destination")?,
+                },
+            },
             fiat: fiat("fiat")?,
             sats: sats("sats")?,
             price: rate("price")?,
@@ -163,7 +175,7 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
             send: match row.get("send")? {
                 Value::String(send) if send == "later" => Sending::Later,
                 send => Sending::Now {
-                    recipient: send.get("now")?.as_str()?.to_owned(),
+                    recipient: send.get("now")?.as_str()?.parse().ok()?,
                 },
             },
         }),
@@ -172,7 +184,7 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
             sats: sats("sats")?,
         },
         "reserve address" => LotEvent::ReserveAddress {
-            address: text("address")?,
+            address: address("address")?,
         },
         "payout batch" => LotEvent::PayoutBatch {
             allocations: serde_json::from_value::<Vec<u32>>(row.get("allocations")?.clone())

@@ -6,11 +6,11 @@ use std::{fs, process};
 
 use bitcoin_buddy::adapters::sqlite::{Database, Error};
 use bitcoin_buddy::domain::lot::{
-    CancelledBy, CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering,
-    OpenedBy, PayoutTransaction, Recorded, SaleOpened, SaleState, Screenshot, Sending, Time,
+    CancelledBy, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, OpenedBy,
+    PayoutTransaction, Recorded, SaleCustody, SaleOpened, SaleState, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
-use bitcoin_buddy::domain::{File, P1Id};
+use bitcoin_buddy::domain::{File, MainnetAddress, P1Id};
 use rusqlite::{Connection, ffi};
 use toml::{Table, Value};
 
@@ -275,9 +275,11 @@ impl<'c> Desk<'c> {
         LotEvent::SaleOpened(SaleOpened {
             opened_by,
             p1: P1Id(number(&p1["id"]).try_into().unwrap()),
-            custody_mode: match text(&p1["custody_mode"]) {
-                "custody" => CustodyMode::Custody,
-                "self-custody" => CustodyMode::SelfCustody,
+            custody: match text(&p1["custody_mode"]) {
+                "custody" => SaleCustody::Custody,
+                "self-custody" => SaleCustody::SelfCustody {
+                    destination: self.address(&p1["payout_address"]),
+                },
                 mode => panic!("{mode}"),
             },
             fiat: fiat(&act["fiat"]),
@@ -290,8 +292,8 @@ impl<'c> Desk<'c> {
         self.ran[text(act)].1
     }
 
-    fn address(&self, name: &Value) -> String {
-        text(&self.cases["address"][text(name)]).to_owned()
+    fn address(&self, name: &Value) -> MainnetAddress {
+        text(&self.cases["address"][text(name)]).parse().unwrap()
     }
 
     fn refuse(&mut self, name: &'c str) {

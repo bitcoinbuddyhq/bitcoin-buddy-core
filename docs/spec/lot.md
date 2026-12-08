@@ -10,7 +10,7 @@ A lot event is one of these:
 
 - The lot recorded ([inventory](inventory.md)). It lists the lot's fiat accounts, with each account cap or payment slot ([fiat account](fiat-account.md)).
 - The lot restored, from Code item `restore` ([backup](backup.md#restore)). It makes the lot a restored lot and changes no state and no figure. The lot ledger accepts it in every state.
-- A sale opened, by a sale a P1 opens ([sale](sale.md)) or by an offer acceptance ([offer](offer.md)). It names the P1 by BB's own id ([ADR-0074](../adr/0074-name-a-p1-in-a-lot-event-by-fss-own-id.md)), and keeps the sale's fiat, sats, price, fiat account, and the P1's custody mode from when it opens.
+- A sale opened, by a sale a P1 opens ([sale](sale.md)) or by an offer acceptance ([offer](offer.md)). It names the P1 by BB's own id ([ADR-0074](../adr/0074-name-a-p1-in-a-lot-event-by-fss-own-id.md)), and keeps the sale's fiat, sats, price, fiat account, and the P1's custody mode from when it opens, with the purchase's destination in self-custody.
 - I've paid for one sale.
 - A cancellation of one sale, by P2 or by the P1.
 - A sale expiry of one sale.
@@ -41,19 +41,20 @@ The lot ledger refuses a lot event the lot's own lot events do not accept, under
 
 - a lot event before the lot is recorded
 - a second lot recorded
-- fiat above the purchase cost left, sats above the saleable sats, or 0 sats ([sale](sale.md), [offer](offer.md), [external sale](external-sale.md))
+- fiat above the purchase cost left, sats above the saleable sats, 0 sats, or a sale of 0 fiat ([sale](sale.md), [offer](offer.md), [external sale](external-sale.md))
 - a sale or an external sale on no fiat account of the lot, fiat above its fiat account's cap left, or on a slot lot, fiat other than that of a free payment slot, aside from less on an external sale that takes the last saleable sats while no open sale remains ([fiat account](fiat-account.md))
 - a sale a P1 opens on a lot that is not open, an offer acceptance on a lot that is not offered or once its offer expiry is due ([offer](offer.md)), or an external sale on a lot that is neither open nor offered ([external sale](external-sale.md))
 - a lot event naming a sale that is not open, or an acknowledgement naming no payout of the lot
 - a sale expiry before it is due or after I've paid, or a P1's cancellation after I've paid ([Sale expiry](#sale-expiry))
 - an offer expiry before it is due, or a second offer expiry
 - an acquisition fee outside closing, settlement pending, and closed at a loss, a second one, or one after the custody-reserve payout is returned or sent ([Acquisition fee](#acquisition-fee))
-- a send-now external sale with no recipient address ([external sale](external-sale.md)), or no reserve address given ([payouts](payouts.md))
 - a reserve address or a custody-reserve payout the payout rules do not allow ([payouts](payouts.md))
 - a second reserve address, or a second custody-reserve payout
 - an acknowledgement of a returned payout with no on-chain fee, or of a sent payout with one ([payouts](payouts.md))
 - a second acknowledgement of one payout
 - a payout batch with no sale allocation, with one that no payout batch pays, or with one already in a payout batch ([payouts](payouts.md))
+
+Each address a lot event carries is a mainnet address ([GLOSSARY](../GLOSSARY.md)), because the lot ledger takes no other ([ADR-0081](../adr/0081-check-a-mainnet-address-in-the-domain-crate.md)).
 
 Rules that need another lot, a P1's record, spot, or the default minimum buy are not the lot ledger's. Their Code items check them before the append. They are pricing, including a price at least the base price and the division before the floor ([sale](sale.md)), the default minimum buy ([minimum buy](minimum-buy.md)), the maximum buy, one open sale per P1, an offer that was dropped ([offer](offer.md)), and the oldest open lot.
 
@@ -224,6 +225,6 @@ After each lot event, accepted or refused, guarantees 3, 4, 5, 6, and 7 of the [
 
 P1, P2, and the clock send a random sequence of the commands below, and BB stops and starts again on the same database file at random points in it. Read queries give each lot's state and figures.
 
-Each command joins the sequences with its Code item ([roadmap](../roadmap.md)): recording an inventory lot with `record-lot`, opening a sale and I've paid with `reserve-fiat`, recording an external sale with `external-sale`, accepting an offer with `accept-offer`, entering the acquisition fee with `acquisition-fee`, cancelling a sale with `cancel-sale`, confirming fiat with `confirm-fiat`, Pay now, a payout batch falling due, and the retry of due payouts with `payout-batch`, acknowledging a payout with `acknowledge-payout`, giving the reserve address with `custody-reserve-payout`, the plugin-on payouts with `electrum-send`, offer expiry with `expire-offer`, and sale expiry with `expire-sale`.
+Each command joins the sequences with its Code item ([roadmap](../roadmap.md)): recording an inventory lot with `record-lot`, opening a sale with `reserve-fiat`, I've paid with `mark-paid`, recording an external sale with `external-sale`, accepting an offer with `accept-offer`, entering the acquisition fee with `acquisition-fee`, cancelling a sale with `cancel-sale`, confirming fiat with `confirm-fiat`, Pay now, a payout batch falling due, and the retry of due payouts with `payout-batch`, acknowledging a payout with `acknowledge-payout`, giving the reserve address with `custody-reserve-payout`, the plugin-on payouts with `electrum-send`, offer expiry with `expire-offer`, and sale expiry with `expire-sale`.
 
 After each command, recorded or not, guarantees 4, 5, 6, and 7 of the [lot ledger](#lot-ledger) hold for each lot. After each start, guarantees 1, 5, 6, and 7 hold for each lot. For guarantee 1, the lot events from before the stop come first, unchanged and in the same order. A start can append more ([clock](clock.md)). Guarantees 5 and 6 are checked from Code item `reserve-fiat`, and guarantee 7 from `payout-batch`.

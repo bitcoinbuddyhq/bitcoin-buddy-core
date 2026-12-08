@@ -4,7 +4,7 @@ use super::{
     NOT_ACCEPTED, TO_BE_IMPLEMENTED, above_maximum_buy, below_default_minimum_buy, number,
 };
 use crate::adapters::sqlite::{Error, Write};
-use crate::application::{add_p1, deactivate_p1, nickname_taken};
+use crate::application::{Deactivation, add_p1, deactivate_p1, nickname_taken};
 use crate::domain::lot::{CustodyMode, Time};
 use crate::domain::money::{Fiat, Percent, Rupees};
 use crate::domain::{
@@ -161,11 +161,13 @@ impl Screen {
             (State::Deactivate(id) | State::Prompt(id, _), "0") => (None, State::Friend(id)),
             (State::Deactivate(id), "1") => match friend(write, id)? {
                 Some(p1) => {
-                    deactivate_p1(write, &p1.signal_number, now)?;
-                    (
-                        Some(format!("{} deactivated.", p1.nickname)),
-                        State::Friend(id),
-                    )
+                    let line = match deactivate_p1(write, id, now)? {
+                        Deactivation::Deactivated => format!("{} deactivated.", p1.nickname),
+                        Deactivation::HasOpenSale => {
+                            format!("{} has an open sale and stays active.", p1.nickname)
+                        }
+                    };
+                    (Some(line), State::Friend(id))
                 }
                 None => (None, State::OpenAFriend),
             },
