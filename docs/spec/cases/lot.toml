@@ -414,6 +414,7 @@ case = [
   { refuse = "external_sale_priced_above_fiat", given = "costliest_recorded" },
   { refuse = "p1_opens_sale_for_no_fiat", given = "recorded" },
   { refuse = "external_sale_for_no_fiat", given = "locked" },
+  { refuse = "external_sale_for_no_fiat", given = "both_sales_open" },
   { refuse = "p1_opens_sale", given = "locked" },
   { refuse = "p1_opens_sale", given = "offered" },
   { refuse = "accept_offer_for_no_fiat", given = "offered" },
