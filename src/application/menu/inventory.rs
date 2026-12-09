@@ -5,7 +5,7 @@ use std::ops::RangeInclusive;
 use serde_json::{Map, Value, json};
 
 use super::{NOT_ACCEPTED, number, to_be_implemented};
-use crate::adapters::sqlite::{Error, Write};
+use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::{record_external_sale, record_lot};
 use crate::domain::File;
 use crate::domain::lot::{self, Lot, LotId, LotState, Offering, Recorded, Time};
@@ -440,12 +440,7 @@ impl Step {
         let draft = |draft: &Draft| {
             let mut entered = terms(&draft.terms);
             if let Some(screenshot) = &draft.offered {
-                let file = screenshot.file();
-                entered["screenshot"] = json!({
-                    "id": file.id,
-                    "file_name": file.name,
-                    "content_type": file.content_type,
-                });
+                entered["screenshot"] = encode_file(screenshot.file());
             }
             entered
         };
@@ -487,15 +482,9 @@ impl Step {
         };
         let screenshot = || match row.get("screenshot") {
             None => Some(None),
-            Some(screenshot) => {
-                let text = |key| Some(screenshot.get(key)?.as_str()?.to_owned());
-                let file = File {
-                    id: text("id")?,
-                    name: text("file_name")?,
-                    content_type: text("content_type")?,
-                };
-                lot::Screenshot::try_from(&file).ok().map(Some)
-            }
+            Some(screenshot) => lot::Screenshot::try_from(&decode_file(screenshot)?)
+                .ok()
+                .map(Some),
         };
         let draft = || {
             Some(Draft {

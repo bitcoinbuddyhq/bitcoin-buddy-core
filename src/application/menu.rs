@@ -314,7 +314,7 @@ fn p2(
             Some((screen, reply)) => (P2Screen::Inventory(screen), reply),
             None => main(write)?,
         },
-        (Some(P2Screen::Friends(screen)), _) => match screen.answer(text, write, now)? {
+        (Some(P2Screen::Friends(screen)), _) => match screen.answer(text, files, write, now)? {
             Some((screen, reply)) => (P2Screen::Friends(screen), reply),
             None => main(write)?,
         },

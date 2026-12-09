@@ -2,14 +2,13 @@ use std::collections::HashSet;
 
 use crate::adapters::sqlite::{Queued, SendId};
 use crate::domain::lot::Time;
-use crate::domain::{Attachment, SignalNumber};
+use crate::domain::{Attachment, SendFile, SignalNumber};
 
 /// A send the queue releases. It leaves the queue in [`Bb::answered`](super::Bb::answered).
 #[derive(Debug)]
 pub struct Outbound {
     pub(super) queued: Queued,
-    /// A backup's file.
-    pub(super) file: Option<Attachment>,
+    pub(super) file: Option<SendFile>,
 }
 
 /// What the clock driver finds when it reads the records at a time.
@@ -34,7 +33,7 @@ impl Outbound {
     }
 
     #[must_use]
-    pub const fn attachment(&self) -> Option<&Attachment> {
+    pub const fn file(&self) -> Option<&SendFile> {
         self.file.as_ref()
     }
 
@@ -42,7 +41,7 @@ impl Outbound {
     /// the backup holder's, for a backup.
     #[must_use]
     pub fn message_timer_to_read(&self) -> Option<&SignalNumber> {
-        self.file.as_ref().map(|_| self.to())
+        matches!(self.file, Some(SendFile::Made(_))).then(|| self.to())
     }
 }
 
@@ -61,9 +60,10 @@ pub(super) fn release(queue: Vec<Queued>, backup: Option<&(SendId, Attachment)>,
         .into_iter()
         .find(|send| send.not_before <= now)
     {
-        Some(queued) => {
-            let file = backup.filter(|(send, _)| *send == queued.id);
-            let file = file.map(|(_, file)| file.clone());
+        Some(mut queued) => {
+            let made = backup.filter(|(send, _)| *send == queued.id);
+            let made = made.map(|(_, file)| SendFile::Made(file.clone()));
+            let file = made.or_else(|| queued.file.take().map(SendFile::Held));
             Due::Send(Outbound { queued, file })
         }
         None => next.map_or(Due::Nothing, Due::At),

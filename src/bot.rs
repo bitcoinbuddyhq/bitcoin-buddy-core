@@ -43,10 +43,8 @@ pub async fn serve(
         if in_flight.is_none() {
             match bb.due(clock.now())? {
                 Due::Send(send) => {
-                    signal
-                        .post(send.to(), send.body(), send.attachment())
-                        .await?;
-                    in_flight = Some(InFlight::Send(send));
+                    signal.post(send.to(), send.body(), send.file()).await?;
+                    in_flight = Some(InFlight::Send(Box::new(send)));
                 }
                 Due::At(time) => wake = Some(wake.map_or(time, |backup| backup.min(time))),
                 Due::Nothing => {}
@@ -55,6 +53,7 @@ pub async fn serve(
         select! {
             event = signal.next() => match event? {
                 Event::Message(message) => bb.receive(&message, clock.now(), &oracle)?,
+                Event::SendReady => signal.post_ready_send().await?,
                 Event::Answered(answer) => {
                     let Some(InFlight::Send(send)) = in_flight.take() else {
                         panic!("the bot posted the send signal-cli answered");
@@ -63,7 +62,7 @@ pub async fn serve(
                         Answer::Accepted => send.message_timer_to_read().cloned(),
                         Answer::Rejected { .. } => None,
                     };
-                    bb.answered(send, &answer, clock.now())?;
+                    bb.answered(*send, &answer, clock.now())?;
                     if let Some(chat) = chat {
                         signal.post_message_timer(&chat).await?;
                         in_flight = Some(InFlight::MessageTimer);
@@ -90,7 +89,7 @@ pub async fn serve(
 
 /// What waits for signal-cli's answer.
 enum InFlight {
-    Send(Outbound),
+    Send(Box<Outbound>),
     MessageTimer,
 }
 

@@ -30,7 +30,7 @@ A bot reads the sender's screen before it opens its write. Two bots on one datab
 
 Settle this before Code item `send-offers`, whose offers carry the screenshot.
 
-signal-cli logs a failed attachment download and carries on, and the message still gives that file an id (signal-cli 0.14.5, `AttachmentHelper.downloadAttachment`, `MessageEnvelope.Attachment.from`). BB keeps that id ([ADR-0077](docs/adr/0077-an-offered-lot-keeps-signal-clis-id-for-its-screenshot.md)), so P2 can confirm an offered lot whose screenshot signal-cli never saved. Each offer's send would then fail.
+signal-cli logs a failed attachment download and carries on, and the message still gives that file an id (signal-cli 0.14.9, `AttachmentHelper.downloadAttachment`, `MessageEnvelope.Attachment.from`). BB keeps that id ([ADR-0077](docs/adr/0077-an-offered-lot-keeps-signal-clis-id-for-its-screenshot.md)), so P2 can confirm an offered lot whose screenshot signal-cli never saved. Each offer's send would then fail. An announcement's file has the same gap: BB drops each of its sends when signal-cli rejects reading the file ([messaging](docs/spec/messaging.md)).
 
 Proposal: the bot asks signal-cli for each file with `getAttachment` when the message arrives, and gives BB only the files it holds. A screenshot whose download failed then repeats the prompt.
 
@@ -48,7 +48,7 @@ The documented phone setup exposes Signal RPC on unauthenticated loopback TCP. A
 
 Settle this before Code item `on-device-check`.
 
-By default, signal-cli prints decrypted message bodies to stdout after BB subscribes, including conversations outside BB. The documented launch now uses `--no-receive-stdout`. Verify on P2's phone that messages still reach BB and the daemon keeps their bodies out of stdout. [Messaging](docs/spec/messaging.md) · [signal-cli daemon options](https://github.com/AsamK/signal-cli/blob/v0.14.5/man/signal-cli.1.adoc#daemon)
+By default, signal-cli prints decrypted message bodies to stdout after BB subscribes, including conversations outside BB. The documented launch now uses `--no-receive-stdout`. Verify on P2's phone that messages still reach BB and the daemon keeps their bodies out of stdout. [Messaging](docs/spec/messaging.md) · [signal-cli daemon options](https://github.com/AsamK/signal-cli/blob/v0.14.9/man/signal-cli.1.adoc#daemon)
 
 ## 15. Which Java runtime and native library does P2's phone need?
 
@@ -56,7 +56,7 @@ By default, signal-cli prints decrypted message bodies to stdout after BB subscr
 
 Settle this before Code item `on-device-check`.
 
-signal-cli 0.14.5 requires Java 25 or later and a compatible native `libsignal-client` library. Its JVM distribution bundles the Linux library for x86_64. If P2's Debian proot runs on aarch64, provide a compatible Linux aarch64 library. Verify the daemon starts and BB can subscribe with the installed runtime and library on P2's phone. [Messaging](docs/spec/messaging.md) · [signal-cli requirements](https://github.com/AsamK/signal-cli/blob/v0.14.5/README.md#installation) · [Native library guide](https://github.com/AsamK/signal-cli/wiki/Provide-native-lib-for-libsignal)
+signal-cli 0.14.9 requires Java 25 or later and a compatible native `libsignal-client` library. Its JVM distribution bundles the Linux library for x86_64. If P2's Debian proot runs on aarch64, provide a compatible Linux aarch64 library. Verify the daemon starts and BB can subscribe with the installed runtime and library on P2's phone. [Messaging](docs/spec/messaging.md) · [signal-cli requirements](https://github.com/AsamK/signal-cli/blob/v0.14.9/README.md#installation) · [Native library guide](https://github.com/AsamK/signal-cli/wiki/Provide-native-lib-for-libsignal)
 
 ## 16. Does BB keep what a P1 writes to P2 as a friend out of the SQLite file?
 

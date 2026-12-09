@@ -1,3 +1,5 @@
+mod announce;
+
 use serde_json::{Map, Value, json};
 
 use super::{
@@ -8,8 +10,8 @@ use crate::application::{Deactivation, add_p1, deactivate_p1, nickname_taken};
 use crate::domain::lot::{CustodyMode, Time};
 use crate::domain::money::{Fiat, Percent, Rupees};
 use crate::domain::{
-    BasePremium, DefaultTradeAmount, Introduction, NotADefaultTradeAmount, P1, P1Id, P1Setting,
-    ReferralShare, SignalNumber,
+    BasePremium, DefaultTradeAmount, File, Introduction, NotADefaultTradeAmount, P1, P1Id,
+    P1Setting, ReferralShare, SignalNumber,
 };
 
 const ROWS: &str = "\
@@ -47,6 +49,7 @@ enum State {
     Deactivate(P1Id),
     Prompt(P1Id, Prompt),
     Add(Box<Step>),
+    Announce(announce::Step),
 }
 
 /// A friend's screen row that prompts for one value of that P1.
@@ -127,6 +130,7 @@ impl Screen {
     pub(super) fn answer(
         self,
         text: &str,
+        files: &[File],
         write: &mut Write<'_>,
         now: Time,
     ) -> Result<Option<(Self, String)>, Error> {
@@ -139,7 +143,7 @@ impl Screen {
                 State::Friends,
             ),
             (State::Friends, "2") | (State::Friend(_), "0") => (None, State::OpenAFriend),
-            (State::Friends, "3") => (to_be_implemented(), State::Friends),
+            (State::Friends, "3") => (None, State::Announce(announce::Step::Announcement)),
             (State::OpenAFriend, "0") => (None, State::Friends),
             (State::OpenAFriend, _) => match row(&write.p1s()?, text) {
                 Some((id, _)) => (None, State::Friend(*id)),
@@ -182,6 +186,17 @@ impl Screen {
             (state @ (State::Friends | State::Friend(_) | State::Deactivate(_)), _) => {
                 (None, state)
             }
+            (State::Announce(step), _) => match step.answer(text, files) {
+                announce::Next::Friends => (None, State::Friends),
+                announce::Next::Step(step) => (None, State::Announce(step)),
+                announce::Next::Rejected(step) => {
+                    (Some(NOT_ACCEPTED.to_owned()), State::Announce(step))
+                }
+                announce::Next::Announce(announcement, file) => {
+                    crate::application::announce(write, &announcement, file.as_ref(), now)?;
+                    (Some("Announced.".to_owned()), State::Friends)
+                }
+            },
             (State::Add(step), _) => match step.answer(text, write)? {
                 Next::Friends => (None, State::Friends),
                 Next::Step(step) => (None, State::Add(Box::new(step))),
@@ -211,6 +226,7 @@ impl Screen {
             State::Deactivate(id) => format!("Deactivate {}", id.0),
             State::Prompt(id, prompt) => format!("{} {}", prompt.name(), id.0),
             State::Add(step) => step.stored(),
+            State::Announce(step) => step.stored(),
         }
     }
 
@@ -226,6 +242,7 @@ impl Screen {
             {
                 State::Prompt(id(p1)?, prompt)
             }
+            _ if let Some(step) = announce::Step::from_stored(stored) => State::Announce(step),
             _ => State::Add(Box::new(Step::from_stored(stored)?)),
         };
         Some(Self(state))
@@ -246,6 +263,7 @@ fn show(state: State, write: &Write<'_>) -> Result<(State, String), Error> {
         },
         State::Prompt(_, prompt) => prompt.show(),
         State::Add(step) => step.show(),
+        State::Announce(step) => step.show(write)?,
     };
     Ok((state, screen))
 }

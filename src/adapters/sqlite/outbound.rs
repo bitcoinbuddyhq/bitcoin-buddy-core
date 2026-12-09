@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use super::{Database, Error, InboxId, Queued, SendId, Write, lot_event};
 use crate::domain::lot::Time;
-use crate::domain::{Message, Sender, SignalNumber};
+use crate::domain::{File, Message, Sender, SignalNumber};
 
 impl Database {
     pub(crate) fn store_unanswered(&mut self, message: &Message) -> Result<(), Error> {
@@ -35,18 +35,25 @@ impl Database {
     }
 
     pub(crate) fn outbound(&self) -> Result<Vec<Queued>, Error> {
-        let mut queued = self
-            .connection
-            .prepare_cached("SELECT id, recipient, body, not_before FROM outbound ORDER BY id")?;
+        let mut queued = self.connection.prepare_cached(
+            "SELECT id, recipient, body, file, not_before FROM outbound ORDER BY id",
+        )?;
         let rows = queued.query_and_then((), |row| {
-            let (id, recipient, body, not_before) = <(i64, String, String, i64)>::try_from(row)?;
+            let (id, recipient, body, file, not_before) =
+                <(i64, String, String, Option<String>, i64)>::try_from(row)?;
             let recipient = recipient
                 .parse()
                 .expect("BB reads only the recipients it wrote");
+            let wrote = "BB reads only the files it wrote";
+            let file = file.map(|file| {
+                let file = serde_json::from_str(&file).expect(wrote);
+                lot_event::decode_file(&file).expect(wrote)
+            });
             Ok(Queued {
                 id: SendId(id),
                 to: recipient,
                 body,
+                file,
                 not_before: Time(not_before),
             })
         })?;
@@ -55,10 +62,16 @@ impl Database {
 }
 
 impl Write<'_> {
-    pub(crate) fn queue(&mut self, to: &SignalNumber, body: &str) -> Result<SendId, Error> {
+    pub(crate) fn queue(
+        &mut self,
+        to: &SignalNumber,
+        body: &str,
+        file: Option<&File>,
+    ) -> Result<SendId, Error> {
+        let file = file.map(|file| lot_event::encode_file(file).to_string());
         self.transaction.execute(
-            "INSERT INTO outbound (recipient, body) VALUES (?1, ?2)",
-            (to.as_str(), body),
+            "INSERT INTO outbound (recipient, body, file) VALUES (?1, ?2, ?3)",
+            (to.as_str(), body, file),
         )?;
         Ok(SendId(self.transaction.last_insert_rowid()))
     }
@@ -94,7 +107,8 @@ impl Write<'_> {
         Ok(())
     }
 
-    pub(crate) fn kept_until(&mut self, send: SendId, time: Time) -> Result<(), Error> {
+    /// The queue does not release `send` before `time`.
+    pub(crate) fn hold_until(&mut self, send: SendId, time: Time) -> Result<(), Error> {
         self.transaction.execute(
             "UPDATE outbound SET not_before = ?2 WHERE id = ?1",
             (send.0, time.0),

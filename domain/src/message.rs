@@ -25,3 +25,12 @@ pub struct Attachment {
     pub name: String,
     pub bytes: Vec<u8>,
 }
+
+/// The file a send carries.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SendFile {
+    /// Bytes BB made: a backup's file, which BB keeps in memory only.
+    Made(Attachment),
+    /// A file P2 sent in Note to Self, which signal-cli holds under its id (ADR-0077).
+    Held(File),
+}

@@ -16,7 +16,7 @@ use crate::domain::money::{Fiat, FiatPerBitcoin, Percent};
 use crate::domain::pricing::{self, KeptSpot, SpotNeed};
 use crate::domain::sale::{SaleRef, open_sale_of};
 use crate::domain::{
-    Attachment, BasePremium, DefaultTradeAmount, MainnetAddress, Message, NewP1, P1, P1Id,
+    Attachment, BasePremium, DefaultTradeAmount, File, MainnetAddress, Message, NewP1, P1, P1Id,
     P1Setting, Sender, SignalNumber,
 };
 use crate::ports::PriceOracle;
@@ -27,6 +27,7 @@ pub use restore::{NotRestored, restore};
 pub use sale::{Request, SaleOutcome};
 
 const RETRY_AFTER_MILLIS: i64 = 60_000;
+const ANNOUNCEMENT_GAP_MILLIS: i64 = 15_000;
 
 /// Seam tests and transports reach the menus only through [`Bb::receive`] and [`Bb::answer_read`].
 #[derive(Debug)]
@@ -103,7 +104,7 @@ impl Bb {
             let answer = menu::answer(&message, stored.as_deref(), skipping, &mut write, spot)?;
             write.screen(number, answer.screen.as_deref())?;
             if let Some(body) = &answer.reply {
-                let send = write.queue(number, body)?;
+                let send = write.queue(number, body, None)?;
                 write.await_screen(number, send)?;
             }
             write.answered_message(id)?;
@@ -274,6 +275,24 @@ impl Bb {
         Ok(set)
     }
 
+    /// P2's announce command (ADR-0064). Queues `body`, with `file` when P2 gave one, to every P1
+    /// who is not deactivated, in one write, and returns how many.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. Nothing is then queued.
+    pub fn announce(
+        &mut self,
+        body: &str,
+        file: Option<&File>,
+        now: Time,
+    ) -> Result<usize, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let count = announce(&mut write, body, file, now)?;
+        write.commit()?;
+        Ok(count)
+    }
+
     /// Each P1, in the order P2 added them.
     ///
     /// # Errors
@@ -319,7 +338,7 @@ impl Bb {
             Answer::Rejected {
                 reason: Reason::NetworkFailure,
                 ..
-            } => write.kept_until(id, Time(now.0 + RETRY_AFTER_MILLIS))?,
+            } => write.hold_until(id, Time(now.0 + RETRY_AFTER_MILLIS))?,
             Answer::Rejected {
                 reason: Reason::Other,
                 ..
@@ -458,7 +477,7 @@ fn add_p1(write: &mut Write<'_>, p1: &P1, now: Time) -> Result<Option<P1Id>, sql
         return Ok(None);
     }
     let id = write.add_p1(p1, now)?;
-    write.queue(&p1.signal_number, &welcome(&p1.display_name))?;
+    write.queue(&p1.signal_number, &welcome(&p1.display_name), None)?;
     Ok(Some(id))
 }
 
@@ -478,6 +497,31 @@ fn deactivate_p1(
     }
     write.deactivate(p1, now)?;
     Ok(Deactivation::Deactivated)
+}
+
+/// Every P1 who is not deactivated, in the order P2 added them: who an announcement goes to.
+fn recipients(write: &Write<'_>) -> Result<Vec<SignalNumber>, sqlite::Error> {
+    let p1s = write.p1s()?.into_iter();
+    let active = p1s.filter(|(_, p1)| !p1.deactivated);
+    Ok(active.map(|(_, p1)| p1.signal_number).collect())
+}
+
+/// One P1 at a time, 15 seconds apart. No announcement awaits a screen, so it skips no P1's
+/// message.
+fn announce(
+    write: &mut Write<'_>,
+    body: &str,
+    file: Option<&File>,
+    now: Time,
+) -> Result<usize, sqlite::Error> {
+    let recipients = recipients(write)?;
+    let mut at = now;
+    for to in &recipients {
+        let send = write.queue(to, body, file)?;
+        write.hold_until(send, at)?;
+        at = Time(at.0 + ANNOUNCEMENT_GAP_MILLIS);
+    }
+    Ok(recipients.len())
 }
 
 /// Whether a recorded P1 has `nickname`, ignoring case.

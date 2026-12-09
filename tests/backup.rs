@@ -14,7 +14,7 @@ use bitcoin_buddy::application::{BackupHolder, BackupKey, Due, Bb};
 use bitcoin_buddy::dev::FakeSignalCli;
 use bitcoin_buddy::domain::lot::{CustodyMode, LotId, LotState, Time};
 use bitcoin_buddy::domain::money::{Fiat, Sats};
-use bitcoin_buddy::domain::{Message, NewP1, Sender, SignalNumber};
+use bitcoin_buddy::domain::{Attachment, Message, NewP1, SendFile, Sender, SignalNumber};
 use rusqlite::Connection;
 use support::Folder;
 use tokio::io::AsyncWriteExt;
@@ -100,10 +100,18 @@ fn open(folder: &Folder) -> Bb {
 fn answer_sends(bb: &mut Bb, timer: Option<MessageTimer>) -> (Vec<Shown>, Vec<Vec<u8>>) {
     let (mut shown, mut files) = (vec![], vec![]);
     for (to, body, file) in sends::answer_sends_with_files(bb, timer) {
+        let file = file.map(made);
         shown.push((to, body, file.as_ref().map(|file| file.name.clone())));
         files.extend(file.map(|file| file.bytes));
     }
     (shown, files)
+}
+
+fn made(file: SendFile) -> Attachment {
+    let SendFile::Made(file) = file else {
+        panic!("a backup's file is one BB made");
+    };
+    file
 }
 
 fn message(sender: &Sender, text: &str) -> Message {
@@ -152,7 +160,7 @@ fn answer_the_send_due(bb: &mut Bb, now: Time, answer: &Answer) -> Option<Vec<u8
     let Due::Send(send) = bb.due(now).unwrap() else {
         return None;
     };
-    let file = send.attachment().map(|file| file.bytes.clone());
+    let file = send.file().cloned().map(|file| made(file).bytes);
     bb.answered(send, answer, now).unwrap();
     file
 }

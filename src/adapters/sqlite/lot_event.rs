@@ -216,7 +216,7 @@ fn screenshot(fields: &Value) -> Option<Screenshot> {
     Screenshot::try_from(&decode_file(fields)?).ok()
 }
 
-pub(super) fn encode_file(file: &File) -> Value {
+pub(crate) fn encode_file(file: &File) -> Value {
     json!({
         "id": file.id,
         "file_name": file.name,
@@ -224,7 +224,7 @@ pub(super) fn encode_file(file: &File) -> Value {
     })
 }
 
-pub(super) fn decode_file(fields: &Value) -> Option<File> {
+pub(crate) fn decode_file(fields: &Value) -> Option<File> {
     let text = |key| Some(fields.get(key)?.as_str()?.to_owned());
     Some(File {
         id: text("id")?,

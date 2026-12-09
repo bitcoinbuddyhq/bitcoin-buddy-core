@@ -21,6 +21,7 @@ const INVALID_REQUEST: (i64, &str) = (-32600, "Invalid request");
 const METHOD_NOT_FOUND: (i64, &str) = (-32601, "Method not found");
 /// signal-cli's answer to a send whose recipients are all not on Signal.
 const FAILED_TO_SEND: (i64, &str) = (-1, "Failed to send message");
+const NO_ATTACHMENT: (i64, &str) = (-1, "Could not find attachment");
 const GROUP_ID: &str = "R3JvdXA=";
 
 /// A running fake signal-cli. Dropping it stops the fake and closes every connection.
@@ -61,6 +62,7 @@ impl FakeSignalCli {
             network_failure: None,
             message_timers: HashMap::new(),
             list_contacts: ListContacts::Answer,
+            attachments: HashMap::new(),
         }));
         let accept = tokio::spawn(accept_loop(listener, Arc::clone(&exchange)));
         Ok(Self {
@@ -130,6 +132,12 @@ impl FakeSignalCli {
         sync_message["sentMessage"]["attachments"] =
             json!([{"id": id, "filename": filename, "contentType": content_type}]);
         exchange.deliver(&p2, &p2, "syncMessage", &sync_message, None);
+    }
+
+    /// Keep `bytes` under `id`, as signal-cli keeps each file it receives.
+    pub fn hold_attachment(&self, id: &str, bytes: &[u8]) {
+        let mut exchange = lock(&self.exchange);
+        exchange.attachments.insert(id.to_owned(), bytes.to_vec());
     }
 
     /// Deliver `body` to P2's connections as a data message from P2's own number. It is not
@@ -225,6 +233,8 @@ struct Exchange {
     network_failure: Option<SignalNumber>,
     message_timers: HashMap<SignalNumber, u64>,
     list_contacts: ListContacts,
+    /// Each file's bytes by its id, as signal-cli keeps them.
+    attachments: HashMap<String, Vec<u8>>,
 }
 
 #[derive(Debug)]
@@ -321,6 +331,7 @@ impl Exchange {
             Some("subscribeReceive") => self.subscribe(params, outbox, subscriptions),
             Some("send") => self.send(params, outbox),
             Some("listContacts") => self.list_contacts(params),
+            Some("getAttachment") => self.attachment(params),
             Some(_) => Err(METHOD_NOT_FOUND.into()),
             None => Err(INVALID_REQUEST.into()),
         };
@@ -439,6 +450,12 @@ impl Exchange {
         Ok(json!(contacts))
     }
 
+    fn attachment(&self, params: &Value) -> Answer {
+        let id = params["id"].as_str().ok_or(INVALID_REQUEST)?;
+        let bytes = self.attachments.get(id).ok_or(NO_ATTACHMENT)?;
+        Ok(json!({"data": BASE64_STANDARD.encode(bytes)}))
+    }
+
     /// `"message"` is null for `None`, as signal-cli gives a message with no text.
     fn sent_message(&self, to: &SignalNumber, body: Option<&str>) -> Value {
         json!({
@@ -488,16 +505,38 @@ fn number(value: &Value) -> Option<SignalNumber> {
     value.as_str()?.parse().ok()
 }
 
-/// `data:<content type>;filename=<name>;base64,<data>`, one of the forms signal-cli reads.
+/// `data:<content type>;filename=<name>;base64,<data>`, one of the forms signal-cli reads. As in
+/// signal-cli, the first `,` starts the data, and the name is URL-decoded.
 fn data_uri(attachment: &Value) -> Option<Attachment> {
     let uri = attachment.as_str()?.strip_prefix("data:")?;
-    let (header, data) = uri.split_once(";base64,")?;
+    let (header, data) = uri.split_once(',')?;
     let name = header
+        .strip_suffix(";base64")?
         .split(';')
         .find_map(|part| part.strip_prefix("filename="))?;
     let bytes = BASE64_STANDARD.decode(data).ok()?;
-    let name = name.to_owned();
+    let name = url_decoded(name)?;
     Some(Attachment { name, bytes })
+}
+
+/// As Java's `URLDecoder`, `+` is a space. `None` for a `%` without two hex digits after it, where
+/// `URLDecoder` throws.
+fn url_decoded(text: &str) -> Option<String> {
+    let mut bytes = vec![];
+    let mut rest = text.as_bytes();
+    while let Some((&byte, after)) = rest.split_first() {
+        rest = after;
+        if byte == b'%' {
+            let (hex, after) = rest.split_at_checked(2)?;
+            bytes.push(u8::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok()?);
+            rest = after;
+        } else if byte == b'+' {
+            bytes.push(b' ');
+        } else {
+            bytes.push(byte);
+        }
+    }
+    String::from_utf8(bytes).ok()
 }
 
 fn receive(subscription: u64, to: &SignalNumber, envelope: &Value) -> String {

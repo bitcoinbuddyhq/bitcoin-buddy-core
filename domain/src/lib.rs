@@ -16,7 +16,7 @@ mod signal_number;
 pub mod status;
 
 pub use address::{MainnetAddress, NotAMainnetAddress};
-pub use message::{Attachment, File, Message};
+pub use message::{Attachment, File, Message, SendFile};
 pub use p1::{
     BasePremium, DefaultTradeAmount, Introduction, NewIntroduction, NewP1, NotABasePremium,
     NotADefaultTradeAmount, NotAReferralShare, NotAnOnboardingStep, OnboardingStep, P1, P1Id,

@@ -7,11 +7,11 @@ use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
-use bitcoin_buddy::domain::{Message, NewIntroduction, NewP1, P1, P1Id, Sender};
+use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, P1, P1Id, SendFile, Sender};
 use bitcoin_buddy::ports::PriceOracle;
 use onboarded::add_onboarded;
 use rusqlite::Connection;
-use sends::answer_sends;
+use sends::{answer_sends, answer_sends_until};
 use support::Folder;
 
 const ADA: &str = "1 +910000000001 Ada North 3% 10000 custody";
@@ -666,4 +666,72 @@ fn after_2_5_percent_confirming_6_percent_for_910000000001_leaves_2_5_percent() 
     let set = set_premium(&mut bb, "+910000000001", "6%");
     let ada = "1 +910000000001 Ada North 2.5% 10000 custody";
     assert_eq!((set, p1s(&bb)[0].as_str()), (None, ada));
+}
+
+fn note_png() -> File {
+    File {
+        id: "5c1e0b7a.png".to_owned(),
+        name: "note.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    }
+}
+
+#[test]
+fn announcing_desk_note_with_no_file_counts_2_and_queues_that_body_alone_to_910000000001_at_once_then_910000000003_15_seconds_later()
+ {
+    let (_folder, mut bb) = after_910000000002_is_deactivated();
+    let count = bb.announce("Desk note", None, Time(0)).unwrap();
+    assert_eq!(
+        (count, answer_sends_until(&mut bb, None, Time(15_000))),
+        (
+            2,
+            vec![
+                (
+                    Time(0),
+                    "+910000000001".to_owned(),
+                    "Desk note".to_owned(),
+                    None
+                ),
+                (
+                    Time(15_000),
+                    "+910000000003".to_owned(),
+                    "Desk note".to_owned(),
+                    None
+                ),
+            ]
+        )
+    );
+}
+
+#[test]
+fn announcing_desk_note_with_note_png_includes_that_file_in_the_send_to_910000000001_and_to_910000000003()
+ {
+    let (_folder, mut bb) = after_910000000002_is_deactivated();
+    bb.announce("Desk note", Some(&note_png()), Time(0))
+        .unwrap();
+    let note_png = Some(SendFile::Held(note_png()));
+    let sent = answer_sends_until(&mut bb, None, Time(15_000)).into_iter();
+    assert_eq!(
+        sent.map(|(_, to, body, file)| (to, body, file))
+            .collect::<Vec<_>>(),
+        vec![
+            (
+                "+910000000001".to_owned(),
+                "Desk note".to_owned(),
+                note_png.clone()
+            ),
+            ("+910000000003".to_owned(), "Desk note".to_owned(), note_png),
+        ]
+    );
+}
+
+#[test]
+fn with_910000000001_and_910000000003_deactivated_as_well_announcing_desk_note_counts_0_and_queues_nothing()
+ {
+    let (_folder, mut bb) = after_910000000002_is_deactivated();
+    for number in ["+910000000001", "+910000000003"] {
+        bb.deactivate_p1(&number.parse().unwrap()).unwrap().unwrap();
+    }
+    let count = bb.announce("Desk note", None, Time(0)).unwrap();
+    assert_eq!((count, answer_sends(&mut bb)), (0, vec![]));
 }

@@ -15,9 +15,10 @@ use std::path::Path;
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 
 use crate::domain::lot::{CustodyMode, Lot, LotEvent, LotEventId, LotId, Refused, Time};
-use crate::domain::{OnboardingStep, P1Id, SignalNumber};
+use crate::domain::{File, OnboardingStep, P1Id, SignalNumber};
 
 pub(crate) use backup::SendKind;
+pub(crate) use lot_event::{decode_file, encode_file};
 
 /// `REPLACE` removes a row and fires no delete trigger, so an insert that could conflict is refused.
 /// The `CHECK` names the other columns, so none can be dropped. `outbound` never reuses an id, so
@@ -72,6 +73,7 @@ CREATE TABLE IF NOT EXISTS outbound (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     recipient TEXT NOT NULL,
     body TEXT NOT NULL,
+    file TEXT,
     not_before INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 CREATE TABLE IF NOT EXISTS awaiting_screen (
@@ -114,6 +116,8 @@ pub(crate) struct Queued {
     pub(crate) id: SendId,
     pub(crate) to: SignalNumber,
     pub(crate) body: String,
+    /// A file signal-cli holds. A backup's file is not here: BB keeps it in memory by `id`.
+    pub(crate) file: Option<File>,
     pub(crate) not_before: Time,
 }
 

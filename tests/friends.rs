@@ -6,8 +6,8 @@ use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
-use bitcoin_buddy::domain::{Message, P1, Sender};
-use sends::{answer_sends, answer_sends_with_recipients};
+use bitcoin_buddy::domain::{File, Message, P1, SendFile, Sender};
+use sends::{answer_sends, answer_sends_until, answer_sends_with_recipients};
 use support::Folder;
 
 const P2: &str = "+910000000000";
@@ -231,6 +231,24 @@ Custody mode: custody
 4. Base premium
 0. Go back";
 
+const ANNOUNCEMENT_PROMPT: &str = "1/3 Enter the announcement.\n0. Go back";
+
+const FILE_MENU: &str = "\
+2/3 Add a file? You can skip it.
+1. Enter
+2. Skip
+0. Go back";
+
+const FILE_PROMPT: &str = "2/3 Send the file.\n0. Go back";
+
+const ANNOUNCE_CONFIRM: &str = "\
+3/3 Confirm this announcement.
+Announcement: Desk note
+No file
+Recipients: 2
+1. Confirm
+0. Go back";
+
 const TO_CID_S_INTRODUCTION_MENU: &str = "1 +910000000003 Cid West 3";
 const TO_CID_S_FRIEND_LIST: &str = "1 +910000000003 Cid West 3 1";
 const TO_CID_S_REFERRAL_SHARE_PROMPT: &str = "1 +910000000003 Cid West 3 1 1";
@@ -251,6 +269,16 @@ fn message(text: &str) -> Message {
 
 fn send(bb: &mut Bb, text: &str) -> Option<String> {
     bb.receive(&message(text), Time(0), &NoSpot).unwrap();
+    answer_sends(bb).pop()
+}
+
+fn send_files(bb: &mut Bb, files: Vec<File>) -> Option<String> {
+    let message = Message {
+        text: None,
+        files,
+        ..message("")
+    };
+    bb.receive(&message, Time(0), &NoSpot).unwrap();
     answer_sends(bb).pop()
 }
 
@@ -358,13 +386,6 @@ fn zero_or_menu_on_friends_shows_the_p2_main_menu() {
             ("menu", P2_MAIN_MENU),
         ],
     );
-}
-
-#[test]
-fn friends_row_3_answers_to_be_implemented() {
-    let (_folder, mut bb) = bb_at(TO_FRIENDS);
-    let to_be_implemented = above("To be implemented.", FRIENDS);
-    assert_eq!(send(&mut bb, "3"), Some(to_be_implemented));
 }
 
 #[test]
@@ -1182,4 +1203,238 @@ fn a_restart_at_ada_s_base_premium_prompt_then_4_replies_base_premium_set() {
         &format!("{ADA_BEA_AND_CID_ADDED} 2 1 4"),
     );
     assert_eq!(send(&mut open(&folder), "4"), Some(base_premium_set()));
+}
+
+fn note_png() -> File {
+    File {
+        id: "5c1e0b7a.png".to_owned(),
+        name: "note.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    }
+}
+
+fn notes_pdf() -> File {
+    File {
+        id: "5c03e7aa.pdf".to_owned(),
+        name: "notes.pdf".to_owned(),
+        content_type: "application/pdf".to_owned(),
+    }
+}
+
+/// Ada, Bea, and Cid, with Bea deactivated, and P2 on Friends.
+fn on_friends_with_bea_deactivated() -> (Folder, Bb) {
+    after_ada_bea_and_cid("2 2 2 1 0 0")
+}
+
+/// That, with P2 on Announce's file menu after `Desk note`.
+fn on_the_file_menu() -> (Folder, Bb) {
+    let (folder, mut bb) = on_friends_with_bea_deactivated();
+    send(&mut bb, "3");
+    send(&mut bb, "Desk note");
+    (folder, bb)
+}
+
+fn on_the_file_menu_with_ada_and_cid_deactivated_as_well() -> (Folder, Bb) {
+    let (folder, mut bb) = after_ada_bea_and_cid("2 2 2 1 0 1 2 1 0 3 2 1 0 0 3");
+    send(&mut bb, "Desk note");
+    (folder, bb)
+}
+
+fn announce_confirm_with(file: &str) -> String {
+    ANNOUNCE_CONFIRM.replace("No file", file)
+}
+
+#[test]
+fn friends_3_prompts_for_the_announcement_desk_note_shows_the_file_menu_and_2_shows_the_confirm() {
+    let (_folder, mut bb) = on_friends_with_bea_deactivated();
+    walk(
+        &mut bb,
+        &[
+            ("3", ANNOUNCEMENT_PROMPT),
+            ("Desk note", FILE_MENU),
+            ("2", ANNOUNCE_CONFIRM),
+        ],
+    );
+}
+
+#[test]
+fn confirm_queues_desk_note_to_910000000001_at_once_and_to_910000000003_15_seconds_later_and_replies_announced_then_friends()
+ {
+    let (_folder, mut bb) = on_the_file_menu();
+    send(&mut bb, "2");
+    bb.receive(&message("1"), Time(0), &NoSpot).unwrap();
+    let announced = above("Announced.", FRIENDS);
+    assert_eq!(
+        answer_sends_until(&mut bb, None, Time(15_000)),
+        [
+            (Time(0), ADA.to_owned(), "Desk note".to_owned(), None),
+            (Time(0), P2.to_owned(), announced, None),
+            (Time(15_000), CID.to_owned(), "Desk note".to_owned(), None),
+        ]
+    );
+}
+
+#[test]
+fn one_on_the_file_menu_prompts_for_the_file() {
+    let (_folder, mut bb) = on_the_file_menu();
+    assert_eq!(send(&mut bb, "1").as_deref(), Some(FILE_PROMPT));
+}
+
+#[test]
+fn note_png_with_no_text_on_the_file_prompt_shows_the_confirm_with_file_note_png() {
+    let (_folder, mut bb) = on_the_file_menu();
+    send(&mut bb, "1");
+    assert_eq!(
+        send_files(&mut bb, vec![note_png()]),
+        Some(announce_confirm_with("File: note.png"))
+    );
+}
+
+#[test]
+fn confirm_with_note_png_queues_desk_note_with_that_file_to_910000000001_and_910000000003() {
+    let (_folder, mut bb) = on_the_file_menu();
+    send(&mut bb, "1");
+    send_files(&mut bb, vec![note_png()]);
+    bb.receive(&message("1"), Time(0), &NoSpot).unwrap();
+    let note_png = Some(SendFile::Held(note_png()));
+    let announced = above("Announced.", FRIENDS);
+    assert_eq!(
+        answer_sends_until(&mut bb, None, Time(15_000)),
+        [
+            (
+                Time(0),
+                ADA.to_owned(),
+                "Desk note".to_owned(),
+                note_png.clone()
+            ),
+            (Time(0), P2.to_owned(), announced, None),
+            (
+                Time(15_000),
+                CID.to_owned(),
+                "Desk note".to_owned(),
+                note_png
+            ),
+        ]
+    );
+}
+
+#[test]
+fn notes_pdf_and_note_png_in_one_message_with_no_text_show_the_confirm_with_file_notes_pdf() {
+    let (_folder, mut bb) = on_the_file_menu();
+    send(&mut bb, "1");
+    assert_eq!(
+        send_files(&mut bb, vec![notes_pdf(), note_png()]),
+        Some(announce_confirm_with("File: notes.pdf"))
+    );
+}
+
+#[test]
+fn with_ada_and_cid_deactivated_as_well_the_confirm_shows_recipients_0() {
+    let (_folder, mut bb) = on_the_file_menu_with_ada_and_cid_deactivated_as_well();
+    let recipients_0 = ANNOUNCE_CONFIRM.replace("Recipients: 2", "Recipients: 0");
+    assert_eq!(send(&mut bb, "2"), Some(recipients_0));
+}
+
+#[test]
+fn with_ada_and_cid_deactivated_as_well_confirm_queues_nothing_and_replies_announced_then_friends()
+{
+    let (_folder, mut bb) = on_the_file_menu_with_ada_and_cid_deactivated_as_well();
+    send(&mut bb, "2");
+    bb.receive(&message("1"), Time(0), &NoSpot).unwrap();
+    let announced = above("Announced.", FRIENDS);
+    assert_eq!(
+        answer_sends_with_recipients(&mut bb),
+        [(P2.to_owned(), announced)]
+    );
+}
+
+#[test]
+fn three_spaces_or_note_png_with_no_text_repeat_the_announcement_prompt_and_say_so() {
+    let (_folder, mut bb) = on_friends_with_bea_deactivated();
+    send(&mut bb, "3");
+    let replies = [send(&mut bb, "   "), send_files(&mut bb, vec![note_png()])];
+    let repeated = Some(not_accepted(ANNOUNCEMENT_PROMPT));
+    assert_eq!(replies, [repeated.clone(), repeated]);
+}
+
+#[test]
+fn hello_repeats_the_file_prompt_and_says_so() {
+    let (_folder, mut bb) = on_the_file_menu();
+    send(&mut bb, "1");
+    assert_eq!(send(&mut bb, "hello"), Some(not_accepted(FILE_PROMPT)));
+}
+
+#[test]
+fn nine_repeats_the_file_menu_and_the_confirm() {
+    let (_folder, mut bb) = on_the_file_menu();
+    walk(
+        &mut bb,
+        &[
+            ("9", FILE_MENU),
+            ("2", ANNOUNCE_CONFIRM),
+            ("9", ANNOUNCE_CONFIRM),
+        ],
+    );
+}
+
+#[test]
+fn zero_goes_back_one_screen_from_each_screen_of_announce() {
+    let (_folder, mut bb) = on_the_file_menu();
+    walk(
+        &mut bb,
+        &[
+            ("2", ANNOUNCE_CONFIRM),
+            ("0", FILE_MENU),
+            ("1", FILE_PROMPT),
+            ("0", FILE_MENU),
+            ("0", ANNOUNCEMENT_PROMPT),
+            ("0", FRIENDS),
+        ],
+    );
+}
+
+#[test]
+fn zero_on_the_confirm_with_note_png_then_2_shows_the_confirm_with_no_file() {
+    let (_folder, mut bb) = on_the_file_menu();
+    send(&mut bb, "1");
+    send_files(&mut bb, vec![note_png()]);
+    walk(&mut bb, &[("0", FILE_MENU), ("2", ANNOUNCE_CONFIRM)]);
+}
+
+#[test]
+fn a_restart_before_every_message_of_announce_with_note_png_changes_no_reply_and_queues_one_announcement_with_that_file_to_each()
+ {
+    let folder = Folder::fresh();
+    send_all(
+        &mut open(&folder),
+        &format!("{ADA_BEA_AND_CID_ADDED} 2 2 2 1 0 0"),
+    );
+    for step in [
+        ("3", ANNOUNCEMENT_PROMPT),
+        ("Desk note", FILE_MENU),
+        ("1", FILE_PROMPT),
+    ] {
+        walk(&mut open(&folder), &[step]);
+    }
+    let confirm = send_files(&mut open(&folder), vec![note_png()]);
+    let mut bb = open(&folder);
+    bb.receive(&message("1"), Time(0), &NoSpot).unwrap();
+    let note_png = Some(SendFile::Held(note_png()));
+    let announced = above("Announced.", FRIENDS);
+    let sent = answer_sends_until(&mut bb, None, Time(15_000)).into_iter();
+    assert_eq!(
+        (
+            confirm,
+            sent.map(|(_, to, body, file)| (to, body, file))
+                .collect::<Vec<_>>()
+        ),
+        (
+            Some(announce_confirm_with("File: note.png")),
+            vec![
+                (ADA.to_owned(), "Desk note".to_owned(), note_png.clone()),
+                (P2.to_owned(), announced, None),
+                (CID.to_owned(), "Desk note".to_owned(), note_png),
+            ]
+        )
+    );
 }

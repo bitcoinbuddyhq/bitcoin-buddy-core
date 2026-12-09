@@ -14,7 +14,7 @@ use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, FixedSpot, Sent, terminal};
 use bitcoin_buddy::domain::lot::{CustodyMode, Time};
 use bitcoin_buddy::domain::money::{FiatPerBitcoin, Sats};
-use bitcoin_buddy::domain::{File, Message, NewP1, Sender, SignalNumber};
+use bitcoin_buddy::domain::{Attachment, File, Message, NewP1, Sender, SignalNumber};
 use bitcoin_buddy::ports::{Clock, PriceOracle};
 use sends::answer_sends;
 use support::Folder;
@@ -93,12 +93,29 @@ trade or buy opens the menu
 Anything else stays a chat with me
 Type start to begin your bitcoin journey.";
 
+const MARKED_I_VE_PAID_46480: &str =
+    "You marked I've paid Rs. 46,480 to p2-lot@fixture. I'll confirm once it arrives.";
+
+const ANNOUNCED: &str = "\
+Announced.
+1. Add
+2. Open a friend
+3. Announce
+0. Go back";
+
 const SET_THE_HOLDER: &str = "No backup sent. Set the backup holder in Desk → Backups.";
 const MAY_BE_DELETED: &str = "Backup sent, but Signal may delete it. Turn off disappearing messages in the backup holder's chat, then back up again in Desk → Backups.";
 
 const ADD_ADA: &str = "menu 4 1 +910000000001 Ada North 3 2 10000 1 1";
 const ADD_ADA_AND_BEA: &str = "menu 4 1 +910000000001 Ada North 3 2 10000 1 1 \
     1 +910000000002 Bea East 5 2 5000 2 1";
+
+const ADA_BEA_AND_CID_WITH_BEA_DEACTIVATED: &str = "menu 4 1 +910000000001 Ada North 3 2 10000 1 1 \
+    1 +910000000002 Bea East 5 2 5000 2 1 \
+    1 +910000000003 Cid West 3 1 2 50% 10000 1 1 2 2 2 1";
+
+const NOTE_PNG: &[u8] = b"\x89PNG\r\n\x1a\nnote";
+const RATES_PDF: &[u8] = b"%PDF-1.7\nrates";
 
 const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
 const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";
@@ -172,6 +189,63 @@ fn p2_wrote_at(
     Ok(())
 }
 
+fn wren() -> NewP1 {
+    NewP1 {
+        signal_number: WREN.parse().unwrap(),
+        display_name: "Wren".to_owned(),
+        nickname: "Wren".to_owned(),
+        base_premium: "4%".parse().unwrap(),
+        introduction: None,
+        default_trade_amount: 46_480.into(),
+        custody_mode: CustodyMode::SelfCustody,
+    }
+}
+
+/// Wren on the pay screen of an open sale of fiat 46,480 on the worked lot, with BB stopped.
+fn wren_on_the_pay_screen_of_46480(
+    folder: &Folder,
+    p2: &SignalNumber,
+) -> Result<(), Box<dyn Error>> {
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    bb.add_p1(wren())?.ok_or("Wren is not added")?;
+    p2_wrote_at(&mut bb, p2, WORKED_LOT_RECORDED, Time(0))?;
+    let oracle = FixedSpot::new(Some(FiatPerBitcoin::per_bitcoin(8_000_000.into())?));
+    let onboarding = [
+        "start",
+        "sip",
+        "4 years",
+        "Bitcoin only",
+        "Signal only",
+        "I hold it",
+    ];
+    let sale = [
+        "trade",
+        "1",
+        "5",
+        "46480",
+        "1",
+        "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh",
+    ];
+    for text in onboarding.into_iter().chain(sale) {
+        let message = Message {
+            sender: Sender::Other(WREN.parse()?),
+            text: Some(text.to_owned()),
+            files: vec![],
+        };
+        bb.receive(&message, Time(0), &oracle)?;
+        answer_sends(&mut bb);
+    }
+    Ok(())
+}
+
+fn ada_bea_and_cid_with_bea_deactivated(
+    folder: &Folder,
+    p2: &SignalNumber,
+) -> Result<(), Box<dyn Error>> {
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    p2_wrote_at(&mut bb, p2, ADA_BEA_AND_CID_WITH_BEA_DEACTIVATED, Time(0))
+}
+
 async fn stop(bot: Bot) {
     bot.abort();
     let _ = bot.await;
@@ -208,6 +282,18 @@ async fn note_to_self_at_the_screenshot_prompt(
     p2: &SignalNumber,
 ) -> Result<SignalCli, Box<dyn Error>> {
     note_to_self_after(fake, p2, TO_THE_SCREENSHOT_PROMPT).await
+}
+
+async fn note_to_self_at_announce_s_file_prompt(
+    fake: &FakeSignalCli,
+    p2: &SignalNumber,
+) -> Result<SignalCli, Box<dyn Error>> {
+    let mut note_to_self = note_to_self_after(fake, p2, "menu 4 3").await?;
+    for text in ["Desk note", "1"] {
+        note_to_self.send(p2, text).await?;
+        next_body(&mut note_to_self).await?;
+    }
+    Ok(note_to_self)
 }
 
 async fn nothing_within_quiet(signal: &mut SignalCli) -> bool {
@@ -648,17 +734,8 @@ async fn the_bot_with_the_fixed_spot_fake_at_8000000_shows_that_spot_on_a_p1s_ch
     let p2: SignalNumber = P2.parse()?;
     let wren_number: SignalNumber = WREN.parse()?;
     let folder = Folder::fresh();
-    let wren = NewP1 {
-        signal_number: wren_number.clone(),
-        display_name: "Wren".to_owned(),
-        nickname: "Wren".to_owned(),
-        base_premium: "4%".parse().unwrap(),
-        introduction: None,
-        default_trade_amount: 46_480.into(),
-        custody_mode: CustodyMode::SelfCustody,
-    };
     Bb::open(&folder.path().join("bitcoin-buddy.db"))?
-        .add_p1(wren)?
+        .add_p1(wren())?
         .ok_or("Wren is not added")?;
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let mut wren = SignalCli::connect_as(fake.url(), wren_number).await?;
@@ -929,5 +1006,186 @@ async fn a_backup_falling_due_while_another_send_waits_for_signal_clis_answer_gi
     let lots = Bb::open(&database)?.lots()?;
     let net_sats: Vec<_> = lots.iter().map(|(_, lot)| lot.net_sats()).collect();
     assert_eq!(net_sats, [Sats::from(1_066_666)]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_announcement_failed_on_the_network_is_kept_and_the_self_custody_p1s_1_on_the_pay_screen_is_answered_after_it()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let wren_number: SignalNumber = WREN.parse()?;
+    let folder = Folder::fresh();
+    wren_on_the_pay_screen_of_46480(&folder, &p2)?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let clock = FakeClock::new(Time(0));
+    let _bot = start_on(&fake, &folder, clock.clone(), NoSpot).await?;
+    let mut wren = SignalCli::connect_as(fake.url(), wren_number.clone()).await?;
+    fake.fail_p2_sends_on_the_network(&wren_number);
+    let mut note_to_self = note_to_self_after(&fake, &p2, "menu 4 3").await?;
+    for text in ["Desk note", "2", "1"] {
+        note_to_self.send(&p2, text).await?;
+        next_body(&mut note_to_self).await?;
+    }
+
+    wren.send(&p2, "1").await?;
+    fake.stop_failing_p2_sends();
+    clock.advance(Duration::from_secs(60));
+
+    let (announcement, reply) = (next_body(&mut wren).await?, next_body(&mut wren).await?);
+    assert_eq!(
+        (announcement.as_str(), reply.as_str()),
+        ("Desk note", MARKED_I_VE_PAID_46480)
+    );
+    Ok(())
+}
+
+/// P2 announces `Desk note` with file `name` of type `content_type`, whose `bytes` signal-cli holds
+/// under `id`. The fake's sends to anyone but P2.
+async fn announce_desk_note_with(
+    id: &str,
+    name: &str,
+    content_type: &str,
+    bytes: &[u8],
+) -> Result<Vec<Sent>, Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    ada_bea_and_cid_with_bea_deactivated(&folder, &p2)?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    fake.hold_attachment(id, bytes);
+    let clock = FakeClock::new(Time(0));
+    let _bot = start_on(&fake, &folder, clock.clone(), NoSpot).await?;
+    let mut cid = SignalCli::connect_as(fake.url(), "+910000000003".parse()?).await?;
+    let mut note_to_self = note_to_self_at_announce_s_file_prompt(&fake, &p2).await?;
+    fake.send_file_in_note_to_self_from_p2s_phone(id, Some(name), content_type);
+    timeout(SCREEN_WAIT, note_to_self.receive()).await??;
+    next_body(&mut note_to_self).await?;
+    note_to_self.send(&p2, "1").await?;
+    next_body(&mut note_to_self).await?;
+    clock.advance(Duration::from_secs(15));
+    timeout(SCREEN_WAIT, cid.receive()).await??;
+    let sent = fake.sent().into_iter();
+    Ok(sent.filter(|sent| sent.to != p2).collect())
+}
+
+fn desk_note_to_910000000001_then_910000000003(name: &str, bytes: &[u8]) -> Vec<Sent> {
+    let file = Attachment {
+        name: name.to_owned(),
+        bytes: bytes.to_vec(),
+    };
+    let to = |number: &str| Sent {
+        from: P2.parse().unwrap(),
+        to: number.parse().unwrap(),
+        body: "Desk note".to_owned(),
+        files: vec![file.clone()],
+    };
+    vec![to("+910000000001"), to("+910000000003")]
+}
+
+#[tokio::test]
+async fn an_announcement_with_note_png_reaches_910000000001_then_910000000003_with_that_file_s_name_and_bytes_and_910000000002_gets_none()
+-> Result<(), Box<dyn Error>> {
+    let announced =
+        announce_desk_note_with("5c1e0b7a.png", "note.png", "image/png", NOTE_PNG).await?;
+    assert_eq!(
+        announced,
+        desk_note_to_910000000001_then_910000000003("note.png", NOTE_PNG)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_announcement_s_file_named_rates_comma_december_pdf_reaches_910000000001_then_910000000003_with_that_name_and_its_bytes()
+-> Result<(), Box<dyn Error>> {
+    let name = "Rates, December.pdf";
+    let announced =
+        announce_desk_note_with("7d2f4c1e.pdf", name, "application/pdf", RATES_PDF).await?;
+    assert_eq!(
+        announced,
+        desk_note_to_910000000001_then_910000000003(name, RATES_PDF)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_announcement_s_file_named_rates_100_percent_pdf_reaches_910000000001_then_910000000003_with_that_name_and_its_bytes()
+-> Result<(), Box<dyn Error>> {
+    let name = "Rates 100%.pdf";
+    let announced =
+        announce_desk_note_with("7d2f4c1e.pdf", name, "application/pdf", RATES_PDF).await?;
+    assert_eq!(
+        announced,
+        desk_note_to_910000000001_then_910000000003(name, RATES_PDF)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_announcement_s_file_named_rates_plus_fees_pdf_reaches_910000000001_then_910000000003_with_that_name_and_its_bytes()
+-> Result<(), Box<dyn Error>> {
+    let name = "Rates+Fees.pdf";
+    let announced =
+        announce_desk_note_with("7d2f4c1e.pdf", name, "application/pdf", RATES_PDF).await?;
+    assert_eq!(
+        announced,
+        desk_note_to_910000000001_then_910000000003(name, RATES_PDF)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn with_disappearing_messages_on_in_p2s_chats_with_910000000001_and_910000000003_an_announcement_with_note_png_gets_p2_announced_and_no_other_message()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    ada_bea_and_cid_with_bea_deactivated(&folder, &p2)?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    fake.hold_attachment("5c1e0b7a.png", NOTE_PNG);
+    for number in ["+910000000001", "+910000000003"] {
+        fake.set_message_timer(&number.parse()?, 604_800);
+    }
+    let clock = FakeClock::new(Time(0));
+    let _bot = start_on(&fake, &folder, clock.clone(), NoSpot).await?;
+    let mut note_to_self = note_to_self_at_announce_s_file_prompt(&fake, &p2).await?;
+    fake.send_file_in_note_to_self_from_p2s_phone("5c1e0b7a.png", Some("note.png"), "image/png");
+    timeout(SCREEN_WAIT, note_to_self.receive()).await??;
+    next_body(&mut note_to_self).await?;
+    note_to_self.send(&p2, "1").await?;
+
+    let reply = next_body(&mut note_to_self).await?;
+
+    clock.advance(Duration::from_secs(15));
+    let no_other_message = nothing_within_quiet(&mut note_to_self).await;
+    assert_eq!((reply.as_str(), no_other_message), (ANNOUNCED, true));
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_announcement_whose_file_signal_cli_holds_no_bytes_for_is_dropped_and_p2s_menu_and_910000000001_s_trade_still_get_their_menus()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    ada_bea_and_cid_with_bea_deactivated(&folder, &p2)?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let clock = FakeClock::new(Time(0));
+    let _bot = start_on(&fake, &folder, clock.clone(), NoSpot).await?;
+    let mut note_to_self = note_to_self_at_announce_s_file_prompt(&fake, &p2).await?;
+    fake.send_file_in_note_to_self_from_p2s_phone("5c1e0b7a.png", Some("note.png"), "image/png");
+    timeout(SCREEN_WAIT, note_to_self.receive()).await??;
+    next_body(&mut note_to_self).await?;
+    note_to_self.send(&p2, "1").await?;
+    let reply = next_body(&mut note_to_self).await?;
+    clock.advance(Duration::from_secs(15));
+
+    note_to_self.send(&p2, "menu").await?;
+
+    let menu = next_body(&mut note_to_self).await?;
+    let announced = fake.sent().into_iter().filter(|sent| sent.to != p2).count();
+    let mut ada = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
+    ada.send(&p2, "trade").await?;
+    let p1_menu = next_body(&mut ada).await?;
+    assert_eq!(
+        (reply.as_str(), announced, menu.as_str(), p1_menu.as_str()),
+        (ANNOUNCED, 0, P2_MAIN_MENU, P1_MENU)
+    );
     Ok(())
 }

@@ -380,7 +380,7 @@ fn no_sale_alerting_p2(why: NoSale, write: &mut Write<'_>) -> Result<P1Answer<'s
     if why == NoSale::OnlyOfferedLots
         && let Some(p2) = write.p2()?
     {
-        write.queue(&p2, ADD_LIQUIDITY)?;
+        write.queue(&p2, ADD_LIQUIDITY, None)?;
     }
     Ok(shows(Screen::Price(Err(why))))
 }

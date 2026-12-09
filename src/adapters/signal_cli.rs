@@ -1,7 +1,7 @@
 //! signal-cli's JSON-RPC over loopback TCP, one JSON object per line.
 
 use std::collections::VecDeque;
-use std::fmt;
+use std::fmt::{self, Write as _};
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::str::FromStr;
@@ -12,7 +12,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::domain::{Attachment, File, Message, Sender, SignalNumber};
+use crate::domain::{File, Message, SendFile, Sender, SignalNumber};
 
 /// `tcp://`, a loopback IP, and a port. The default is `tcp://127.0.0.1:7583`.
 ///
@@ -103,6 +103,8 @@ pub struct SignalCli {
     last_id: u64,
     awaiting: Option<Awaiting>,
     read_during_call: VecDeque<Message>,
+    /// The send whose file signal-cli read back, until it is posted.
+    ready_send: Option<Map<String, Value>>,
 }
 
 /// The request written last, while it waits for signal-cli's answer.
@@ -115,6 +117,11 @@ struct Awaiting {
 #[derive(Debug)]
 enum Request {
     Send,
+    /// `getAttachment` for a send's file. The send waits here, with its data URI up to the data.
+    FileFor {
+        send: Map<String, Value>,
+        uri: String,
+    },
     MessageTimer,
     Call,
 }
@@ -123,7 +130,11 @@ enum Request {
 #[derive(Debug)]
 pub enum Event {
     Message(Message),
-    /// signal-cli's answer to the send posted last.
+    /// signal-cli read back the file of the send posted last. Post that send with
+    /// [`SignalCli::post_ready_send`].
+    SendReady,
+    /// signal-cli's answer to the send posted last. For a send whose file signal-cli did not read
+    /// back, it is that read's rejection.
     Answered(Answer),
     /// signal-cli's answer to [`SignalCli::post_message_timer`], `None` when signal-cli
     /// rejected the read.
@@ -196,6 +207,7 @@ impl SignalCli {
             last_id: 0,
             awaiting: None,
             read_during_call: VecDeque::new(),
+            ready_send: None,
         };
         signal.call("subscribeReceive", Map::new()).await?;
         Ok(signal)
@@ -205,6 +217,9 @@ impl SignalCli {
     /// without waiting for the answer. The answer comes from [`SignalCli::next`]. Post the next
     /// request after that answer.
     ///
+    /// For a file signal-cli holds, this writes `getAttachment` with its id instead, and
+    /// [`SignalCli::next`] gives [`Event::SendReady`] or that read's rejection as the answer.
+    ///
     /// # Errors
     ///
     /// Returns an error when the connection fails.
@@ -212,18 +227,40 @@ impl SignalCli {
         &mut self,
         recipient: &SignalNumber,
         body: &str,
-        file: Option<&Attachment>,
+        file: Option<&SendFile>,
     ) -> Result<(), Error> {
         let mut params = send_params(recipient, body);
-        if let Some(file) = file {
-            let mut uri = format!(
-                "data:application/octet-stream;filename={};base64,",
-                file.name
-            );
-            BASE64_STANDARD.encode_string(&file.bytes, &mut uri);
-            params.insert("attachments".to_owned(), json!([uri]));
+        match file {
+            None => {}
+            Some(SendFile::Made(file)) => {
+                let mut uri = data_uri_up_to_data("application/octet-stream", &file.name);
+                BASE64_STANDARD.encode_string(&file.bytes, &mut uri);
+                params.insert("attachments".to_owned(), json!([uri]));
+            }
+            Some(SendFile::Held(file)) => {
+                let uri = data_uri_up_to_data(&file.content_type, &file.name);
+                let mut read = Map::new();
+                read.insert("id".to_owned(), Value::from(file.id.as_str()));
+                let request = Request::FileFor { send: params, uri };
+                return self.write(request, "getAttachment", read).await;
+            }
         }
         self.write(Request::Send, "send", params).await
+    }
+
+    /// Write the send that [`Event::SendReady`] gave, and return without waiting for the answer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the connection fails.
+    ///
+    /// # Panics
+    ///
+    /// Panics when no send is ready.
+    pub async fn post_ready_send(&mut self) -> Result<(), Error> {
+        let send = self.ready_send.take();
+        let send = send.expect("a send is posted once, after its SendReady");
+        self.write(Request::Send, "send", send).await
     }
 
     /// Write a read of the disappearing-messages timer of P2's chat with `number`, and return
@@ -260,6 +297,15 @@ impl SignalCli {
         Ok(match self.read_message_or_answer().await? {
             Read::Message(message) => Event::Message(message),
             Read::Answer(Request::Send, line) => Event::Answered(answer(&line)),
+            Read::Answer(Request::FileFor { mut send, mut uri }, line) => match answer(&line) {
+                Answer::Accepted => {
+                    uri.push_str(line["result"]["data"].as_str().unwrap_or_default());
+                    send.insert("attachments".to_owned(), json!([uri]));
+                    self.ready_send = Some(send);
+                    Event::SendReady
+                }
+                rejected @ Answer::Rejected { .. } => Event::Answered(rejected),
+            },
             Read::Answer(Request::MessageTimer, line) => Event::MessageTimer(message_timer(&line)),
             Read::Answer(Request::Call, _) => panic!("a call reads its own answer"),
         })
@@ -363,6 +409,21 @@ fn send_params(recipient: &SignalNumber, body: &str) -> Map<String, Value> {
     params.insert("recipient".to_owned(), json!([recipient.as_str()]));
     params.insert("message".to_owned(), Value::from(body));
     params
+}
+
+/// signal-cli URL-decodes a data URI's file name, and its first `,` starts the data, so each byte
+/// of the name outside RFC 3986's unreserved characters is percent-encoded.
+fn data_uri_up_to_data(content_type: &str, name: &str) -> String {
+    let mut uri = format!("data:{content_type};filename=");
+    for byte in name.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+            uri.push(char::from(byte));
+        } else {
+            write!(uri, "%{byte:02X}").expect("a String takes every write");
+        }
+    }
+    uri.push_str(";base64,");
+    uri
 }
 
 fn answer(line: &Value) -> Answer {

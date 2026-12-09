@@ -119,7 +119,7 @@ pub(super) fn mark_paid(
     let sale = open.sale;
     write.append(sale.lot, now, LotEvent::IvePaid { sale: sale.sale })?;
     if let Some(p2) = write.p2()? {
-        write.queue(&p2, &notice)?;
+        write.queue(&p2, &notice, None)?;
     }
     Ok(Some(sale))
 }

@@ -146,14 +146,14 @@ pub(super) fn due(write: &mut Write<'_>, now: Time) -> Result<Option<(SendId, At
         Ok((key, holder)) => {
             let encrypted = age::encrypt(&key.0, &write.database_copy()?);
             let bytes = encrypted.expect("age encrypts into memory");
-            let send = write.queue(&holder, BODY)?;
+            let send = write.queue(&holder, BODY, None)?;
             write.made(send, SendKind::Backup, now)?;
             let name = FILE_NAME.to_owned();
             Ok(Some((send, Attachment { name, bytes })))
         }
         Err(reminder) => {
             let p2 = write.p2()?.expect(P2_WROTE);
-            let send = write.queue(&p2, reminder.text())?;
+            let send = write.queue(&p2, reminder.text(), None)?;
             write.made(send, SendKind::Reminder, now)?;
             Ok(None)
         }
@@ -169,7 +169,7 @@ pub(super) fn accepted(write: &mut Write<'_>, send: SendId) -> Result<(), Error>
 pub(super) fn rejected(write: &mut Write<'_>, send: SendId) -> Result<(), Error> {
     if write.backup_rejected(send)? {
         let p2 = write.p2()?.expect(P2_WROTE);
-        write.queue(&p2, NOT_REACHED)?;
+        write.queue(&p2, NOT_REACHED, None)?;
     }
     Ok(())
 }
@@ -178,7 +178,7 @@ pub(super) fn rejected(write: &mut Write<'_>, send: SendId) -> Result<(), Error>
 pub(super) fn holder_chat_timer(write: &mut Write<'_>, timer: MessageTimer) -> Result<(), Error> {
     if timer == MessageTimer::On {
         let p2 = write.p2()?.expect(P2_WROTE);
-        write.queue(&p2, MAY_BE_DELETED)?;
+        write.queue(&p2, MAY_BE_DELETED, None)?;
     }
     Ok(())
 }
