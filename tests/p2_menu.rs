@@ -27,6 +27,15 @@ To be implemented.
 5. Reports
 6. Desk";
 
+const NO_OPEN_SALE_ON_P2_MAIN: &str = "\
+There is no open sale.
+1. Open sales (0)
+2. Payouts (0)
+3. Inventory
+4. Friends
+5. Reports
+6. Desk";
+
 fn open(folder: &Folder) -> Bb {
     Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
 }
@@ -96,13 +105,20 @@ fn p2_main_reports_answers_to_be_implemented() {
 }
 
 #[test]
-fn p2_main_rows_before_their_code_items_answer_to_be_implemented() {
+fn p2_main_payouts_before_its_code_item_answers_to_be_implemented() {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
     send(&mut bb, "menu");
-    let replies = ["1", "2"].map(|digit| send(&mut bb, digit));
     assert_eq!(
-        replies.each_ref().map(Option::as_deref),
-        [Some(TO_BE_IMPLEMENTED_ON_P2_MAIN); 2]
+        send(&mut bb, "2").as_deref(),
+        Some(TO_BE_IMPLEMENTED_ON_P2_MAIN)
     );
+}
+
+#[test]
+fn with_no_open_sale_p2_main_1_replies_there_is_no_open_sale_then_the_p2_main_menu() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    send(&mut bb, "menu");
+    assert_eq!(send(&mut bb, "1").as_deref(), Some(NO_OPEN_SALE_ON_P2_MAIN));
 }

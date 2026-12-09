@@ -27,6 +27,7 @@ enum Step {
     RecordALot,
     OpenASale,
     RecordAnExternalSale,
+    MarkPaid,
     StopAndStart,
 }
 
@@ -40,6 +41,7 @@ fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
         Step::RecordAnExternalSale => appends_at_most_one(before, after, |event| {
             matches!(event, LotEvent::ExternalSale(_))
         }),
+        Step::MarkPaid => marks_at_most_one_open_sale_paid(before, after),
         Step::StopAndStart => true,
     });
 }
@@ -85,6 +87,26 @@ fn appends_at_most_one(before: &Lots, after: &Lots, is: fn(&LotEvent) -> bool) -
     before.len() == after.len() && gained.len() <= 1
 }
 
+fn marks_at_most_one_open_sale_paid(before: &Lots, after: &Lots) -> bool {
+    let pairs = before.iter().zip(after);
+    let mut marked = 0;
+    for ((id, was, events), (same, now, now_events)) in pairs {
+        if id != same || !now_events.starts_with(events) {
+            return false;
+        }
+        match &now_events[events.len()..] {
+            [] if was == now => {}
+            [(_, _, LotEvent::IvePaid { sale })]
+                if was.sale_state(*sale) == Some(SaleState::Open { marked_paid: false }) =>
+            {
+                marked += 1;
+            }
+            _ => return false,
+        }
+    }
+    before.len() == after.len() && marked <= 1
+}
+
 fn allocated(lot: &Lot, events: &[(LotEventId, Time, LotEvent)]) -> u128 {
     let sats = |(id, _, event): &(LotEventId, Time, LotEvent)| match event {
         LotEvent::SaleOpened(sale) => match lot.sale_state(*id) {
@@ -110,28 +132,33 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
         let mut state = seed;
         for nth in 0..40 {
             let bits = split_mix_64(&mut state);
-            let step = match bits % 8 {
+            let rest = bits / 9;
+            let step = match bits % 9 {
                 0 => {
                     drop(bb);
                     bb = Bb::open(&path).unwrap();
                     Step::StopAndStart
                 }
                 1..=3 => {
-                    let (number, mode) = (signal_number(bits / 8 % P1S), mode(bits / 8 % P1S));
+                    let (number, mode) = (signal_number(rest % P1S), mode(rest % P1S));
                     let destination =
                         (mode == CustodyMode::SelfCustody).then(|| ADDRESS.parse().unwrap());
-                    let request = Request::Fiat((1_000 + bits / 96 % 49_001).into());
+                    let request = Request::Fiat((1_000 + rest / P1S % 49_001).into());
                     bb.open_sale(&number, request, destination, Time(0), &oracle)
                         .unwrap();
                     Step::OpenASale
                 }
-                4..=5 => {
-                    bb.record_lot(lot(bits / 8)).unwrap();
+                4 => {
+                    bb.mark_paid(&signal_number(rest % P1S), Time(0)).unwrap();
+                    Step::MarkPaid
+                }
+                5..=6 => {
+                    bb.record_lot(lot(rest)).unwrap();
                     Step::RecordALot
                 }
                 _ => {
-                    let lot = LotId(u32::try_from(1 + bits / 8 % 4).unwrap());
-                    bb.record_external_sale(lot, external_sale(bits / 32))
+                    let lot = LotId(u32::try_from(1 + rest % 4).unwrap());
+                    bb.record_external_sale(lot, external_sale(rest / 4))
                         .unwrap();
                     Step::RecordAnExternalSale
                 }

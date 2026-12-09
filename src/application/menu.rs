@@ -4,11 +4,11 @@ mod faq;
 mod friends;
 mod inventory;
 mod onboarding;
+mod open_sales;
 
 use super::{START_LINE, SpotSource};
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
-use crate::domain::lot::Time;
-use crate::domain::money::{Fiat, Rupees};
+use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees};
 use crate::domain::{File, Message, OnboardingStep, SignalNumber, pricing, sale};
 use crate::ports::PriceOracle;
 
@@ -28,6 +28,7 @@ enum P2Screen {
     Inventory(inventory::Screen),
     Friends(friends::Screen),
     Desk(desk::Screen),
+    OpenSales(open_sales::Screen),
 }
 
 #[derive(Debug)]
@@ -87,6 +88,8 @@ const P2_MAIN_MENU_BELOW_OPEN_SALES: &str = "\
 
 const TO_BE_IMPLEMENTED: &str = "To be implemented.";
 
+const NO_OPEN_SALE: &str = "There is no open sale.";
+
 fn to_be_implemented(menu: &str) -> String {
     format!("{TO_BE_IMPLEMENTED}\n{menu}")
 }
@@ -101,6 +104,11 @@ fn number(text: &str) -> Option<u64> {
     // `u64` also takes a leading `+`, which this number does not.
     let unsigned = digits.bytes().all(|byte| byte.is_ascii_digit());
     unsigned.then(|| digits.parse().ok()).flatten()
+}
+
+fn row<'a, T>(rows: &'a [T], text: &str) -> Option<&'a T> {
+    let index = number(text).and_then(|row| usize::try_from(row).ok()?.checked_sub(1))?;
+    rows.get(index)
 }
 
 fn is_digit(text: &str) -> bool {
@@ -198,6 +206,7 @@ impl P2Screen {
             Self::Inventory(screen) => screen.stored(),
             Self::Friends(screen) => screen.stored(),
             Self::Desk(screen) => screen.stored(),
+            Self::OpenSales(screen) => screen.stored(),
         }
     }
 
@@ -207,7 +216,8 @@ impl P2Screen {
             _ => inventory::Screen::from_stored(stored)
                 .map(Self::Inventory)
                 .or_else(|| friends::Screen::from_stored(stored).map(Self::Friends))
-                .or_else(|| desk::Screen::from_stored(stored).map(Self::Desk)),
+                .or_else(|| desk::Screen::from_stored(stored).map(Self::Desk))
+                .or_else(|| open_sales::Screen::from_stored(stored).map(Self::OpenSales)),
         }
     }
 }
@@ -232,7 +242,7 @@ pub(super) fn answer(
     Ok(match sender {
         ActiveSender::P2 if !skipping || is_menu(text) => {
             let screen = stored.and_then(P2Screen::from_stored);
-            let (screen, reply) = p2(screen, text, &message.files, number, write, now)?;
+            let (screen, reply) = p2(screen, text, &message.files, number, write, oracle)?;
             Answer {
                 screen: Some(screen.stored()),
                 reply: Some(reply),
@@ -269,13 +279,21 @@ fn p2(
     files: &[File],
     own: &SignalNumber,
     write: &mut Write<'_>,
-    now: Time,
+    oracle: SpotSource<'_, impl PriceOracle>,
 ) -> Result<(P2Screen, String), Error> {
+    let now = oracle.now;
     let main = |write: &Write<'_>| Ok::<_, Error>((P2Screen::Main, p2_main_menu(write)?));
     if is_menu(text) {
         return main(write);
     }
     Ok(match (screen, text) {
+        (Some(P2Screen::Main), "1") => match open_sales::open(write)? {
+            Some((screen, reply)) => (P2Screen::OpenSales(screen), reply),
+            None => (
+                P2Screen::Main,
+                format!("{NO_OPEN_SALE}\n{}", p2_main_menu(write)?),
+            ),
+        },
         (Some(P2Screen::Main), "3") => {
             let (screen, reply) = inventory::open(write)?;
             (P2Screen::Inventory(screen), reply)
@@ -288,7 +306,7 @@ fn p2(
             let (screen, reply) = desk::open();
             (P2Screen::Desk(screen), reply)
         }
-        (Some(P2Screen::Main), "1" | "2" | "5") => {
+        (Some(P2Screen::Main), "2" | "5") => {
             (P2Screen::Main, to_be_implemented(&p2_main_menu(write)?))
         }
         (Some(P2Screen::Main) | None, _) => main(write)?,
@@ -300,8 +318,12 @@ fn p2(
             Some((screen, reply)) => (P2Screen::Friends(screen), reply),
             None => main(write)?,
         },
-        (Some(P2Screen::Desk(screen)), _) => match screen.answer(text, own, write)? {
+        (Some(P2Screen::Desk(screen)), _) => match screen.answer(text, own, write, oracle)? {
             Some((screen, reply)) => (P2Screen::Desk(screen), reply),
+            None => main(write)?,
+        },
+        (Some(P2Screen::OpenSales(screen)), _) => match screen.answer(text, write)? {
+            Some((screen, reply)) => (P2Screen::OpenSales(screen), reply),
             None => main(write)?,
         },
     })
@@ -379,10 +401,14 @@ fn check_price(
     let trailing_buy_volume = Fiat::default();
     let premium = pricing::premium(p1.base_premium, trailing_buy_volume);
     Ok(format!(
-        "Spot: {} per bitcoin\nYour price: {} per bitcoin\nYour premium: {premium}\n{P1_MAIN_MENU}",
-        Rupees(spot.nearest_per_bitcoin()),
+        "{}\nYour price: {} per bitcoin\nYour premium: {premium}\n{P1_MAIN_MENU}",
+        spot_line(spot),
         Rupees(spot.marked_up(premium).nearest_per_bitcoin()),
     ))
+}
+
+fn spot_line(spot: FiatPerBitcoin) -> String {
+    format!("Spot: {} per bitcoin", Rupees(spot.nearest_per_bitcoin()))
 }
 
 fn is_wake(text: &str) -> bool {

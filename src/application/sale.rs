@@ -1,7 +1,7 @@
 use super::SpotSource;
 use crate::adapters::sqlite::{Error, Write};
-use crate::domain::lot::{CustodyMode, LotEvent, OpenedBy, SaleCustody, SaleOpened};
-use crate::domain::money::Fiat;
+use crate::domain::lot::{CustodyMode, LotEvent, OpenedBy, SaleCustody, SaleOpened, Time};
+use crate::domain::money::{Fiat, Rupees};
 use crate::domain::pricing::{self, NoSale, Priced};
 use crate::domain::sale::{self, SaleRef};
 use crate::domain::{MainnetAddress, SignalNumber};
@@ -63,8 +63,8 @@ pub(super) fn open_sale(
     };
     let id = write.p1_id(number)?.expect("a recorded P1 has an id");
     let lots = write.lots()?;
-    if let Some((open, _)) = sale::open_sale_of(id, &lots) {
-        return Ok(Some(SaleOutcome::HasOpenSale(open)));
+    if let Some(open) = sale::open_sale_of(id, &lots) {
+        return Ok(Some(SaleOutcome::HasOpenSale(open.sale)));
     }
     let now = spot.now;
     let spot = spot.spot(write)?;
@@ -95,4 +95,31 @@ pub(super) fn open_sale(
         sale: place,
     };
     Ok(Some(SaleOutcome::Opened { sale, priced }))
+}
+
+pub(super) fn mark_paid(
+    write: &mut Write<'_>,
+    number: &SignalNumber,
+    now: Time,
+) -> Result<Option<SaleRef>, Error> {
+    let Some(p1) = write.p1(number)? else {
+        return Ok(None);
+    };
+    let id = write.p1_id(number)?.expect("a recorded P1 has an id");
+    let lots = write.lots()?;
+    let Some(open) = sale::open_sale_of(id, &lots).filter(|open| !open.marked_paid) else {
+        return Ok(None);
+    };
+    let notice = format!(
+        "{} marked I've paid on a sale of {}. Check {}, then confirm the fiat in Open sales.",
+        p1.nickname,
+        Rupees(open.opened.fiat),
+        open.fiat_account,
+    );
+    let sale = open.sale;
+    write.append(sale.lot, now, LotEvent::IvePaid { sale: sale.sale })?;
+    if let Some(p2) = write.p2()? {
+        write.queue(&p2, &notice)?;
+    }
+    Ok(Some(sale))
 }

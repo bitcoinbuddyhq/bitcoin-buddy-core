@@ -53,12 +53,6 @@ Pay Rs. 46,480 to p2-lot@fixture.
 1. I've paid
 2. Cancel";
 
-const TO_BE_IMPLEMENTED_ON_PAY_46480: &str = "\
-To be implemented.
-Pay Rs. 46,480 to p2-lot@fixture.
-1. I've paid
-2. Cancel";
-
 const PAY_1000: &str = "\
 Pay Rs. 1,000 to p2-lot@fixture.
 1. I've paid
@@ -538,19 +532,14 @@ fn the_address_prompt_takes_bc1qxy2k_and_opens_2500_for_29205_sats_with_that_des
 }
 
 #[test]
-fn one_and_two_on_the_pay_screen_answer_to_be_implemented_then_the_pay_screen_and_zero_repeats_it()
-{
+fn two_on_the_pay_screen_answers_to_be_implemented_then_the_pay_screen_and_zero_repeats_it() {
     let folder = Folder::fresh();
     let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "1", "1", ADDRESS]);
-    let replies = ["1", "2", "0"].map(|text| chat.send(text));
+    let replies = ["2", "0"].map(|text| chat.send(text));
     assert_eq!(
         replies.each_ref().map(Option::as_deref),
-        [
-            Some(TO_BE_IMPLEMENTED_ON_PAY_2500),
-            Some(TO_BE_IMPLEMENTED_ON_PAY_2500),
-            Some(PAY_2500)
-        ]
+        [Some(TO_BE_IMPLEMENTED_ON_PAY_2500), Some(PAY_2500)]
     );
 }
 
@@ -702,10 +691,7 @@ fn the_pay_screen_is_the_open_sale_s_pay_screen_after_bb_stops_and_starts_again(
     let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "5", "46480", "1", ADDRESS]);
     let mut chat = chat.restart(&folder);
-    assert_eq!(
-        chat.send("1").as_deref(),
-        Some(TO_BE_IMPLEMENTED_ON_PAY_46480)
-    );
+    assert_eq!(chat.send("0").as_deref(), Some(PAY_46480));
 }
 
 #[test]

@@ -145,3 +145,18 @@ Settle this before Code item `lot-sales`, whose list shows a P1's sale beside th
 `bitcoin-buddy dev` seeds nothing, so a fresh data folder has no P1 and no lot. External sale's refusal beside an open P1 sale ([menu](docs/spec/menu.md)) needs the worked lot and a self-custody P1's open sale of 46,480 on it. By hand, that takes P2 recording the lot and adding the P1 through Friends and Add, then that P1's Buy in a second `bitcoin-buddy client`. The seam tests already cover the case.
 
 Proposal: a script that plays those messages into `bitcoin-buddy dev`, so a check by hand starts from that open sale.
+
+## 24. Does BB read a P1's next digit only after the P1 has the screen?
+
+**Review severity** Medium
+
+Settle this before Code item `accept-offer`, whose custody acceptance shows the pay screen in reply to `1`, as custody Buy's Confirm does now.
+
+BB skips a sender's messages until signal-cli answers the send that shows that sender's screen, so that a repeated `1` never counts as I've paid ([menu](docs/spec/menu.md)). signal-cli answers once Signal's server accepts the send, and the P1's phone can get it later. A custody P1 who taps Confirm `1` again before the pay screen arrives then marks I've paid. P2 gets a false alert, the sale no longer expires, and the P1 cannot cancel it. No bitcoin moves, because P2 confirms fiat only after it arrives.
+
+Proposal: BB reads that sender's messages once Signal's delivery receipt for that send arrives, in place of signal-cli's answer. That changes a rule that landed with `outbound-queue`, so it needs an ADR.
+
+Not settled:
+
+- Whether `subscribeReceive` gives the bot each delivery receipt with the timestamp signal-cli gave that send.
+- Whether moving I've paid off `1` is enough instead. The row left on `1` takes the repeated tap, and Cancel there would cancel the sale the P1 just opened.

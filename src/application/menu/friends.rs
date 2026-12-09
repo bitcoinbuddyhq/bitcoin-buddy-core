@@ -1,7 +1,7 @@
 use serde_json::{Map, Value, json};
 
 use super::{
-    NOT_ACCEPTED, TO_BE_IMPLEMENTED, above_maximum_buy, below_default_minimum_buy, number,
+    NOT_ACCEPTED, TO_BE_IMPLEMENTED, above_maximum_buy, below_default_minimum_buy, number, row,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::{Deactivation, add_p1, deactivate_p1, nickname_taken};
@@ -305,12 +305,6 @@ fn friend(write: &Write<'_>, id: P1Id) -> Result<Option<P1>, Error> {
 
 const fn is_a_p1c(p1: &P1) -> bool {
     p1.introduction.is_some()
-}
-
-/// The row P2 typed, numbered from 1.
-fn row<'a, T>(rows: &'a [T], text: &str) -> Option<&'a T> {
-    let index = number(text).and_then(|row| usize::try_from(row).ok()?.checked_sub(1))?;
-    rows.get(index)
 }
 
 fn open_a_friend(p1s: &[(P1Id, P1)]) -> String {

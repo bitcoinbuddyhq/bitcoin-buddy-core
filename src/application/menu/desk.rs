@@ -1,9 +1,13 @@
-use super::{NOT_ACCEPTED, to_be_implemented};
+use super::{NOT_ACCEPTED, spot_line, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write};
+use crate::application::SpotSource;
 use crate::application::backup::{
     self, BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber,
 };
 use crate::domain::SignalNumber;
+use crate::domain::money::Rupees;
+use crate::domain::status::Status;
+use crate::ports::PriceOracle;
 
 const DESK: &str = "\
 1. Status
@@ -34,6 +38,8 @@ const HOLDER_PROMPT: &str = "\
 Enter the backup holder's Signal number, with the country code.
 0. Go back";
 
+const NO_SPOT: &str = "There is no spot now.";
+
 const SECRET_KEY: &str = "That is a secret key. Delete that message, and make a new key pair.";
 const OWN_NUMBER: &str = "The backup holder must be another number.";
 const KEY_SET: &str = "Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.";
@@ -43,6 +49,7 @@ const BACKING_UP: &str = "Backing up now.";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
     Desk,
+    Status,
     Backups,
     KeyPrompt,
     HolderPrompt,
@@ -50,8 +57,9 @@ enum State {
 }
 
 /// Each screen with the name BB stores it by.
-const NAMES: [(State, &str); 5] = [
+const NAMES: [(State, &str); 6] = [
     (State::Desk, "Desk"),
+    (State::Status, "Status"),
     (State::Backups, "Backups"),
     (State::KeyPrompt, "Backup key"),
     (State::HolderPrompt, "Backup holder"),
@@ -72,12 +80,15 @@ impl Screen {
         text: &str,
         own: &SignalNumber,
         write: &mut Write<'_>,
+        oracle: SpotSource<'_, impl PriceOracle>,
     ) -> Result<Option<(Self, String)>, Error> {
         let (above, state) = match (self.0, text) {
             (State::Desk, "0") => return Ok(None),
-            (State::Desk, "1" | "2" | "3" | "4") => {
+            (State::Desk, "2" | "3" | "4") => {
                 return Ok(Some((Self(State::Desk), to_be_implemented(DESK))));
             }
+            (State::Status, "0") => (None, State::Desk),
+            (State::Desk, "1") | (State::Status, _) => (None, State::Status),
             (State::Desk, "5")
             | (State::KeyPrompt | State::HolderPrompt | State::HowToMakeABackupKey, "0") => {
                 (None, State::Backups)
@@ -116,6 +127,7 @@ impl Screen {
         };
         let screen = match state {
             State::Desk => DESK.to_owned(),
+            State::Status => status(write, oracle)?,
             State::Backups => backups(write)?,
             State::KeyPrompt => KEY_PROMPT.to_owned(),
             State::HolderPrompt => HOLDER_PROMPT.to_owned(),
@@ -137,6 +149,28 @@ impl Screen {
         let named = NAMES.iter().find(|(_, name)| *name == stored);
         named.map(|(state, _)| Self(*state))
     }
+}
+
+fn status(
+    write: &mut Write<'_>,
+    oracle: SpotSource<'_, impl PriceOracle>,
+) -> Result<String, Error> {
+    let spot = oracle
+        .spot(write)?
+        .map_or_else(|| NO_SPOT.to_owned(), spot_line);
+    let status = Status::of(&write.lots()?);
+    Ok(format!(
+        "{spot}\n\
+         Saleable sats: {}\n\
+         Open sales: {}\n\
+         Reserved fiat: {}\n\
+         Purchase cost left: {}\n\
+         0. Go back",
+        status.saleable_sats,
+        status.open_sales,
+        Rupees(status.reserved_fiat),
+        Rupees(status.purchase_cost_left),
+    ))
 }
 
 /// Backups shows what P2 has set as of this write.

@@ -132,13 +132,10 @@ fn zero_or_menu_on_desk_shows_the_p2_main_menu() {
 }
 
 #[test]
-fn desk_status_and_default_minimum_buy_answer_to_be_implemented() {
+fn desk_default_minimum_buy_answers_to_be_implemented() {
     let (_folder, mut bb) = bb_at(TO_DESK);
     let to_be_implemented = above("To be implemented.", DESK);
-    walk(
-        &mut bb,
-        &[("1", &to_be_implemented), ("2", &to_be_implemented)],
-    );
+    walk(&mut bb, &[("2", &to_be_implemented)]);
 }
 
 #[test]

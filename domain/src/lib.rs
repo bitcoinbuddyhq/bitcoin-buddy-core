@@ -13,6 +13,7 @@ pub mod pricing;
 pub mod sale;
 mod sender;
 mod signal_number;
+pub mod status;
 
 pub use address::{MainnetAddress, NotAMainnetAddress};
 pub use message::{Attachment, File, Message};

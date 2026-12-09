@@ -14,7 +14,7 @@ use crate::adapters::sqlite::{self, Database, SendId, Write};
 use crate::domain::lot::{ExternalSale, Lot, LotEvent, LotEventId, LotId, Recorded, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Percent};
 use crate::domain::pricing::{self, KeptSpot, SpotNeed};
-use crate::domain::sale::open_sale_of;
+use crate::domain::sale::{SaleRef, open_sale_of};
 use crate::domain::{
     Attachment, BasePremium, DefaultTradeAmount, MainnetAddress, Message, NewP1, P1, P1Id,
     P1Setting, Sender, SignalNumber,
@@ -205,6 +205,24 @@ impl Bb {
         let outcome = sale::open_sale(&mut write, spot, p1, request, destination)?;
         write.commit()?;
         Ok(outcome)
+    }
+
+    /// A P1's I've-paid command on that P1's open sale. The sale stays open. The I've-paid notice
+    /// to P2 goes on the outbound queue in the same write. None, with nothing recorded and nothing
+    /// queued, for a Signal number with no open sale, or one already marked paid.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The sale is then not marked paid, and P2 is not told.
+    pub fn mark_paid(
+        &mut self,
+        p1: &SignalNumber,
+        now: Time,
+    ) -> Result<Option<SaleRef>, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let marked = sale::mark_paid(&mut write, p1, now)?;
+        write.commit()?;
+        Ok(marked)
     }
 
     /// P2's set-a-default-trade-amount command. None, and nothing recorded, for an amount below

@@ -47,6 +47,15 @@ To be implemented.
 5. Reports
 6. Desk";
 
+const NO_OPEN_SALE_ON_P2_MAIN: &str = "\
+There is no open sale.
+1. Open sales (0)
+2. Payouts (0)
+3. Inventory
+4. Friends
+5. Reports
+6. Desk";
+
 const LOT_1_RECORDED: &str = "\
 Lot 1 recorded.
 Lot 1: open
@@ -303,7 +312,7 @@ fn each_sender_is_on_its_own_screen_after_a_restart() {
         ),
         (
             Some(TO_BE_IMPLEMENTED_ON_MORE),
-            Some(TO_BE_IMPLEMENTED_ON_P2_MAIN),
+            Some(NO_OPEN_SALE_ON_P2_MAIN),
             None
         )
     );
