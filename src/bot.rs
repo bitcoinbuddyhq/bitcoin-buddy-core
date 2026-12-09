@@ -9,7 +9,7 @@ use tokio::select;
 use crate::adapters::signal_cli::{self, Answer, Event, SignalCli};
 use crate::adapters::sqlite;
 use crate::application::{Due, Bb, Outbound};
-use crate::ports::{Clock, PriceOracle};
+use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
 /// Give BB each message signal-cli delivers, run the backup-due clock command, and send what the
 /// clock driver finds due.
@@ -32,7 +32,7 @@ use crate::ports::{Clock, PriceOracle};
 /// Panics when signal-cli answers a send or a timer read the bot did not post.
 pub async fn serve(
     mut signal: SignalCli,
-    mut bb: Bb,
+    mut bb: Bb<impl ElectrumRpc>,
     clock: impl Clock,
     oracle: impl PriceOracle,
 ) -> Result<Infallible, Error> {

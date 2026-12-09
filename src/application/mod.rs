@@ -12,14 +12,14 @@ use crate::adapters::clock;
 use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
 use crate::adapters::sqlite::{self, Database, SendId, Write};
 use crate::domain::lot::{ExternalSale, Lot, LotEvent, LotEventId, LotId, Recorded, Time};
-use crate::domain::money::{Fiat, FiatPerBitcoin, Percent};
+use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats};
 use crate::domain::pricing::{self, KeptSpot, SpotNeed};
 use crate::domain::sale::{SaleRef, open_sale_of};
 use crate::domain::{
     Attachment, BasePremium, DefaultTradeAmount, File, MainnetAddress, Message, NewP1, P1, P1Id,
     P1Setting, Sender, SignalNumber,
 };
-use crate::ports::PriceOracle;
+use crate::ports::{ElectrumRpc, PriceOracle};
 
 pub use backup::{BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber, Reminder};
 pub use outbound::{Due, Outbound};
@@ -29,16 +29,44 @@ pub use sale::{Request, SaleOutcome};
 const RETRY_AFTER_MILLIS: i64 = 60_000;
 const ANNOUNCEMENT_GAP_MILLIS: i64 = 15_000;
 
-/// Seam tests and transports reach the menus only through [`Bb::receive`] and [`Bb::answer_read`].
+/// The Electrum plugin off. It has no value, so a BB with the plugin off has no daemon to ask.
 #[derive(Debug)]
-pub struct Bb {
+pub enum PluginOff {}
+
+impl ElectrumRpc for PluginOff {
+    fn deposit_address(&self) -> Option<MainnetAddress> {
+        match *self {}
+    }
+}
+
+/// Seam tests and transports reach the menus only through [`Bb::receive`] and [`Bb::answer_read`].
+/// `E` is the Electrum daemon BB asks while the Electrum plugin is on.
+#[derive(Debug)]
+pub struct Bb<E = PluginOff> {
     database: Database,
     /// The file of the latest backup BB made, with its send. BB keeps it in memory only.
     backup_file: Option<(SendId, Attachment)>,
+    /// None while the Electrum plugin is off.
+    electrum: Option<E>,
+}
+
+/// What the record command recorded.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecordedLot {
+    pub lot: LotId,
+    /// None while the Electrum plugin is off.
+    pub deposit: Option<Deposit>,
+}
+
+/// Where P2 sends a lot's net sats while the Electrum plugin is on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Deposit {
+    pub address: MainnetAddress,
+    pub net_sats: Sats,
 }
 
 impl Bb {
-    /// Open the database file, or create it.
+    /// Open the database file, or create it, with the Electrum plugin off.
     ///
     /// # Errors
     ///
@@ -48,9 +76,22 @@ impl Bb {
         Ok(Self {
             database,
             backup_file: None,
+            electrum: None,
         })
     }
 
+    /// BB with the Electrum plugin on, asking `daemon`.
+    #[must_use]
+    pub fn with_electrum_plugin<D: ElectrumRpc>(self, daemon: D) -> Bb<D> {
+        Bb {
+            database: self.database,
+            backup_file: self.backup_file,
+            electrum: Some(daemon),
+        }
+    }
+}
+
+impl<E: ElectrumRpc> Bb<E> {
     /// Record `message`, then answer each message BB has not answered, this one last.
     ///
     /// BB answers only P2 and a recorded P1 who is not deactivated. A message from any other
@@ -101,7 +142,14 @@ impl Bb {
                 write.remember_p2(number)?;
             }
             let spot = SpotSource { oracle, now };
-            let answer = menu::answer(&message, stored.as_deref(), skipping, &mut write, spot)?;
+            let answer = menu::answer(
+                &message,
+                stored.as_deref(),
+                skipping,
+                &mut write,
+                spot,
+                self.electrum.as_ref(),
+            )?;
             write.screen(number, answer.screen.as_deref())?;
             if let Some(body) = &answer.reply {
                 let send = write.queue(number, body, None)?;
@@ -113,14 +161,25 @@ impl Bb {
         Ok(())
     }
 
+    /// P2's record-an-inventory-lot command. With the Electrum plugin on, BB asks the daemon for a
+    /// deposit address in this command's write. None, and nothing recorded, when it gives none.
+    ///
     /// # Errors
     ///
     /// The write does not complete. No lot is then recorded.
-    pub fn record_lot(&mut self, recorded: Recorded) -> Result<LotId, sqlite::Error> {
+    pub fn record_lot(&mut self, recorded: Recorded) -> Result<Option<RecordedLot>, sqlite::Error> {
         let mut write = self.database.write()?;
+        let deposit = match self.electrum.as_ref().map(ElectrumRpc::deposit_address) {
+            None => None,
+            Some(None) => return Ok(None),
+            Some(Some(address)) => Some(Deposit {
+                address,
+                net_sats: recorded.net_sats,
+            }),
+        };
         let lot = record_lot(&mut write, recorded, clock::now())?;
         write.commit()?;
-        Ok(lot)
+        Ok(Some(RecordedLot { lot, deposit }))
     }
 
     /// P2's record-an-external-sale command. Its fiat is recovered fiat from then on. None, and

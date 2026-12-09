@@ -2,14 +2,15 @@ use bitcoin_buddy::adapters::signal_cli::{Answer, MessageTimer};
 use bitcoin_buddy::application::{Due, Bb};
 use bitcoin_buddy::domain::SendFile;
 use bitcoin_buddy::domain::lot::Time;
+use bitcoin_buddy::ports::ElectrumRpc;
 
-pub fn answer_sends(bb: &mut Bb) -> Vec<String> {
+pub fn answer_sends(bb: &mut Bb<impl ElectrumRpc>) -> Vec<String> {
     let sent = answer_sends_with_recipients(bb).into_iter();
     sent.map(|(_, body)| body).collect()
 }
 
 /// Each send as its recipient and its body.
-pub fn answer_sends_with_recipients(bb: &mut Bb) -> Vec<(String, String)> {
+pub fn answer_sends_with_recipients(bb: &mut Bb<impl ElectrumRpc>) -> Vec<(String, String)> {
     let sent = answer_sends_with_files(bb, None).into_iter();
     sent.map(|(to, body, _)| (to, body)).collect()
 }
@@ -17,7 +18,7 @@ pub fn answer_sends_with_recipients(bb: &mut Bb) -> Vec<(String, String)> {
 /// Each send as its recipient, its body, and its file. `timer` is the one the bot would read for
 /// the chat a send names.
 pub fn answer_sends_with_files(
-    bb: &mut Bb,
+    bb: &mut Bb<impl ElectrumRpc>,
     timer: Option<MessageTimer>,
 ) -> Vec<(String, String, Option<SendFile>)> {
     let sent = answer_sends_until(bb, timer, Time(0)).into_iter();
@@ -27,7 +28,7 @@ pub fn answer_sends_with_files(
 /// Each send as the time it left, its recipient, its body, and its file, from time 0, with the
 /// clock moved to each later send's time up to `until`.
 pub fn answer_sends_until(
-    bb: &mut Bb,
+    bb: &mut Bb<impl ElectrumRpc>,
     timer: Option<MessageTimer>,
     until: Time,
 ) -> Vec<(Time, String, String, Option<SendFile>)> {

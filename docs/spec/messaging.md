@@ -32,6 +32,8 @@ From Code item `announce`, a test can give the fake a file's bytes under that fi
 
 From Code item `check-price`, `bitcoin-buddy dev --spot` and a spot in fiat per bitcoin runs the bot with a fixed-spot fake at the price oracle port, a boundary where [`tests/README.md`](../../tests/README.md) allows a fake ([ADR-0058](../adr/0058-a-slice-lands-the-screens-that-call-it.md)). Without it, the price oracle gives none.
 
+From Code item `deposit-address`, `bitcoin-buddy dev --deposit-address` and a mainnet address runs the bot with the Electrum plugin on, with a fixture daemon at the Electrum RPC port that gives that address. It can follow `--spot`. Without it, the plugin is off.
+
 ## Seams
 
 ### Message: signal-cli on loopback

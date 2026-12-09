@@ -10,7 +10,7 @@ use super::{START_LINE, SpotSource};
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees};
 use crate::domain::{File, Message, OnboardingStep, SignalNumber, pricing, sale};
-use crate::ports::PriceOracle;
+use crate::ports::{ElectrumRpc, PriceOracle};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum P1Screen<'a> {
@@ -228,6 +228,7 @@ pub(super) fn answer(
     skipping: bool,
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
+    electrum: Option<&impl ElectrumRpc>,
 ) -> Result<Answer, Error> {
     let text = message.text.as_deref().unwrap_or_default().trim();
     let stays = || Answer {
@@ -242,7 +243,8 @@ pub(super) fn answer(
     Ok(match sender {
         ActiveSender::P2 if !skipping || is_menu(text) => {
             let screen = stored.and_then(P2Screen::from_stored);
-            let (screen, reply) = p2(screen, text, &message.files, number, write, oracle)?;
+            let files = &message.files;
+            let (screen, reply) = p2(screen, text, files, number, write, oracle, electrum)?;
             Answer {
                 screen: Some(screen.stored()),
                 reply: Some(reply),
@@ -280,6 +282,7 @@ fn p2(
     own: &SignalNumber,
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
+    electrum: Option<&impl ElectrumRpc>,
 ) -> Result<(P2Screen, String), Error> {
     let now = oracle.now;
     let main = |write: &Write<'_>| Ok::<_, Error>((P2Screen::Main, p2_main_menu(write)?));
@@ -310,10 +313,12 @@ fn p2(
             (P2Screen::Main, to_be_implemented(&p2_main_menu(write)?))
         }
         (Some(P2Screen::Main) | None, _) => main(write)?,
-        (Some(P2Screen::Inventory(screen)), _) => match screen.answer(text, files, write, now)? {
-            Some((screen, reply)) => (P2Screen::Inventory(screen), reply),
-            None => main(write)?,
-        },
+        (Some(P2Screen::Inventory(screen)), _) => {
+            match screen.answer(text, files, write, now, electrum)? {
+                Some((screen, reply)) => (P2Screen::Inventory(screen), reply),
+                None => main(write)?,
+            }
+        }
         (Some(P2Screen::Friends(screen)), _) => match screen.answer(text, files, write, now)? {
             Some((screen, reply)) => (P2Screen::Friends(screen), reply),
             None => main(write)?,

@@ -13,9 +13,10 @@ use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{self, LoopbackUrl, SignalCli};
 use bitcoin_buddy::application::{self, Bb, NotRestored};
 use bitcoin_buddy::bot;
-use bitcoin_buddy::dev::{FakeSignalCli, FixedSpot, terminal};
+use bitcoin_buddy::dev::{FakeSignalCli, FixedSpot, FixtureDaemon, terminal};
+use bitcoin_buddy::domain::NotAMainnetAddress;
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
-use bitcoin_buddy::ports::PriceOracle;
+use bitcoin_buddy::ports::{ElectrumRpc, PriceOracle};
 use tokio::io::{BufReader, stdin, stdout};
 
 const DEV_URL: &str = "tcp://127.0.0.1:8765";
@@ -27,7 +28,7 @@ const ALREADY_RUNNING: &str = "BB is already running for this data directory.";
 const USAGE: &str = "\
 usage: bitcoin-buddy [--data <folder>] [--signal-cli <loopback-url>]
        bitcoin-buddy restore <backup-file> [--data <folder>]
-       bitcoin-buddy dev [--spot <fiat-per-bitcoin>]
+       bitcoin-buddy dev [--spot <fiat-per-bitcoin>] [--deposit-address <address>]
        bitcoin-buddy client <signal-number>";
 
 #[tokio::main]
@@ -66,10 +67,13 @@ async fn run() -> Result<(), Box<dyn Error>> {
             application::restore(Path::new(DATABASE), &file, io::stdin().lock())?;
             Ok(())
         }
-        (["dev"], None) => dev(NoSpot).await,
-        (["dev", "--spot", spot], None) => {
-            let spot = FiatPerBitcoin::per_bitcoin(spot.parse::<u64>()?.into())?;
-            dev(FixedSpot::new(Some(spot))).await
+        (["dev"], None) => dev(NoSpot, None).await,
+        (["dev", "--spot", spot], None) => dev(fixed_spot(spot)?, None).await,
+        (["dev", "--deposit-address", address], None) => {
+            dev(NoSpot, Some(fixture_daemon(address)?)).await
+        }
+        (["dev", "--spot", spot, "--deposit-address", address], None) => {
+            dev(fixed_spot(spot)?, Some(fixture_daemon(address)?)).await
         }
         (["client", number], None) => {
             let signal = match SignalCli::connect_as(DEV_URL.parse()?, number.parse()?).await {
@@ -128,7 +132,23 @@ fn lock(folder: &Path) -> io::Result<Option<File>> {
     }
 }
 
-async fn dev(oracle: impl PriceOracle) -> Result<(), Box<dyn Error>> {
+fn fixed_spot(spot: &str) -> Result<FixedSpot, Box<dyn Error>> {
+    let spot = FiatPerBitcoin::per_bitcoin(spot.parse::<u64>()?.into())?;
+    Ok(FixedSpot::new(Some(spot)))
+}
+
+fn fixture_daemon(address: &str) -> Result<FixtureDaemon, String> {
+    let address = address
+        .parse()
+        .map_err(|NotAMainnetAddress| format!("{address} is not a mainnet address"))?;
+    Ok(FixtureDaemon::new(Some(address)))
+}
+
+/// `daemon` turns the Electrum plugin on.
+async fn dev(
+    oracle: impl PriceOracle,
+    daemon: Option<FixtureDaemon>,
+) -> Result<(), Box<dyn Error>> {
     let (_lock, bb) = open_bb(&in_home(DEV_DATA_FOLDER)?)?;
     let fake = match FakeSignalCli::bind(DEV_URL.parse()?, P2.parse()?).await {
         Err(err) if err.kind() == io::ErrorKind::AddrInUse => {
@@ -139,10 +159,17 @@ async fn dev(oracle: impl PriceOracle) -> Result<(), Box<dyn Error>> {
         bound => bound?,
     };
     println!("{}", fake.url());
-    serve(fake.url(), bb, oracle).await
+    match daemon {
+        None => serve(fake.url(), bb, oracle).await,
+        Some(daemon) => serve(fake.url(), bb.with_electrum_plugin(daemon), oracle).await,
+    }
 }
 
-async fn serve(url: LoopbackUrl, bb: Bb, oracle: impl PriceOracle) -> Result<(), Box<dyn Error>> {
+async fn serve(
+    url: LoopbackUrl,
+    bb: Bb<impl ElectrumRpc>,
+    oracle: impl PriceOracle,
+) -> Result<(), Box<dyn Error>> {
     let Err(err) = bot::serve(SignalCli::connect(url).await?, bb, SystemClock, oracle).await;
     Err(err.into())
 }

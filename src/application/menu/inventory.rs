@@ -9,7 +9,8 @@ use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::{record_external_sale, record_lot};
 use crate::domain::lot::{self, Lot, LotId, LotSale, LotState, Offering, Recorded, Sending, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
-use crate::domain::{File, P1, P1Id};
+use crate::domain::{File, MainnetAddress, P1, P1Id};
+use crate::ports::ElectrumRpc;
 
 const ROWS: &str = "\
 1. Record a lot
@@ -40,6 +41,11 @@ const COMMENT_MENU: &str = "\
 6/7 Add a comment? You can skip it.
 1. Enter
 2. Skip
+0. Go back";
+
+const NO_DEPOSIT_ADDRESS: &str = "\
+7/7 Electrum gave no deposit address.
+1. Retry
 0. Go back";
 
 /// The prices, in fiat per bitcoin, that Record a lot takes. A price outside them is a typo.
@@ -118,13 +124,17 @@ enum Step {
     Screenshot(Terms),
     CommentMenu(Draft),
     Comment(Draft),
-    Confirm(Draft, Option<String>),
+    NoDepositAddress(Draft, Option<String>),
+    /// The deposit address is None while the Electrum plugin is off.
+    Confirm(Draft, Option<String>, Option<MainnetAddress>),
 }
 
 enum Next {
     List,
     Step(Step),
     Rejected(Step, Rejection),
+    /// To 7/7. [`Step::confirm`] asks the daemon.
+    Confirm(Draft, Option<String>),
     Record(Recorded),
 }
 
@@ -246,6 +256,7 @@ impl Screen {
         files: &[File],
         write: &mut Write<'_>,
         now: Time,
+        electrum: Option<&impl ElectrumRpc>,
     ) -> Result<Option<(Self, String)>, Error> {
         let (above, state) = match (self.0, text) {
             (State::List, "0") => return Ok(None),
@@ -284,6 +295,10 @@ impl Screen {
                     Some(Above::Rejected(rejection)),
                     State::RecordALot(Box::new(step)),
                 ),
+                Next::Confirm(draft, comment) => {
+                    let step = Step::confirm(draft, comment, electrum);
+                    (None, State::RecordALot(Box::new(step)))
+                }
                 Next::Record(recorded) => {
                     let lot = record_lot(write, recorded, now)?;
                     (Some(Above::Recorded(lot)), State::List)
@@ -382,6 +397,15 @@ fn external_sale_answer(
 }
 
 impl Step {
+    /// 7/7: the confirm, or no deposit address when the daemon gives none.
+    fn confirm(draft: Draft, comment: Option<String>, electrum: Option<&impl ElectrumRpc>) -> Self {
+        match electrum.map(ElectrumRpc::deposit_address) {
+            None => Self::Confirm(draft, comment, None),
+            Some(None) => Self::NoDepositAddress(draft, comment),
+            Some(Some(address)) => Self::Confirm(draft, comment, Some(address)),
+        }
+    }
+
     fn answer(self, text: &str, files: &[File]) -> Next {
         Next::Step(match (self, text) {
             (Self::NetSats, "0") => return Next::List,
@@ -436,11 +460,15 @@ impl Step {
                 Some(_) => Self::Screenshot(draft.terms),
             },
             (Self::CommentMenu(draft), "1") => Self::Comment(draft),
-            (Self::CommentMenu(draft), "2") => Self::Confirm(draft, None),
+            (Self::CommentMenu(draft), "2") => return Next::Confirm(draft, None),
+            (Self::NoDepositAddress(draft, comment), "1") => return Next::Confirm(draft, comment),
             (Self::CommentMenu(draft), _)
-            | (Self::Comment(draft) | Self::Confirm(draft, _), "0") => Self::CommentMenu(draft),
-            (Self::Comment(draft), _) => Self::Confirm(draft, Some(text.to_owned())),
-            (Self::Confirm(Draft { terms, offered }, comment), "1") => {
+            | (
+                Self::Comment(draft) | Self::Confirm(draft, ..) | Self::NoDepositAddress(draft, _),
+                "0",
+            ) => Self::CommentMenu(draft),
+            (Self::Comment(draft), _) => return Next::Confirm(draft, Some(text.to_owned())),
+            (Self::Confirm(Draft { terms, offered }, comment, _), "1") => {
                 return Next::Record(Recorded {
                     net_sats: terms.acquired.net_sats,
                     purchase_cost: terms.acquired.purchase_cost,
@@ -451,7 +479,7 @@ impl Step {
                     comment,
                 });
             }
-            (Self::Confirm(draft, comment), _) => Self::Confirm(draft, comment),
+            (step @ (Self::Confirm(..) | Self::NoDepositAddress(..)), _) => step,
         })
     }
 
@@ -467,7 +495,10 @@ impl Step {
             Self::Comment(_) => "6/7 Enter the comment.",
             Self::Offered(_) => return OFFERED_MENU.to_owned(),
             Self::CommentMenu(_) => return COMMENT_MENU.to_owned(),
-            Self::Confirm(draft, comment) => return confirm(draft, comment.as_deref()),
+            Self::NoDepositAddress(..) => return NO_DEPOSIT_ADDRESS.to_owned(),
+            Self::Confirm(draft, comment, address) => {
+                return confirm(draft, comment.as_deref(), address.as_ref());
+            }
         };
         format!("{prompt}\n0. Go back")
     }
@@ -497,6 +528,11 @@ impl Step {
             }
             entered
         };
+        let commented = |entered: &Draft, comment: Option<&str>| {
+            let mut entered = draft(entered);
+            entered["comment"] = json!(comment);
+            entered
+        };
         let (name, mut stored) = match self {
             Self::NetSats => ("net sats", json!({})),
             Self::AcquisitionPrice(net_sats) => {
@@ -509,9 +545,14 @@ impl Step {
             Self::Screenshot(entered) => ("screenshot", terms(entered)),
             Self::CommentMenu(entered) => ("comment menu", draft(entered)),
             Self::Comment(entered) => ("comment", draft(entered)),
-            Self::Confirm(entered, comment) => {
-                let mut entered = draft(entered);
-                entered["comment"] = json!(comment);
+            Self::NoDepositAddress(entered, comment) => {
+                ("no deposit address", commented(entered, comment.as_deref()))
+            }
+            Self::Confirm(entered, comment, address) => {
+                let mut entered = commented(entered, comment.as_deref());
+                if let Some(address) = address {
+                    entered["deposit_address"] = json!(address.as_str());
+                }
                 ("confirm", entered)
             }
         };
@@ -545,6 +586,10 @@ impl Step {
                 offered: screenshot()?,
             })
         };
+        let deposit_address = || match row.get("deposit_address") {
+            None => Some(None),
+            Some(address) => address.as_str()?.parse().ok().map(Some),
+        };
         Some(match text("screen")?.strip_prefix("Record a lot: ")? {
             "net sats" => Self::NetSats,
             "acquisition price" => Self::AcquisitionPrice(net_sats()?),
@@ -554,7 +599,8 @@ impl Step {
             "screenshot" => Self::Screenshot(terms()?),
             "comment menu" => Self::CommentMenu(draft()?),
             "comment" => Self::Comment(draft()?),
-            "confirm" => Self::Confirm(draft()?, text("comment")),
+            "no deposit address" => Self::NoDepositAddress(draft()?, text("comment")),
+            "confirm" => Self::Confirm(draft()?, text("comment"), deposit_address()?),
             _ => return None,
         })
     }
@@ -575,7 +621,11 @@ fn whole(price: FiatPerBitcoin) -> Fiat {
     whole.expect("a price P2 entered is a whole fiat amount per bitcoin")
 }
 
-fn confirm(draft: &Draft, comment: Option<&str>) -> String {
+fn confirm(
+    draft: &Draft,
+    comment: Option<&str>,
+    deposit_address: Option<&MainnetAddress>,
+) -> String {
     let offered = draft.offered.as_ref().map_or_else(
         || "Not offered".to_owned(),
         |screenshot| format!("Offered\nScreenshot: {}", screenshot.file().name),
@@ -584,6 +634,9 @@ fn confirm(draft: &Draft, comment: Option<&str>) -> String {
         || "No comment".to_owned(),
         |text| format!("Comment: {text}"),
     );
+    let deposit_address = deposit_address.map_or_else(String::new, |address| {
+        format!("Deposit address: {address}\n")
+    });
     let terms = &draft.terms;
     let acquired = &terms.acquired;
     format!(
@@ -595,7 +648,7 @@ fn confirm(draft: &Draft, comment: Option<&str>) -> String {
          Fiat account: {}\n\
          {offered}\n\
          {comment}\n\
-         1. Confirm\n\
+         {deposit_address}1. Confirm\n\
          0. Go back",
         acquired.net_sats,
         Rupees(whole(acquired.acquisition_price)),

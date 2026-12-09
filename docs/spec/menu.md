@@ -805,6 +805,32 @@ Standing alone, `0` on that confirm returns to the comment menu, and `2` shows t
 
 `0` goes back one screen: from that confirm to the comment menu, then to the offered menu, the fiat-account prompt, the base-price prompt, the acquisition-price prompt, the net-sats prompt, and Inventory. Standing alone, `0` three times from that confirm returns to the fiat-account prompt, and `p2-lot@fixture`, `2`, and `2` show that confirm again. Standing alone, `Menu` at the fiat-account prompt shows the P2 main menu.
 
+The next cases run with Code item `deposit-address`. Given the Electrum plugin is on and the fixture daemon gives `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, comment menu `2` shows that confirm with `Deposit address: bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` on the line below `No comment`:
+
+```
+7/7 Confirm this lot.
+Net sats: 1,066,666
+Acquisition price: Rs. 75,00,000 per bitcoin
+Purchase cost: Rs. 80,000
+Base price: Rs. 80,00,000 per bitcoin
+Fiat account: p2-lot@fixture
+Not offered
+No comment
+Deposit address: bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh
+1. Confirm
+0. Go back
+```
+
+`9` and a restart each show it again, and the daemon is asked once. `1` records the worked lot with the reply above. Standing alone, `0` returns to the comment menu, the daemon then gives `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`, and `2` shows that confirm with that address. Standing alone, `1` and `March buy` show that confirm with `Comment: March buy` in place of `No comment`. Given the daemon gives no address, comment menu `2` shows:
+
+```
+7/7 Electrum gave no deposit address.
+1. Retry
+0. Go back
+```
+
+`9`, `hello`, and a restart each repeat it. `1` asks again and shows it again. When the daemon then gives `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, `1` shows the confirm with it. Standing alone, `0` returns to the comment menu. Standing alone, `1` and `March buy` show it too, the daemon then gives `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, and `1` shows the confirm with that address and `Comment: March buy` in place of `No comment`.
+
 The next case runs with Code item `external-sale`. Given the worked lot and an external sale of 795,720 sats for 79,572 fiat, Inventory shows that lot as:
 
 ```
