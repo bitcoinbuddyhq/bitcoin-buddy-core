@@ -41,7 +41,7 @@ The lot ledger refuses a lot event the lot's own lot events do not accept, under
 
 - a lot event before the lot is recorded
 - a second lot recorded
-- fiat above the purchase cost left, sats above the saleable sats, 0 sats, or a sale of 0 fiat ([sale](sale.md), [offer](offer.md), [external sale](external-sale.md))
+- fiat above the purchase cost left, sats above the saleable sats, 0 sats, a sale of 0 fiat, or an external sale whose price is above the most fiat BB holds ([sale](sale.md), [offer](offer.md), [external sale](external-sale.md))
 - a sale or an external sale on no fiat account of the lot, fiat above its fiat account's cap left, or on a slot lot, fiat other than that of a free payment slot, aside from less on an external sale that takes the last saleable sats while no open sale remains ([fiat account](fiat-account.md))
 - a sale a P1 opens on a lot that is not open, an offer acceptance on a lot that is not offered or once its offer expiry is due ([offer](offer.md)), or an external sale on a lot that is neither open nor offered ([external sale](external-sale.md))
 - a lot event naming a sale that is not open, or an acknowledgement naming no payout of the lot
@@ -201,7 +201,7 @@ This runs with Code item `lot-ledger` ([roadmap](../roadmap.md)).
 
 One lot event is appended after the lot events the case names, and the lot ledger accepts or refuses it.
 
-This runs with Code item `lot-ledger` ([roadmap](../roadmap.md)).
+This runs with Code item `lot-ledger` ([roadmap](../roadmap.md)), except the external sale whose price is above the most fiat BB holds, which runs with Code item `external-sale`.
 
 The lot ledger accepts or refuses one lot event against the lot's earlier lot events. A refused lot event is not appended, and the lot stays as it was.
 

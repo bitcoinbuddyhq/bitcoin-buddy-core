@@ -298,7 +298,8 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | P1 main `1` with no spot; Buy: the price is below the base price | `below-base-price` |
 | Buy → Confirm, the address prompt, and the Pay screen; the open-sale screen; the lot is not open; sats are not available for sale now; the count on Open sales | `reserve-fiat` |
 | I've paid; Open sales and its Note to Self alert; Desk → Status | `mark-paid` |
-| Open a lot → External sale, with the note's optional-field menu; Open a lot → Lot sales | `external-sale` |
+| Open a lot → External sale, with the note's optional-field menu | `external-sale` |
+| Open a lot → Lot sales | `lot-sales` |
 | Buy: the maximum available | `oversized-request` |
 | A friend's screen → Default trade amount and Base premium | `default-trade-amount` |
 | Friends → Announce, with the file's optional-field menu | `announce` |
@@ -452,7 +453,7 @@ More `0` shows the P1 main menu. Digit `9` on More repeats More.
 
 Each screen below runs with the Code item the table above names, except these cases, which start from a later item's records ([roadmap](../roadmap.md)):
 
-- Status: a case with an offer sent and not accepted runs with Code item `send-offers`, a case with an accepted offer with Code item `accept-offer`, a case with recovered fiat with Code item `external-sale`, and a case with a confirmed receipt with Code item `confirm-fiat`. A case with more than one of these runs with the latest. The other Status cases run with Code item `mark-paid`.
+- Status: a case with an offer sent and not accepted runs with Code item `send-offers`, a case with an accepted offer with Code item `accept-offer`, and a case with a confirmed receipt with Code item `confirm-fiat`. A case with more than one of these runs with the latest. The other Status cases run with Code item `mark-paid`.
 - Buy: P2 Confirm fiat runs with Code item `confirm-fiat`. Cancel, before and after I've paid, and P2 Cancel run with Code item `cancel-sale`. A default minimum buy of 2,500 runs with Code item `default-minimum-buy`. The locked lot runs with Code item `lock-lot`. The offer that still accepts runs with Code item `accept-offer`.
 - Add: a default minimum buy of `2500` runs with Code item `default-minimum-buy`.
 - Custody-reserve payouts: the plugin-on cases run with Code item `electrum-send`, the lock with Code item `lock-lot`, and the lot closed at a loss with Code item `loss-close`.
@@ -714,7 +715,7 @@ p2-lot@fixture
 0. Go back
 ```
 
-`6`, `7`, `9`, and `hello` each repeat that screen. Until Code item `external-sale` lands, each of `1` and `2` replies `To be implemented.`, then that screen. `0` shows Inventory with that lot. Standing alone, `Menu` on that screen shows the P2 main menu.
+`6`, `7`, `9`, and `hello` each repeat that screen. `1` opens External sale. Until Code item `lot-sales` lands, `2` replies `To be implemented.`, then that screen. `0` shows Inventory with that lot. Standing alone, `Menu` on that screen shows the P2 main menu.
 
 The same messages with the net sats `266666` then record a second lot, and the reply is:
 
@@ -774,6 +775,97 @@ Lot 1: open
 Lot Opening: 1,066,666 sats, Rs. 80,000 purchased
 Current: 270,946 sats left, Rs. 428 to recover
 ```
+
+### Message: External sale
+
+P2 sends a digit or a value on a screen of External sale.
+
+This runs with Code item `external-sale` ([roadmap](../roadmap.md)). The lot is the worked lot of [inventory](inventory.md), and the recipient is `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`.
+
+Given P2 on that lot's screen, `1` prompts:
+
+```
+Enter the sats sold.
+0. Go back
+```
+
+`50000` prompts:
+
+```
+Enter the fiat received, like 10,000.
+0. Go back
+```
+
+`4000` shows the note menu:
+
+```
+Add a note? You can skip it.
+1. Enter
+2. Skip
+0. Go back
+```
+
+`2` shows:
+
+```
+Send the sats now or later?
+1. Send now (To a recipient address, in the next payout batch)
+2. Send later (With the custody-reserve payout)
+0. Go back
+```
+
+`1` prompts:
+
+```
+Enter the recipient's bitcoin address.
+0. Go back
+```
+
+The recipient shows the confirm:
+
+```
+Confirm this external sale on lot 1.
+Sats: 50,000
+Fiat: Rs. 4,000
+Price: Rs. 80,00,000 per bitcoin
+No note
+Send now
+Recipient: bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq
+1. Confirm
+0. Go back
+```
+
+`1` records send now, 50,000 sats, 4,000 fiat, no note, and that recipient, and replies:
+
+```
+External sale recorded.
+Lot 1: open
+Lot Opening: 1,066,666 sats, Rs. 80,000 purchased
+Current: 1,016,666 sats left, Rs. 76,000 to recover
+Base price: Rs. 80,00,000
+Acquisition price: Rs. 75,00,000
+Fiat account:
+p2-lot@fixture
+
+1. External sale
+2. Lot sales
+3. Edit the base price
+4. Remove an external sale
+5. Remove lot
+0. Go back
+```
+
+Standing alone, 100,000 sats, 8,000 fiat, Skip, and `2` on the send menu show that confirm with `Sats: 100,000` and `Fiat: Rs. 8,000`, and with `Send later` in place of the two send-now lines. `1` records send later, 100,000 sats, 8,000 fiat, and no note. Standing alone, 100,000 sats for 7,000 fiat shows `Price: Rs. 70,00,000 per bitcoin`, below the base price, and Confirm records it. Standing alone, 7 sats for 2 fiat shows `Price: Rs. 2,85,71,429 per bitcoin`, because a price that is not a whole fiat amount shows as the nearest whole fiat, with a half rounded up.
+
+Standing alone, `1` on the note menu prompts `Enter the note.`, with `0. Go back` on the line below it. `0` returns to the note menu. `1`, then `cash at the meetup`, shows the send menu, and the confirm then shows `Note: cash at the meetup` in place of `No note`. Confirm records that note.
+
+The sats and the fiat are each a whole number above 0, in digits with or without commas. The sats prompt and the fiat prompt each repeat on `-1`, `+5`, `abc`, `1.5`, and `00`, with `That was not accepted.` on the line above. The note prompt repeats on a message of three spaces, with that line above it. The recipient prompt repeats on `hello` and on a message of three spaces, with that line above it, so send now with no recipient does not record.
+
+The fiat prompt repeats when the lot does not take that fiat for those sats, with two lines above it: `The fiat or the sats do not fit.`, then the lot's `Current:` line. After 50,000 sats, `80001` repeats it with `Current: 1,066,666 sats left, Rs. 80,000 to recover`. After 1,066,667 sats, `4000` repeats it the same way. Given the open P1 sale of [sale](sale.md), which reserves 46,480, `50000` after 50,000 sats repeats it with `Current: 506,666 sats left, Rs. 33,520 to recover`. No external sale records. Recovered fiat stays 0. Reserved fiat stays 46,480. Standing alone, P2 is at the send-now confirm for 50,000 sats and 40,000 fiat when that P1 sale opens. `1` records nothing, and shows those two lines, with `Current: 506,666 sats left, Rs. 33,520 to recover`, above the fiat prompt. Recovered fiat stays 0. Reserved fiat stays 46,480. Standing alone, on a lot of 184,467,440,738 net sats recorded at Rs. 10,00,00,000 per bitcoin, `184467440738` after 1 sat repeats it with `Current: 184,467,440,738 sats left, Rs. 1,84,46,74,40,738 to recover`, because that price is above the most fiat BB holds ([external sale](external-sale.md)). No external sale records.
+
+`9` repeats the note menu, the send menu, and the confirm. `0` goes back one screen: from the send-now confirm to the recipient prompt, then to the send menu, the note menu, the fiat prompt, the sats prompt, and the lot's screen. Standing alone, `0` on the send-later confirm returns to the send menu.
+
+Given the worked lot and the second lot of [Inventory and Record a lot](#message-inventory-and-record-a-lot), External sale from lot 2's screen works on lot 2. `10000` then `30000` repeats the fiat prompt with `Current: 266,666 sats left, Rs. 20,000 to recover`, though lot 1 would take that fiat. `800`, Skip, and `2` on the send menu show the confirm with `Confirm this external sale on lot 2.`, `Sats: 10,000`, `Fiat: Rs. 800`, `Price: Rs. 80,00,000 per bitcoin`, and `Send later`. BB stops and starts again. `1` then records that external sale on lot 2, and replies `External sale recorded.` above lot 2's screen, with `Current: 256,666 sats left, Rs. 19,200 to recover`. Lot 1 has no external sale.
 
 ### Message: Record a lot — fiat accounts
 
@@ -1201,7 +1293,7 @@ Given P1 `+910000000001` on More, `1` replies `To be implemented.` and shows Mor
 
 Given P2 at Record a lot's acquisition-price prompt, with the net sats `1066666` entered, no lot is recorded. `7500000` prompts for the base price. `8000000`, then fiat account `p2-lot@fixture`, not offered, Skip, and confirm record the worked lot, with purchase cost 80,000 and net sats 1,066,666. Standing alone, a fault at the persistence port stops BB right after the write that records that lot. The next message, `1`, records no second lot. Standing alone, a fault at the persistence port stops that write before it completes. No lot is recorded, and P2 is still at that confirm. With the fault gone, `1` records one lot. Standing alone, BB restarts before every message from P2 main `3` to that confirm's `1`, and then before Open a lot's `2`, External sale's `1`, and `0`, once with the comment skipped and once with the comment `March buy`. No reply changes. Standing alone, with a second lot recorded, BB restarts at the lot-number prompt, and `2` shows the second lot's screen. BB restarts again, and `9` repeats that screen. The next case runs with Code item `offered-lot`. Standing alone, P2 is at the confirm of that lot as an offered lot, with screenshot `rate.png`, and BB restarts there. Confirm records one offered lot, with net sats 1,066,666 and screenshot `rate.png`.
 
-With Code item `add-p1`, BB restarts before every message from P2 main `4` to Add's confirm `1` for Ada, once in custody and once in self-custody. No reply changes, and one P1 is added in that custody mode. With Code item `add-p1c`, given Ada added, BB restarts before every message from P2 main `4` to Add's confirm `1` for Cid with referral share `2.5%`. No reply changes, and Cid is added as a P1C introduced by `+910000000001`, with referral share `2.5%`. With Code item `list-p1s`, given Ada, Bea, and Cid, BB restarts on Open a friend's list, and `3` shows Cid's screen. BB restarts again, and `9` repeats that screen. With Code item `deactivate-p1`, given Ada, Bea, and Cid, BB restarts on Bea's Deactivate confirm, and `1` deactivates `+910000000002` and replies `East deactivated.`, then Bea's screen with `Status: deactivated`. With Code item `default-trade-amount`, given Ada, Bea, and Cid, BB restarts at Ada's default trade amount prompt, and `25000` replies `Default trade amount set.`, then Ada's screen with `Default trade amount: Rs. 25,000`. BB restarts at Ada's base premium prompt, and `4` replies `Base premium set.`, then Ada's screen with `Base premium: 4%`.
+With Code item `external-sale`, BB restarts before every message from the worked lot's screen to External sale's confirm `1`, once send now with the note `cash at the meetup` and once send later with the note skipped. No reply changes, and each confirm records one external sale. With Code item `add-p1`, BB restarts before every message from P2 main `4` to Add's confirm `1` for Ada, once in custody and once in self-custody. No reply changes, and one P1 is added in that custody mode. With Code item `add-p1c`, given Ada added, BB restarts before every message from P2 main `4` to Add's confirm `1` for Cid with referral share `2.5%`. No reply changes, and Cid is added as a P1C introduced by `+910000000001`, with referral share `2.5%`. With Code item `list-p1s`, given Ada, Bea, and Cid, BB restarts on Open a friend's list, and `3` shows Cid's screen. BB restarts again, and `9` repeats that screen. With Code item `deactivate-p1`, given Ada, Bea, and Cid, BB restarts on Bea's Deactivate confirm, and `1` deactivates `+910000000002` and replies `East deactivated.`, then Bea's screen with `Status: deactivated`. With Code item `default-trade-amount`, given Ada, Bea, and Cid, BB restarts at Ada's default trade amount prompt, and `25000` replies `Default trade amount set.`, then Ada's screen with `Default trade amount: Rs. 25,000`. BB restarts at Ada's base premium prompt, and `4` replies `Base premium set.`, then Ada's screen with `Base premium: 4%`.
 
 Given P2 adding `+910000000003`, at the introduction menu with the base premium `3%` accepted, `2` prompts for the default trade amount.
 

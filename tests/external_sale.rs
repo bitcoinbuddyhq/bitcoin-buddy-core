@@ -1,0 +1,810 @@
+mod sends;
+mod support;
+
+use bitcoin_buddy::adapters::price_oracle::NoSpot;
+use bitcoin_buddy::application::{Bb, Request};
+use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::domain::lot::{
+    CustodyMode, ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
+};
+use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
+use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
+use sends::answer_sends;
+use support::Folder;
+
+const P2: &str = "+910000000000";
+const WREN: &str = "+910000000005";
+const RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+const DESTINATION: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
+const NOTE: &str = "cash at the meetup";
+
+const LOT_1_SCREEN: &str = "\
+Lot 1: open
+Lot Opening: 1,066,666 sats, Rs. 80,000 purchased
+Current: 1,066,666 sats left, Rs. 80,000 to recover
+Base price: Rs. 80,00,000
+Acquisition price: Rs. 75,00,000
+Fiat account:
+p2-lot@fixture
+
+1. External sale
+2. Lot sales
+3. Edit the base price
+4. Remove an external sale
+5. Remove lot
+0. Go back";
+
+const SATS_PROMPT: &str = "Enter the sats sold.\n0. Go back";
+const FIAT_PROMPT: &str = "Enter the fiat received, like 10,000.\n0. Go back";
+const NOTE_PROMPT: &str = "Enter the note.\n0. Go back";
+const RECIPIENT_PROMPT: &str = "Enter the recipient's bitcoin address.\n0. Go back";
+
+const NOTE_MENU: &str = "\
+Add a note? You can skip it.
+1. Enter
+2. Skip
+0. Go back";
+
+const SEND_MENU: &str = "\
+Send the sats now or later?
+1. Send now (To a recipient address, in the next payout batch)
+2. Send later (With the custody-reserve payout)
+0. Go back";
+
+const SEND_NOW_CONFIRM: &str = "\
+Confirm this external sale on lot 1.
+Sats: 50,000
+Fiat: Rs. 4,000
+Price: Rs. 80,00,000 per bitcoin
+No note
+Send now
+Recipient: bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq
+1. Confirm
+0. Go back";
+
+const EXTERNAL_SALE_RECORDED: &str = "\
+External sale recorded.
+Lot 1: open
+Lot Opening: 1,066,666 sats, Rs. 80,000 purchased
+Current: 1,016,666 sats left, Rs. 76,000 to recover
+Base price: Rs. 80,00,000
+Acquisition price: Rs. 75,00,000
+Fiat account:
+p2-lot@fixture
+
+1. External sale
+2. Lot sales
+3. Edit the base price
+4. Remove an external sale
+5. Remove lot
+0. Go back";
+
+const CURRENT_OF_THE_WORKED_LOT: &str = "Current: 1,066,666 sats left, Rs. 80,000 to recover";
+const CURRENT_WITH_THE_OPEN_P1_SALE: &str = "Current: 506,666 sats left, Rs. 33,520 to recover";
+
+const TO_THE_NOTE_MENU: [&str; 3] = ["1", "50000", "4000"];
+const TO_THE_SEND_NOW_CONFIRM: [&str; 6] = ["1", "50000", "4000", "2", "1", RECIPIENT];
+const TO_THE_SEND_LATER_CONFIRM: [&str; 5] = ["1", "100000", "8000", "2", "2"];
+
+const CURRENT_OF_THE_COSTLIEST_LOT: &str =
+    "Current: 184,467,440,738 sats left, Rs. 1,84,46,74,40,738 to recover";
+const CURRENT_OF_LOT_2: &str = "Current: 266,666 sats left, Rs. 20,000 to recover";
+
+const LOT_2_CONFIRM: &str = "\
+Confirm this external sale on lot 2.
+Sats: 10,000
+Fiat: Rs. 800
+Price: Rs. 80,00,000 per bitcoin
+No note
+Send later
+1. Confirm
+0. Go back";
+
+const EXTERNAL_SALE_RECORDED_ON_LOT_2: &str = "\
+External sale recorded.
+Lot 2: open
+Lot Opening: 266,666 sats, Rs. 20,000 purchased
+Current: 256,666 sats left, Rs. 19,200 to recover
+Base price: Rs. 80,00,000
+Acquisition price: Rs. 75,00,000
+Fiat account:
+p2-lot@fixture
+
+1. External sale
+2. Lot sales
+3. Edit the base price
+4. Remove an external sale
+5. Remove lot
+0. Go back";
+
+const TO_LOT_2S_CONFIRM: [&str; 5] = ["1", "10000", "800", "2", "2"];
+
+fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
+    FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
+}
+
+fn worked_lot() -> Recorded {
+    Recorded {
+        net_sats: 1_066_666.into(),
+        acquisition_price: per_bitcoin(7_500_000),
+        purchase_cost: 80_000.into(),
+        base_price: per_bitcoin(8_000_000),
+        fiat_account: "p2-lot@fixture".to_owned(),
+        offering: Offering::NotOffered,
+        comment: None,
+    }
+}
+
+fn offered_lot() -> Recorded {
+    let file = File {
+        id: "9bd8f2c1.png".to_owned(),
+        name: "rate.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    };
+    Recorded {
+        offering: Offering::Offered(Screenshot::try_from(&file).unwrap()),
+        ..worked_lot()
+    }
+}
+
+/// The worked self-custody P1 of sale.md.
+fn wren() -> NewP1 {
+    NewP1 {
+        signal_number: WREN.parse().unwrap(),
+        display_name: "Wren".to_owned(),
+        nickname: "Wren".to_owned(),
+        base_premium: "4%".parse().unwrap(),
+        introduction: None,
+        default_trade_amount: 46_480.into(),
+        custody_mode: CustodyMode::SelfCustody,
+    }
+}
+
+fn send_now(sats: u64, fiat: u64) -> ExternalSale {
+    ExternalSale {
+        fiat: fiat.into(),
+        sats: sats.into(),
+        send: Sending::Now {
+            recipient: RECIPIENT.parse().unwrap(),
+        },
+        note: None,
+    }
+}
+
+fn send_later(sats: u64, fiat: u64) -> ExternalSale {
+    ExternalSale {
+        send: Sending::Later,
+        ..send_now(sats, fiat)
+    }
+}
+
+fn each_way(sats: u64, fiat: u64) -> [ExternalSale; 2] {
+    [send_now(sats, fiat), send_later(sats, fiat)]
+}
+
+fn open(folder: &Folder) -> Bb {
+    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+}
+
+fn the_worked_lot(bb: &mut Bb) {
+    bb.record_lot(worked_lot()).unwrap();
+}
+
+fn the_offered_lot(bb: &mut Bb) {
+    bb.record_lot(offered_lot()).unwrap();
+}
+
+/// Wren names 46,480 at spot 8,000,000 per bitcoin, which reserves 46,480 and takes 560,000 sats.
+fn the_open_p1_sale(bb: &mut Bb) {
+    bb.add_p1(wren()).unwrap().unwrap();
+    answer_sends(bb);
+    let oracle = FixedSpot::new(Some(per_bitcoin(8_000_000)));
+    let destination = Some(DESTINATION.parse().unwrap());
+    let request = Request::Fiat(46_480.into());
+    bb.open_sale(
+        &WREN.parse().unwrap(),
+        request,
+        destination,
+        Time(0),
+        &oracle,
+    )
+    .unwrap();
+}
+
+fn the_worked_lot_with_the_open_p1_sale(bb: &mut Bb) {
+    the_worked_lot(bb);
+    the_open_p1_sale(bb);
+}
+
+/// 184,467,440,738 net sats at 100,000,000 per bitcoin, so 1 sat can take a price above any Fiat.
+fn the_costliest_lot(bb: &mut Bb) {
+    bb.record_lot(Recorded {
+        net_sats: 184_467_440_738.into(),
+        acquisition_price: per_bitcoin(100_000_000),
+        purchase_cost: 184_467_440_738.into(),
+        base_price: per_bitcoin(100_000_000),
+        ..worked_lot()
+    })
+    .unwrap();
+}
+
+/// The worked lot, then the second lot of menu.md's Inventory and Record a lot, and P2 on lot 2's
+/// screen.
+fn on_lot_2s_screen(folder: &Folder) -> Bb {
+    let mut bb = open(folder);
+    the_worked_lot(&mut bb);
+    bb.record_lot(Recorded {
+        net_sats: 266_666.into(),
+        purchase_cost: 20_000.into(),
+        ..worked_lot()
+    })
+    .unwrap();
+    send_all(&mut bb, &["menu", "3", "2", "2"]);
+    bb
+}
+
+/// Each lot's external sales, in the order the lots were recorded.
+fn external_sales_by_lot(bb: &Bb) -> Vec<Vec<ExternalSale>> {
+    let sales = |lot: &Lot| lot.external_sales().map(|(_, sale)| sale.clone()).collect();
+    bb.lots()
+        .unwrap()
+        .iter()
+        .map(|(_, lot)| sales(lot))
+        .collect()
+}
+
+/// Records `sale` on lot 1 with the command, standing alone after `given`. Whether it recorded,
+/// and lot 1 after it.
+fn record(given: fn(&mut Bb), sale: ExternalSale) -> (bool, Lot) {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    given(&mut bb);
+    let recorded = bb.record_external_sale(LotId(1), sale).unwrap().is_some();
+    (recorded, bb.lots().unwrap().swap_remove(0).1)
+}
+
+/// Each external sale's price, in whole fiat per bitcoin.
+fn prices(lot: &Lot) -> Vec<Option<u64>> {
+    let price = |sale: &ExternalSale| sale.price().and_then(FiatPerBitcoin::whole_per_bitcoin);
+    let sales = lot.external_sales();
+    sales.map(|(_, sale)| price(sale).map(Fiat::get)).collect()
+}
+
+fn external_sales(bb: &Bb) -> Vec<ExternalSale> {
+    let lots = bb.lots().unwrap();
+    let sales = lots.iter().flat_map(|(_, lot)| lot.external_sales());
+    sales.map(|(_, sale)| sale.clone()).collect()
+}
+
+/// Recovered fiat and reserved fiat of lot 1.
+fn recovered_and_reserved(bb: &Bb) -> (u64, u64) {
+    let (_, lot) = &bb.lots().unwrap()[0];
+    (lot.recovered_fiat().get(), lot.reserved_fiat().get())
+}
+
+fn send(bb: &mut Bb, text: &str) -> Option<String> {
+    let message = Message {
+        sender: Sender::P2(P2.parse().unwrap()),
+        text: Some(text.to_owned()),
+        files: vec![],
+    };
+    bb.receive(&message, Time(0), &NoSpot).unwrap();
+    answer_sends(bb).pop()
+}
+
+fn send_all(bb: &mut Bb, texts: &[&str]) -> Option<String> {
+    let replies = texts.iter().map(|text| send(bb, text));
+    replies.last().flatten()
+}
+
+fn walk(bb: &mut Bb, steps: &[(&str, &str)]) {
+    for (nth, (text, reply)) in steps.iter().enumerate() {
+        let got = send(bb, text);
+        assert_eq!(got.as_deref(), Some(*reply), "step {nth}, `{text}`");
+    }
+}
+
+fn on_the_worked_lots_screen(folder: &Folder) -> Bb {
+    let mut bb = open(folder);
+    the_worked_lot(&mut bb);
+    send_all(&mut bb, &["menu", "3", "2"]);
+    bb
+}
+
+/// P2 after `texts` from the worked lot's screen.
+fn at(texts: &[&str]) -> (Folder, Bb) {
+    let folder = Folder::fresh();
+    let mut bb = on_the_worked_lots_screen(&folder);
+    send_all(&mut bb, texts);
+    (folder, bb)
+}
+
+fn line_starting<'r>(reply: Option<&'r str>, start: &str) -> Option<&'r str> {
+    reply?.lines().find(|line| line.starts_with(start))
+}
+
+fn not_accepted(prompt: &str) -> String {
+    format!("That was not accepted.\n{prompt}")
+}
+
+fn does_not_fit(current: &str) -> String {
+    format!("The fiat or the sats do not fit.\n{current}\n{FIAT_PROMPT}")
+}
+
+fn send_later_confirm() -> String {
+    let send_now = format!("Send now\nRecipient: {RECIPIENT}");
+    SEND_NOW_CONFIRM
+        .replace("Sats: 50,000", "Sats: 100,000")
+        .replace("Fiat: Rs. 4,000", "Fiat: Rs. 8,000")
+        .replace(&send_now, "Send later")
+}
+
+#[test]
+fn send_now_of_50000_sats_for_4000_fiat_records_at_price_8000000_recovering_4000_and_the_lot_stays_open()
+ {
+    let (recorded, lot) = record(the_worked_lot, send_now(50_000, 4_000));
+    assert_eq!(
+        (
+            recorded,
+            prices(&lot),
+            lot.recovered_fiat().get(),
+            lot.state()
+        ),
+        (true, vec![Some(8_000_000)], 4_000, LotState::Open)
+    );
+}
+
+#[test]
+fn send_later_of_100000_sats_for_8000_fiat_records_at_price_8000000_recovering_8000_and_the_lot_stays_open()
+ {
+    let (recorded, lot) = record(the_worked_lot, send_later(100_000, 8_000));
+    assert_eq!(
+        (
+            recorded,
+            prices(&lot),
+            lot.recovered_fiat().get(),
+            lot.state()
+        ),
+        (true, vec![Some(8_000_000)], 8_000, LotState::Open)
+    );
+}
+
+#[test]
+fn send_later_of_100000_sats_for_7000_fiat_records_at_price_7000000_below_the_base_price_recovering_7000()
+ {
+    let (recorded, lot) = record(the_worked_lot, send_later(100_000, 7_000));
+    assert_eq!(
+        (recorded, prices(&lot), lot.recovered_fiat().get()),
+        (true, vec![Some(7_000_000)], 7_000)
+    );
+}
+
+#[test]
+fn neither_send_now_nor_send_later_records_80001_fiat() {
+    let recordings = each_way(50_000, 80_001).map(|sale| {
+        let (recorded, lot) = record(the_worked_lot, sale);
+        (recorded, prices(&lot))
+    });
+    assert_eq!(recordings, [(false, vec![]), (false, vec![])]);
+}
+
+#[test]
+fn neither_send_now_nor_send_later_records_1066667_sats() {
+    let recordings = each_way(1_066_667, 4_000).map(|sale| {
+        let (recorded, lot) = record(the_worked_lot, sale);
+        (recorded, prices(&lot))
+    });
+    assert_eq!(recordings, [(false, vec![]), (false, vec![])]);
+}
+
+#[test]
+fn neither_send_now_nor_send_later_records_0_sats_for_4000_fiat() {
+    let recordings = each_way(0, 4_000).map(|sale| {
+        let (recorded, lot) = record(the_worked_lot, sale);
+        (recorded, prices(&lot))
+    });
+    assert_eq!(recordings, [(false, vec![]), (false, vec![])]);
+}
+
+#[test]
+fn with_the_open_p1_sale_reserving_46480_neither_way_records_50000_sats_for_50000_fiat_and_recovered_and_reserved_fiat_stay_0_and_46480()
+ {
+    let recordings = each_way(50_000, 50_000).map(|sale| {
+        let (recorded, lot) = record(the_worked_lot_with_the_open_p1_sale, sale);
+        let fiat = (lot.recovered_fiat().get(), lot.reserved_fiat().get());
+        (recorded, prices(&lot), fiat)
+    });
+    let refused = (false, vec![], (0, 46_480));
+    assert_eq!(recordings, [refused.clone(), refused]);
+}
+
+#[test]
+fn with_that_open_p1_sale_each_way_records_419000_sats_for_33520_fiat_at_price_8000000_recovering_33520_and_reserved_fiat_stays_46480()
+ {
+    let recordings = each_way(419_000, 33_520).map(|sale| {
+        let (recorded, lot) = record(the_worked_lot_with_the_open_p1_sale, sale);
+        let fiat = (lot.recovered_fiat().get(), lot.reserved_fiat().get());
+        (recorded, prices(&lot), fiat)
+    });
+    let recorded = (true, vec![Some(8_000_000)], (33_520, 46_480));
+    assert_eq!(recordings, [recorded.clone(), recorded]);
+}
+
+#[test]
+fn on_the_offered_lot_before_any_acceptance_each_way_records_50000_sats_for_4000_fiat_recovering_4000_and_the_lot_stays_offered()
+ {
+    let recordings = each_way(50_000, 4_000).map(|sale| {
+        let (recorded, lot) = record(the_offered_lot, sale);
+        (recorded, lot.recovered_fiat().get(), lot.state())
+    });
+    let recorded = (true, 4_000, LotState::Offered);
+    assert_eq!(recordings, [recorded, recorded]);
+}
+
+#[test]
+fn on_a_fresh_offered_lot_each_way_records_1000000_sats_for_80000_fiat_at_price_8000000_recovering_80000()
+ {
+    let recordings = each_way(1_000_000, 80_000).map(|sale| {
+        let (recorded, lot) = record(the_offered_lot, sale);
+        (recorded, prices(&lot), lot.recovered_fiat().get())
+    });
+    let recorded = (true, vec![Some(8_000_000)], 80_000);
+    assert_eq!(recordings, [recorded.clone(), recorded]);
+}
+
+#[test]
+fn an_external_sale_keeps_its_note_or_no_note_after_bb_stops_and_starts_again() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    the_worked_lot(&mut bb);
+    let noted = ExternalSale {
+        note: Some(NOTE.to_owned()),
+        ..send_later(100_000, 8_000)
+    };
+    bb.record_external_sale(LotId(1), noted.clone()).unwrap();
+    bb.record_external_sale(LotId(1), send_now(50_000, 4_000))
+        .unwrap();
+    drop(bb);
+    let bb = open(&folder);
+    assert_eq!(external_sales(&bb), [noted, send_now(50_000, 4_000)]);
+}
+
+#[test]
+fn external_sale_on_the_lots_screen_shows_its_screens_in_order_up_to_the_send_now_confirm() {
+    let folder = Folder::fresh();
+    let mut bb = on_the_worked_lots_screen(&folder);
+    walk(
+        &mut bb,
+        &[
+            ("1", SATS_PROMPT),
+            ("50000", FIAT_PROMPT),
+            ("4000", NOTE_MENU),
+            ("2", SEND_MENU),
+            ("1", RECIPIENT_PROMPT),
+            (RECIPIENT, SEND_NOW_CONFIRM),
+        ],
+    );
+}
+
+#[test]
+fn confirm_records_send_now_of_50000_sats_for_4000_fiat_with_no_note_to_that_recipient() {
+    let (_folder, mut bb) = at(&TO_THE_SEND_NOW_CONFIRM);
+    send(&mut bb, "1");
+    assert_eq!(external_sales(&bb), [send_now(50_000, 4_000)]);
+}
+
+#[test]
+fn confirm_replies_external_sale_recorded_above_the_lots_screen_with_1016666_sats_left_and_rs_76000_to_recover()
+ {
+    let (_folder, mut bb) = at(&TO_THE_SEND_NOW_CONFIRM);
+    assert_eq!(send(&mut bb, "1").as_deref(), Some(EXTERNAL_SALE_RECORDED));
+}
+
+#[test]
+fn send_later_shows_that_confirm_with_send_later_in_place_of_the_two_send_now_lines() {
+    let (_folder, mut bb) = at(&TO_THE_SEND_LATER_CONFIRM[..4]);
+    assert_eq!(send(&mut bb, "2"), Some(send_later_confirm()));
+}
+
+#[test]
+fn confirm_records_send_later_of_100000_sats_for_8000_fiat_with_no_note() {
+    let (_folder, mut bb) = at(&TO_THE_SEND_LATER_CONFIRM);
+    send(&mut bb, "1");
+    assert_eq!(external_sales(&bb), [send_later(100_000, 8_000)]);
+}
+
+#[test]
+fn zero_on_the_send_later_confirm_returns_to_the_send_menu() {
+    let (_folder, mut bb) = at(&TO_THE_SEND_LATER_CONFIRM);
+    assert_eq!(send(&mut bb, "0").as_deref(), Some(SEND_MENU));
+}
+
+#[test]
+fn the_confirm_of_100000_sats_for_7000_fiat_shows_price_rs_70_00_000_below_the_base_price_and_confirm_records_it()
+ {
+    let (_folder, mut bb) = at(&["1", "100000", "7000", "2"]);
+    let confirm = send(&mut bb, "2");
+    send(&mut bb, "1");
+    assert_eq!(
+        (
+            line_starting(confirm.as_deref(), "Price"),
+            external_sales(&bb)
+        ),
+        (
+            Some("Price: Rs. 70,00,000 per bitcoin"),
+            vec![send_later(100_000, 7_000)]
+        )
+    );
+}
+
+#[test]
+fn the_confirm_of_7_sats_for_2_fiat_shows_the_price_as_the_nearest_whole_fiat_with_a_half_rounded_up()
+ {
+    let (_folder, mut bb) = at(&["1", "7", "2", "2"]);
+    let confirm = send(&mut bb, "2");
+    assert_eq!(
+        line_starting(confirm.as_deref(), "Price"),
+        Some("Price: Rs. 2,85,71,429 per bitcoin")
+    );
+}
+
+#[test]
+fn enter_on_the_note_menu_prompts_for_the_note_and_zero_returns_to_the_note_menu() {
+    let (_folder, mut bb) = at(&TO_THE_NOTE_MENU);
+    walk(&mut bb, &[("1", NOTE_PROMPT), ("0", NOTE_MENU)]);
+}
+
+#[test]
+fn an_entered_note_shows_the_send_menu_and_is_on_the_confirm_in_place_of_no_note() {
+    let (_folder, mut bb) = at(&TO_THE_NOTE_MENU);
+    let confirm = SEND_NOW_CONFIRM.replace("No note", "Note: cash at the meetup");
+    walk(
+        &mut bb,
+        &[
+            ("1", NOTE_PROMPT),
+            (NOTE, SEND_MENU),
+            ("1", RECIPIENT_PROMPT),
+            (RECIPIENT, &confirm),
+        ],
+    );
+}
+
+#[test]
+fn confirm_records_that_note() {
+    let (_folder, mut bb) = at(&["1", "50000", "4000", "1", NOTE, "1", RECIPIENT]);
+    send(&mut bb, "1");
+    let noted = ExternalSale {
+        note: Some(NOTE.to_owned()),
+        ..send_now(50_000, 4_000)
+    };
+    assert_eq!(external_sales(&bb), [noted]);
+}
+
+#[test]
+fn sats_and_fiat_in_digits_with_commas_show_the_send_now_confirm() {
+    let (_folder, mut bb) = at(&["1", "50,000", "4,000", "2", "1"]);
+    assert_eq!(send(&mut bb, RECIPIENT).as_deref(), Some(SEND_NOW_CONFIRM));
+}
+
+#[test]
+fn the_sats_prompt_repeats_on_a_sign_a_period_text_and_00_with_that_was_not_accepted_above_it() {
+    let (_folder, mut bb) = at(&["1"]);
+    let replies = ["-1", "+5", "abc", "1.5", "00"].map(|text| send(&mut bb, text));
+    let prompt = not_accepted(SATS_PROMPT);
+    assert_eq!(
+        replies.each_ref().map(Option::as_deref),
+        [Some(&*prompt); 5]
+    );
+}
+
+#[test]
+fn the_fiat_prompt_repeats_on_a_sign_a_period_text_and_00_with_that_was_not_accepted_above_it() {
+    let (_folder, mut bb) = at(&["1", "50000"]);
+    let replies = ["-1", "+5", "abc", "1.5", "00"].map(|text| send(&mut bb, text));
+    let prompt = not_accepted(FIAT_PROMPT);
+    assert_eq!(
+        replies.each_ref().map(Option::as_deref),
+        [Some(&*prompt); 5]
+    );
+}
+
+#[test]
+fn the_note_prompt_repeats_on_three_spaces_with_that_was_not_accepted_above_it() {
+    let (_folder, mut bb) = at(&["1", "50000", "4000", "1"]);
+    assert_eq!(send(&mut bb, "   "), Some(not_accepted(NOTE_PROMPT)));
+}
+
+#[test]
+fn the_recipient_prompt_repeats_on_hello_and_three_spaces_so_send_now_with_no_recipient_does_not_record()
+ {
+    let (_folder, mut bb) = at(&["1", "50000", "4000", "2", "1"]);
+    let replies = ["hello", "   "].map(|text| send(&mut bb, text));
+    let prompt = not_accepted(RECIPIENT_PROMPT);
+    assert_eq!(
+        (
+            replies.each_ref().map(Option::as_deref),
+            external_sales(&bb)
+        ),
+        ([Some(&*prompt); 2], vec![])
+    );
+}
+
+#[test]
+fn after_50000_sats_80001_fiat_repeats_the_fiat_prompt_with_does_not_fit_and_the_lots_current_line()
+{
+    let (_folder, mut bb) = at(&["1", "50000"]);
+    assert_eq!(
+        send(&mut bb, "80001"),
+        Some(does_not_fit(CURRENT_OF_THE_WORKED_LOT))
+    );
+}
+
+#[test]
+fn after_1066667_sats_4000_fiat_repeats_the_fiat_prompt_with_does_not_fit_and_the_lots_current_line()
+ {
+    let (_folder, mut bb) = at(&["1", "1066667"]);
+    assert_eq!(
+        send(&mut bb, "4000"),
+        Some(does_not_fit(CURRENT_OF_THE_WORKED_LOT))
+    );
+}
+
+#[test]
+fn with_the_open_p1_sale_50000_fiat_after_50000_sats_does_not_fit_and_records_nothing() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    the_worked_lot_with_the_open_p1_sale(&mut bb);
+    send_all(&mut bb, &["menu", "3", "2", "1", "50000"]);
+    let reply = send(&mut bb, "50000");
+    assert_eq!(
+        (reply, external_sales(&bb), recovered_and_reserved(&bb)),
+        (
+            Some(does_not_fit(CURRENT_WITH_THE_OPEN_P1_SALE)),
+            vec![],
+            (0, 46_480)
+        )
+    );
+}
+
+#[test]
+fn when_the_p1_sale_opens_at_the_send_now_confirm_for_40000_fiat_confirm_records_nothing_and_shows_does_not_fit_above_the_fiat_prompt()
+ {
+    let (_folder, mut bb) = at(&["1", "50000", "40000", "2", "1", RECIPIENT]);
+    the_open_p1_sale(&mut bb);
+    let reply = send(&mut bb, "1");
+    assert_eq!(
+        (reply, external_sales(&bb), recovered_and_reserved(&bb)),
+        (
+            Some(does_not_fit(CURRENT_WITH_THE_OPEN_P1_SALE)),
+            vec![],
+            (0, 46_480)
+        )
+    );
+}
+
+#[test]
+fn nine_repeats_the_note_menu_the_send_menu_and_the_confirm() {
+    let (_folder, mut bb) = at(&TO_THE_NOTE_MENU);
+    walk(
+        &mut bb,
+        &[
+            ("9", NOTE_MENU),
+            ("2", SEND_MENU),
+            ("9", SEND_MENU),
+            ("1", RECIPIENT_PROMPT),
+            (RECIPIENT, SEND_NOW_CONFIRM),
+            ("9", SEND_NOW_CONFIRM),
+        ],
+    );
+}
+
+#[test]
+fn zero_goes_back_one_screen_from_the_send_now_confirm_to_the_lots_screen() {
+    let (_folder, mut bb) = at(&TO_THE_SEND_NOW_CONFIRM);
+    walk(
+        &mut bb,
+        &[
+            ("0", RECIPIENT_PROMPT),
+            ("0", SEND_MENU),
+            ("0", NOTE_MENU),
+            ("0", FIAT_PROMPT),
+            ("0", SATS_PROMPT),
+            ("0", LOT_1_SCREEN),
+        ],
+    );
+}
+
+/// Each reply to `texts` from the worked lot's screen, BB stopping and starting again before each
+/// one when `restart`, then the external sales recorded.
+fn replies(texts: &[&str], restart: bool) -> (Vec<Option<String>>, Vec<ExternalSale>) {
+    let folder = Folder::fresh();
+    let mut bb = on_the_worked_lots_screen(&folder);
+    let mut replies = vec![];
+    for text in texts {
+        if restart {
+            drop(bb);
+            bb = open(&folder);
+        }
+        replies.push(send(&mut bb, text));
+    }
+    (replies, external_sales(&bb))
+}
+
+#[test]
+fn a_restart_before_every_message_of_external_sale_changes_no_reply_and_each_confirm_records_one_external_sale()
+ {
+    let with_the_note = ["1", "50000", "4000", "1", NOTE, "1", RECIPIENT, "1"];
+    let with_the_note_skipped = ["1", "100000", "8000", "2", "2", "1"];
+    let noted = ExternalSale {
+        note: Some(NOTE.to_owned()),
+        ..send_now(50_000, 4_000)
+    };
+    assert_eq!(
+        [
+            replies(&with_the_note, true),
+            replies(&with_the_note_skipped, true)
+        ],
+        [
+            (replies(&with_the_note, false).0, vec![noted]),
+            (
+                replies(&with_the_note_skipped, false).0,
+                vec![send_later(100_000, 8_000)]
+            ),
+        ]
+    );
+}
+
+#[test]
+fn on_the_costliest_lot_neither_way_records_1_sat_for_184467440738_fiat() {
+    let recordings = each_way(1, 184_467_440_738).map(|sale| {
+        let (recorded, lot) = record(the_costliest_lot, sale);
+        (recorded, lot.external_sales().count())
+    });
+    assert_eq!(recordings, [(false, 0), (false, 0)]);
+}
+
+#[test]
+fn on_the_costliest_lot_184467440738_fiat_after_1_sat_does_not_fit_and_records_nothing() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    the_costliest_lot(&mut bb);
+    send_all(&mut bb, &["menu", "3", "2", "1", "1"]);
+    let reply = send(&mut bb, "184467440738");
+    assert_eq!(
+        (reply, external_sales(&bb)),
+        (Some(does_not_fit(CURRENT_OF_THE_COSTLIEST_LOT)), vec![])
+    );
+}
+
+#[test]
+fn on_lot_2_30000_fiat_after_10000_sats_does_not_fit_with_lot_2s_current_line() {
+    let folder = Folder::fresh();
+    let mut bb = on_lot_2s_screen(&folder);
+    send_all(&mut bb, &["1", "10000"]);
+    assert_eq!(send(&mut bb, "30000"), Some(does_not_fit(CURRENT_OF_LOT_2)));
+}
+
+#[test]
+fn on_lot_2_800_fiat_skip_and_send_later_show_the_confirm_on_lot_2() {
+    let folder = Folder::fresh();
+    let mut bb = on_lot_2s_screen(&folder);
+    let reply = send_all(&mut bb, &TO_LOT_2S_CONFIRM);
+    assert_eq!(reply.as_deref(), Some(LOT_2_CONFIRM));
+}
+
+#[test]
+fn after_a_restart_confirm_on_lot_2_records_on_lot_2_above_lot_2s_screen_and_lot_1_has_none() {
+    let folder = Folder::fresh();
+    let mut bb = on_lot_2s_screen(&folder);
+    send_all(&mut bb, &TO_LOT_2S_CONFIRM);
+    drop(bb);
+    let mut bb = open(&folder);
+    let reply = send(&mut bb, "1");
+    assert_eq!(
+        (reply.as_deref(), external_sales_by_lot(&bb)),
+        (
+            Some(EXTERNAL_SALE_RECORDED_ON_LOT_2),
+            vec![vec![], vec![send_later(10_000, 800)]]
+        )
+    );
+}

@@ -57,7 +57,7 @@ pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
         LotEvent::SaleExpiry { sale } => ("sale expiry", json!({ "sale": sale.0 })),
         LotEvent::FiatConfirmation { sale } => ("fiat confirmation", json!({ "sale": sale.0 })),
         LotEvent::ExternalSale(sale) => {
-            let fields = json!({
+            let mut fields = json!({
                 "fiat": sale.fiat.get(),
                 "sats": sale.sats.get(),
                 "send": match &sale.send {
@@ -65,6 +65,9 @@ pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
                     Sending::Later => json!("later"),
                 },
             });
+            if let Some(note) = &sale.note {
+                fields["note"] = json!(note);
+            }
             ("external sale", fields)
         }
         LotEvent::OfferExpiry => ("offer expiry", json!({})),
@@ -178,6 +181,7 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
                     recipient: send.get("now")?.as_str()?.parse().ok()?,
                 },
             },
+            note: text("note"),
         }),
         "offer expiry" => LotEvent::OfferExpiry,
         "acquisition fee" => LotEvent::AcquisitionFee {

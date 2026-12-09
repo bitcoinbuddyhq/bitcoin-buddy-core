@@ -10,17 +10,13 @@ Settle this before Code item `acquisition-fee`.
 
 The lot ledger records it. When nothing else is owed, the lot then owes no custody-reserve payout, because that payout would move 0 sats. [Payouts](docs/spec/payouts.md) says an entered acquisition fee makes one owed, and does not say what 0 does.
 
-## 3. Can P2 correct an address?
+## 3. Can P2 correct a reserve address?
 
-Settle this before Code item `external-sale`, whose send-now recipient is the first address P2 types.
+Settle this before Code item `custody-reserve-payout`, whose reserve address P2 gives.
 
-A checksum does not catch a valid address that is the wrong one. A mistyped reserve address cannot be replaced, because the lot ledger refuses a second one. A mistyped send-now recipient stays in its payout batch.
+A checksum does not catch a valid address that is the wrong one. A mistyped reserve address cannot be replaced, because the lot ledger refuses a second one. P2 cannot correct a send-now recipient either ([external sale](docs/spec/external-sale.md)).
 
 Proposal: P2 can replace the reserve address until the custody-reserve payout is returned or sent.
-
-Not settled:
-
-- Whether P2 can correct a send-now recipient. With the plugin on, the daemon may not sign a batch that holds a bad one, and that batch can also hold P1s' purchases.
 
 ## 8. Does the bot read the sender's screen inside its write?
 
@@ -131,3 +127,21 @@ Not settled:
 - Whether each prompt asks again when its price is more than 50% away from spot.
 
 What the prompts do when the oracle has no spot is a separate issue.
+
+## 22. Is there a floor on the sats of a send-now external sale?
+
+**Review severity** High
+
+Settle this before Code item `payout-batch`, whose batch pays each send-now external sale as its own output.
+
+Bitcoin Core does not relay a transaction with an output below its dust limit. At its default dust relay fee, that limit is 294 sats to a `bc1q` address, 330 to a `bc1p` address, and 546 to a `1…` address (`GetDustThreshold`). An external sale takes any sats above 0 ([external sale](docs/spec/external-sale.md)), so a send-now sale of 100 sats would hold every payment in its lot's payout batch. A send-later sale is paid with the custody-reserve payout, so it is never its own output.
+
+Proposal: External sale refuses send now below 546 sats, the highest of those limits. Send later still records.
+
+## 23. How does P2 reach a case with an open P1 sale by hand?
+
+Settle this before Code item `lot-sales`, whose list shows a P1's sale beside the external sales.
+
+`bitcoin-buddy dev` seeds nothing, so a fresh data folder has no P1 and no lot. External sale's refusal beside an open P1 sale ([menu](docs/spec/menu.md)) needs the worked lot and a self-custody P1's open sale of 46,480 on it. By hand, that takes P2 recording the lot and adding the P1 through Friends and Add, then that P1's Buy in a second `bitcoin-buddy client`. The seam tests already cover the case.
+
+Proposal: a script that plays those messages into `bitcoin-buddy dev`, so a check by hand starts from that open sale.

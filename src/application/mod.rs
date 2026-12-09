@@ -11,7 +11,7 @@ use std::path::Path;
 use crate::adapters::clock;
 use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
 use crate::adapters::sqlite::{self, Database, SendId, Write};
-use crate::domain::lot::{Lot, LotEvent, LotId, Recorded, Time};
+use crate::domain::lot::{ExternalSale, Lot, LotEvent, LotEventId, LotId, Recorded, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Percent};
 use crate::domain::pricing::{self, KeptSpot, SpotNeed};
 use crate::domain::sale::open_sale_of;
@@ -120,6 +120,23 @@ impl Bb {
         let lot = record_lot(&mut write, recorded, clock::now())?;
         write.commit()?;
         Ok(lot)
+    }
+
+    /// P2's record-an-external-sale command. Its fiat is recovered fiat from then on. None, and
+    /// nothing recorded, when that lot's lot ledger does not take it.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. No external sale is then recorded.
+    pub fn record_external_sale(
+        &mut self,
+        lot: LotId,
+        sale: ExternalSale,
+    ) -> Result<Option<LotEventId>, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let recorded = record_external_sale(&mut write, lot, sale, clock::now())?;
+        write.commit()?;
+        Ok(recorded)
     }
 
     /// Each lot, in the order the lots were recorded, with its state and figures.
@@ -395,6 +412,22 @@ fn record_lot(
     let lot = write.next_lot_id()?;
     write.append(lot, now, LotEvent::Recorded(recorded))?;
     Ok(lot)
+}
+
+/// The external sale, or none when that lot's lot ledger does not take it. It appends only what
+/// the lot ledger takes, so the caller's write goes on.
+fn record_external_sale(
+    write: &mut Write<'_>,
+    lot: LotId,
+    sale: ExternalSale,
+    now: Time,
+) -> Result<Option<LotEventId>, sqlite::Error> {
+    let held = write.lot(lot)?;
+    if !held.is_some_and(|held| held.takes_external_sale(sale.fiat, sale.sats)) {
+        return Ok(None);
+    }
+    let place = write.append(lot, now, LotEvent::ExternalSale(sale))?;
+    Ok(Some(place))
 }
 
 fn add_p1(write: &mut Write<'_>, p1: &P1, now: Time) -> Result<Option<P1Id>, sqlite::Error> {

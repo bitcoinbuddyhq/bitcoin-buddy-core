@@ -3,16 +3,19 @@ mod support;
 
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
-use bitcoin_buddy::domain::lot::{CustodyMode, LotState, Offering, Recorded, Screenshot, Time};
+use bitcoin_buddy::domain::lot::{
+    CustodyMode, ExternalSale, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
+};
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
 use bitcoin_buddy::domain::pricing::Priced;
-use bitcoin_buddy::domain::{File, Message, NewP1, Sender, SignalNumber};
+use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, Sender, SignalNumber};
 use bitcoin_buddy::ports::PriceOracle;
 use sends::{answer_sends, answer_sends_with_recipients};
 use support::Folder;
 
 const P2: &str = "+910000000000";
 const WREN: &str = "+910000000005";
+const CID: &str = "+910000000003";
 const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 
 const SECOND: i64 = 1_000;
@@ -119,6 +122,31 @@ fn wren_in_custody() -> NewP1 {
     NewP1 {
         custody_mode: CustodyMode::Custody,
         ..wren()
+    }
+}
+
+/// The P1C of sale.md, introduced by Wren.
+fn cid() -> NewP1 {
+    NewP1 {
+        signal_number: CID.parse().unwrap(),
+        display_name: "Cid".to_owned(),
+        nickname: "West".to_owned(),
+        base_premium: "5%".parse().unwrap(),
+        introduction: Some(NewIntroduction {
+            referring_p1: WREN.parse().unwrap(),
+            referral_share: Some("50%".parse().unwrap()),
+        }),
+        default_trade_amount: 10_000.into(),
+        custody_mode: CustodyMode::Custody,
+    }
+}
+
+fn send_later(sats: u64, fiat: u64) -> ExternalSale {
+    ExternalSale {
+        fiat: fiat.into(),
+        sats: sats.into(),
+        send: Sending::Later,
+        note: None,
     }
 }
 
@@ -262,6 +290,32 @@ impl<O: PriceOracle> Chat<O> {
         let bb = &mut self.bb;
         bb.open_sale(&number(WREN), request, destination, Time(0), &self.oracle)
             .unwrap()
+    }
+
+    fn cid_opens_a_sale(&mut self, fiat: u64) -> Option<SaleOutcome> {
+        let request = Request::Fiat(fiat.into());
+        let bb = &mut self.bb;
+        bb.open_sale(&number(CID), request, None, Time(0), &self.oracle)
+            .unwrap()
+    }
+
+    fn records_a_send_later_external_sale(&mut self, lot: u32, sats: u64, fiat: u64) {
+        let sale = send_later(sats, fiat);
+        self.bb.record_external_sale(LotId(lot), sale).unwrap();
+    }
+
+    fn recovered_fiat(&self) -> Vec<u64> {
+        let lots = self.bb.lots().unwrap();
+        lots.iter()
+            .map(|(_, lot)| lot.recovered_fiat().get())
+            .collect()
+    }
+
+    fn saleable_sats(&self) -> Vec<u128> {
+        let lots = self.bb.lots().unwrap();
+        lots.iter()
+            .map(|(_, lot)| lot.saleable_sats().get())
+            .collect()
     }
 
     fn reserved_fiat(&self) -> Vec<u64> {
@@ -894,5 +948,87 @@ fn with_no_restart_spot_moving_to_10000000_at_the_address_prompt_gives_those_sam
             [Some(OTHER_AMOUNT_46480_AT_SPOT_10000000), Some(PAY_46480)],
             vec![vec![(46_480, 448_000, Some(ADDRESS.to_owned()))]]
         )
+    );
+}
+
+#[test]
+fn with_a_send_later_external_sale_of_975000_sats_for_78000_on_the_worked_lot_naming_10000_opens_on_the_newer_lot_at_premium_4_percent_and_price_8320000()
+ {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.bb.record_lot(newer_lot()).unwrap();
+    chat.records_a_send_later_external_sale(1, 975_000, 78_000);
+    let opened = premium_and_price(chat.wren_opens_a_sale(10_000).as_ref());
+    assert_eq!(
+        (
+            opened,
+            chat.open_sales(),
+            chat.reserved_fiat(),
+            chat.recovered_fiat()
+        ),
+        (
+            ("4%".to_owned(), Some(8_320_000)),
+            vec![vec![], vec![(10_000, 120_192, Some(ADDRESS.to_owned()))]],
+            vec![0, 10_000],
+            vec![78_000, 0]
+        )
+    );
+}
+
+#[test]
+fn with_send_later_external_sales_of_975000_for_78000_and_240000_for_18000_on_both_lots_naming_2500_opens_no_sale()
+ {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.bb.record_lot(newer_lot()).unwrap();
+    chat.records_a_send_later_external_sale(1, 975_000, 78_000);
+    chat.records_a_send_later_external_sale(2, 240_000, 18_000);
+    chat.wren_opens_a_sale(2_500);
+    assert_eq!(
+        (chat.open_sales(), chat.reserved_fiat()),
+        (vec![vec![], vec![]], vec![0, 0])
+    );
+}
+
+fn after_a_send_later_external_sale_of_946416_for_59151(folder: &Folder) -> Chat<FixedSpot> {
+    let mut chat = worked_lot_at_8000000(folder, wren());
+    chat.bb.add_p1(cid()).unwrap().unwrap();
+    chat.records_a_send_later_external_sale(1, 946_416, 59_151);
+    chat
+}
+
+#[test]
+fn after_a_send_later_external_sale_of_946416_sats_for_59151_the_p1c_naming_10101_takes_the_last_120250_sats_at_premium_5_percent_and_price_8400000_and_the_lot_stays_open()
+ {
+    let folder = Folder::fresh();
+    let mut chat = after_a_send_later_external_sale_of_946416_for_59151(&folder);
+    let opened = premium_and_price(chat.cid_opens_a_sale(10_101).as_ref());
+    assert_eq!(
+        (
+            opened,
+            chat.open_sales(),
+            chat.reserved_fiat(),
+            chat.saleable_sats(),
+            states(&chat)
+        ),
+        (
+            ("5%".to_owned(), Some(8_400_000)),
+            vec![vec![(10_101, 120_250, None)]],
+            vec![10_101],
+            vec![0],
+            vec![LotState::Open]
+        )
+    );
+}
+
+#[test]
+fn after_that_p1c_sale_another_p1_naming_2500_opens_no_sale_and_the_lot_stays_open() {
+    let folder = Folder::fresh();
+    let mut chat = after_a_send_later_external_sale_of_946416_for_59151(&folder);
+    chat.cid_opens_a_sale(10_101);
+    chat.wren_opens_a_sale(2_500);
+    assert_eq!(
+        (chat.open_sales(), states(&chat)),
+        (vec![vec![(10_101, 120_250, None)]], vec![LotState::Open])
     );
 }

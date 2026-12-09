@@ -3,7 +3,9 @@ mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::domain::lot::{Lot, LotId, LotState, Offering, Recorded, Screenshot, Time};
+use bitcoin_buddy::domain::lot::{
+    ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
+};
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::{File, Message, Sender};
 use sends::answer_sends;
@@ -46,6 +48,7 @@ const BASE_PRICE_PROMPT: &str = "3/7 Enter the base price per bitcoin, like 95,0
 const FIAT_ACCOUNT_PROMPT: &str = "4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.\n0. Go back";
 const COMMENT_PROMPT: &str = "6/7 Enter the comment.\n0. Go back";
 const LOT_NUMBER_PROMPT: &str = "Enter the lot number.";
+const SATS_PROMPT: &str = "Enter the sats sold.\n0. Go back";
 
 const OFFERED_MENU: &str = "\
 5/7 Offer this lot to your friends?
@@ -133,6 +136,16 @@ Current: 1,066,666 sats left, Rs. 80,000 to recover
 Lot 2: open
 Lot Opening: 266,666 sats, Rs. 20,000 purchased
 Current: 266,666 sats left, Rs. 20,000 to recover
+
+1. Record a lot
+2. Open a lot
+3. Archive
+0. Go back";
+
+const INVENTORY_AFTER_AN_EXTERNAL_SALE_OF_795720_FOR_79572: &str = "\
+Lot 1: open
+Lot Opening: 1,066,666 sats, Rs. 80,000 purchased
+Current: 270,946 sats left, Rs. 428 to recover
 
 1. Record a lot
 2. Open a lot
@@ -726,14 +739,9 @@ fn a_digit_or_text_not_on_a_lots_screen_repeats_it() {
 }
 
 #[test]
-fn external_sale_and_lot_sales_answer_to_be_implemented() {
+fn lot_sales_answers_to_be_implemented() {
     let (_folder, mut bb) = bb_at(TO_LOT_1S_SCREEN);
-    let replies = ["1", "2"].map(|digit| send(&mut bb, digit));
-    let expected = to_be_implemented(LOT_1_SCREEN);
-    assert_eq!(
-        replies.each_ref().map(Option::as_deref),
-        [Some(&*expected); 2]
-    );
+    assert_eq!(send(&mut bb, "2"), Some(to_be_implemented(LOT_1_SCREEN)));
 }
 
 #[test]
@@ -874,28 +882,45 @@ fn a_restart_before_every_message_of_record_a_lot_and_open_a_lot_changes_no_repl
         ("p2-lot@fixture", OFFERED_MENU),
         ("2", COMMENT_MENU),
     ];
-    let inventory = without_its_first_line(LOT_1_RECORDED);
-    let external_sale = to_be_implemented(LOT_1_SCREEN);
     let with_the_comment_skipped = [
         ("2", CONFIRM),
         ("1", LOT_1_RECORDED),
         ("2", LOT_1_SCREEN),
-        ("1", &*external_sale),
-        ("0", inventory),
+        ("1", SATS_PROMPT),
+        ("0", LOT_1_SCREEN),
     ];
     walk_with_restarts(&skipped, &to_the_comment_menu);
     walk_with_restarts(&skipped, &with_the_comment_skipped);
     let confirm = CONFIRM.replace("No comment", "Comment: March buy");
     let screen = lot_1_screen_with_the_comment();
-    let external_sale = to_be_implemented(&screen);
     let with_the_comment = [
         ("1", COMMENT_PROMPT),
         ("March buy", &*confirm),
         ("1", LOT_1_RECORDED),
         ("2", &*screen),
-        ("1", &*external_sale),
-        ("0", inventory),
+        ("1", SATS_PROMPT),
+        ("0", &*screen),
     ];
     walk_with_restarts(&entered, &to_the_comment_menu);
     walk_with_restarts(&entered, &with_the_comment);
+}
+
+#[test]
+fn inventory_after_an_external_sale_of_795720_sats_for_79572_fiat_shows_270946_sats_left_and_rs_428_to_recover()
+ {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    bb.record_lot(worked_lot()).unwrap();
+    let sale = ExternalSale {
+        fiat: 79_572.into(),
+        sats: 795_720.into(),
+        send: Sending::Later,
+        note: None,
+    };
+    bb.record_external_sale(LotId(1), sale).unwrap();
+    send(&mut bb, "menu");
+    assert_eq!(
+        send(&mut bb, "3").as_deref(),
+        Some(INVENTORY_AFTER_AN_EXTERNAL_SALE_OF_795720_FOR_79572)
+    );
 }

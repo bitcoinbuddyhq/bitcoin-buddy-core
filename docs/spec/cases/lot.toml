@@ -66,6 +66,23 @@ sats = 0
 fiat = 4_000
 send = "later"
 
+[terms.costliest]
+net_sats = 184_467_440_738
+acquisition_price = 100_000_000
+purchase_cost = 184_467_440_738
+base_price = 100_000_000
+fiat_account = "p2-lot@fixture"
+
+[act.record_costliest_lot]
+kind = "record an inventory lot"
+terms = "costliest"
+
+[act.external_sale_priced_above_fiat]
+kind = "record an external sale"
+sats = 1
+fiat = 184_467_440_738
+send = "later"
+
 [act.p1_opens_sale_for_no_fiat]
 kind = "open a sale"
 p1 = "p1"
@@ -195,6 +212,11 @@ read = { lot = "open", reserved_fiat = 0, saleable_sats = 1_066_666, recovered_f
 from = "p1c_holds_rest"
 acts = ["cancel_p1c_rest_sale"]
 read = { lot = "open", reserved_fiat = 0, saleable_sats = 120_250, recovered_fiat = 59_151 }
+
+[given.costliest_recorded]
+from = "desk"
+acts = ["record_costliest_lot"]
+read = { lot = "open", purchase_cost_left = 184_467_440_738, saleable_sats = 184_467_440_738 }
 
 [given.later_lot_recorded]
 from = "locked"
@@ -389,6 +411,7 @@ case = [
   { refuse = "external_sale_over_purchase_cost", given = "recorded" },
   { refuse = "external_sale_over_saleable_sats", given = "recorded" },
   { refuse = "external_sale_for_no_sats", given = "recorded" },
+  { refuse = "external_sale_priced_above_fiat", given = "costliest_recorded" },
   { refuse = "p1_opens_sale_for_no_fiat", given = "recorded" },
   { refuse = "external_sale_for_no_fiat", given = "locked" },
   { refuse = "p1_opens_sale", given = "locked" },

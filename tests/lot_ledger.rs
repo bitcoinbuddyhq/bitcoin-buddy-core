@@ -244,6 +244,7 @@ impl<'c> Desk<'c> {
                         recipient: self.address(&send["now"]),
                     },
                 },
+                note: None,
             }),
             "offer expiry" => LotEvent::OfferExpiry,
             "enter the acquisition fee" => LotEvent::AcquisitionFee {

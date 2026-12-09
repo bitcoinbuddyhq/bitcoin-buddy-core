@@ -193,6 +193,15 @@ pub struct ExternalSale {
     pub fiat: Fiat,
     pub sats: Sats,
     pub send: Sending,
+    pub note: Option<String>,
+}
+
+impl ExternalSale {
+    /// That fiat for those sats, as fiat per bitcoin. None for 0 fiat or 0 sats.
+    #[must_use]
+    pub fn price(&self) -> Option<FiatPerBitcoin> {
+        FiatPerBitcoin::new(self.fiat, self.sats).ok()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -352,7 +361,7 @@ impl Lot {
     }
 
     fn accept(&mut self, id: LotEventId, at: Time, event: LotEvent) -> Result<(), Refused> {
-        use LotState::{ClosedAtLoss, Closing, Offered, Open, SettlementPending};
+        use LotState::{ClosedAtLoss, Closing, Offered, SettlementPending};
         match event {
             LotEvent::Recorded(_) => return Err(Refused),
             LotEvent::Restored => self.restored = true,
@@ -382,7 +391,7 @@ impl Lot {
                 self.open_sale(sale)?.state = SaleState::CompletedPurchase;
             }
             LotEvent::ExternalSale(sale) => {
-                accept_if(self.is_in(&[Offered, Open]) && self.fits(sale.fiat, sale.sats))?;
+                accept_if(self.takes_external_sale(sale.fiat, sale.sats))?;
                 self.external_sales.insert(id, sale);
             }
             LotEvent::OfferExpiry => {
@@ -514,6 +523,21 @@ impl Lot {
     #[must_use]
     pub fn takes_p1_sale(&self, fiat: Fiat, sats: Sats) -> bool {
         self.is_in(&[LotState::Open]) && self.fits_sale(fiat, sats)
+    }
+
+    /// Whether this lot's lot ledger takes an external sale of `fiat` for `sats`. A price a
+    /// [`Fiat`] cannot hold is refused, so every external sale's price can be shown.
+    #[must_use]
+    pub fn takes_external_sale(&self, fiat: Fiat, sats: Sats) -> bool {
+        let price = FiatPerBitcoin::new(fiat, sats).ok();
+        self.is_in(&[LotState::Offered, LotState::Open])
+            && self.fits(fiat, sats)
+            && price.is_none_or(|price| price.checked_nearest_per_bitcoin().is_some())
+    }
+
+    /// Each external sale of this lot, in the order P2 recorded them.
+    pub fn external_sales(&self) -> impl Iterator<Item = (LotEventId, &ExternalSale)> {
+        self.external_sales.iter().map(|(id, sale)| (*id, sale))
     }
 
     /// Each open sale of this lot, in the order they opened.

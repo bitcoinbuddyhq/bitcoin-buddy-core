@@ -1,10 +1,12 @@
+mod external_sale;
+
 use std::ops::RangeInclusive;
 
 use serde_json::{Map, Value, json};
 
 use super::{NOT_ACCEPTED, number, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write};
-use crate::application::record_lot;
+use crate::application::{record_external_sale, record_lot};
 use crate::domain::File;
 use crate::domain::lot::{self, Lot, LotId, LotState, Offering, Recorded, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
@@ -52,6 +54,7 @@ enum State {
     LotNumber,
     Lot(LotId),
     RecordALot(Box<Step>),
+    ExternalSale(LotId, Box<external_sale::Step>),
 }
 
 enum Above {
@@ -59,6 +62,9 @@ enum Above {
     NoLotToOpen,
     Recorded(LotId),
     Rejected(Rejection),
+    ExternalSaleRecorded,
+    /// The lot's `Current:` line as it is now.
+    DoesNotFit(String),
 }
 
 enum Rejection {
@@ -141,10 +147,17 @@ fn three_lines(id: LotId, lot: &Lot) -> String {
     format!(
         "Lot {}: {state}\n\
          Lot Opening: {} sats, {} purchased\n\
-         Current: {} sats left, {} to recover",
+         {}",
         id.0,
         lot.net_sats(),
         Rupees(lot.recorded().purchase_cost),
+        current(lot),
+    )
+}
+
+fn current(lot: &Lot) -> String {
+    format!(
+        "Current: {} sats left, {} to recover",
         lot.saleable_sats(),
         Rupees(lot.purchase_cost_left()),
     )
@@ -178,6 +191,7 @@ fn show(state: State, write: &Write<'_>) -> Result<(State, String), Error> {
             None => return show(State::LotNumber, write),
         },
         State::RecordALot(step) => step.show(),
+        State::ExternalSale(lot, step) => step.show(*lot),
     };
     Ok((state, screen))
 }
@@ -207,7 +221,11 @@ impl Screen {
                     State::LotNumber,
                 ),
             },
-            (State::Lot(lot), "1" | "2" | "3" | "4" | "5") => {
+            (State::Lot(lot), "1") => (
+                None,
+                State::ExternalSale(lot, Box::new(external_sale::Step::Sats)),
+            ),
+            (State::Lot(lot), "2" | "3" | "4" | "5") => {
                 (Some(Above::ToBeImplemented), State::Lot(lot))
             }
             (state @ (State::List | State::Lot(_)), _) => (None, state),
@@ -223,6 +241,9 @@ impl Screen {
                     (Some(Above::Recorded(lot)), State::List)
                 }
             },
+            (State::ExternalSale(lot, step), _) => {
+                external_sale_answer(lot, *step, text, write, now)?
+            }
         };
         let (state, screen) = show(state, write)?;
         let reply = match above {
@@ -236,6 +257,10 @@ impl Screen {
                 Rupees(Fiat::from(*PRICES.start())),
                 Rupees(Fiat::from(*PRICES.end())),
             ),
+            Some(Above::ExternalSaleRecorded) => format!("External sale recorded.\n{screen}"),
+            Some(Above::DoesNotFit(current)) => {
+                format!("The fiat or the sats do not fit.\n{current}\n{screen}")
+            }
         };
         Ok(Some((Self(state), reply)))
     }
@@ -246,6 +271,7 @@ impl Screen {
             State::LotNumber => "Open a lot".to_owned(),
             State::Lot(lot) => format!("Lot {}", lot.0),
             State::RecordALot(step) => step.stored(),
+            State::ExternalSale(lot, step) => step.stored(*lot),
         }
     }
 
@@ -254,10 +280,52 @@ impl Screen {
             ("Inventory", _) => State::List,
             ("Open a lot", _) => State::LotNumber,
             (_, Some(lot)) => State::Lot(LotId(lot.parse().ok()?)),
-            (_, None) => State::RecordALot(Box::new(Step::from_stored(stored)?)),
+            (_, None) => {
+                if let Some(step) = Step::from_stored(stored) {
+                    State::RecordALot(Box::new(step))
+                } else {
+                    let (lot, step) = external_sale::Step::from_stored(stored)?;
+                    State::ExternalSale(lot, Box::new(step))
+                }
+            }
         };
         Some(Self(state))
     }
+}
+
+/// What a message on a screen of External sale does: the line above, and the state after it.
+fn external_sale_answer(
+    lot: LotId,
+    step: external_sale::Step,
+    text: &str,
+    write: &mut Write<'_>,
+    now: Time,
+) -> Result<(Option<Above>, State), Error> {
+    let Some(held) = write.lot(lot)? else {
+        return Ok((None, State::LotNumber));
+    };
+    let at = |step| State::ExternalSale(lot, Box::new(step));
+    Ok(match step.answer(text, &held) {
+        external_sale::Next::Lot => (None, State::Lot(lot)),
+        external_sale::Next::Step(step) => (None, at(step)),
+        external_sale::Next::Rejected(step, rejection) => {
+            let above = match rejection {
+                external_sale::Rejection::NotAccepted => Above::Rejected(Rejection::NotAccepted),
+                external_sale::Rejection::DoesNotFit => Above::DoesNotFit(current(&held)),
+            };
+            (Some(above), at(step))
+        }
+        external_sale::Next::Record(sale) => {
+            let sats = sale.sats;
+            match record_external_sale(write, lot, sale, now)? {
+                Some(_) => (Some(Above::ExternalSaleRecorded), State::Lot(lot)),
+                None => (
+                    Some(Above::DoesNotFit(current(&held))),
+                    at(external_sale::Step::Fiat(sats)),
+                ),
+            }
+        }
+    })
 }
 
 impl Step {

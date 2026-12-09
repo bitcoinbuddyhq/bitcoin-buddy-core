@@ -237,8 +237,15 @@ impl FiatPerBitcoin {
     /// Panics when a [`Fiat`] does not hold it.
     #[must_use]
     pub fn nearest_per_bitcoin(self) -> Fiat {
-        let fiat = Sats::from(SATS_PER_BITCOIN).fiat_at(self);
+        let fiat = self.checked_nearest_per_bitcoin();
         fiat.expect("a Fiat holds the fiat of one bitcoin")
+    }
+
+    /// The fiat of one bitcoin, to the nearest whole fiat, with a half rounded up. None when a
+    /// [`Fiat`] does not hold it.
+    #[must_use]
+    pub fn checked_nearest_per_bitcoin(self) -> Option<Fiat> {
+        Sats::from(SATS_PER_BITCOIN).fiat_at(self)
     }
 }
 

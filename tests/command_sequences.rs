@@ -7,7 +7,8 @@ use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{
-    CustodyMode, Lot, LotEvent, LotEventId, LotId, Offering, Recorded, SaleState, Time,
+    CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, Recorded, SaleState,
+    Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
 use bitcoin_buddy::domain::{NewP1, SignalNumber};
@@ -25,6 +26,7 @@ type Lots = Vec<(LotId, Lot, Vec<(LotEventId, Time, LotEvent)>)>;
 enum Step {
     RecordALot,
     OpenASale,
+    RecordAnExternalSale,
     StopAndStart,
 }
 
@@ -32,7 +34,12 @@ enum Step {
 fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
     play(|step, before, after| match step {
         Step::RecordALot => after.starts_with(before),
-        Step::OpenASale => opens_at_most_one_sale(before, after),
+        Step::OpenASale => appends_at_most_one(before, after, |event| {
+            matches!(event, LotEvent::SaleOpened(_))
+        }),
+        Step::RecordAnExternalSale => appends_at_most_one(before, after, |event| {
+            matches!(event, LotEvent::ExternalSale(_))
+        }),
         Step::StopAndStart => true,
     });
 }
@@ -61,7 +68,8 @@ fn after_each_command_and_start_sale_allocations_stay_within_net_sats_and_recove
     });
 }
 
-fn opens_at_most_one_sale(before: &Lots, after: &Lots) -> bool {
+/// Each lot keeps its lot events, and at most one lot gains one more, which `is`.
+fn appends_at_most_one(before: &Lots, after: &Lots, is: fn(&LotEvent) -> bool) -> bool {
     let pairs = before.iter().zip(after);
     let mut gained = vec![];
     for ((id, was, events), (same, now, now_events)) in pairs {
@@ -70,7 +78,7 @@ fn opens_at_most_one_sale(before: &Lots, after: &Lots) -> bool {
         }
         match &now_events[events.len()..] {
             [] if was == now => {}
-            [(_, _, LotEvent::SaleOpened(_))] => gained.push(id),
+            [(_, _, event)] if is(event) => gained.push(id),
             _ => return false,
         }
     }
@@ -102,24 +110,30 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
         let mut state = seed;
         for nth in 0..40 {
             let bits = split_mix_64(&mut state);
-            let step = match bits % 6 {
+            let step = match bits % 8 {
                 0 => {
                     drop(bb);
                     bb = Bb::open(&path).unwrap();
                     Step::StopAndStart
                 }
                 1..=3 => {
-                    let (number, mode) = (signal_number(bits / 6 % P1S), mode(bits / 6 % P1S));
+                    let (number, mode) = (signal_number(bits / 8 % P1S), mode(bits / 8 % P1S));
                     let destination =
                         (mode == CustodyMode::SelfCustody).then(|| ADDRESS.parse().unwrap());
-                    let request = Request::Fiat((1_000 + bits / 72 % 49_001).into());
+                    let request = Request::Fiat((1_000 + bits / 96 % 49_001).into());
                     bb.open_sale(&number, request, destination, Time(0), &oracle)
                         .unwrap();
                     Step::OpenASale
                 }
-                _ => {
-                    bb.record_lot(lot(bits / 6)).unwrap();
+                4..=5 => {
+                    bb.record_lot(lot(bits / 8)).unwrap();
                     Step::RecordALot
+                }
+                _ => {
+                    let lot = LotId(u32::try_from(1 + bits / 8 % 4).unwrap());
+                    bb.record_external_sale(lot, external_sale(bits / 32))
+                        .unwrap();
+                    Step::RecordAnExternalSale
                 }
             };
             let after = lots(&bb, &path);
@@ -151,6 +165,25 @@ fn lot(bits: u64) -> Recorded {
         fiat_account: "p2-lot@fixture".to_owned(),
         offering: Offering::NotOffered,
         comment: bits.is_multiple_of(2).then(|| "March buy".to_owned()),
+    }
+}
+
+/// Up to 100,000 sats for up to 10,000 fiat, 0 included, so some fit a lot and some do not.
+fn external_sale(bits: u64) -> ExternalSale {
+    let send = if (bits / 1_000_000_000).is_multiple_of(2) {
+        Sending::Later
+    } else {
+        Sending::Now {
+            recipient: ADDRESS.parse().unwrap(),
+        }
+    };
+    ExternalSale {
+        fiat: (bits / 100_000 % 10_000).into(),
+        sats: (bits % 100_000).into(),
+        send,
+        note: (bits / 2_000_000_000)
+            .is_multiple_of(2)
+            .then(|| "cash at the meetup".to_owned()),
     }
 }
 

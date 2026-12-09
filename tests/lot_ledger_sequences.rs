@@ -382,6 +382,7 @@ impl Ledger {
                         recipient: address("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"),
                     },
                 ]),
+                note: None,
             }),
             9..=10 => LotEvent::IvePaid {
                 sale: self.place(draw, is_open_sale),
