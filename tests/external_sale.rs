@@ -119,6 +119,20 @@ p2-lot@fixture
 
 const TO_LOT_2S_CONFIRM: [&str; 5] = ["1", "10000", "800", "2", "2"];
 
+const LOT_SALES: &str = "\
+Sales on lot 1:
+Wren — Rs. 46,480, 560,000 sats, open
+External sale — Rs. 4,000, 50,000 sats, send now
+0. Go back";
+
+const P2_MAIN_MENU_WITH_AN_OPEN_SALE: &str = "\
+1. Open sales (1)
+2. Payouts (0)
+3. Inventory
+4. Friends
+5. Reports
+6. Desk";
+
 fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
     FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
 }
@@ -337,6 +351,28 @@ fn send_later_confirm() -> String {
         .replace("Sats: 50,000", "Sats: 100,000")
         .replace("Fiat: Rs. 4,000", "Fiat: Rs. 8,000")
         .replace(&send_now, "Send later")
+}
+
+/// That P1 sale, then a send-now external sale of 50,000 sats for 4,000 fiat.
+fn the_open_p1_sale_then_a_send_now_external_sale(bb: &mut Bb) {
+    the_worked_lot_with_the_open_p1_sale(bb);
+    let sale = send_now(50_000, 4_000);
+    bb.record_external_sale(LotId(1), sale).unwrap().unwrap();
+}
+
+/// P2 on the worked lot's screen after `given`, and that screen.
+fn on_the_lots_screen_after(given: fn(&mut Bb)) -> (Folder, Bb, String) {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    given(&mut bb);
+    let screen = send_all(&mut bb, &["menu", "3", "2"]).unwrap();
+    (folder, bb, screen)
+}
+
+fn on_lot_sales_after(given: fn(&mut Bb)) -> (Folder, Bb) {
+    let (folder, mut bb, _) = on_the_lots_screen_after(given);
+    send(&mut bb, "2");
+    (folder, bb)
 }
 
 #[test]
@@ -807,4 +843,89 @@ fn after_a_restart_confirm_on_lot_2_records_on_lot_2_above_lot_2s_screen_and_lot
             vec![vec![], vec![send_later(10_000, 800)]]
         )
     );
+}
+
+#[test]
+fn lot_sales_lists_wren_s_open_sale_then_the_send_now_external_sale() {
+    let (_folder, mut bb, _) =
+        on_the_lots_screen_after(the_open_p1_sale_then_a_send_now_external_sale);
+    assert_eq!(send(&mut bb, "2").as_deref(), Some(LOT_SALES));
+}
+
+#[test]
+fn a_digit_or_text_not_on_lot_sales_repeats_it() {
+    let (_folder, mut bb) = on_lot_sales_after(the_open_p1_sale_then_a_send_now_external_sale);
+    let replies = ["1", "9", "hello"].map(|text| send(&mut bb, text));
+    assert_eq!(
+        replies.each_ref().map(Option::as_deref),
+        [Some(LOT_SALES); 3]
+    );
+}
+
+#[test]
+fn zero_on_lot_sales_shows_that_lots_screen() {
+    let (_folder, mut bb, screen) =
+        on_the_lots_screen_after(the_open_p1_sale_then_a_send_now_external_sale);
+    send(&mut bb, "2");
+    assert_eq!(send(&mut bb, "0"), Some(screen));
+}
+
+#[test]
+fn menu_on_lot_sales_shows_the_p2_main_menu() {
+    let (_folder, mut bb) = on_lot_sales_after(the_open_p1_sale_then_a_send_now_external_sale);
+    assert_eq!(
+        send(&mut bb, "Menu").as_deref(),
+        Some(P2_MAIN_MENU_WITH_AN_OPEN_SALE)
+    );
+}
+
+#[test]
+fn an_external_sale_recorded_before_the_p1_sale_opens_is_listed_above_wren_s_sale() {
+    let (_folder, mut bb, _) = on_the_lots_screen_after(|bb| {
+        the_worked_lot(bb);
+        let sale = send_now(50_000, 4_000);
+        bb.record_external_sale(LotId(1), sale).unwrap().unwrap();
+        the_open_p1_sale(bb);
+    });
+    let external_sale_first = "\
+Sales on lot 1:
+External sale — Rs. 4,000, 50,000 sats, send now
+Wren — Rs. 46,480, 560,000 sats, open
+0. Go back";
+    assert_eq!(send(&mut bb, "2").as_deref(), Some(external_sale_first));
+}
+
+#[test]
+fn after_wren_s_i_ve_paid_wren_s_row_ends_in_i_ve_paid() {
+    let (_folder, mut bb, _) = on_the_lots_screen_after(|bb| {
+        the_open_p1_sale_then_a_send_now_external_sale(bb);
+        bb.mark_paid(&WREN.parse().unwrap(), Time(0))
+            .unwrap()
+            .unwrap();
+        answer_sends(bb);
+    });
+    let marked_paid = LOT_SALES.replace("560,000 sats, open", "560,000 sats, I've paid");
+    assert_eq!(send(&mut bb, "2"), Some(marked_paid));
+}
+
+#[test]
+fn a_send_later_external_sale_has_the_row_send_later() {
+    let (_folder, mut bb, _) = on_the_lots_screen_after(|bb| {
+        the_worked_lot_with_the_open_p1_sale(bb);
+        let sale = send_later(100_000, 8_000);
+        bb.record_external_sale(LotId(1), sale).unwrap().unwrap();
+    });
+    let send_later = LOT_SALES.replace(
+        "External sale — Rs. 4,000, 50,000 sats, send now",
+        "External sale — Rs. 8,000, 100,000 sats, send later",
+    );
+    assert_eq!(send(&mut bb, "2"), Some(send_later));
+}
+
+#[test]
+fn p2_on_lot_sales_stays_on_it_after_a_restart() {
+    let (folder, bb) = on_lot_sales_after(the_open_p1_sale_then_a_send_now_external_sale);
+    drop(bb);
+    let mut bb = open(&folder);
+    assert_eq!(send(&mut bb, "9").as_deref(), Some(LOT_SALES));
 }

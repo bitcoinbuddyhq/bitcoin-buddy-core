@@ -739,9 +739,12 @@ fn a_digit_or_text_not_on_a_lots_screen_repeats_it() {
 }
 
 #[test]
-fn lot_sales_answers_to_be_implemented() {
+fn lot_sales_with_no_sale_on_the_lot_says_so_above_the_lots_screen() {
     let (_folder, mut bb) = bb_at(TO_LOT_1S_SCREEN);
-    assert_eq!(send(&mut bb, "2"), Some(to_be_implemented(LOT_1_SCREEN)));
+    assert_eq!(
+        send(&mut bb, "2"),
+        Some(format!("There is no sale on this lot.\n{LOT_1_SCREEN}"))
+    );
 }
 
 #[test]

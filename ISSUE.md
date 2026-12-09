@@ -138,14 +138,6 @@ Bitcoin Core does not relay a transaction with an output below its dust limit. A
 
 Proposal: External sale refuses send now below 546 sats, the highest of those limits. Send later still records.
 
-## 23. How does P2 reach a case with an open P1 sale by hand?
-
-Settle this before Code item `lot-sales`, whose list shows a P1's sale beside the external sales.
-
-`bitcoin-buddy dev` seeds nothing, so a fresh data folder has no P1 and no lot. External sale's refusal beside an open P1 sale ([menu](docs/spec/menu.md)) needs the worked lot and a self-custody P1's open sale of 46,480 on it. By hand, that takes P2 recording the lot and adding the P1 through Friends and Add, then that P1's Buy in a second `bitcoin-buddy client`. The seam tests already cover the case.
-
-Proposal: a script that plays those messages into `bitcoin-buddy dev`, so a check by hand starts from that open sale.
-
 ## 24. Does BB read a P1's next digit only after the P1 has the screen?
 
 **Review severity** Medium

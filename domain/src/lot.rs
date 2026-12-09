@@ -240,6 +240,17 @@ pub enum SaleState {
     Expired,
 }
 
+/// A sale or an external sale that takes sats from its lot, as Lot sales lists it.
+#[derive(Clone, Copy, Debug)]
+pub enum LotSale<'a> {
+    OpenSale {
+        opened: &'a SaleOpened,
+        marked_paid: bool,
+    },
+    CompletedPurchase(&'a SaleOpened),
+    ExternalSale(&'a ExternalSale),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Sale {
     opened: SaleOpened,
@@ -538,6 +549,27 @@ impl Lot {
     /// Each external sale of this lot, in the order P2 recorded them.
     pub fn external_sales(&self) -> impl Iterator<Item = (LotEventId, &ExternalSale)> {
         self.external_sales.iter().map(|(id, sale)| (*id, sale))
+    }
+
+    /// Each sale of this lot that is open or a completed purchase, and each external sale, in the
+    /// order they opened or were recorded.
+    pub fn lot_sales(&self) -> impl Iterator<Item = LotSale<'_>> {
+        let sales = self.sales.iter().filter_map(|(id, sale)| {
+            let opened = &sale.opened;
+            let listed = match sale.state {
+                SaleState::Open { marked_paid } => LotSale::OpenSale {
+                    opened,
+                    marked_paid,
+                },
+                SaleState::CompletedPurchase => LotSale::CompletedPurchase(opened),
+                SaleState::Cancelled | SaleState::Expired => return None,
+            };
+            Some((*id, listed))
+        });
+        let external = self.external_sales.iter();
+        let external = external.map(|(id, sale)| (*id, LotSale::ExternalSale(sale)));
+        let by_id: BTreeMap<_, _> = sales.chain(external).collect();
+        by_id.into_values()
     }
 
     /// Each open sale of this lot, in the order they opened.

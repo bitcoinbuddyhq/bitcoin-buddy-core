@@ -7,9 +7,9 @@ use serde_json::{Map, Value, json};
 use super::{NOT_ACCEPTED, number, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::{record_external_sale, record_lot};
-use crate::domain::File;
-use crate::domain::lot::{self, Lot, LotId, LotState, Offering, Recorded, Time};
+use crate::domain::lot::{self, Lot, LotId, LotSale, LotState, Offering, Recorded, Sending, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
+use crate::domain::{File, P1, P1Id};
 
 const ROWS: &str = "\
 1. Record a lot
@@ -53,6 +53,7 @@ enum State {
     List,
     LotNumber,
     Lot(LotId),
+    LotSales(LotId),
     RecordALot(Box<Step>),
     ExternalSale(LotId, Box<external_sale::Step>),
 }
@@ -60,6 +61,7 @@ enum State {
 enum Above {
     ToBeImplemented,
     NoLotToOpen,
+    NoSale,
     Recorded(LotId),
     Rejected(Rejection),
     ExternalSaleRecorded,
@@ -182,12 +184,53 @@ fn lot_screen(id: LotId, lot: &Lot) -> String {
     )
 }
 
+fn lot_sales(id: LotId, lot: &Lot, p1s: &[(P1Id, P1)]) -> String {
+    let rows = lot.lot_sales().map(|sale| sale_row(sale, p1s) + "\n");
+    format!(
+        "Sales on lot {}:\n{}0. Go back",
+        id.0,
+        rows.collect::<String>()
+    )
+}
+
+fn sale_row(sale: LotSale<'_>, p1s: &[(P1Id, P1)]) -> String {
+    let nickname = |p1: P1Id| {
+        let recorded = p1s.iter().find(|(id, _)| *id == p1);
+        let (_, recorded) = recorded.expect("a sale's P1 is recorded");
+        recorded.nickname.as_str()
+    };
+    let (by, fiat, sats, state) = match sale {
+        LotSale::OpenSale {
+            opened,
+            marked_paid,
+        } => {
+            let state = if marked_paid { "I've paid" } else { "open" };
+            (nickname(opened.p1), opened.fiat, opened.sats, state)
+        }
+        LotSale::CompletedPurchase(opened) => {
+            (nickname(opened.p1), opened.fiat, opened.sats, "completed")
+        }
+        LotSale::ExternalSale(sale) => {
+            let state = match sale.send {
+                Sending::Now { .. } => "send now",
+                Sending::Later => "send later",
+            };
+            ("External sale", sale.fiat, sale.sats, state)
+        }
+    };
+    format!("{by} — {}, {sats} sats, {state}", Rupees(fiat))
+}
+
 fn show(state: State, write: &Write<'_>) -> Result<(State, String), Error> {
     let screen = match &state {
         State::List => list(&write.lots()?),
         State::LotNumber => "Enter the lot number.".to_owned(),
         State::Lot(id) => match write.lot(*id)? {
             Some(lot) => lot_screen(*id, &lot),
+            None => return show(State::LotNumber, write),
+        },
+        State::LotSales(id) => match write.lot(*id)? {
+            Some(lot) => lot_sales(*id, &lot, &write.p1s()?),
             None => return show(State::LotNumber, write),
         },
         State::RecordALot(step) => step.show(),
@@ -225,10 +268,15 @@ impl Screen {
                 None,
                 State::ExternalSale(lot, Box::new(external_sale::Step::Sats)),
             ),
-            (State::Lot(lot), "2" | "3" | "4" | "5") => {
-                (Some(Above::ToBeImplemented), State::Lot(lot))
-            }
-            (state @ (State::List | State::Lot(_)), _) => (None, state),
+            (State::Lot(lot), "2") => match write.lot(lot)? {
+                Some(held) if held.lot_sales().next().is_none() => {
+                    (Some(Above::NoSale), State::Lot(lot))
+                }
+                _ => (None, State::LotSales(lot)),
+            },
+            (State::Lot(lot), "3" | "4" | "5") => (Some(Above::ToBeImplemented), State::Lot(lot)),
+            (State::LotSales(lot), "0") => (None, State::Lot(lot)),
+            (state @ (State::List | State::Lot(_) | State::LotSales(_)), _) => (None, state),
             (State::RecordALot(step), _) => match step.answer(text, files) {
                 Next::List => (None, State::List),
                 Next::Step(step) => (None, State::RecordALot(Box::new(step))),
@@ -250,6 +298,7 @@ impl Screen {
             None => screen,
             Some(Above::ToBeImplemented) => to_be_implemented(&screen),
             Some(Above::NoLotToOpen) => format!("There is no lot to open.\n{screen}"),
+            Some(Above::NoSale) => format!("There is no sale on this lot.\n{screen}"),
             Some(Above::Recorded(lot)) => format!("Lot {} recorded.\n{screen}", lot.0),
             Some(Above::Rejected(Rejection::NotAccepted)) => format!("{NOT_ACCEPTED}\n{screen}"),
             Some(Above::Rejected(Rejection::OutsidePriceRange)) => format!(
@@ -270,6 +319,7 @@ impl Screen {
             State::List => "Inventory".to_owned(),
             State::LotNumber => "Open a lot".to_owned(),
             State::Lot(lot) => format!("Lot {}", lot.0),
+            State::LotSales(lot) => format!("Lot sales {}", lot.0),
             State::RecordALot(step) => step.stored(),
             State::ExternalSale(lot, step) => step.stored(*lot),
         }
@@ -279,6 +329,9 @@ impl Screen {
         let state = match (stored, stored.strip_prefix("Lot ")) {
             ("Inventory", _) => State::List,
             ("Open a lot", _) => State::LotNumber,
+            (_, Some(sales)) if let Some(lot) = sales.strip_prefix("sales ") => {
+                State::LotSales(LotId(lot.parse().ok()?))
+            }
             (_, Some(lot)) => State::Lot(LotId(lot.parse().ok()?)),
             (_, None) => {
                 if let Some(step) = Step::from_stored(stored) {
