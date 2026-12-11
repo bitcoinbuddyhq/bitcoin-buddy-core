@@ -16,11 +16,7 @@ pub struct Exchange {
 
 #[derive(Debug)]
 enum Answer {
-    /// Status 200 and this body for `target`, and status 404 for any other request.
-    Body {
-        target: &'static str,
-        body: String,
-    },
+    Body { target: &'static str, body: String },
     Status(u16),
     Nothing,
 }

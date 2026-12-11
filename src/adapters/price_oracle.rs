@@ -52,7 +52,6 @@ impl HttpPriceOracle {
         trades.first()?.get("p")?.get().parse().ok()
     }
 
-    /// The market price on Zebpay's BTC-INR ticker.
     fn zebpay_spot(&self) -> Option<FiatPerBitcoin> {
         let url = format!("{}/pro/v1/market/BTC-INR/ticker", self.zebpay);
         let ticker: BTreeMap<String, Box<RawValue>> =
@@ -68,7 +67,6 @@ impl HttpPriceOracle {
     }
 }
 
-/// The oracle on CoinDCX and Zebpay.
 impl Default for HttpPriceOracle {
     fn default() -> Self {
         Self::new("https://public.coindcx.com", "https://www.zebapi.com")
