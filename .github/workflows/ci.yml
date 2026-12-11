@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Toolchain from rust-toolchain.toml
+        run: |
+          rustup toolchain install || rustup show
+          rustc --version
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Cargo.lock is current
+        run: cargo fetch --locked
+      - name: Project check, as tests/README.md states it
+        run: |
+          check=$(awk '/^## Project check/{p=1} p&&/^```sh$/{c=1;next} c&&/^```$/{exit} c' tests/README.md)
+          if [ -z "$check" ]; then
+            echo "tests/README.md has no sh block under ## Project check" >&2
+            exit 1
+          fi
+          printf 'Running: %s\n' "$check"
+          sh -ec "$check"
+
+  repo-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Claude Code hook test
+        run: sh scripts/test-claude-cursor-rules.sh
+      - name: No old project name
+        run: |
+          if git grep -n -I -w -E 'F[Ss]' || git grep -n -I -i -E 'friend[ -]?sat'; then
+            echo "The old project name is back. Use BB, Bitcoin Buddy, or bitcoin-buddy." >&2
+            exit 1
+          fi
+      - name: Pull request guards
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: sh scripts/ci-pr-guards.sh pr "$BASE" "$HEAD" "$TITLE"
+      - name: Merged commit follows the template
+        if: github.event_name == 'push'
+        run: sh scripts/ci-pr-guards.sh merged "$GITHUB_SHA"
