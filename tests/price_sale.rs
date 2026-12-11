@@ -106,11 +106,6 @@ That is below the default minimum buy of Rs. 1,000.
 2. Change amount
 0. Go back";
 
-const ABOVE_THE_MAXIMUM_BUY: &str = "\
-That is above the maximum buy of Rs. 50,000.
-2. Change amount
-0. Go back";
-
 const SATS_NOT_AVAILABLE: &str = "\
 Sats are not available for sale now.
 0. Go back";
@@ -453,18 +448,6 @@ fn other_amount_999_says_below_the_default_minimum_buy_and_the_lot_stays_open() 
             vec![Fiat::from(0)],
             vec![LotState::Open]
         )
-    );
-}
-
-#[test]
-fn other_amount_50001_says_above_the_maximum_buy_and_opens_no_sale() {
-    let folder = Folder::fresh();
-    let mut chat = worked_lot_at_8000000(&folder, wren());
-    chat.walk(&["1", "5"]);
-    let reply = chat.send("50001");
-    assert_eq!(
-        (reply.as_deref(), chat.reserved_fiat()),
-        (Some(ABOVE_THE_MAXIMUM_BUY), vec![Fiat::from(0)])
     );
 }
 

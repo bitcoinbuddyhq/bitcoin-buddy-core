@@ -4,4 +4,4 @@ The scaffold, the first domain-modeling slice, and the stack decision are done. 
 
 Project check, setup, and layout: [`tests/README.md`](../tests/README.md).
 
-**Next:** `oversized-request`: Reject an oversized request. Specified in [`sale.md`](spec/sale.md) and [`menu.md`](spec/menu.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).
+**Next:** `send-offers`: Confirming an offered lot sends offers. Specified in [`offer.md`](spec/offer.md), [`menu.md`](spec/menu.md), and [`inventory.md`](spec/inventory.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).

@@ -3,7 +3,7 @@
 use crate::BasePremium;
 use crate::lot::{Lot, LotId, LotState, Time};
 use crate::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedPercent};
-use crate::p1::{DEFAULT_MINIMUM_BUY, OutsideBuyBounds, outside_buy_bounds};
+use crate::p1::{DEFAULT_MINIMUM_BUY, MAXIMUM_BUY, OutsideBuyBounds, outside_buy_bounds};
 
 const MINIMUM_PREMIUM: Percent = Percent::whole(1);
 /// A kept spot this old is fetched again.
@@ -64,23 +64,17 @@ impl Priced {
 pub enum NoSale {
     NoSpot,
     BelowDefaultMinimumBuy(Fiat),
-    AboveMaximumBuy(Fiat),
+    /// The named amount fits on no open lot, and it is above the maximum available.
+    OversizedRequest {
+        maximum_available: Fiat,
+    },
     BelowBasePrice,
     /// No lot is open, and at most one is offered.
     LotNotOpen,
     /// No lot is open, and at least two are offered.
     OnlyOfferedLots,
-    /// A lot is open at this price, and the amount fits on none.
+    /// A lot is open at this price, the amount fits on none, and there is no maximum available.
     DoesNotFit,
-}
-
-impl From<OutsideBuyBounds> for NoSale {
-    fn from(why: OutsideBuyBounds) -> Self {
-        match why {
-            OutsideBuyBounds::BelowDefaultMinimumBuy(least) => Self::BelowDefaultMinimumBuy(least),
-            OutsideBuyBounds::AboveMaximumBuy(most) => Self::AboveMaximumBuy(most),
-        }
-    }
 }
 
 /// A sale a named fiat amount opens: its price, and the lot it opens on.
@@ -90,13 +84,51 @@ pub struct Opening {
     pub lot: LotId,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct P1Price {
+    base_premium: BasePremium,
+    spot: FiatPerBitcoin,
+}
+
+impl P1Price {
+    fn of(self, fiat: Fiat) -> Priced {
+        let trailing_buy_volume = fiat;
+        let premium = premium(self.base_premium, trailing_buy_volume);
+        Priced {
+            fiat,
+            premium,
+            price: self.spot.marked_up(premium),
+        }
+    }
+
+    // The premium never rises with the amount, so the amounts that fit run from the default
+    // minimum buy up to one greatest amount, and a binary search finds it.
+    fn maximum_available_on(self, lot: &Lot) -> Option<Fiat> {
+        let fits_at = |fiat: u64| fits(self.of(fiat.into()), lot);
+        let (mut fitting, mut over) = (DEFAULT_MINIMUM_BUY, MAXIMUM_BUY + 1);
+        if !fits_at(fitting) {
+            return None;
+        }
+        while over - fitting > 1 {
+            let middle = fitting + (over - fitting) / 2;
+            if fits_at(middle) {
+                fitting = middle;
+            } else {
+                over = middle;
+            }
+        }
+        Some(fitting.into())
+    }
+}
+
 /// The sale `fiat` opens for a P1 with `base_premium` at `spot`, on the oldest of `lots` it fits.
 ///
 /// # Errors
 ///
-/// [`NoSale::NoSpot`] without a spot, else the buy bound `fiat` breaks, else
-/// [`NoSale::BelowBasePrice`] when the price is below the base price of every open lot, else
-/// [`NoSale::LotNotOpen`] or [`NoSale::OnlyOfferedLots`] when no lot is open, else
+/// [`NoSale::NoSpot`] without a spot, else [`NoSale::BelowDefaultMinimumBuy`], else
+/// [`NoSale::LotNotOpen`] or [`NoSale::OnlyOfferedLots`] when no lot is open, else, when `fiat`
+/// fits on no open lot, [`NoSale::OversizedRequest`] when it is above the maximum available, else
+/// [`NoSale::BelowBasePrice`] when its price is below the base price of every open lot, else
 /// [`NoSale::DoesNotFit`].
 pub fn opening(
     base_premium: BasePremium,
@@ -104,60 +136,51 @@ pub fn opening(
     spot: Option<FiatPerBitcoin>,
     lots: &[(LotId, Lot)],
 ) -> Result<Opening, NoSale> {
-    let priced = price_sale(base_premium, fiat, spot, lots.iter().map(|(_, lot)| lot))?;
+    let spot = spot.ok_or(NoSale::NoSpot)?;
+    if let Some(OutsideBuyBounds::BelowDefaultMinimumBuy(least)) = outside_buy_bounds(fiat) {
+        return Err(NoSale::BelowDefaultMinimumBuy(least));
+    }
     let is = |state| move |(_, lot): &&(LotId, Lot)| lot.state() == state;
-    let mut open = lots.iter().filter(is(LotState::Open)).peekable();
-    if open.peek().is_none() {
+    let open = || lots.iter().filter(is(LotState::Open));
+    if open().next().is_none() {
         let offered = lots.iter().filter(is(LotState::Offered)).count();
         return Err(match offered {
             0 | 1 => NoSale::LotNotOpen,
             _ => NoSale::OnlyOfferedLots,
         });
     }
-    let oldest = open.find(|(_, lot)| fits(priced, lot));
-    let opening = oldest.map(|(lot, _)| Opening { priced, lot: *lot });
-    opening.ok_or(NoSale::DoesNotFit)
+    let p1_price = P1Price { base_premium, spot };
+    let priced = p1_price.of(fiat);
+    if let Some((lot, _)) = open().find(|(_, lot)| fits(priced, lot)) {
+        return Ok(Opening { priced, lot: *lot });
+    }
+    let maximum_available = open()
+        .filter_map(|(_, lot)| p1_price.maximum_available_on(lot))
+        .max();
+    Err(match maximum_available {
+        Some(maximum_available) if maximum_available < fiat => {
+            NoSale::OversizedRequest { maximum_available }
+        }
+        _ if is_below_every_base_price(priced.price, open().map(|(_, lot)| lot)) => {
+            NoSale::BelowBasePrice
+        }
+        _ => NoSale::DoesNotFit,
+    })
 }
 
 fn fits(priced: Priced, lot: &Lot) -> bool {
-    !priced.price.is_below(lot.recorded().base_price)
+    outside_buy_bounds(priced.fiat).is_none()
+        && !priced.price.is_below(lot.recorded().base_price)
         && priced.fiat.buys_at_most(priced.price, lot.saleable_sats())
         && lot.takes_p1_sale(priced.fiat, priced.sats())
 }
 
-/// Prices `fiat` for a P1 with `base_premium` at `spot`, against `lots`.
-///
-/// # Errors
-///
-/// [`NoSale::NoSpot`] without a spot, else the buy bound `fiat` breaks, else
-/// [`NoSale::BelowBasePrice`] when at least one lot is open and the price is below the base price
-/// of every open lot.
-fn price_sale<'l>(
-    base_premium: BasePremium,
-    fiat: Fiat,
-    spot: Option<FiatPerBitcoin>,
-    lots: impl IntoIterator<Item = &'l Lot>,
-) -> Result<Priced, NoSale> {
-    let spot = spot.ok_or(NoSale::NoSpot)?;
-    if let Some(why) = outside_buy_bounds(fiat) {
-        return Err(why.into());
-    }
-    let trailing_buy_volume = fiat;
-    let premium = premium(base_premium, trailing_buy_volume);
-    let price = spot.marked_up(premium);
-    let mut base_prices = lots
-        .into_iter()
-        .filter(|lot| lot.state() == LotState::Open)
-        .map(|lot| lot.recorded().base_price)
-        .peekable();
-    if base_prices.peek().is_some() && base_prices.all(|base_price| price.is_below(base_price)) {
-        return Err(NoSale::BelowBasePrice);
-    }
-    Ok(Priced {
-        fiat,
-        premium,
-        price,
-    })
+fn is_below_every_base_price<'l>(
+    price: FiatPerBitcoin,
+    open: impl IntoIterator<Item = &'l Lot>,
+) -> bool {
+    let mut open = open.into_iter().peekable();
+    open.peek().is_some() && open.all(|lot| price.is_below(lot.recorded().base_price))
 }
 
 /// Prices the default minimum buy, which has the highest price a P1 can get, for a P1 with
@@ -165,14 +188,20 @@ fn price_sale<'l>(
 ///
 /// # Errors
 ///
-/// [`NoSale::NoSpot`] or [`NoSale::BelowBasePrice`], as [`price_sale`] gives them. The default
-/// minimum buy breaks no buy bound.
+/// [`NoSale::NoSpot`] without a spot, else [`NoSale::BelowBasePrice`] when at least one lot is open
+/// and the price is below the base price of every open lot.
 pub fn price_default_minimum_buy<'l>(
     base_premium: BasePremium,
     spot: Option<FiatPerBitcoin>,
     lots: impl IntoIterator<Item = &'l Lot>,
 ) -> Result<Priced, NoSale> {
-    price_sale(base_premium, DEFAULT_MINIMUM_BUY.into(), spot, lots)
+    let spot = spot.ok_or(NoSale::NoSpot)?;
+    let priced = P1Price { base_premium, spot }.of(DEFAULT_MINIMUM_BUY.into());
+    let open = lots.into_iter().filter(|lot| lot.state() == LotState::Open);
+    if is_below_every_base_price(priced.price, open) {
+        return Err(NoSale::BelowBasePrice);
+    }
+    Ok(priced)
 }
 
 /// That P1's base premium plus the volume adjustment for `trailing_buy_volume`, and at least 1%.

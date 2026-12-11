@@ -6,7 +6,7 @@ use crate::money::{Fiat, Percent};
 
 /// The default minimum buy before P2 sets it.
 pub(crate) const DEFAULT_MINIMUM_BUY: u64 = 1_000;
-const MAXIMUM_BUY: u64 = 50_000;
+pub(crate) const MAXIMUM_BUY: u64 = 50_000;
 const OMITTED_REFERRAL_SHARE: Percent = Percent::whole(50);
 
 /// A P1, by the order P2 added them.

@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use super::{
-    NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, TO_BE_IMPLEMENTED, above_maximum_buy,
+    NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, TO_BE_IMPLEMENTED,
     below_default_minimum_buy, is_digit, number, to_be_implemented,
 };
 use crate::adapters::sqlite::{Error, Write};
@@ -87,7 +87,7 @@ pub(super) fn open(
         Err(NoSale::BelowBasePrice) => SATS_NOT_AVAILABLE,
         Err(
             why @ (NoSale::BelowDefaultMinimumBuy(_)
-            | NoSale::AboveMaximumBuy(_)
+            | NoSale::OversizedRequest { .. }
             | NoSale::LotNotOpen
             | NoSale::OnlyOfferedLots
             | NoSale::DoesNotFit),
@@ -196,7 +196,10 @@ impl Screen {
                 let line = match why {
                     NoSale::NoSpot => NO_PRICE.to_owned(),
                     NoSale::BelowDefaultMinimumBuy(least) => below_default_minimum_buy(least),
-                    NoSale::AboveMaximumBuy(most) => above_maximum_buy(most),
+                    NoSale::OversizedRequest { maximum_available } => format!(
+                        "That is above the maximum available of {}.",
+                        Rupees(maximum_available)
+                    ),
                     NoSale::BelowBasePrice | NoSale::OnlyOfferedLots => {
                         SATS_NOT_AVAILABLE.to_owned()
                     }
@@ -238,9 +241,10 @@ impl Screen {
             Self::Price(Err(NoSale::BelowDefaultMinimumBuy(least))) => {
                 json!({ "no sale": "below the default minimum buy", "bound": least.get() })
             }
-            Self::Price(Err(NoSale::AboveMaximumBuy(most))) => {
-                json!({ "no sale": "above the maximum buy", "bound": most.get() })
-            }
+            Self::Price(Err(NoSale::OversizedRequest { maximum_available })) => json!({
+                "no sale": "oversized request",
+                "maximum available": maximum_available.get(),
+            }),
             Self::Price(Err(NoSale::BelowBasePrice)) => {
                 json!({ "no sale": "below the base price" })
             }
@@ -290,9 +294,9 @@ impl Screen {
             Some(Some("below the default minimum buy")) => {
                 Err(NoSale::BelowDefaultMinimumBuy(whole(&row, "bound")?.into()))
             }
-            Some(Some("above the maximum buy")) => {
-                Err(NoSale::AboveMaximumBuy(whole(&row, "bound")?.into()))
-            }
+            Some(Some("oversized request")) => Err(NoSale::OversizedRequest {
+                maximum_available: whole(&row, "maximum available")?.into(),
+            }),
             Some(Some("below the base price")) => Err(NoSale::BelowBasePrice),
             Some(Some("the lot is not open")) => Err(NoSale::LotNotOpen),
             Some(Some("only offered lots")) => Err(NoSale::OnlyOfferedLots),
