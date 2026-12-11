@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v3.json
+# CodeRabbit reads AGENTS.md and .cursor/rules/ as review guidelines on its own.
+version: 3
+language: en-US
+reviews:
+  behavior:
+    path_filters:
+      # .cursor/rules/inputs.mdc: docs/inputs is opened only on request.
+      - "!docs/inputs/**"
+  output:
+    summary:
+      # The PR description holds the test evidence that AGENTS.md asks for.
+      placement: walkthrough
+fun:
+  tone_instructions: "Say only what is needed. State each finding as the defect and what it breaks, in one or two sentences. No praise, and no recap of the change."
