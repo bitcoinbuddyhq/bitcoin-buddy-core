@@ -1,0 +1,28 @@
+# Asha, +910000000001: self-custody, base premium 2, default trade amount 10,000, onboarded.
+# From features/add-p1.md. Needs a fresh launch.
+listen +910000000001
+say +910000000000 menu
+expect 1. Open sales
+say +910000000000 4
+say +910000000000 1
+expect 1/8 Enter the Signal number
+say +910000000000 +910000000001
+say +910000000000 Asha
+say +910000000000 Asha
+say +910000000000 2
+say +910000000000 2
+say +910000000000 10000
+say +910000000000 2
+expect 8/8 Confirm this friend.
+say +910000000000 1
+expect Asha added.
+expect Type start to begin your bitcoin journey.
+say +910000000001 start
+expect Reply: SIP
+say +910000000001 SIP
+say +910000000001 4 years
+say +910000000001 Bitcoin only
+say +910000000001 Signal only
+say +910000000001 I hold it
+expect You're set.
+say +910000000000 menu

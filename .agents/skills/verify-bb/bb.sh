@@ -18,12 +18,14 @@ usage() {
   cat >&2 <<'EOF'
 usage: bb.sh launch [--spot <fiat-per-bitcoin>] [--deposit-address <address>]
        bb.sh doctor
+       bb.sh restart                       stop the bot and start it again on the same database
        bb.sh say <signal-number> <text>    send one message, print every reply
        bb.sh listen <signal-number>        open a terminal for a number that only receives
        bb.sh show <signal-number>          print that number's whole transcript
        bb.sh db <sql>                      read-only query on the dev database
        bb.sh snapshot [label]              copy the dev database into the evidence folder
        bb.sh note <text>                   write a line into the session log
+       bb.sh play <script>                 run a script of say/listen/expect/note lines
        bb.sh cleanup                       stop everything this run started; keep evidence
 EOF
   exit 2
@@ -106,6 +108,8 @@ cmd_launch() {
   local dir; dir="$RUNS/$(date +%Y%m%d-%H%M%S)"
   mkdir -p "$dir/home" "$dir/term" "$dir/evidence"
   ln -s "$dir" "$CURRENT"
+  touch "$dir/built"
+  local a; for a in ${args[@]+"${args[@]}"}; do printf '%s\n' "$a"; done >"$dir/launch.args"
 
   # HOME points at scratch, so the bot's ~/.bitcoin-buddy-dev starts empty and
   # never touches the real one.
@@ -141,7 +145,7 @@ cmd_doctor() {
   if [ -n "$lp" ] && [ "$lp" = "$pid" ]; then echo "port:     $PORT owned by this run"
   elif [ -n "$lp" ]; then echo "port:     $PORT owned by pid $lp, NOT this run"; ok=0
   else echo "port:     nothing listens on $PORT"; ok=0; fi
-  local newer; newer=$(find "$REPO/src" "$REPO/domain/src" "$REPO/Cargo.toml" -newer "$dir/dev.pid" -type f 2>/dev/null | head -n3)
+  local newer; newer=$(find "$REPO/src" "$REPO/domain/src" "$REPO/Cargo.toml" -newer "$dir/built" -type f 2>/dev/null | head -n3)
   if [ -n "$newer" ]; then echo "build:    STALE: source changed after launch ($(echo "$newer" | tr '\n' ' ')); cleanup and launch again"; ok=0
   else echo "build:    current (no source changed since launch)"; fi
   local f n cp
@@ -152,6 +156,46 @@ cmd_doctor() {
   done
   echo "evidence: $dir/evidence"
   [ $ok = 1 ] || exit 1
+}
+
+cmd_restart() {
+  local dir; dir=$(run_dir)
+  local pid; pid=$(cat "$dir/dev.pid" 2>/dev/null || true)
+  alive "$pid" && ours "$pid" || die "the dev pid of this run is not up; run: bb.sh cleanup, then bb.sh launch"
+  local open="" f n p i
+  for f in "$dir"/term/*.client; do
+    [ -e "$f" ] || continue
+    n=$(basename "$f" .client)
+    if alive "$(cat "$f")"; then open="$open $n"; fi
+  done
+  for f in "$dir"/term/*.holder; do
+    [ -e "$f" ] || continue; p=$(cat "$f"); alive "$p" && kill "$p" 2>/dev/null || true
+  done
+  kill "$pid"; i=0; while alive "$pid" && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+  alive "$pid" && die "dev pid $pid did not stop"
+  for f in "$dir"/term/*.client; do
+    [ -e "$f" ] || continue; p=$(cat "$f")
+    i=0; while alive "$p" && [ $i -lt 30 ]; do sleep 0.1; i=$((i + 1)); done
+    if alive "$p" && ours "$p"; then kill "$p" 2>/dev/null || true; fi
+  done
+  rm -f "$dir"/term/*.client "$dir"/term/*.holder "$dir"/term/*.fifo
+  log "# restart: bot stopped (pid $pid)"
+
+  local args=() a before
+  while IFS= read -r a; do args+=("$a"); done <"$dir/launch.args"
+  before=$(grep -c "$URL" "$dir/evidence/dev.log" || true)
+  (cd "$dir" || exit 1
+   HOME="$dir/home" nohup "$BIN" dev ${args[@]+"${args[@]}"} >>"$dir/evidence/dev.log" 2>&1 &
+   echo $! >"$dir/dev.pid")
+  pid=$(cat "$dir/dev.pid"); i=0
+  until [ "$(grep -c "$URL" "$dir/evidence/dev.log" || true)" -gt "$before" ]; do
+    alive "$pid" || { tail -n 5 "$dir/evidence/dev.log" >&2; die "bitcoin-buddy dev exited on restart"; }
+    i=$((i + 1)); [ $i -lt 300 ] || die "no URL line after 30s on restart"
+    sleep 0.1
+  done
+  log "# restart: bot started (pid $pid)"
+  for n in $open; do open_terminal "$dir" "$n"; done
+  echo "restarted: pid $pid; terminals reopened:${open:- none}"
 }
 
 open_terminal() { # number
@@ -249,6 +293,43 @@ cmd_snapshot() {
 
 cmd_note() { [ $# -ge 1 ] || usage; log "# $*"; }
 
+# A script line is one of:
+#   say <signal-number> <text>   send <text>, the rest of the line, as that number
+#   listen <signal-number>
+#   expect <text>                the last say's output holds <text>, or the script stops
+#   note <text>
+# Blank lines and lines starting with # are skipped.
+cmd_play() {
+  [ $# -eq 1 ] || usage
+  [ -f "$1" ] || die "$1: no such script"
+  local line verb rest n text out="" lineno=0
+  while IFS= read -r line || [ -n "$line" ]; do
+    lineno=$((lineno + 1))
+    case "$line" in ''|'#'*) continue ;; esac
+    verb=${line%% *}; rest=${line#* }
+    [ "$rest" != "$line" ] || rest=""
+    case "$verb" in
+      say)
+        n=${rest%% *}; text=${rest#* }
+        [ "$text" != "$rest" ] || die "$1:$lineno: say needs a number and text"
+        echo ">>> $n: $text"
+        out=$(cmd_say "$n" "$text")
+        printf '%s\n' "$out"
+        ;;
+      listen) cmd_listen "$rest" ;;
+      expect)
+        case "$out" in
+          *"$rest"*) ;;
+          *) log "!!! $1:$lineno: expected: $rest"; die "$1:$lineno: expected \"$rest\" in the last reply" ;;
+        esac
+        ;;
+      note) cmd_note "$rest" ;;
+      *) die "$1:$lineno: unknown verb $verb" ;;
+    esac
+  done <"$1"
+  log "# played $1"
+}
+
 cmd_cleanup() {
   [ -L "$CURRENT" ] || { echo "no run to clean up"; return 0; }
   local dir; dir=$(run_dir)
@@ -276,12 +357,14 @@ command="$1"; shift
 case "$command" in
   launch) cmd_launch "$@" ;;
   doctor) cmd_doctor "$@" ;;
+  restart) cmd_restart "$@" ;;
   say) cmd_say "$@" ;;
   listen) cmd_listen "$@" ;;
   show) cmd_show "$@" ;;
   db) cmd_db "$@" ;;
   snapshot) cmd_snapshot "$@" ;;
   note) cmd_note "$@" ;;
+  play) cmd_play "$@" ;;
   cleanup) cmd_cleanup "$@" ;;
   *) usage ;;
 esac

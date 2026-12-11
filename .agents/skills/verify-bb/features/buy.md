@@ -8,7 +8,8 @@ A P1 opens Buy, names an amount, sees the sats, the price, and their premium, co
 - `buy-address`: Confirm asks for a mainnet address, and the address opens the sale.
 - `buy-paid`: `I've paid` replies to the P1 and tells P2.
 - `open-sales`: P2's Open sales lists the sale and opens it.
-- `confirm-fiat`: P2's Confirm fiat. Not built yet: it answers `To be implemented.`.
+- `confirm-fiat`: P2's Confirm fiat. Not built: `To be implemented.`.
+- `p2-cancel`: P2's Cancel on the sale. Not built: `To be implemented.`.
 
 ## How to get to it (user POV)
 
@@ -31,13 +32,13 @@ Preconditions:
 - **Mark I've paid.** Run `$B say +910000000001 1`. The P1 gets `You marked I've paid Rs. 10,000 to p2@upi. I'll confirm once it arrives.`. P2 receives `Asha marked I've paid on a sale of Rs. 10,000. Check p2@upi, then confirm the fiat in Open sales.`.
 - **Check the lot ledger.** Run `$B db "select place, kind, fields from lot_event where place > 0;"`. It prints a `sale opened` row with `"fiat":10000`, `"sats":108932`, and `"destination":"bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"`, then `I've paid` with `{"sale":1}`.
 - **Open the sale as P2.** Run `$B say +910000000000 menu`. The main menu shows `1. Open sales (1)`. Then `1` gets `Choose the sale to open.` and `1. Asha — Rs. 10,000`. Then `1` gets `Asha — Rs. 10,000`, `Fiat account: p2@upi`, `1. Confirm fiat`, `2. Cancel`, `0. Go back`.
-- **Confirm fiat.** Run `$B say +910000000000 1`. It answers `To be implemented.` and shows the sale again. Report `confirm-fiat` as not built until its Code item lands.
+- **Confirm fiat (`confirm-fiat`).** Run `$B say +910000000000 1`. It answers `To be implemented.` and shows the sale again. Report it as not built until Code item `confirm-fiat` lands.
+- **Cancel (`p2-cancel`).** Run `$B say +910000000000 2`. It answers `To be implemented.` and shows the sale again. The sale stays open.
 
 ## Gotchas
 
+- No sale can end in dev: Confirm fiat and both Cancels are not built, and expiry takes 24 hours on the system clock. A P1 who opened a sale keeps it for the rest of the run.
 - Without `--spot`, there is no price, and Buy doesn't open a sale.
 - The figures above hold only for spot 90,00,000, base premium 2, and no earlier purchase. The premium carries a volume adjustment that depends on the amount, so another amount shows another premium.
 - A Lightning invoice, or any text that is not a mainnet address, repeats the address prompt.
 - A P1 has at most one open sale. While it is open, `trade` shows that sale, not Buy.
-- The pay screen's `2. Cancel` is there only before I've paid.
-- Sale expiry runs on the system clock (24 hours), so it can't be driven here.

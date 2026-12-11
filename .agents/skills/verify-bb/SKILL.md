@@ -15,7 +15,7 @@ This is proof for a pull request. It is not the project check. [`tests/README.md
 
 - Real: the bot, the signal-cli adapter on the wire, SQLite, every menu and prompt.
 - Faked at the same boundaries the tests use: signal-cli (the fake), the price oracle (`--spot`, or no spot), and Electrum RPC (`--deposit-address`, or plugin off).
-- Not reachable here: P2's phone and Termux, real signal-cli, a live oracle, a real chain, and files. The terminal sends and prints text only, so an offered lot's screenshot, an announcement file, and `rate.png` can't be driven or seen. The clock is the system clock, so sale expiry and offer expiry can't be driven. The seam tests cover those with the fake clock.
+- Not reachable here: P2's phone and Termux, real signal-cli, a live oracle, a real chain, files (the fake passes on no attachment), and anything that waits on the clock. The feature map lists each such case under [Not reachable in dev](features/README.md#not-reachable-in-dev). The seam tests cover them with the fakes.
 
 ## Launch
 
@@ -35,7 +35,7 @@ It builds `target/debug/bitcoin-buddy` and makes `var/verify-bb/<run>/`. Then it
 .agents/skills/verify-bb/bb.sh doctor
 ```
 
-Read-only. It exits 1 unless the dev pid is up, port 8765 belongs to that pid, and no file under `src/`, `domain/src/`, or `Cargo.toml` changed after launch. A changed file means a stale build: run `cleanup`, then `launch` again. It also lists each terminal and whether it is up. Run it first whenever a reply looks wrong.
+Read-only. It exits 1 unless the dev pid is up, port 8765 belongs to that pid, and no file under `src/`, `domain/src/`, or `Cargo.toml` changed after the launch's build. A changed file means a stale build: run `cleanup`, then `launch` again. It also lists each terminal and whether it is up. Run it first whenever a reply looks wrong.
 
 ## Drive
 
@@ -48,6 +48,8 @@ $B show +910000000001            # that number's whole transcript
 $B db "select * from p1;"        # read-only query on the dev database
 $B snapshot after-confirm        # copy the database into evidence
 $B note "add-p1: confirm"        # a marker line in session.log
+$B play .agents/skills/verify-bb/baselines/p1-asha.txt   # run a script of steps
+$B restart                       # stop the bot and start it again on the same database
 ```
 
 - `say` sends one line, then waits. It stops after 1 second with no new message (`BB_QUIET`), or after 5 seconds with none at all (`BB_WAIT`). Then it prints each terminal's new messages under `--- <number> received ---`. When the sender got nothing back, it ends with `(no reply to <number>)`, or prints only `(no reply within 5s)` when no terminal got anything. No reply is the expected result for a P1's text outside a menu and for a number that is not a P1. P2's section may still show that text, as below.
@@ -55,6 +57,8 @@ $B note "add-p1: confirm"        # a marker line in session.log
 - Run `listen` for a person before any step that messages them, such as Add's Confirm, which sends the P1 their invitation. The fake delivers only to a connected terminal. A message to a number with no terminal open is lost, and BB has already counted it as sent.
 - P2's transcript also shows each message a P1 sends, because the bot is P2's account. P2's own lines don't echo.
 - Send replies exactly as the screen asks: a digit on a menu, `0` for Back, `menu` to return P2 to the main menu. The P1 wake words are `trade` and `buy`.
+- `play` runs a script, one step per line: `say <number> <text>`, `listen <number>`, `note <text>`, or `expect <text>`. `expect` stops the script unless the last `say` printed that text. Lines starting with `#` are skipped. [`baselines/`](baselines/) holds scripts for the common starting states.
+- `restart` stops this run's bot, starts it again with the same flags and database, and reopens each terminal that was open. It proves what survives a restart ([system.md](features/system.md)).
 - Tables: `p1`, `onboarding`, `lot_event`, `screen`, `outbound`, `inbox`, `backup`, `kept_spot`, `p2`, `awaiting_screen`.
 
 The recipes are in the [feature map](features/README.md).

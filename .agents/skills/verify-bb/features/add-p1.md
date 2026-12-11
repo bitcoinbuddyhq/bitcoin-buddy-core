@@ -30,7 +30,7 @@ Preconditions:
   - `Asha`: `4/8 Enter the base premium as a number from 1 to 5, like 3.`
   - `2`: `5/8 Add the friend who introduced them? You can skip it.`, then `1. Enter`, `2. Skip`, `0. Go back`.
   - `2`: `6/8 Enter the default trade amount, like 10,000.`
-  - `10000`: `7/8 Choose the custody mode.`, then `1. Custody (You hold sats on their behalf)`, `2. Self-custody (You send to their wallet)`.
+  - `10000`: `7/8 Choose the custody mode.`, then `1. Custody (You hold sats on their behalf)`, `2. Self-custody (You send to their wallet)`, `0. Go back`.
   - `2`: `8/8 Confirm this friend.`, then `Signal number: +910000000001`, `Display name: Asha`, `Nickname: Asha`, `Base premium: 2%`, `No introduction`, `Default trade amount: Rs. 10,000`, `Custody mode: self-custody`, `1. Confirm`, `0. Go back`.
 - **Confirm.** Run `$B say +910000000000 1`. P2 gets `Asha added.` and the Friends menu. `+910000000001` receives `Asha`, `trade or buy opens the menu`, `Anything else stays a chat with me`, and `Type start to begin your bitcoin journey.`.
 - **Check the record.** Run `$B db "select signal_number, display_name, nickname, base_premium, default_trade_amount, custody_mode, deactivated from p1;"`. It prints one row: `+910000000001|Asha|Asha|2%|10000|self-custody|0`.
@@ -50,4 +50,5 @@ Preconditions:
 - The fifth disclaimer depends on custody mode. Custody is `I hold your bitcoin until you ask for it.` with `Reply: You hold it`.
 - P2's transcript also shows the P1's `start` and each reply, because the bot is P2's account. Read the P1's section of `say` output for the P1's screens.
 - A number that is not a P1 gets no reply: `say` ends with `(no reply to <number>)`, and P2's section shows the text it sent.
+- [baselines/p1-asha.txt](../baselines/p1-asha.txt) plays this recipe through onboarding: `$B play .agents/skills/verify-bb/baselines/p1-asha.txt`.
 - Nicknames are unique, ignoring case. A second run of this recipe on the same launch needs another nickname and another number.

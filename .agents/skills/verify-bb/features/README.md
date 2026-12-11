@@ -8,6 +8,7 @@ This folder is the maintained source for verifying what P2 and P1s see in BB's S
 - `bb.sh doctor` exits 0.
 - P2 is `+910000000000`. P1s are `+910000000001` upward. Use only these seeded fixture numbers.
 - Never drive a `bitcoin-buddy dev` that this run did not launch.
+- [`../baselines/`](../baselines/) holds `play` scripts for the common starting states: `p1-asha.txt` (an onboarded self-custody P1) and `lot-1.txt` (an open lot). Each `expect` line checks a reply, so a baseline that plays to the end is itself proof.
 
 ## Driving conventions
 
@@ -15,7 +16,8 @@ This folder is the maintained source for verifying what P2 and P1s see in BB's S
 - `B=.agents/skills/verify-bb/bb.sh`. Every step is `$B say <number> <text>`, sent as written.
 - Run `$B listen <number>` for each person a step will message, before that step.
 - Wait for each reply before the next step. `say` does this.
-- Fixture values: fiat account `p2@upi`, mainnet address `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` (from `docs/spec/menu.md`).
+- Fixture values: fiat account `p2@upi`, mainnet addresses `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` and `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` (from `docs/spec/`), and the age key pair in [backups.md](./backups.md) and [system.md](./system.md).
+- No sale can end in dev, and nicknames and numbers are unique. Use a new P1 for each step that opens a sale, or launch again.
 
 ## Proof and skip reporting
 
@@ -23,7 +25,14 @@ This folder is the maintained source for verifying what P2 and P1s see in BB's S
 - A message to another person is proven by that person's transcript, not by the sender's screen.
 - Name the feature file and the sub-feature IDs with the run folder.
 - A step that answers `To be implemented.` is reported as not built, with the step. It is not a pass.
-- A step that dev can't reach (a file, the clock, the phone) is reported as skipped, with the reason. Don't prove it through another path.
+- A step that dev can't reach is reported as skipped, with the reason from the list below. Don't prove it through another path.
+
+## Not reachable in dev
+
+- **Files.** The terminal sends and prints text only, and the fake passes on no attachment. So these can't be driven: an offered lot's screenshot and everything after it (offers to P1s, accepting an offer), an announcement's file, the backup file, `rate.png`, and a successful `restore`.
+- **Time.** The clock is the system clock. Sale expiry, offer expiry, weekly payout batches, and the seven-day backup can't be reached. The one-hour backup reminder needs a run kept alive an hour.
+- **Signal conditions only tests set.** A number off Signal, a network failure, disappearing messages, a Signal group chat, and P2's messages to other numbers from the phone.
+- **Not built yet.** Each of these answers `To be implemented.`, or has no row yet: Purchases, More's Sell and Refer a friend, both Cancels on a sale, Confirm fiat, Payouts, Reports, Default minimum buy, Wallet, Phone, SIP, Referral share, a lot's Edit the base price, Remove an external sale, and Remove lot, Archive, Acquisition fee, Pay now, split and slot lots, and no maximum available. [`docs/STATUS.md`](../../../../docs/STATUS.md) names the next Code item.
 
 ## Feature entry contract
 
@@ -38,7 +47,28 @@ Keep implementation details out of the map: only what people type and see, the s
 
 ## Features
 
-- [Add a P1 and onboard them](./add-p1.md): Friends, then Add, takes 8 steps, the P1 gets an invitation, and answers the 5 onboarding disclaimers.
-- [Record a lot](./record-lot.md): Inventory, then Record a lot, takes 7 steps and stores a `lot recorded` lot event.
-- [Buy](./buy.md): a P1 buys from an open lot, marks I've paid, and P2 sees the sale in Open sales.
-- [Check bitcoin price](./check-price.md): a P1 sees spot, their price, and their premium, or that there is no price.
+P2, Friends:
+
+- [Add a P1 and onboard them](./add-p1.md): Friends, then Add, in 8 steps, the invitation, and the 5 onboarding disclaimers.
+- [Add a P1C, in custody mode](./add-p1c.md): an introduction, a referral share, and the custody disclaimer.
+- [Open a friend](./friends.md): the friend list, a friend's screen, new amount and premium, deactivation, and no reply afterward.
+- [Announce](./announce.md): one message to every P1 who is not deactivated, 15 seconds apart.
+
+P2, Inventory and sales:
+
+- [Record a lot](./record-lot.md): 7 steps, a comment, the deposit address with the plugin on, and the offered step.
+- [Inventory and a lot's screen](./inventory.md): the list, a lot's screen, Lot sales, and the rows not built yet.
+- [External sale](./external-sale.md): send now and send later, refusals, and the closing, settlement pending, and closed-at-a-loss states.
+
+P1:
+
+- [P1 menu](./p1-menu.md): wake words, FAQ, More, Purchases, Back to chat, and the no-reply rules.
+- [Buy](./buy.md): a buy from an open lot, I've paid, and P2's Open sales.
+- [Buy variants](./buy-variants.md): other amounts, Change amount, custody, and each reply for an amount that opens no sale.
+- [Check bitcoin price](./check-price.md): spot, the P1's price, and their premium, or that there is no price.
+
+P2, Desk and system:
+
+- [Desk, Reports, and Payouts](./desk.md): Status, the rows not built yet, and Open sales with no sale.
+- [Backups](./backups.md): the backup key and holder, Back up now, reminders, and the holder's `Backup` message.
+- [Restart, the data-folder lock, and restore](./system.md): screens and sales across a restart, the lock, and restore's refusals.
