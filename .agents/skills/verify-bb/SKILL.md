@@ -26,7 +26,6 @@ This is proof for a pull request. It is not the project check. [`tests/README.md
 It builds `target/debug/bitcoin-buddy` and makes `var/verify-bb/<run>/`. Then it starts `bitcoin-buddy dev` with `HOME=<run>/home`, so `~/.bitcoin-buddy-dev` starts empty and the user's own dev database is never touched. It waits for the URL line. Then it sends `menu` as P2 and requires `1. Open sales` back. Ready is the line `ready: tcp://127.0.0.1:8765, pid <pid>, run <dir>`.
 
 - Flags: none (no spot, so there is no price), `--spot <fiat-per-bitcoin>`, `--deposit-address <mainnet-address>` (Electrum plugin on), or `--spot` followed by `--deposit-address`. `dev` takes no other order. To change a flag, run `cleanup`, then `launch` again.
-- If the last run's bot has stopped, launch cleans that run up first, as `cleanup` would.
 - One run at a time: the port is fixed. If 8765 is taken, launch stops and names the pid. That may be the user's own `bitcoin-buddy dev`. Ask the user. Don't kill it.
 - `cargo` is used from `PATH`, or `~/.cargo/bin/cargo`.
 
@@ -54,7 +53,7 @@ $B restart                       # stop the bot and start it again on the same d
 ```
 
 - `say` sends one line, then waits. It stops after 1 second with no new message (`BB_QUIET`), or after 5 seconds with none at all (`BB_WAIT`). Then it prints each terminal's new messages under `--- <number> received ---`. When the sender got nothing back, it ends with `(no reply to <number>)`, or prints only `(no reply within 5s)` when no terminal got anything. No reply is the expected result for a P1's text outside a menu and for a number that is not a P1. P2's section may still show that text, as below.
-- The first `say` from a number opens that number's terminal. A new terminal opens only while this run's bot is up and owns port 8765. A `say` whose terminal doesn't take the line within 5 seconds fails. Run `doctor`.
+- The first `say` from a number opens that number's terminal.
 - Run `listen` for a person before any step that messages them, such as Add's Confirm, which sends the P1 their invitation. The fake delivers only to a connected terminal. A message to a number with no terminal open is lost, and BB has already counted it as sent.
 - P2's transcript also shows each message a P1 sends, because the bot is P2's account. P2's own lines don't echo.
 - Send replies exactly as the screen asks: a digit on a menu, `0` for Back, `menu` to return P2 to the main menu. The P1 wake words are `trade` and `buy`.
@@ -90,4 +89,4 @@ It closes each terminal and stops the dev pid this run started, after checking t
 
 ## Helper
 
-[`bb.sh`](bb.sh) is bash 3.2 compatible and needs `sqlite3` and either `lsof` or `ss`. `bb.sh` with no arguments prints its usage. Each terminal is a `bitcoin-buddy client` that reads a fifo in `term/`, and a `sleep` holds the fifo open so the client's input never ends. `cleanup` stops the `sleep`, and the client exits once 2 seconds pass with no message.
+[`bb.sh`](bb.sh) is a test harness for this skill, not part of BB, and never runs in production. It assumes one agent running one command at a time. It is bash 3.2 compatible and needs `sqlite3` and either `lsof` or `ss`. `bb.sh` with no arguments prints its usage. Each terminal is a `bitcoin-buddy client` that reads a fifo in `term/`, and a `sleep` holds the fifo open so the client's input never ends. `cleanup` stops the `sleep`, and the client exits once 2 seconds pass with no message.

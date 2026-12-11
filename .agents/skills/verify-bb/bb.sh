@@ -2,6 +2,10 @@
 # Drive `bitcoin-buddy dev` the way people do: one terminal per Signal number.
 # Run from anywhere: .agents/skills/verify-bb/bb.sh <command> ...
 # Bash 3.2 compatible (macOS /bin/bash).
+#
+# A test harness for the verify-bb skill only: it is not part of BB and never runs
+# in production. It assumes one agent running one command at a time, and it does
+# not guard against crashes, interruptions, or parallel runs. Keep it that simple.
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -75,21 +79,8 @@ connected() { # pid has an established connection to the dev port
   fi
 }
 
-ours() { # pid runs this checkout's bitcoin-buddy
-  ps -ww -o command= -p "$1" 2>/dev/null | grep -qF "$BIN "
-}
-
-stop_holder() { # holder-file: stop the sleep that holds a terminal's fifo, if it is still ours
-  local p; p=$(cat "$1" 2>/dev/null || true)
-  alive "$p" || return 0
-  ps -ww -o command= -p "$p" 2>/dev/null | grep -qx "sleep 2147483647" || return 0
-  kill "$p" 2>/dev/null || true
-  local i=0; while alive "$p" && [ $i -lt 20 ]; do sleep 0.1; i=$((i + 1)); done
-}
-
-bot_up() { # dir: this run's bot is up and owns the port
-  local pid; pid=$(cat "$1/dev.pid" 2>/dev/null || true)
-  alive "$pid" && ours "$pid" && [ "$(listener_pid || true)" = "$pid" ]
+ours() { # pid is a bitcoin-buddy process
+  ps -p "$1" -o command= 2>/dev/null | grep -q "bitcoin-buddy"
 }
 
 size_of() { if [ -f "$1" ]; then wc -c <"$1" | tr -d ' '; else echo 0; fi; }
@@ -110,8 +101,7 @@ cmd_launch() {
     if alive "$(cat "$old/dev.pid" 2>/dev/null)"; then
       die "a run is live at $old; use it, or run: bb.sh cleanup"
     fi
-    echo "the last run's bot had stopped; cleaning that run up first"
-    cmd_cleanup
+    rm -f "$CURRENT"
   fi
   if port_busy; then
     die "port $PORT is in use (pid $(listener_pid)): another bitcoin-buddy dev may be running. Not touching it."
@@ -139,8 +129,6 @@ cmd_launch() {
     i=$((i + 1)); [ $i -lt 300 ] || die "no URL line after 30s; see $dir/evidence/dev.log"
     sleep 0.1
   done
-
-  bot_up "$dir" || die "bitcoin-buddy dev does not own port $PORT; see $dir/evidence/dev.log"
 
   # Ready means usable: P2's `menu` must answer with the P2 main menu. The URL line comes
   # before the bot subscribes, so an early probe can go unanswered: try up to 5 times.
@@ -191,7 +179,9 @@ cmd_restart() {
     n=$(basename "$f" .client)
     if alive "$(cat "$f")"; then open="$open $n"; fi
   done
-  for f in "$dir"/term/*.holder; do [ -e "$f" ] || continue; stop_holder "$f"; done
+  for f in "$dir"/term/*.holder; do
+    [ -e "$f" ] || continue; p=$(cat "$f"); alive "$p" && kill "$p" 2>/dev/null || true
+  done
   kill "$pid"; i=0; while alive "$pid" && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
   alive "$pid" && die "dev pid $pid did not stop"
   for f in "$dir"/term/*.client; do
@@ -214,7 +204,6 @@ cmd_restart() {
     i=$((i + 1)); [ $i -lt 300 ] || die "no URL line after 30s on restart"
     sleep 0.1
   done
-  bot_up "$dir" || die "bitcoin-buddy dev does not own port $PORT after restart; see $dir/evidence/dev.log"
   log "# restart: bot started (pid $pid)"
   for n in $open; do open_terminal "$dir" "$n"; done
   echo "restarted: pid $pid; terminals reopened:${open:- none}"
@@ -224,8 +213,6 @@ open_terminal() { # number
   local dir="$1" n="$2"
   local client="$dir/term/$n.client"
   if [ -f "$client" ] && alive "$(cat "$client")"; then return 0; fi
-  bot_up "$dir" || die "this run's bot is down or does not own port $PORT; run: bb.sh doctor"
-  stop_holder "$dir/term/$n.holder"
   local fifo="$dir/term/$n.fifo"
   rm -f "$fifo"; mkfifo "$fifo"
   touch "$dir/evidence/$n.txt"
@@ -261,16 +248,7 @@ cmd_say() {
   for f in "$dir"/evidence/+*.txt; do [ -e "$f" ] || continue; files+=("$f"); sizes+=("$(size_of "$f")"); done
 
   log ">>> $n: $text"
-  # Opening a fifo with no reader blocks, so write in the background, with a deadline.
-  (printf '%s\n' "$text" >"$dir/term/$n.fifo") 2>/dev/null &
-  local w=$! i=0
-  while alive "$w" && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
-  if alive "$w"; then
-    kill "$w" 2>/dev/null || true; wait "$w" 2>/dev/null || true
-    log "!!! the terminal for $n did not take the line"
-    die "the terminal for $n did not take the line within 5s; run: bb.sh doctor"
-  fi
-  wait "$w" || die "could not write to the terminal for $n"
+  printf '%s\n' "$text" >"$dir/term/$n.fifo"
 
   local start=$SECONDS last_change=-1 grew=0 total prev cur i
   prev=0; for i in "${!files[@]}"; do prev=$((prev + sizes[i])); done
@@ -367,7 +345,9 @@ cmd_cleanup() {
   [ -L "$CURRENT" ] || { echo "no run to clean up"; return 0; }
   local dir; dir=$(run_dir)
   local f p
-  for f in "$dir"/term/*.holder; do [ -e "$f" ] || continue; stop_holder "$f"; done
+  for f in "$dir"/term/*.holder; do
+    [ -e "$f" ] || continue; p=$(cat "$f"); alive "$p" && kill "$p" 2>/dev/null || true
+  done
   for f in "$dir"/term/*.client; do
     [ -e "$f" ] || continue; p=$(cat "$f")
     local i=0; while alive "$p" && [ $i -lt 40 ]; do sleep 0.1; i=$((i + 1)); done
