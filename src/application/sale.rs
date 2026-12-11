@@ -4,7 +4,7 @@ use crate::domain::lot::{CustodyMode, LotEvent, OpenedBy, SaleCustody, SaleOpene
 use crate::domain::money::{Fiat, Rupees};
 use crate::domain::pricing::{self, NoSale, Priced};
 use crate::domain::sale::{self, SaleRef};
-use crate::domain::{MainnetAddress, SignalNumber};
+use crate::domain::{DefaultMinimumBuy, MainnetAddress, SignalNumber};
 use crate::ports::PriceOracle;
 
 /// What a P1 asks the open-a-sale command to open.
@@ -68,7 +68,8 @@ pub(super) fn open_sale(
     }
     let now = spot.now;
     let spot = spot.spot(write)?;
-    let opening = match pricing::opening(p1.base_premium, request.fiat(), spot, &lots) {
+    let minimum = DefaultMinimumBuy::default();
+    let opening = match pricing::opening(p1.base_premium, request.fiat(), spot, &lots, minimum) {
         Ok(opening) => opening,
         Err(why) => return Ok(Some(SaleOutcome::NoSale(why))),
     };

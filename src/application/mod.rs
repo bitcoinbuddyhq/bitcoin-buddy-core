@@ -18,8 +18,8 @@ use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats};
 use crate::domain::pricing::{self, KeptSpot, SpotNeed};
 use crate::domain::sale::{SaleRef, open_sale_of};
 use crate::domain::{
-    Attachment, BasePremium, DefaultTradeAmount, File, MainnetAddress, Message, NewP1, P1, P1Id,
-    P1Setting, Sender, SignalNumber,
+    Attachment, BasePremium, DefaultMinimumBuy, DefaultTradeAmount, File, MainnetAddress, Message,
+    NewP1, P1, P1Id, P1Setting, Sender, SignalNumber,
 };
 use crate::ports::{ElectrumRpc, PriceOracle};
 
@@ -220,7 +220,7 @@ impl<E: ElectrumRpc> Bb<E> {
     ///
     /// The write does not complete. No P1 is then added, and no welcome is queued.
     pub fn add_p1(&mut self, p1: NewP1) -> Result<Option<P1Id>, sqlite::Error> {
-        let Some(p1) = p1.checked() else {
+        let Some(p1) = p1.checked(DefaultMinimumBuy::default()) else {
             return Ok(None);
         };
         let mut write = self.database.write()?;
@@ -301,7 +301,7 @@ impl<E: ElectrumRpc> Bb<E> {
         number: &SignalNumber,
         amount: Fiat,
     ) -> Result<Option<P1Id>, sqlite::Error> {
-        let Ok(amount) = DefaultTradeAmount::try_from(amount) else {
+        let Ok(amount) = DefaultTradeAmount::new(amount, DefaultMinimumBuy::default()) else {
             return Ok(None);
         };
         self.set_p1(number, P1Setting::DefaultTradeAmount(amount))

@@ -10,8 +10,8 @@ use crate::application::{Deactivation, add_p1, deactivate_p1, nickname_taken};
 use crate::domain::lot::{CustodyMode, Time};
 use crate::domain::money::{Fiat, Percent, Rupees};
 use crate::domain::{
-    BasePremium, DefaultTradeAmount, File, Introduction, NotADefaultTradeAmount, P1, P1Id,
-    P1Setting, ReferralShare, SignalNumber,
+    BasePremium, DefaultMinimumBuy, DefaultTradeAmount, File, Introduction, NotADefaultTradeAmount,
+    P1, P1Id, P1Setting, ReferralShare, SignalNumber,
 };
 
 const ROWS: &str = "\
@@ -615,7 +615,8 @@ impl Step {
             Some(Terms {
                 profile: profile()?,
                 introduction: introduction()?,
-                default_trade_amount: amount.try_into().ok()?,
+                default_trade_amount: DefaultTradeAmount::new(amount, DefaultMinimumBuy::default())
+                    .ok()?,
             })
         };
         Some(match text("screen")?.strip_prefix("Add: ")? {
@@ -670,7 +671,7 @@ fn referral_share(text: &str) -> Option<ReferralShare> {
 
 fn default_trade_amount(text: &str) -> Result<DefaultTradeAmount, String> {
     let fiat = Fiat::from(number(text).ok_or_else(|| NOT_ACCEPTED.to_owned())?);
-    fiat.try_into().map_err(|why| match why {
+    DefaultTradeAmount::new(fiat, DefaultMinimumBuy::default()).map_err(|why| match why {
         NotADefaultTradeAmount::BelowDefaultMinimumBuy(least) => below_default_minimum_buy(least),
         NotADefaultTradeAmount::AboveMaximumBuy(most) => above_maximum_buy(most),
     })
