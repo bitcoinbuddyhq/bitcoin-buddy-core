@@ -31,7 +31,7 @@ After an introduction is named, the next screen is the referral share prompt. `0
 
 A row marked later stays on its menu and answers `To be implemented.`. It does not open. The `(later)` on a row in these trees is that mark. It is not part of the reply. The reply is the screen in the seams. The screens under Reports, Wallet, and Phone are in [future](../future.md#3-reports-wallet-and-phone), and the referral payout's is in [future](../future.md#5-referral-payout). SIP's schedule stays unsettled in [roadmap](../roadmap.md), so SIP has no such screen.
 
-Until its Code item lands, a row answers like a row marked later. A lot's screen is the exception: `6` Acquisition fee shows from Code item `acquisition-fee`, and `7` Pay now from Code item `payout-batch`, because when a lot offers each row is that item's rule. Until then, `6` and `7` repeat that screen.
+Until its Code item lands, a row answers like a row marked later. A lot's screen is the exception. `6` Acquisition fee is on it only from Code item `acquisition-fee`, and `7` Pay now only from Code item `payout-batch`, because the condition each row has in the tree is that item's rule. Before its item lands, a row is off the screen even on a lot that meets its condition, and its digit repeats the screen, as any digit not on a menu does.
 
 P2 uses Note to Self, because the bot runs as P2's own Signal account ([messaging](messaging.md)). `menu`, or any message while no screen is open, shows the P2 main menu. `menu` from any screen returns there. That match is case-insensitive too, and a prompt does not take `menu` as its value.
 
@@ -644,7 +644,7 @@ To be implemented.
 0. Go back
 ```
 
-Before Code item `confirm-fiat`, P1 main `3` replies this:
+With Code item `p1-menu`, before Code item `confirm-fiat`, P1 main `3` replies this:
 
 ```
 To be implemented.
