@@ -4,4 +4,4 @@ The scaffold, the first domain-modeling slice, and the stack decision are done. 
 
 Project check, setup, and layout: [`tests/README.md`](../tests/README.md).
 
-**Next:** `settlement-pending`: Move the lot to settlement pending when the purchase cost is recovered. Specified in [`lot.md`](spec/lot.md) and [`external-sale.md`](spec/external-sale.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).
+**Next:** `oversized-request`: Reject an oversized request. Specified in [`sale.md`](spec/sale.md) and [`menu.md`](spec/menu.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).

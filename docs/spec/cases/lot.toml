@@ -127,6 +127,12 @@ sats = 1_000_000
 fiat = 80_000
 send = { now = "ar0s" }
 
+[act.send_later_whole_lot]
+kind = "record an external sale"
+sats = 1_066_666
+fiat = 80_000
+send = "later"
+
 [act.send_now_payout_batch]
 kind = "payout batch due"
 allocations = ["send_now_whole"]
@@ -249,6 +255,11 @@ acts = ["offer_expiry"]
 from = "offered"
 acts = ["send_now_whole"]
 read = { lot = "settlement pending", recovered_fiat = 80_000 }
+
+[given.whole_lot_recovered]
+from = "offered"
+acts = ["send_later_whole_lot"]
+read = { lot = "settlement pending", recovered_fiat = 80_000, saleable_sats = 0 }
 
 [given.send_now_locked]
 from = "send_now_recovered"
@@ -389,6 +400,7 @@ case = [
   { reach = "offered_sale_at_offering_released" },
   { reach = "send_now_recovered" },
   { reach = "send_now_locked" },
+  { reach = "whole_lot_recovered" },
 ]
 
 [[block]]

@@ -489,6 +489,16 @@ fn on_a_fresh_offered_lot_each_way_records_1000000_sats_for_80000_fiat_at_price_
 }
 
 #[test]
+fn on_a_fresh_offered_lot_each_way_1000000_sats_for_80000_fiat_makes_the_lot_settlement_pending_and_not_locked()
+ {
+    let recordings = each_way(1_000_000, 80_000).map(|sale| {
+        let (recorded, lot) = record(the_offered_lot, sale);
+        (recorded, lot.state())
+    });
+    assert_eq!(recordings, [(true, LotState::SettlementPending); 2]);
+}
+
+#[test]
 fn an_external_sale_keeps_its_note_or_no_note_after_bb_stops_and_starts_again() {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
