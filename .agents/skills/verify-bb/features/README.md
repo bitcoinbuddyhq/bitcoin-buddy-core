@@ -32,7 +32,7 @@ This folder is the maintained source for verifying what P2 and P1s see in BB's S
 - **Files.** The terminal sends and prints text only, and the fake passes on no attachment. So these can't be driven: an offered lot's screenshot and everything after it (offers to P1s, accepting an offer), an announcement's file, the backup file, `rate.png`, and a successful `restore`.
 - **Time.** The clock is the system clock. Sale expiry, offer expiry, weekly payout batches, and the seven-day backup can't be reached. The one-hour backup reminder needs a run kept alive an hour.
 - **Signal conditions only tests set.** A number off Signal, a network failure, disappearing messages, a Signal group chat, and P2's messages to other numbers from the phone.
-- **Not built yet.** Each of these answers `To be implemented.`, or has no row yet: Purchases, More's Sell and Refer a friend, both Cancels on a sale, Confirm fiat, Payouts, Reports, Default minimum buy, Wallet, Phone, SIP, Referral share, a lot's Edit the base price, Remove an external sale, and Remove lot, Archive, Acquisition fee, Pay now, split and slot lots, and no maximum available. [`docs/STATUS.md`](../../../../docs/STATUS.md) names the next Code item.
+- **Not built yet.** Each of these answers `To be implemented.`, or has no row yet: Purchases, More's Sell and Refer a friend, both Cancels on a sale, Confirm fiat, Payouts, Reports, Default minimum buy, Wallet, Phone, SIP, Referral share, a lot's Edit the base price, Remove an external sale, and Remove lot, Archive, Acquisition fee, Pay now, and split and slot lots. [`docs/STATUS.md`](../../../../docs/STATUS.md) names the next Code item.
 
 ## Feature entry contract
 
