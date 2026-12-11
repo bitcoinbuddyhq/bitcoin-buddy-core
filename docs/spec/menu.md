@@ -31,7 +31,7 @@ After an introduction is named, the next screen is the referral share prompt. `0
 
 A row marked later stays on its menu and answers `To be implemented.`. It does not open. The `(later)` on a row in these trees is that mark. It is not part of the reply. The reply is the screen in the seams. The screens under Reports, Wallet, and Phone are in [future](../future.md#3-reports-wallet-and-phone), and the referral payout's is in [future](../future.md#5-referral-payout). SIP's schedule stays unsettled in [roadmap](../roadmap.md), so SIP has no such screen.
 
-Until its Code item lands, a row answers like a row marked later.
+Until its Code item lands, a row answers like a row marked later. A lot's screen is the exception: `6` Acquisition fee shows from Code item `acquisition-fee`, and `7` Pay now from Code item `payout-batch`, because when a lot offers each row is that item's rule. Until then, `6` and `7` repeat that screen.
 
 P2 uses Note to Self, because the bot runs as P2's own Signal account ([messaging](messaging.md)). `menu`, or any message while no screen is open, shows the P2 main menu. `menu` from any screen returns there. That match is case-insensitive too, and a prompt does not take `menu` as its value.
 
@@ -611,9 +611,9 @@ Given the worked lot locked, Other amount `46480` says the lot is not open. Conf
 
 Given the worked lot settlement pending, custodial sats 320,000, the 560,000 sats not yet paid, and no reserve address, Payouts counts that custody-reserve payout and `2` lists the lot. The reserve-address prompt accepts `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` and sends the give-the-reserve-address command. The payout batch is not yet acknowledged, so no payout is returned and the daemon is not told to send. The lot stays listed. That command records the address in both modes. The row shows the reserve address and says no payout is returned yet. Acknowledge is not on that row. With the plugin off, acknowledging that payout batch sends the acknowledge-a-payout command with an on-chain fee of 2,000 sats. That command returns one custody-reserve payout of 320,000 sats to that address, and the row shows it. Opening that lot then does not offer the acquisition fee, and the row stays 320,000 sats. Acknowledge sends the acknowledge-a-payout command. With the plugin on, when that payout batch is acknowledged and the 30,000 was entered before that moment, BB tells the daemon to send 350,000 sats and the row shows that sent payout. Standing alone, no acquisition fee was entered, so BB tells the daemon to send 320,000 sats. Entering 30,000 after that send does not record. The row stays 320,000 sats. No further custody-reserve payout is sent. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The lot locks. Standing alone, the lot closed at a loss by send-now allocations of 946,416 sats and 120,250 sats, the entire net sats, with an entered acquisition fee of 30,000 sats, no custodial sats, and no send-later allocation, is on Payouts `2`. None of that fee is withheld from the lot.
 
-Opening the worked lot closed at a loss offers `1` Acquisition fee. Entering 30,000 sends the enter-the-acquisition-fee command. The acquisition fee is 30,000 sats. Opening that lot again does not offer the acquisition fee. Standing alone, the lot is closed at a loss by send-now allocations of 946,416 sats and 120,250 sats, the entire net sats, with no custodial sats and no send-later allocation. That payout batch is acknowledged. Entering 30,000 sends the enter-the-acquisition-fee command. The acquisition fee is 30,000 sats. No payout is returned and the daemon is not told to send. The lot is on Payouts `2`. The reserve-address prompt accepts `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` and sends the give-the-reserve-address command. With the plugin on, that command records the address and BB tells the daemon to send 30,000 sats to that address. No manual payout is returned. With the plugin off, that command returns 30,000 sats to that address. The lot stays closed at a loss.
+Opening the worked lot closed at a loss offers `6` Acquisition fee. Entering 30,000 sends the enter-the-acquisition-fee command. The acquisition fee is 30,000 sats. Opening that lot again does not offer the acquisition fee. Standing alone, the lot is closed at a loss by send-now allocations of 946,416 sats and 120,250 sats, the entire net sats, with no custodial sats and no send-later allocation. That payout batch is acknowledged. Entering 30,000 sends the enter-the-acquisition-fee command. The acquisition fee is 30,000 sats. No payout is returned and the daemon is not told to send. The lot is on Payouts `2`. The reserve-address prompt accepts `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` and sends the give-the-reserve-address command. With the plugin on, that command records the address and BB tells the daemon to send 30,000 sats to that address. No manual payout is returned. With the plugin off, that command returns 30,000 sats to that address. The lot stays closed at a loss.
 
-Given the worked lot closing, the acquisition fee not yet entered, and the P1's completed self-custody purchase of 46,480 not yet in a payout batch, opening the lot shows `1` Acquisition fee and `2` Pay now. `2` asks for that payout batch. With the plugin off, BB returns the manual batch for that purchase, and the lot is then on Payouts `1`.
+Given the worked lot closing, the acquisition fee not yet entered, and the P1's completed self-custody purchase of 46,480 not yet in a payout batch, opening the lot shows `6` Acquisition fee and `7` Pay now. `7` asks for that payout batch. With the plugin off, BB returns the manual batch for that purchase, and the lot is then on Payouts `1`.
 
 This Payouts `1` row runs with Code item `electrum-send`, which sends with the plugin on. Given the Electrum plugin is on and BB has told the daemon to send an open lot's completed self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, whether Pay now or the clock 168 hours after the lot was recorded, sent it, Payouts `1` lists that batch. No manual payout is returned. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. The lot stays open. Given the offered lot, before any acceptance, P2 uses Pay now before the 168 hours, while the lot is offered, and BB tells the daemon to send a send-now external sale of 50,000 sats for 4,000 fiat to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`. The clock 168 hours after the lot was recorded is after the 24 hours, and the lot is no longer offered, so that clock is not this send. The lot was recorded at the time it was offered. Payouts `1` lists that batch. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. The lot stays offered. Recovered fiat stays 4,000. The offers are not expired. Given the worked lot closing after the P1 receipt of 46,480 is confirmed, recovered fiat is 46,480, reserved fiat is 33,520, and the P1C sale of 33,520 fiat stays open. That completed P1 purchase does not expire. P2 uses Pay now while that P1C sale's 24 hours have not ended, and BB tells the daemon to send the completed purchase of 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. Payouts `1` lists that batch. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. Reserved fiat stays 33,520. The lot stays closing. It is not settlement pending and it is not locked. When that P1C sale's 24 hours end, that open sale expires, reserved fiat is 0, recovered fiat stays 46,480, and the lot is open. Standing alone, that batch was not acknowledged before the P1C sale expired. It is still on Payouts `1`. Acknowledging it then leaves the lot open. The send at 168 hours is after those 24 hours, so it is not this Pay now.
 
@@ -644,7 +644,7 @@ To be implemented.
 0. Go back
 ```
 
-With Code item `p1-menu`, before Code item `check-price`, P1 main `2` replies this, before Code item `price-sale`, P1 main `1` and `4` each do, until Code item `no-reply`, P1 main `1` from a Signal number that is no P1's does, and before Code item `confirm-fiat`, P1 main `3` does:
+Before Code item `confirm-fiat`, P1 main `3` replies this:
 
 ```
 To be implemented.
@@ -658,7 +658,7 @@ To be implemented.
 
 A P2 later row runs with the Code item that lands its menu in the table above ([roadmap](../roadmap.md)).
 
-With Code item `p2-menu`, P2 main `5` replies this, and each of `1`, `2`, `3`, `4`, and `6` does until its Code item lands:
+With Code item `p2-menu`, P2 main `5` replies this, and `2` does until Code item `payout-batch` lands:
 
 ```
 To be implemented.
@@ -1327,7 +1327,7 @@ Given P2 on the P2 main menu, `6` shows Desk:
 0. Go back
 ```
 
-`9` and `hello` each repeat it. `0` and `menu` each show the P2 main menu. Until its Code item lands, each of `1` and `2` replies `To be implemented.`, then Desk.
+`9` and `hello` each repeat it. `0` and `menu` each show the P2 main menu. Until Code item `default-minimum-buy` lands, `2` replies `To be implemented.`, then Desk.
 
 Given no backup key and no backup holder, Desk `5` shows Backups:
 

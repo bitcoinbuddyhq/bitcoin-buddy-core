@@ -152,3 +152,31 @@ Not settled:
 
 - Whether `subscribeReceive` gives the bot each delivery receipt with the timestamp signal-cli gave that send.
 - Whether moving I've paid off `1` is enough instead. The row left on `1` takes the repeated tap, and Cancel there would cancel the sale the P1 just opened.
+
+## 25. Does Add take P2's own number as a P1?
+
+Settle this before Code item `on-device-check`, the first item that runs BB on P2's own account.
+
+Friends → Add accepts P2's own number, because a Signal number that is not already a P1 needs only the shape in [messaging](docs/spec/messaging.md) ([menu](docs/spec/menu.md)). BB reads every message from that number as P2's, so that P1 never finishes onboarding or opens a sale, and its welcome and each announcement go to P2's Note to Self. Backups → Backup holder already refuses P2's own number ([backup](docs/spec/backup.md)).
+
+Proposal: Add's Signal-number prompt refuses P2's own number and repeats, as Backup holder does.
+
+## 26. Does deactivating a P1 drop an announcement queued to them?
+
+Settle this before Code item `accept-offer`, which removes an offer queued to a P1 when that P1 is deactivated ([p1](docs/spec/p1.md)).
+
+An announcement leaves one P1 at a time, 15 seconds apart, so its last copy can wait minutes ([p1](docs/spec/p1.md)). A P1 whom P2 deactivates in that time still gets it, because neither deactivation nor the outbound queue removes it ([messaging](docs/spec/messaging.md)). The P1 spec says what deactivation does to a queued offer, and not to a queued announcement.
+
+Proposal: deactivating a P1 removes each announcement queued to them, as it removes a queued offer.
+
+## 27. What does a P1 get when their sale is cancelled or confirmed?
+
+Settle this before Code item `cancel-sale`, and the confirm before Code item `confirm-fiat`.
+
+Open sales → Cancel sends the cancel-a-sale command, and Confirm fiat sends the confirm-fiat command ([menu](docs/spec/menu.md), [lot](docs/spec/lot.md)). No spec says what that P1 receives, or which screen they have after. A sale expiry sends that P1 a message that shows the P1 main menu ([menu](docs/spec/menu.md)), and after a restart, the pay screen of a sale that ended another way is no screen.
+
+Not settled:
+
+- Whether P2's Cancel sends that P1 a message, and which screen it shows.
+- Whether Confirm fiat sends that P1 a message, and which screen it shows.
+- The reply to the P1's own Cancel on the pay screen.
