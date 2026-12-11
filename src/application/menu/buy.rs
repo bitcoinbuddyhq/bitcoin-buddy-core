@@ -11,7 +11,7 @@ use crate::domain::lot::{LotEventId, LotId};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees};
 use crate::domain::pricing::{self, NoSale, Priced};
 use crate::domain::sale::{SaleRef, open_sale_of};
-use crate::domain::{DefaultMinimumBuy, MainnetAddress, SignalNumber};
+use crate::domain::{MainnetAddress, SignalNumber};
 use crate::ports::PriceOracle;
 
 const AMOUNTS: [u64; 4] = [2_500, 5_000, 10_000, 25_000];
@@ -81,7 +81,7 @@ pub(super) fn open(
     let spot = oracle.spot(write)?;
     let lots = write.lots()?;
     let lots = lots.iter().map(|(_, lot)| lot);
-    let minimum = DefaultMinimumBuy::default();
+    let minimum = write.default_minimum_buy()?;
     let line = match pricing::price_default_minimum_buy(p1.base_premium, spot, lots, minimum) {
         Ok(_) => return Ok(Some(P1Answer::shows(P1Screen::Buy(Screen::Amounts)))),
         Err(NoSale::NoSpot) => NO_PRICE,
@@ -379,7 +379,7 @@ fn price(
     let p1 = write.p1(sender)?.expect("only a P1 opens Buy");
     let spot = oracle.spot(write)?;
     let lots = write.lots()?;
-    let minimum = DefaultMinimumBuy::default();
+    let minimum = write.default_minimum_buy()?;
     let opening = pricing::opening(p1.base_premium, fiat, spot, &lots, minimum);
     Ok(match opening {
         Ok(opening) => shows(Screen::shown(opening.priced, None)),
