@@ -1,12 +1,13 @@
-use super::{NOT_ACCEPTED, spot_line, to_be_implemented};
+use super::{NOT_ACCEPTED, above_maximum_buy, number, spot_line, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write};
-use crate::application::SpotSource;
 use crate::application::backup::{
     self, BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber,
 };
-use crate::domain::SignalNumber;
-use crate::domain::money::Rupees;
+use crate::application::{SpotSource, StillForSale, set_default_minimum_buy};
+use crate::domain::lot::Time;
+use crate::domain::money::{Fiat, Rupees};
 use crate::domain::status::Status;
+use crate::domain::{DefaultMinimumBuy, NotADefaultMinimumBuy, SignalNumber};
 use crate::ports::PriceOracle;
 
 const DESK: &str = "\
@@ -45,11 +46,13 @@ const OWN_NUMBER: &str = "The backup holder must be another number.";
 const KEY_SET: &str = "Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.";
 const HOLDER_SET: &str = "Backup holder set. Turn off disappearing messages in that chat.";
 const BACKING_UP: &str = "Backing up now.";
+const MINIMUM_SET: &str = "Default minimum buy set.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
     Desk,
     Status,
+    DefaultMinimumBuy,
     Backups,
     KeyPrompt,
     HolderPrompt,
@@ -57,9 +60,10 @@ enum State {
 }
 
 /// Each screen with the name BB stores it by.
-const NAMES: [(State, &str); 6] = [
+const NAMES: [(State, &str); 7] = [
     (State::Desk, "Desk"),
     (State::Status, "Status"),
+    (State::DefaultMinimumBuy, "Default minimum buy"),
     (State::Backups, "Backups"),
     (State::KeyPrompt, "Backup key"),
     (State::HolderPrompt, "Backup holder"),
@@ -84,10 +88,14 @@ impl Screen {
     ) -> Result<Option<(Self, String)>, Error> {
         let (above, state) = match (self.0, text) {
             (State::Desk, "0") => return Ok(None),
-            (State::Desk, "2" | "3" | "4") => {
+            (State::Desk, "3" | "4") => {
                 return Ok(Some((Self(State::Desk), to_be_implemented(DESK))));
             }
-            (State::Status, "0") => (None, State::Desk),
+            (State::Desk, "2") => (None, State::DefaultMinimumBuy),
+            (State::Status | State::DefaultMinimumBuy, "0") => (None, State::Desk),
+            (State::DefaultMinimumBuy, _) => {
+                return confirm_minimum(text, write, oracle.now).map(Some);
+            }
             (State::Desk, "1") | (State::Status, _) => (None, State::Status),
             (State::Desk, "5")
             | (State::KeyPrompt | State::HolderPrompt | State::HowToMakeABackupKey, "0") => {
@@ -128,6 +136,7 @@ impl Screen {
         let screen = match state {
             State::Desk => DESK.to_owned(),
             State::Status => status(write, oracle)?,
+            State::DefaultMinimumBuy => minimum_prompt(write)?,
             State::Backups => backups(write)?,
             State::KeyPrompt => KEY_PROMPT.to_owned(),
             State::HolderPrompt => HOLDER_PROMPT.to_owned(),
@@ -171,6 +180,61 @@ fn status(
         Rupees(status.reserved_fiat),
         Rupees(status.purchase_cost_left),
     ))
+}
+
+/// P2 confirms `text` at the default minimum buy prompt: Desk once it is set, else the prompt
+/// again with why on the lines above it.
+fn confirm_minimum(
+    text: &str,
+    write: &mut Write<'_>,
+    now: Time,
+) -> Result<(Screen, String), Error> {
+    let minimum = number(text).map(|fiat| DefaultMinimumBuy::try_from(Fiat::from(fiat)));
+    let refused = match minimum {
+        None => NOT_ACCEPTED.to_owned(),
+        Some(Err(why)) => not_a_minimum(why),
+        Some(Ok(minimum)) => match set_default_minimum_buy(write, minimum, now)? {
+            Ok(()) => return Ok((Screen(State::Desk), format!("{MINIMUM_SET}\n{DESK}"))),
+            Err(still) => still_for_sale(&still),
+        },
+    };
+    let prompt = minimum_prompt(write)?;
+    Ok((
+        Screen(State::DefaultMinimumBuy),
+        format!("{refused}\n{prompt}"),
+    ))
+}
+
+/// The prompt shows the default minimum buy as of this write.
+fn minimum_prompt(write: &Write<'_>) -> Result<String, Error> {
+    let minimum = write.default_minimum_buy()?;
+    Ok(format!(
+        "Default minimum buy: {}\n\
+         Enter the default minimum buy, like 2,500.\n\
+         0. Go back",
+        Rupees(minimum.get())
+    ))
+}
+
+fn not_a_minimum(why: NotADefaultMinimumBuy) -> String {
+    match why {
+        NotADefaultMinimumBuy::BelowLeast(least) => {
+            format!("The default minimum buy is at least {}.", Rupees(least))
+        }
+        NotADefaultMinimumBuy::AboveMaximumBuy(most) => above_maximum_buy(most),
+    }
+}
+
+/// One line for each of `still`, in its order.
+fn still_for_sale(still: &[StillForSale]) -> String {
+    let line = |still: &StillForSale| match still {
+        StillForSale::OpenSale => "There is an open sale.",
+        StillForSale::Offer => "An offer has not been accepted and has not expired.",
+        StillForSale::OfferedLot => "A lot is offered.",
+        StillForSale::OpenLot => "A lot is open.",
+    };
+    let lines: Vec<_> = still.iter().map(line).collect();
+    lines.join("\n")
 }
 
 /// Backups shows what P2 has set as of this write.
