@@ -15,6 +15,7 @@ git config --local user.signingkey ""
 git config --local commit.gpgSign false
 git config --local tag.gpgSign false
 git config --local core.hooksPath .githooks
+git config --local commit.template "$ROOT/.gitmessage"
 
 overwrite_cursor_global() {
 	global_name=$(git config --global --get user.name || true)

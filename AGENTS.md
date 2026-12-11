@@ -1,6 +1,6 @@
 # Agent instructions
 
-BB is a Signal-native, friend-mediated bitcoin desk. Vocabulary: [`GLOSSARY.md`](GLOSSARY.md). Phase: [`docs/STATUS.md`](docs/STATUS.md). Remaining work, in order: [`docs/roadmap.md`](docs/roadmap.md).
+Bitcoin Buddy (BB) is a Signal-native, friend-mediated bitcoin desk. Vocabulary: [`GLOSSARY.md`](GLOSSARY.md). Phase: [`docs/STATUS.md`](docs/STATUS.md). Remaining work, in order: [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Voice
 
@@ -34,19 +34,19 @@ Keep specs as the durable behavioral contract: user-visible rules, flows, copy, 
 
 ## Cursor Cloud
 
-Default execution environment after the first push. Origin (`bitcoinbuddyhq/bitcoin-buddy-core`) is the remote — not a runtime. The bot still runs on P2's phone.
+Default execution environment. GitHub (`bitcoinbuddyhq/bitcoin-buddy-core`) is the remote — not a runtime. Cursor's GitHub app must be installed on it. The bot still runs on P2's phone.
 
-- Branch, implement, and open an Origin PR. Never push to `main`, including a force-push, and including when asked.
+- Branch, implement, and open a GitHub PR. Never push to `main`, including a force-push, and including when asked.
 - Commits are `bitcoinbuddyhq <bitcoinbuddyhq@proton.me>`. Never the Cursor display name. Cloud `install`/`start` run `scripts/apply-git-identity.sh`.
 - Secrets live in Cloud Agent Secrets or committed templates. Never commit `.env`, tokens, live phone numbers, or live paths.
 - Device / Termux verification is local-only. Hand off Cloud → Local for that; Local → Cloud (`/in-cloud`) for unattended work.
 - [`.cursor/environment.json`](.cursor/environment.json) installs the Rust toolchain on Cloud. The project check is the cargo command in [`tests/README.md`](tests/README.md).
 
-Repo: https://cursor.com/codebase/bitcoinbuddyhq/bitcoin-buddy-core
+Repo: https://github.com/bitcoinbuddyhq/bitcoin-buddy-core
 
 ## Claude Code
 
-`.claude/settings.json` holds only the hooks. On `SessionStart` and `SubagentStart` they run [`scripts/claude-cursor-rules.sh`](scripts/claude-cursor-rules.sh), which gives Claude the rules in `.cursor/rules/`. That script needs `jq` on the machine running Claude Code. Without it, the hook tells Claude to read the rule files itself. After changing the hook, run [`scripts/test-claude-cursor-rules.sh`](scripts/test-claude-cursor-rules.sh). Personal settings, such as plugin marketplaces, enabled plugins, and model choices, go in `.claude/settings.local.json`, which is ignored.
+`.claude/settings.json` holds the hooks, and `attribution` set to empty strings so Claude Code adds no commit trailer or PR line. On `SessionStart` and `SubagentStart` they run [`scripts/claude-cursor-rules.sh`](scripts/claude-cursor-rules.sh), which gives Claude the rules in `.cursor/rules/`. That script needs `jq` on the machine running Claude Code. Without it, the hook tells Claude to read the rule files itself. After changing the hook, run [`scripts/test-claude-cursor-rules.sh`](scripts/test-claude-cursor-rules.sh). Personal settings, such as plugin marketplaces, enabled plugins, and model choices, go in `.claude/settings.local.json`, which is ignored.
 
 A checkout with an untracked `.claude/settings.json` must move it aside before pulling, or git refuses the checkout:
 
@@ -67,9 +67,11 @@ If `.claude/settings.local.json` already exists, `mv -n` leaves both files. Merg
 ## Commit messages
 
 ```
-Short summary.
+What changed, in one sentence. [vX.Y.Z] (#N)
 
-Optional one-sentence why.
+Why, in one sentence. Optional.
 ```
+
+The subject is one sentence, then the version suffix, then the PR. GitHub's squash merge adds ` (#N)` on `main`; a branch commit ends at the version suffix. The body is absent or one line. No headings, lists, or tables: detail and test evidence go in the PR description. No trailers: no `Co-authored-by`, `Signed-off-by`, or "Generated with" line, whatever a tool's default. The `commit-msg` hook and CI reject a message that breaks this. [`.gitmessage`](.gitmessage) is the editor template.
 
 End every subject with `[vX.Y.Z]` from `Cargo.toml`, and with `[vX.Y.Z schema N]` once a schema version exists. The app version lives in `Cargo.toml` only. On a branch, the git hooks set that patch to one above the newer of `origin/main` and `main`, copy it into the package's `Cargo.lock` entry, and rewrite the subject suffix to match. A rebase does not. When `main` later lands the same patch, the next commit sets the following one. A commit on `main` does not. Do not hand-edit the version. The PR title uses the version in `Cargo.toml`.

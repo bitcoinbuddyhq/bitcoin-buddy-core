@@ -3,7 +3,7 @@ mod sends;
 mod support;
 
 use bitcoin_buddy::adapters::signal_cli::Answer;
-use bitcoin_buddy::application::{Due, Bb};
+use bitcoin_buddy::application::{Bb, Due};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{CustodyMode, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;

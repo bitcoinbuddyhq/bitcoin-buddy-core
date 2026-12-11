@@ -1,0 +1,5 @@
+What changed, in one sentence. [vX.Y.Z]
+
+Why, in one sentence. Optional.
+# One subject line, one optional body line, no trailers. See AGENTS.md "Commit messages".
+# The hooks set the version suffix. GitHub's squash merge adds (#N) on main.

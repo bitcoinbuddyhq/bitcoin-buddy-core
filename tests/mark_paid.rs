@@ -6,7 +6,9 @@ use std::path::PathBuf;
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
-use bitcoin_buddy::domain::lot::{CustodyMode, LotEvent, LotId, Offering, Recorded, SaleState, Time};
+use bitcoin_buddy::domain::lot::{
+    CustodyMode, LotEvent, LotId, Offering, Recorded, SaleState, Time,
+};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{Message, NewP1, Sender, SignalNumber};
 use sends::{answer_sends, answer_sends_with_recipients};

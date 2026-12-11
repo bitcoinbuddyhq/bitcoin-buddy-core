@@ -8,7 +8,7 @@ use tokio::select;
 
 use crate::adapters::signal_cli::{self, Answer, Event, SignalCli};
 use crate::adapters::sqlite;
-use crate::application::{Due, Bb, Outbound};
+use crate::application::{Bb, Due, Outbound};
 use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
 /// Give BB each message signal-cli delivers, run the backup-due clock command, and send what the

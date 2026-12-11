@@ -1,4 +1,4 @@
-# BB
+# Bitcoin Buddy
 
 Vocabulary for this project. Glossary only — no implementation, no flows.
 

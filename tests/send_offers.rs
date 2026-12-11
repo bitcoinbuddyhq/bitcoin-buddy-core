@@ -4,7 +4,7 @@ mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{Answer, Reason};
-use bitcoin_buddy::application::{Due, Bb, Request};
+use bitcoin_buddy::application::{Bb, Due, Request};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Screenshot, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;

@@ -1,10 +1,12 @@
 #!/bin/sh
-# Point the subject suffix at the staged package version.
+# Point the subject suffix at the staged package version, then check the template.
 set -eu
 
 hook_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 # shellcheck disable=SC1091
 . "$hook_dir/version.sh"
+# shellcheck disable=SC1091
+. "$hook_dir/message.sh"
 
 on_feature_branch || exit 0
 
@@ -21,4 +23,10 @@ trap 'rm -rf "$dir"' EXIT
 git show :Cargo.toml >"$dir/index.toml"
 ver=$(package_version_from_file "$dir/index.toml") || exit 0
 rewrite_subject_file "$1" "$ver"
+
+problems=$(message_problems "$1" branch)
+if [ -n "$problems" ]; then
+	printf 'commit-msg: the message breaks the template in AGENTS.md "Commit messages":\n%s\n' "$problems" >&2
+	exit 1
+fi
 exit 0

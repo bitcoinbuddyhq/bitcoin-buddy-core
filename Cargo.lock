@@ -125,6 +125,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32637268377fc7b10a8c6d51de3e7fba1ce5dd371a96e342b34e6078db558e7f"
 
 [[package]]
+name = "bitcoin-buddy"
+version = "0.0.100"
+dependencies = [
+ "age",
+ "base64",
+ "bech32",
+ "bitcoin-buddy-domain",
+ "rusqlite",
+ "serde_json",
+ "tokio",
+ "toml 0.9.12+spec-1.1.0",
+ "x25519-dalek",
+]
+
+[[package]]
+name = "bitcoin-buddy-domain"
+version = "0.0.0"
+dependencies = [
+ "bech32",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "bitflags"
 version = "2.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -488,29 +511,6 @@ name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
-
-[[package]]
-name = "bitcoin-buddy"
-version = "0.0.99"
-dependencies = [
- "age",
- "base64",
- "bech32",
- "bitcoin-buddy-domain",
- "rusqlite",
- "serde_json",
- "tokio",
- "toml 0.9.12+spec-1.1.0",
- "x25519-dalek",
-]
-
-[[package]]
-name = "bitcoin-buddy-domain"
-version = "0.0.0"
-dependencies = [
- "bech32",
- "sha2 0.10.9",
-]
 
 [[package]]
 name = "futures"

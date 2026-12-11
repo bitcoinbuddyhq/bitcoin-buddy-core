@@ -10,7 +10,7 @@ use age::secrecy::ExposeSecret;
 use age::x25519::Identity;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{Answer, MessageTimer, Reason, SignalCli};
-use bitcoin_buddy::application::{BackupHolder, BackupKey, Due, Bb};
+use bitcoin_buddy::application::{BackupHolder, BackupKey, Bb, Due};
 use bitcoin_buddy::dev::FakeSignalCli;
 use bitcoin_buddy::domain::lot::{CustodyMode, LotId, LotState, Time};
 use bitcoin_buddy::domain::money::{Fiat, Sats};
@@ -595,7 +595,11 @@ fn making_a_backup_leaves_no_file_in_fss_folder_but_the_database_and_its_wal_and
     let (folder, _bb, _secret, _shown, _files) = the_1520_backup();
     assert_eq!(
         file_names(folder.path()),
-        ["bitcoin-buddy.db", "bitcoin-buddy.db-shm", "bitcoin-buddy.db-wal"]
+        [
+            "bitcoin-buddy.db",
+            "bitcoin-buddy.db-shm",
+            "bitcoin-buddy.db-wal"
+        ]
     );
 }
 
@@ -995,13 +999,17 @@ async fn restore_into_an_empty_folder_exits_with_status_0_and_leaves_only_bitcoi
         (status, file_names(data.path())),
         (
             Some(0),
-            vec!["bitcoin-buddy.db".to_owned(), "bitcoin-buddy.lock".to_owned()]
+            vec![
+                "bitcoin-buddy.db".to_owned(),
+                "bitcoin-buddy.lock".to_owned()
+            ]
         )
     );
 }
 
 #[tokio::test]
-async fn bitcoin_buddy_started_next_on_a_restored_folder_has_the_worked_lot_open_with_its_figures() {
+async fn bitcoin_buddy_started_next_on_a_restored_folder_has_the_worked_lot_open_with_its_figures()
+{
     let (_data, bb, _secret) = started_next_on_the_restored_1520_backup().await;
     assert_eq!(figures(&bb), [the_worked_lot_open()]);
 }
@@ -1230,7 +1238,11 @@ async fn restore_into_a_folder_that_holds_a_database_exits_with_status_1_and_cha
 async fn restore_into_a_folder_that_holds_only_bitcoin_buddy_db_wal_exits_with_status_1_and_installs_nothing()
  {
     let (home, desk) = a_desk_where_bb_was_killed_right_after_p2_recorded_the_second_lot().await;
-    fs::rename(desk.join("bitcoin-buddy.db"), home.path().join("bitcoin-buddy.db")).unwrap();
+    fs::rename(
+        desk.join("bitcoin-buddy.db"),
+        home.path().join("bitcoin-buddy.db"),
+    )
+    .unwrap();
     let (backup, secret) = the_1520_backup_file();
     let (status, _stderr) = restore(&desk, &backup, &secret).await;
     assert_eq!(

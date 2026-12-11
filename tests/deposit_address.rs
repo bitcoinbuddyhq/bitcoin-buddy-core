@@ -2,7 +2,7 @@ mod sends;
 mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
-use bitcoin_buddy::application::{Deposit, Bb, RecordedLot};
+use bitcoin_buddy::application::{Bb, Deposit, RecordedLot};
 use bitcoin_buddy::dev::FixtureDaemon;
 use bitcoin_buddy::domain::lot::{Lot, LotId, LotState, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};

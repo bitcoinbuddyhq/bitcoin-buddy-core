@@ -1,5 +1,5 @@
 use bitcoin_buddy::adapters::signal_cli::{Answer, MessageTimer};
-use bitcoin_buddy::application::{Due, Bb};
+use bitcoin_buddy::application::{Bb, Due};
 use bitcoin_buddy::domain::SendFile;
 use bitcoin_buddy::domain::lot::Time;
 use bitcoin_buddy::ports::ElectrumRpc;
