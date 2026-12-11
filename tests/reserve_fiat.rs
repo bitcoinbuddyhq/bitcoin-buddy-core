@@ -1,3 +1,4 @@
+mod onboarded;
 mod sends;
 mod support;
 
@@ -10,7 +11,8 @@ use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
 use bitcoin_buddy::domain::pricing::Priced;
 use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, Sender, SignalNumber};
 use bitcoin_buddy::ports::PriceOracle;
-use sends::{answer_sends, answer_sends_with_recipients};
+use onboarded::add_onboarded;
+use sends::{answer_sends, answer_sends_until, answer_sends_with_recipients};
 use support::Folder;
 
 const P2: &str = "+910000000000";
@@ -50,6 +52,11 @@ Pay Rs. 2,500 to p2-lot@fixture.
 
 const PAY_46480: &str = "\
 Pay Rs. 46,480 to p2-lot@fixture.
+1. I've paid
+2. Cancel";
+
+const PAY_10000: &str = "\
+Pay Rs. 10,000 to p2-lot@fixture.
 1. I've paid
 2. Cancel";
 
@@ -745,6 +752,39 @@ fn with_two_offered_lots_and_no_open_lot_other_amount_2500_says_sats_are_not_ava
             vec![ADD_LIQUIDITY.to_owned()],
             Some(SIGNAL_NUMBER_PROMPT),
             vec![0, 0]
+        )
+    );
+}
+
+#[test]
+fn with_two_offered_lots_and_no_open_lot_after_other_amount_2500_says_sats_are_not_available_cid_s_offer_on_the_later_lot_still_accepts()
+ {
+    let folder = Folder::fresh();
+    let oracle = FixedSpot::new(Some(spot(8_000_000)));
+    let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
+    add_onboarded(&mut chat.bb, cid());
+    chat.bb.record_lot(offered_lot(), Time(0)).unwrap();
+    chat.bb.record_lot(offered_lot(), Time(0)).unwrap();
+    answer_sends_until(&mut chat.bb, None, Time(15_000));
+    chat.walk(&["trade", "1", "5"]);
+    let no_sale = chat.send("2500");
+    let cid = Message {
+        sender: Sender::Other(number(CID)),
+        text: Some("1".to_owned()),
+        files: vec![],
+    };
+    chat.bb.receive(&cid, Time(0), &chat.oracle).unwrap();
+    let to_cid = answer_sends_with_recipients(&mut chat.bb).into_iter();
+    let to_cid: Vec<_> = to_cid
+        .filter(|(to, _)| to == CID)
+        .map(|(_, body)| body)
+        .collect();
+    assert_eq!(
+        (no_sale.as_deref(), to_cid, chat.reserved_fiat()),
+        (
+            Some(SATS_NOT_AVAILABLE),
+            vec![PAY_10000.to_owned()],
+            vec![0, 10_000]
         )
     );
 }

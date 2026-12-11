@@ -57,6 +57,7 @@ impl FakeSignalCli {
             timestamp: 0,
             connections: 0,
             held: None,
+            held_to: None,
             left_signal: Vec::new(),
             sent_off_signal: Vec::new(),
             network_failure: None,
@@ -153,12 +154,24 @@ impl FakeSignalCli {
     /// Hold the answer to each send P2 makes, as a send on P2's phone waits on the network.
     /// The fake still records the send and delivers its message.
     pub fn hold_answers_to_p2_sends(&self) {
-        lock(&self.exchange).held.get_or_insert_with(Vec::new);
+        let mut exchange = lock(&self.exchange);
+        exchange.held.get_or_insert_with(Vec::new);
+        exchange.held_to = None;
+    }
+
+    /// Hold the answer to each send P2 makes to `recipient` only. The fake still records each
+    /// send and delivers its message.
+    pub fn hold_answers_to_p2_sends_to(&self, recipient: &SignalNumber) {
+        let mut exchange = lock(&self.exchange);
+        exchange.held.get_or_insert_with(Vec::new);
+        exchange.held_to = Some(recipient.clone());
     }
 
     /// Write every held answer, oldest first, and stop holding.
     pub fn answer_held_sends(&self) {
-        for (outbox, answer) in lock(&self.exchange).held.take().into_iter().flatten() {
+        let mut exchange = lock(&self.exchange);
+        exchange.held_to = None;
+        for (outbox, answer) in exchange.held.take().into_iter().flatten() {
             let _ = outbox.send(answer);
         }
     }
@@ -228,6 +241,8 @@ struct Exchange {
     connections: usize,
     /// Answers to P2's sends, with the connection each goes to, while the fake holds them.
     held: Option<Vec<(UnboundedSender<String>, String)>>,
+    /// The one recipient whose sends from P2 have their answers held. None holds them all.
+    held_to: Option<SignalNumber>,
     left_signal: Vec<SignalNumber>,
     sent_off_signal: Vec<Sent>,
     network_failure: Option<SignalNumber>,
@@ -249,6 +264,14 @@ struct Subscription {
     account: SignalNumber,
     id: u64,
     outbox: UnboundedSender<String>,
+}
+
+/// A send's recipients.
+fn recipients(params: &Value) -> Option<Vec<SignalNumber>> {
+    match &params["recipient"] {
+        Value::Array(recipients) => recipients.iter().map(number).collect(),
+        recipient => number(recipient).map(|recipient| vec![recipient]),
+    }
 }
 
 fn lock(exchange: &Mutex<Exchange>) -> MutexGuard<'_, Exchange> {
@@ -352,8 +375,11 @@ impl Exchange {
         };
         let reply = format!("{reply}\n");
         let from_p2 = self.account(params).as_ref() == Some(&self.p2);
+        let to_held = self.held_to.as_ref().is_none_or(|held_to| {
+            recipients(params).is_some_and(|recipients| recipients.contains(held_to))
+        });
         match &mut self.held {
-            Some(held) if from_p2 && request["method"] == "send" => {
+            Some(held) if from_p2 && request["method"] == "send" && to_held => {
                 held.push((outbox.clone(), reply));
             }
             _ => {
@@ -381,11 +407,7 @@ impl Exchange {
 
     fn send(&mut self, params: &Value, outbox: &UnboundedSender<String>) -> Answer {
         let from = self.account(params).ok_or(INVALID_REQUEST)?;
-        let recipients = match &params["recipient"] {
-            Value::Array(recipients) => recipients.iter().map(number).collect(),
-            recipient => number(recipient).map(|recipient| vec![recipient]),
-        }
-        .ok_or(INVALID_REQUEST)?;
+        let recipients = recipients(params).ok_or(INVALID_REQUEST)?;
         let body = params["message"].as_str().ok_or(INVALID_REQUEST)?;
         let attachments = params["attachments"]
             .as_array()

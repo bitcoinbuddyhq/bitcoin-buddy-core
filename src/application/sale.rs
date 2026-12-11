@@ -1,6 +1,8 @@
 use super::SpotSource;
 use crate::adapters::sqlite::{Error, Write};
-use crate::domain::lot::{CustodyMode, LotEvent, OpenedBy, SaleCustody, SaleOpened, Time};
+use crate::domain::lot::{
+    CustodyMode, LotEvent, LotId, NoAcceptance, OpenedBy, SaleCustody, SaleOpened, Time,
+};
 use crate::domain::money::{Fiat, Rupees};
 use crate::domain::pricing::{self, NoSale, Priced};
 use crate::domain::sale::{self, SaleRef};
@@ -49,6 +51,73 @@ pub enum SaleOutcome {
     /// This P1 already has an open sale, on this lot or another.
     HasOpenSale(SaleRef),
     NoSale(NoSale),
+}
+
+/// What the accept-an-offer command did. Only `Opened` changes the lot ledger.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AcceptOutcome {
+    /// A sale opened on `sale.lot` at the offer's fiat, sats, and price. Its fiat is reserved,
+    /// and its sale allocation is taken.
+    Opened { sale: SaleRef },
+    /// The P1 is in self-custody and gave no destination. The offer stays.
+    AddressNeeded,
+    /// This P1 already has an open sale, on this lot or another. The offer is dropped.
+    HasOpenSale(SaleRef),
+    /// The lot opens no sale on the offer.
+    NoAcceptance(NoAcceptance),
+}
+
+/// An offer a P1 holds: its lot, and its fiat, premium, and price.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Offer {
+    pub(super) lot: LotId,
+    pub(super) priced: Priced,
+}
+
+pub(super) fn accept_offer(
+    write: &mut Write<'_>,
+    number: &SignalNumber,
+    offer: Offer,
+    destination: Option<MainnetAddress>,
+    now: Time,
+) -> Result<Option<AcceptOutcome>, Error> {
+    let Some(p1) = write.p1(number)?.filter(|p1| !p1.deactivated) else {
+        return Ok(None);
+    };
+    let id = write.p1_id(number)?.expect("a recorded P1 has an id");
+    let lots = write.lots()?;
+    if let Some(open) = sale::open_sale_of(id, &lots) {
+        super::menu::drop_offer(write, number)?;
+        return Ok(Some(AcceptOutcome::HasOpenSale(open.sale)));
+    }
+    let (_, lot) = lots
+        .iter()
+        .find(|(lot, _)| *lot == offer.lot)
+        .expect("an offer's lot is recorded");
+    let Offer { priced, .. } = offer;
+    if let Err(why) = lot.offer_acceptance(priced.fiat, priced.sats(), now) {
+        return Ok(Some(AcceptOutcome::NoAcceptance(why)));
+    }
+    let custody = match (p1.custody_mode, destination) {
+        (CustodyMode::Custody, _) => SaleCustody::Custody,
+        (CustodyMode::SelfCustody, Some(destination)) => SaleCustody::SelfCustody { destination },
+        (CustodyMode::SelfCustody, None) => return Ok(Some(AcceptOutcome::AddressNeeded)),
+    };
+    let opened = SaleOpened {
+        opened_by: OpenedBy::OfferAcceptance,
+        p1: id,
+        custody,
+        fiat: priced.fiat,
+        sats: priced.sats(),
+        price: priced.price,
+    };
+    let place = write.append(offer.lot, now, LotEvent::SaleOpened(opened))?;
+    super::menu::drop_offer(write, number)?;
+    let sale = SaleRef {
+        lot: offer.lot,
+        sale: place,
+    };
+    Ok(Some(AcceptOutcome::Opened { sale }))
 }
 
 pub(super) fn open_sale(

@@ -26,7 +26,7 @@ use crate::ports::{ElectrumRpc, PriceOracle};
 pub use backup::{BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber, Reminder};
 pub use outbound::{Due, Outbound};
 pub use restore::{NotRestored, restore};
-pub use sale::{Request, SaleOutcome};
+pub use sale::{AcceptOutcome, Request, SaleOutcome};
 
 const RETRY_AFTER_MILLIS: i64 = 60_000;
 const ONE_P1_AT_A_TIME_MILLIS: i64 = 15_000;
@@ -229,8 +229,10 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(added)
     }
 
-    /// P2's deactivate-a-P1 command. The P1 stays recorded, introduction included. None for a
-    /// Signal number that is no P1's, and for a P1 with an open sale, who stays active.
+    /// P2's deactivate-a-P1 command. The P1 stays recorded, introduction included. In the same
+    /// write the offer that P1 holds is dropped, and each announcement queued to that P1 is
+    /// removed. None for a Signal number that is no P1's, and for a P1 with an open sale, who
+    /// stays active.
     ///
     /// # Errors
     ///
@@ -240,7 +242,7 @@ impl<E: ElectrumRpc> Bb<E> {
         let Some(id) = write.p1_id(number)? else {
             return Ok(None);
         };
-        let deactivation = deactivate_p1(&mut write, id, clock::now())?;
+        let deactivation = deactivate_p1(&mut write, id, number, clock::now())?;
         write.commit()?;
         Ok((deactivation == Deactivation::Deactivated).then_some(id))
     }
@@ -267,6 +269,32 @@ impl<E: ElectrumRpc> Bb<E> {
         let mut write = self.database.write()?;
         let spot = SpotSource { oracle, now };
         let outcome = sale::open_sale(&mut write, spot, p1, request, destination)?;
+        write.commit()?;
+        Ok(outcome)
+    }
+
+    /// A P1's accept-an-offer command, on the offer that P1 holds. The sale opens on the
+    /// offer's lot at the offer's fiat, sats, and price, reserves its fiat, and takes its sale
+    /// allocation from that lot. None for a Signal number that is no P1's, a deactivated P1, or a
+    /// P1 who holds no offer.
+    ///
+    /// A self-custody P1's sale is paid to `destination`. A custody P1's sale has none, and one
+    /// given is not kept.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. No sale is then opened.
+    pub fn accept_offer(
+        &mut self,
+        p1: &SignalNumber,
+        destination: Option<MainnetAddress>,
+        now: Time,
+    ) -> Result<Option<AcceptOutcome>, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let Some(offer) = menu::held_offer(&write, p1)? else {
+            return Ok(None);
+        };
+        let outcome = sale::accept_offer(&mut write, p1, offer, destination, now)?;
         write.commit()?;
         Ok(outcome)
     }
@@ -597,15 +625,19 @@ enum Deactivation {
     HasOpenSale,
 }
 
+/// `number` is `p1`'s Signal number.
 fn deactivate_p1(
     write: &mut Write<'_>,
     p1: P1Id,
+    number: &SignalNumber,
     now: Time,
 ) -> Result<Deactivation, sqlite::Error> {
     if open_sale_of(p1, &write.lots()?).is_some() {
         return Ok(Deactivation::HasOpenSale);
     }
     write.deactivate(p1, now)?;
+    menu::drop_offer(write, number)?;
+    write.remove_announcements_to(number)?;
     Ok(Deactivation::Deactivated)
 }
 
@@ -627,7 +659,7 @@ fn announce(
     let recipients = recipients(write)?;
     let mut at = now;
     for to in &recipients {
-        let send = write.queue(to, body, file)?;
+        let send = write.queue_announcement(to, body, file)?;
         write.hold_until(send, at)?;
         at = Time(at.0 + ONE_P1_AT_A_TIME_MILLIS);
     }

@@ -165,7 +165,7 @@ impl Screen {
             (State::Deactivate(id) | State::Prompt(id, _), "0") => (None, State::Friend(id)),
             (State::Deactivate(id), "1") => match friend(write, id)? {
                 Some(p1) => {
-                    let line = match deactivate_p1(write, id, now)? {
+                    let line = match deactivate_p1(write, id, &p1.signal_number, now)? {
                         Deactivation::Deactivated => format!("{} deactivated.", p1.nickname),
                         Deactivation::HasOpenSale => {
                             format!("{} has an open sale and stays active.", p1.nickname)

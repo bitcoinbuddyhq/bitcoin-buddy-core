@@ -17,6 +17,7 @@ use support::Folder;
 const P2: &str = "+910000000000";
 const P1: &str = "+910000000001";
 const BEA: &str = "+910000000002";
+const WREN: &str = "+910000000005";
 const NEITHER_P2_NOR_A_P1: &str = "+910000000007";
 const CHAT: &str = "hello from a friend";
 
@@ -81,6 +82,10 @@ p2-lot@fixture
 3. Edit the base price
 4. Remove an external sale
 5. Remove lot
+0. Go back";
+
+const ADDRESS_PROMPT: &str = "\
+Enter your bitcoin address.
 0. Go back";
 
 const TO_THE_ACQUISITION_PRICE_PROMPT: &str = "menu 3 1 1066666";
@@ -164,6 +169,19 @@ fn bea() -> NewP1 {
         nickname: "East".to_owned(),
         base_premium: "5%".parse().unwrap(),
         default_trade_amount: 5_000.into(),
+        custody_mode: CustodyMode::SelfCustody,
+        ..ada()
+    }
+}
+
+/// The worked self-custody P1 of sale.md.
+fn wren() -> NewP1 {
+    NewP1 {
+        signal_number: WREN.parse().unwrap(),
+        display_name: "Wren".to_owned(),
+        nickname: "Wren".to_owned(),
+        base_premium: "4%".parse().unwrap(),
+        default_trade_amount: 46_480.into(),
         custody_mode: CustodyMode::SelfCustody,
         ..ada()
     }
@@ -461,6 +479,33 @@ fn p2_at_the_confirm_of_an_offered_lot_records_it_with_its_screenshot_after_a_re
         Some(rate_png()),
     );
     assert_eq!(offered_lots(&bb), [offered]);
+}
+
+#[test]
+fn wren_on_her_offer_gets_the_address_prompt_for_1_after_a_restart() {
+    let folder = Folder::fresh();
+    let p2 = Sender::P2(P2.parse().unwrap());
+    let worked_p1 = Sender::Other(WREN.parse().unwrap());
+    let mut bb = open(&folder);
+    add_onboarded(&mut bb, wren());
+    for text in TO_THE_SCREENSHOT_PROMPT.split(' ') {
+        send(&mut bb, &p2, text);
+    }
+    let image = Message {
+        sender: p2.clone(),
+        text: None,
+        files: vec![rate_png()],
+    };
+    receive(&mut bb, &image);
+    send(&mut bb, &p2, "2");
+    send(&mut bb, &p2, "1");
+
+    let mut bb = restart(bb, &folder);
+
+    assert_eq!(
+        send(&mut bb, &worked_p1, "1").as_deref(),
+        Some(ADDRESS_PROMPT)
+    );
 }
 
 #[test]

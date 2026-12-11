@@ -68,10 +68,38 @@ impl Write<'_> {
         body: &str,
         file: Option<&File>,
     ) -> Result<SendId, Error> {
+        self.insert(to, body, file, false)
+    }
+
+    /// Queues an announcement, which [`Self::remove_announcements_to`] removes before it is sent.
+    pub(crate) fn queue_announcement(
+        &mut self,
+        to: &SignalNumber,
+        body: &str,
+        file: Option<&File>,
+    ) -> Result<SendId, Error> {
+        self.insert(to, body, file, true)
+    }
+
+    pub(crate) fn remove_announcements_to(&mut self, to: &SignalNumber) -> Result<(), Error> {
+        self.transaction.execute(
+            "DELETE FROM outbound WHERE recipient = ?1 AND announcement = 1",
+            (to.as_str(),),
+        )?;
+        Ok(())
+    }
+
+    fn insert(
+        &mut self,
+        to: &SignalNumber,
+        body: &str,
+        file: Option<&File>,
+        announcement: bool,
+    ) -> Result<SendId, Error> {
         let file = file.map(|file| lot_event::encode_file(file).to_string());
         self.transaction.execute(
-            "INSERT INTO outbound (recipient, body, file) VALUES (?1, ?2, ?3)",
-            (to.as_str(), body, file),
+            "INSERT INTO outbound (recipient, body, file, announcement) VALUES (?1, ?2, ?3, ?4)",
+            (to.as_str(), body, file, announcement),
         )?;
         Ok(SendId(self.transaction.last_insert_rowid()))
     }
