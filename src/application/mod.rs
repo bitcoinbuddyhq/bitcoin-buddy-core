@@ -242,7 +242,7 @@ impl<E: ElectrumRpc> Bb<E> {
         let Some(id) = write.p1_id(number)? else {
             return Ok(None);
         };
-        let deactivation = deactivate_p1(&mut write, id, clock::now())?;
+        let deactivation = deactivate_p1(&mut write, id, number, clock::now())?;
         write.commit()?;
         Ok((deactivation == Deactivation::Deactivated).then_some(id))
     }
@@ -625,22 +625,19 @@ enum Deactivation {
     HasOpenSale,
 }
 
+/// `number` is `p1`'s Signal number.
 fn deactivate_p1(
     write: &mut Write<'_>,
     p1: P1Id,
+    number: &SignalNumber,
     now: Time,
 ) -> Result<Deactivation, sqlite::Error> {
     if open_sale_of(p1, &write.lots()?).is_some() {
         return Ok(Deactivation::HasOpenSale);
     }
     write.deactivate(p1, now)?;
-    let (_, deactivated) = write
-        .p1s()?
-        .into_iter()
-        .find(|(id, _)| *id == p1)
-        .expect("a deactivated P1 is recorded");
-    menu::drop_offer(write, &deactivated.signal_number)?;
-    write.remove_announcements_to(&deactivated.signal_number)?;
+    menu::drop_offer(write, number)?;
+    write.remove_announcements_to(number)?;
     Ok(Deactivation::Deactivated)
 }
 
