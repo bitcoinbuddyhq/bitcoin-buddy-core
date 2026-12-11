@@ -31,10 +31,10 @@ fi
 
 export GIT_AUTHOR_NAME=$wanted_name
 export GIT_AUTHOR_EMAIL=$wanted_email
-export GIT_AUTHOR_DATE="$(git log -1 --format=%at) +0000"
+export GIT_AUTHOR_DATE="@$(git log -1 --format=%at) +0000"
 export GIT_COMMITTER_NAME=$wanted_name
 export GIT_COMMITTER_EMAIL=$wanted_email
-export GIT_COMMITTER_DATE="$(git log -1 --format=%ct) +0000"
+export GIT_COMMITTER_DATE="@$(git log -1 --format=%ct) +0000"
 
 new=$(git cat-file commit HEAD | sed '1,/^$/d' | git commit-tree "$@" "$old^{tree}")
 git update-ref -m "post-commit: $wanted_name, dates in UTC" HEAD "$new" "$old"
