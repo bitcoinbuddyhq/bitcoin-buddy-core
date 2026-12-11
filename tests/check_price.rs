@@ -136,7 +136,7 @@ fn check_bitcoin_price_shows_spot_and_opens_no_sale_so_reserved_fiat_stays_0() {
     let folder = Folder::fresh();
     let oracle = FixedSpot::new(Some(spot(8_000_000)));
     let mut bb = wren_on_the_p1_main_menu(&folder, &oracle);
-    bb.record_lot(worked_lot()).unwrap();
+    bb.record_lot(worked_lot(), Time(0)).unwrap();
     let (shown, _) = check_price(&mut bb, &oracle, Time(0));
     let reserved: Vec<_> = bb
         .lots()

@@ -1,9 +1,9 @@
 //! The premium, the price of a named fiat amount, and when BB fetches spot.
 
-use crate::BasePremium;
 use crate::lot::{Lot, LotId, LotState, Time};
 use crate::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedPercent};
 use crate::p1::{DEFAULT_MINIMUM_BUY, MAXIMUM_BUY, OutsideBuyBounds, outside_buy_bounds};
+use crate::{BasePremium, P1};
 
 const MINIMUM_PREMIUM: Percent = Percent::whole(1);
 /// A kept spot this old is fetched again.
@@ -87,7 +87,7 @@ pub struct Opening {
 #[derive(Clone, Copy, Debug)]
 struct P1Price {
     base_premium: BasePremium,
-    spot: FiatPerBitcoin,
+    rate: FiatPerBitcoin,
 }
 
 impl P1Price {
@@ -97,7 +97,7 @@ impl P1Price {
         Priced {
             fiat,
             premium,
-            price: self.spot.marked_up(premium),
+            price: self.rate.marked_up(premium),
         }
     }
 
@@ -149,7 +149,10 @@ pub fn opening(
             _ => NoSale::OnlyOfferedLots,
         });
     }
-    let p1_price = P1Price { base_premium, spot };
+    let p1_price = P1Price {
+        base_premium,
+        rate: spot,
+    };
     let priced = p1_price.of(fiat);
     if let Some((lot, _)) = open().find(|(_, lot)| fits(priced, lot)) {
         return Ok(Opening { priced, lot: *lot });
@@ -183,6 +186,17 @@ fn is_below_every_base_price<'l>(
     open.peek().is_some() && open.all(|lot| price.is_below(lot.recorded().base_price))
 }
 
+/// `p1`'s offer on a lot with `base_price`: that P1's default trade amount, priced from the base
+/// price, never from spot.
+#[must_use]
+pub fn price_offer(p1: &P1, base_price: FiatPerBitcoin) -> Priced {
+    P1Price {
+        base_premium: p1.base_premium,
+        rate: base_price,
+    }
+    .of(p1.default_trade_amount.get())
+}
+
 /// Prices the default minimum buy, which has the highest price a P1 can get, for a P1 with
 /// `base_premium` at `spot`, against `lots`.
 ///
@@ -196,7 +210,11 @@ pub fn price_default_minimum_buy<'l>(
     lots: impl IntoIterator<Item = &'l Lot>,
 ) -> Result<Priced, NoSale> {
     let spot = spot.ok_or(NoSale::NoSpot)?;
-    let priced = P1Price { base_premium, spot }.of(DEFAULT_MINIMUM_BUY.into());
+    let priced = P1Price {
+        base_premium,
+        rate: spot,
+    }
+    .of(DEFAULT_MINIMUM_BUY.into());
     let open = lots.into_iter().filter(|lot| lot.state() == LotState::Open);
     if is_below_every_base_price(priced.price, open) {
         return Err(NoSale::BelowBasePrice);

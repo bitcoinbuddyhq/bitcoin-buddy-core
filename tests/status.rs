@@ -1,3 +1,4 @@
+mod onboarded;
 mod sends;
 mod support;
 
@@ -8,7 +9,8 @@ use bitcoin_buddy::domain::lot::{
 };
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
-use sends::answer_sends;
+use onboarded::add_onboarded;
+use sends::{answer_sends, answer_sends_with_recipients};
 use support::Folder;
 
 const P2: &str = "+910000000000";
@@ -98,7 +100,7 @@ fn recovers_78000_on_the_worked_lot(bb: &mut Bb) {
 fn desk_with(folder: &Folder, lots: &[Recorded]) -> (Bb, FixedSpot) {
     let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
     for lot in lots {
-        bb.record_lot(lot.clone()).unwrap();
+        bb.record_lot(lot.clone(), Time(0)).unwrap();
     }
     (bb, FixedSpot::new(Some(spot(8_000_000))))
 }
@@ -261,6 +263,24 @@ fn with_the_worked_lot_offered_and_no_acceptance_and_no_other_lot_status_shows_s
     assert_eq!(
         status(&mut bb, &oracle),
         Some(status_at_8000000("1,066,666", "0", "Rs. 0", "Rs. 0"))
+    );
+}
+
+#[test]
+fn with_the_worked_lot_open_and_a_newer_offered_lot_whose_offer_was_sent_and_not_accepted_status_shows_saleable_sats_1066666_and_purchase_cost_left_80000()
+ {
+    let folder = Folder::fresh();
+    let (mut bb, oracle) = desk_with(&folder, &[worked_lot()]);
+    add_onboarded(&mut bb, wren());
+    bb.record_lot(offered_lot(), Time(0)).unwrap();
+    let sent = answer_sends_with_recipients(&mut bb).into_iter();
+    let recipients: Vec<_> = sent.map(|(to, _)| to).collect();
+    assert_eq!(
+        (recipients, status(&mut bb, &oracle)),
+        (
+            vec![WREN.to_owned()],
+            Some(status_at_8000000("1,066,666", "0", "Rs. 0", "Rs. 80,000"))
+        )
     );
 }
 

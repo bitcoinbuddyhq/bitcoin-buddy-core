@@ -90,6 +90,7 @@ pub(super) fn open_sale(
         price: priced.price,
     };
     let place = write.append(opening.lot, now, LotEvent::SaleOpened(opened))?;
+    super::menu::drop_offer(write, number)?;
     let sale = SaleRef {
         lot: opening.lot,
         sale: place,

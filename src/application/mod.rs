@@ -10,8 +10,10 @@ use std::path::Path;
 
 use crate::adapters::clock;
 use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
-use crate::adapters::sqlite::{self, Database, SendId, Write};
-use crate::domain::lot::{ExternalSale, Lot, LotEvent, LotEventId, LotId, Recorded, Time};
+use crate::adapters::sqlite::{self, ActiveSender, Database, SendId, Write};
+use crate::domain::lot::{
+    ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, Recorded, Screenshot, Time,
+};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats};
 use crate::domain::pricing::{self, KeptSpot, SpotNeed};
 use crate::domain::sale::{SaleRef, open_sale_of};
@@ -27,7 +29,7 @@ pub use restore::{NotRestored, restore};
 pub use sale::{Request, SaleOutcome};
 
 const RETRY_AFTER_MILLIS: i64 = 60_000;
-const ANNOUNCEMENT_GAP_MILLIS: i64 = 15_000;
+const ONE_P1_AT_A_TIME_MILLIS: i64 = 15_000;
 
 /// The Electrum plugin off. It has no value, so a BB with the plugin off has no daemon to ask.
 #[derive(Debug)]
@@ -150,11 +152,7 @@ impl<E: ElectrumRpc> Bb<E> {
                 spot,
                 self.electrum.as_ref(),
             )?;
-            write.screen(number, answer.screen.as_deref())?;
-            if let Some(body) = &answer.reply {
-                let send = write.queue(number, body, None)?;
-                write.await_screen(number, send)?;
-            }
+            open_screen(&mut write, number, &answer)?;
             write.answered_message(id)?;
             write.commit()?;
         }
@@ -163,11 +161,17 @@ impl<E: ElectrumRpc> Bb<E> {
 
     /// P2's record-an-inventory-lot command. With the Electrum plugin on, BB asks the daemon for a
     /// deposit address in this command's write. None, and nothing recorded, when it gives none.
+    /// An offered lot's offers go on the outbound queue in the same write, one P1 at a time from
+    /// `now`.
     ///
     /// # Errors
     ///
-    /// The write does not complete. No lot is then recorded.
-    pub fn record_lot(&mut self, recorded: Recorded) -> Result<Option<RecordedLot>, sqlite::Error> {
+    /// The write does not complete. No lot is then recorded, and no offer is queued.
+    pub fn record_lot(
+        &mut self,
+        recorded: Recorded,
+        now: Time,
+    ) -> Result<Option<RecordedLot>, sqlite::Error> {
         let mut write = self.database.write()?;
         let deposit = match self.electrum.as_ref().map(ElectrumRpc::deposit_address) {
             None => None,
@@ -177,7 +181,7 @@ impl<E: ElectrumRpc> Bb<E> {
                 net_sats: recorded.net_sats,
             }),
         };
-        let lot = record_lot(&mut write, recorded, clock::now())?;
+        let lot = record_lot(&mut write, recorded, now)?;
         write.commit()?;
         Ok(Some(RecordedLot { lot, deposit }))
     }
@@ -373,8 +377,9 @@ impl<E: ElectrumRpc> Bb<E> {
     }
 
     /// signal-cli answered `send`. A timestamp removes it. A network failure keeps it for 60
-    /// seconds from `now`, and any other rejection drops it. A rejected backup or reminder falls
-    /// due again an hour after BB made it, and a rejected backup gets P2 a note.
+    /// seconds from `now`, and any other rejection drops it, with the offer it shows. A rejected
+    /// backup or reminder falls due again an hour after BB made it, and a rejected backup gets P2
+    /// a note.
     ///
     /// # Errors
     ///
@@ -386,6 +391,7 @@ impl<E: ElectrumRpc> Bb<E> {
         now: Time,
     ) -> Result<(), sqlite::Error> {
         let id = send.queued.id;
+        let to = send.queued.to.clone();
         drop(send);
         let mut write = self.database.write()?;
         match answer {
@@ -403,6 +409,9 @@ impl<E: ElectrumRpc> Bb<E> {
                 ..
             } => {
                 write.dequeue(id)?;
+                if write.awaits(id)? {
+                    menu::drop_offer(&mut write, &to)?;
+                }
                 backup::rejected(&mut write, id)?;
             }
         }
@@ -506,8 +515,50 @@ fn record_lot(
     now: Time,
 ) -> Result<LotId, sqlite::Error> {
     let lot = write.next_lot_id()?;
+    let (base_price, offering) = (recorded.base_price, recorded.offering.clone());
     write.append(lot, now, LotEvent::Recorded(recorded))?;
+    if let Offering::Offered(screenshot) = &offering {
+        send_offers(write, lot, base_price, screenshot, now)?;
+    }
     Ok(lot)
+}
+
+fn send_offers(
+    write: &mut Write<'_>,
+    lot: LotId,
+    base_price: FiatPerBitcoin,
+    screenshot: &Screenshot,
+    now: Time,
+) -> Result<(), sqlite::Error> {
+    let lots = write.lots()?;
+    let mut at = now;
+    for (id, p1) in write.p1s()? {
+        let sender = Sender::Other(p1.signal_number.clone());
+        let active_and_onboarded = write.active_sender(&sender)? == Some(ActiveSender::P1(None));
+        if !active_and_onboarded || open_sale_of(id, &lots).is_some() {
+            continue;
+        }
+        let priced = pricing::price_offer(&p1, base_price);
+        let offer = menu::offer(lot, base_price, priced, screenshot.clone());
+        let send = open_screen(write, &p1.signal_number, &offer)?;
+        write.hold_until(send.expect("an offer is a message"), at)?;
+        at = Time(at.0 + ONE_P1_AT_A_TIME_MILLIS);
+    }
+    Ok(())
+}
+
+fn open_screen(
+    write: &mut Write<'_>,
+    to: &SignalNumber,
+    answer: &menu::Answer,
+) -> Result<Option<SendId>, sqlite::Error> {
+    write.screen(to, answer.screen.as_deref())?;
+    let Some(body) = &answer.reply else {
+        return Ok(None);
+    };
+    let send = write.queue(to, body, answer.file.as_ref())?;
+    write.await_screen(to, send)?;
+    Ok(Some(send))
 }
 
 /// The external sale, or none when that lot's lot ledger does not take it. It appends only what
@@ -578,7 +629,7 @@ fn announce(
     for to in &recipients {
         let send = write.queue(to, body, file)?;
         write.hold_until(send, at)?;
-        at = Time(at.0 + ANNOUNCEMENT_GAP_MILLIS);
+        at = Time(at.0 + ONE_P1_AT_A_TIME_MILLIS);
     }
     Ok(recipients.len())
 }

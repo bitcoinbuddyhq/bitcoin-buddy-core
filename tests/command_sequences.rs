@@ -153,7 +153,7 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                     Step::MarkPaid
                 }
                 5..=6 => {
-                    bb.record_lot(lot(rest)).unwrap();
+                    bb.record_lot(lot(rest), Time(0)).unwrap();
                     Step::RecordALot
                 }
                 _ => {

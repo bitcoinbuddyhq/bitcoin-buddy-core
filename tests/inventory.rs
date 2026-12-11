@@ -850,7 +850,7 @@ fn a_lots_screen_shows_its_comment_below_the_fiat_account() {
 fn the_record_command_records_the_worked_lot_open() {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
-    bb.record_lot(worked_lot()).unwrap();
+    bb.record_lot(worked_lot(), Time(0)).unwrap();
     let worked = (LotId(1), LotState::Open, 80_000.into(), 1_066_666.into());
     assert_eq!(lots(&bb), [worked]);
 }
@@ -864,7 +864,7 @@ fn the_record_command_records_the_worked_lot_offered_with_its_screenshot() {
         offering: Offering::Offered(screenshot),
         ..worked_lot()
     };
-    bb.record_lot(offered).unwrap();
+    bb.record_lot(offered, Time(0)).unwrap();
     let (id, state, cost, sats) = (LotId(1), LotState::Offered, 80_000.into(), 1_066_666.into());
     assert_eq!(
         lots_with_screenshots(&bb),
@@ -913,7 +913,7 @@ fn inventory_after_an_external_sale_of_795720_sats_for_79572_fiat_shows_270946_s
  {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
-    bb.record_lot(worked_lot()).unwrap();
+    bb.record_lot(worked_lot(), Time(0)).unwrap();
     let sale = ExternalSale {
         fiat: 79_572.into(),
         sats: 795_720.into(),

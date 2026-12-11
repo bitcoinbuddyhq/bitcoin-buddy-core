@@ -417,7 +417,7 @@ fn deactivating_910000000009_creates_no_p1() {
 fn given_an_open_sale_of_46480_for_910000000001_deactivating_it_leaves_that_p1_active_and_the_sale_open()
  {
     let (_folder, mut bb) = after_ada_bea_and_cid();
-    bb.record_lot(worked_lot()).unwrap();
+    bb.record_lot(worked_lot(), Time(0)).unwrap();
     let ada = "+910000000001".parse().unwrap();
     let request = Request::Fiat(46_480.into());
     bb.open_sale(&ada, request, None, Time(0), &at_8000000())
@@ -443,7 +443,7 @@ fn a_bitcoin_address_from_910000000002_deactivated_at_the_address_prompt_gets_no
     bb.add_p1(ada()).unwrap().unwrap();
     add_onboarded(&mut bb, bea());
     bb.add_p1(cid(None)).unwrap().unwrap();
-    bb.record_lot(worked_lot()).unwrap();
+    bb.record_lot(worked_lot(), Time(0)).unwrap();
     let oracle = at_8000000();
     for text in ["trade", "1", "1"] {
         send_with(&mut bb, &oracle, other("+910000000002"), text);

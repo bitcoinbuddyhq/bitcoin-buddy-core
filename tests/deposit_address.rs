@@ -246,7 +246,7 @@ fn with_the_plugin_on_the_record_command_returns_the_deposit_address_and_the_net
 {
     let folder = Folder::fresh();
     let mut bb = open_on(&folder, &daemon_giving(Some(DEPOSIT_ADDRESS)));
-    let recorded = bb.record_lot(worked_lot()).unwrap();
+    let recorded = bb.record_lot(worked_lot(), Time(0)).unwrap();
     let deposit = Deposit {
         address: DEPOSIT_ADDRESS.parse().unwrap(),
         net_sats: 1_066_666.into(),
@@ -261,7 +261,7 @@ fn with_the_plugin_on_the_record_command_returns_the_deposit_address_and_the_net
 fn with_the_plugin_on_the_record_command_records_the_worked_lot_open_and_sends_no_offer() {
     let folder = Folder::fresh();
     let mut bb = open_on(&folder, &daemon_giving(Some(DEPOSIT_ADDRESS)));
-    bb.record_lot(worked_lot()).unwrap();
+    bb.record_lot(worked_lot(), Time(0)).unwrap();
     let worked = (LotId(1), LotState::Open, 80_000.into(), 1_066_666.into());
     assert_eq!((lots(&bb), answer_sends(&mut bb)), (vec![worked], vec![]));
 }
@@ -269,7 +269,7 @@ fn with_the_plugin_on_the_record_command_records_the_worked_lot_open_and_sends_n
 #[test]
 fn with_the_plugin_off_the_record_command_returns_no_deposit_address() {
     let folder = Folder::fresh();
-    let recorded = database(&folder).record_lot(worked_lot()).unwrap();
+    let recorded = database(&folder).record_lot(worked_lot(), Time(0)).unwrap();
     let lot = RecordedLot {
         lot: LotId(1),
         deposit: None,
@@ -281,6 +281,6 @@ fn with_the_plugin_off_the_record_command_returns_no_deposit_address() {
 fn with_the_plugin_on_and_no_address_the_record_command_records_nothing() {
     let folder = Folder::fresh();
     let mut bb = open_on(&folder, &daemon_giving(None));
-    let recorded = bb.record_lot(worked_lot()).unwrap();
+    let recorded = bb.record_lot(worked_lot(), Time(0)).unwrap();
     assert_eq!((recorded, lots(&bb)), (None, vec![]));
 }

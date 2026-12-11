@@ -3,12 +3,15 @@ mod desk;
 mod faq;
 mod friends;
 mod inventory;
+mod offer;
 mod onboarding;
 mod open_sales;
 
 use super::{START_LINE, SpotSource};
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
+use crate::domain::lot::{LotId, Screenshot};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees};
+use crate::domain::pricing::Priced;
 use crate::domain::{File, Message, OnboardingStep, SignalNumber, pricing, sale};
 use crate::ports::{ElectrumRpc, PriceOracle};
 
@@ -19,6 +22,7 @@ enum P1Screen<'a> {
     /// The first onboarding step the P1 has not answered. Stored as `Onboarding`.
     Step(&'a Onboarding),
     Buy(buy::Screen),
+    Offer(offer::Screen),
     Faq,
 }
 
@@ -35,6 +39,7 @@ enum P2Screen {
 pub(super) struct Answer {
     pub(super) screen: Option<String>,
     pub(super) reply: Option<String>,
+    pub(super) file: Option<File>,
 }
 
 /// What a P1's message does: the screen after it, the reply, and the onboarding step it answered.
@@ -126,6 +131,15 @@ fn above_maximum_buy(most: Fiat) -> String {
     format!("That is above the maximum buy of {}.", Rupees(most))
 }
 
+fn priced_line(priced: Priced) -> String {
+    format!(
+        "{} — {} sats at {} per bitcoin",
+        Rupees(priced.fiat),
+        priced.sats(),
+        Rupees(priced.price.nearest_per_bitcoin()),
+    )
+}
+
 impl<'a> P1Screen<'a> {
     fn stored(&self) -> String {
         match self {
@@ -133,6 +147,7 @@ impl<'a> P1Screen<'a> {
             Self::More => "More".to_owned(),
             Self::Step(_) => "Onboarding".to_owned(),
             Self::Buy(screen) => screen.stored(),
+            Self::Offer(screen) => screen.stored(),
             Self::Faq => "FAQ".to_owned(),
         }
     }
@@ -145,7 +160,9 @@ impl<'a> P1Screen<'a> {
             "More" => Some(Self::More),
             "Onboarding" => onboarding.map(Self::Step),
             "FAQ" => Some(Self::Faq),
-            _ => buy::Screen::from_stored(stored).map(Self::Buy),
+            _ => buy::Screen::from_stored(stored)
+                .map(Self::Buy)
+                .or_else(|| offer::Screen::from_stored(stored).map(Self::Offer)),
         }
     }
 
@@ -156,7 +173,15 @@ impl<'a> P1Screen<'a> {
             Self::More => MORE_MENU.to_owned(),
             Self::Step(onboarding) => onboarding::step(onboarding, onboarding.step),
             Self::Buy(screen) => screen.show(),
+            Self::Offer(screen) => screen.show(),
             Self::Faq => faq::MENU.to_owned(),
+        }
+    }
+
+    const fn file(&self) -> Option<&File> {
+        match self {
+            Self::Offer(screen) => Some(screen.screenshot()),
+            Self::Main | Self::More | Self::Step(_) | Self::Buy(_) | Self::Faq => None,
         }
     }
 }
@@ -192,11 +217,35 @@ impl<'a> P1Answer<'a> {
 
 impl From<P1Answer<'_>> for Answer {
     fn from(answer: P1Answer<'_>) -> Self {
+        let shown = answer.reply.as_ref().and(answer.screen.as_ref());
         Self {
             screen: answer.screen.as_ref().map(P1Screen::stored),
+            file: shown.and_then(P1Screen::file).cloned(),
             reply: answer.reply,
         }
     }
+}
+
+pub(super) fn offer(
+    lot: LotId,
+    base_price: FiatPerBitcoin,
+    priced: Priced,
+    screenshot: Screenshot,
+) -> Answer {
+    let screen = offer::Screen::new(lot, base_price, priced, screenshot);
+    P1Answer::shows(P1Screen::Offer(screen)).into()
+}
+
+pub(super) fn drop_offer(write: &mut Write<'_>, p1: &SignalNumber) -> Result<(), Error> {
+    let stored = write.stored_screen(p1)?;
+    if stored
+        .as_deref()
+        .and_then(offer::Screen::from_stored)
+        .is_some()
+    {
+        write.close_screen(p1)?;
+    }
+    Ok(())
 }
 
 impl P2Screen {
@@ -234,6 +283,7 @@ pub(super) fn answer(
     let stays = || Answer {
         screen: stored.map(str::to_owned),
         reply: None,
+        file: None,
     };
     let Some(sender) = write.active_sender(&message.sender)? else {
         return Ok(stays());
@@ -248,6 +298,7 @@ pub(super) fn answer(
             Answer {
                 screen: Some(screen.stored()),
                 reply: Some(reply),
+                file: None,
             }
         }
         ActiveSender::P1(onboarding) if !skipping || is_wake(text) || is_start(text) => {
@@ -385,6 +436,7 @@ fn p1<'a>(
         (Some(P1Screen::More), _) if is_digit(text) => P1Answer::replies(screen, MORE_MENU),
         (Some(P1Screen::Buy(buy)), _) => buy.answer(text, number, write, oracle)?,
         (Some(P1Screen::Faq), _) => faq::answer(text),
+        (Some(P1Screen::Offer(offer)), _) => offer.answer(text),
         (Some(P1Screen::Main | P1Screen::More | P1Screen::Step(_)) | None, _) => {
             P1Answer::stays(screen)
         }

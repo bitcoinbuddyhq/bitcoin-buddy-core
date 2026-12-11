@@ -274,7 +274,7 @@ A digit means the row its sender was shown. When that row's record no longer all
 
 BB reads a stored screen it does not know, such as one a later BB wrote, as no screen, and tells no one.
 
-BB writes the screen in one write with what the message did, and then sends the reply. From Code item `outbound-queue`, BB skips a sender's messages until signal-cli answers, with a timestamp, the send that shows that sender the screen BB holds for that sender. That send may still wait for its answer, wait behind another send to that sender, or be kept after a network failure ([messaging](messaging.md)). Each skipped message gets no reply and leaves that screen as it was, because its sender may have typed it on an earlier screen. BB cannot tell a tap typed before the screen arrived from one typed after, until signal-cli answers. So a tap in the seconds between delivery and that answer is skipped too, so that a repeated `1` never counts as I've paid. A P1 cannot pay before the pay screen arrives, since it shows the fiat account, so a real I've paid comes after that answer. A skipped tap gets no reply, and its sender can tap again. When BB drops that send after any other rejection, its sender has not seen that screen, so BB goes on skipping that sender's messages. A wake word from a P1 is one exception. It sends that screen again, and BB reads that P1's messages once signal-cli answers it with a timestamp. `start` from a P1 who has not finished onboarding is another. It shows the first step that P1 has not answered, and BB reads that P1's messages once signal-cli answers it with a timestamp. `menu` from P2 is the third. It shows the P2 main menu, and BB reads P2's messages once signal-cli answers that send with a timestamp. A send that does not change the sender's screen, such as an announcement, skips nothing. An offer opens its screen in one write before BB sends it. When BB stops before signal-cli answers a reply, BB sends that reply again when it starts. A reply that signal-cli rejects for a network failure is sent again ([messaging](messaging.md)). BB sends no other reply again.
+BB writes the screen in one write with what the message did, and then sends the reply. From Code item `outbound-queue`, BB skips a sender's messages until signal-cli answers, with a timestamp, the send that shows that sender the screen BB holds for that sender. That send may still wait for its answer, wait behind another send to that sender, or be kept after a network failure ([messaging](messaging.md)). Each skipped message gets no reply and leaves that screen as it was, because its sender may have typed it on an earlier screen. BB cannot tell a tap typed before the screen arrived from one typed after, until signal-cli answers. So a tap in the seconds between delivery and that answer is skipped too, so that a repeated `1` never counts as I've paid. A P1 cannot pay before the pay screen arrives, since it shows the fiat account, so a real I've paid comes after that answer. A skipped tap gets no reply, and its sender can tap again. When BB drops that send after any other rejection, its sender has not seen that screen, so BB goes on skipping that sender's messages. A wake word from a P1 is one exception. It sends that screen again, and BB reads that P1's messages once signal-cli answers it with a timestamp. `start` from a P1 who has not finished onboarding is another. It shows the first step that P1 has not answered, and BB reads that P1's messages once signal-cli answers it with a timestamp. `menu` from P2 is the third. It shows the P2 main menu, and BB reads P2's messages once signal-cli answers that send with a timestamp. A send that does not change the sender's screen, such as an announcement, skips nothing. An offer opens its screen in one write before BB sends it. When BB drops an offer after any other rejection, that offer is not kept. BB holds no screen for that P1 and reads that P1's messages again. When BB stops before signal-cli answers a reply, BB sends that reply again when it starts. A reply that signal-cli rejects for a network failure is sent again ([messaging](messaging.md)). BB sends no other reply again.
 
 ## Seams
 
@@ -422,7 +422,18 @@ Reply: I hold it
 
 Standing alone, signal-cli rejects the second step that Ada's `sip` shows, and BB drops it. Ada's `start` shows the second step.
 
-An offer to that worked P1 shows `1` Accept and `0` Back, with screenshot `rate.png`, and does not wait for a wake word.
+An offer to that worked P1 shows `1` Accept and `0` Back, with screenshot `rate.png`, and does not wait for a wake word:
+
+```
+Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
+Base price: Rs. 80,00,000 per bitcoin
+1. Accept
+0. Back
+```
+
+Standing alone, signal-cli rejects that offer for a reason other than a network failure, and BB drops it. That P1's `trade` shows the P1 menu.
+
+Standing alone, with that P1 on that offer, signal-cli rejects an announcement to that P1 for a reason other than a network failure. The offer stays. That P1's `0` replies `trade or buy opens the menu`.
 
 Given P2 `+910000000000`, `menu` shows:
 

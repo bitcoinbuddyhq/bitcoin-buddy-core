@@ -201,11 +201,11 @@ fn open(folder: &Folder) -> Bb {
 }
 
 fn the_worked_lot(bb: &mut Bb) {
-    bb.record_lot(worked_lot()).unwrap();
+    bb.record_lot(worked_lot(), Time(0)).unwrap();
 }
 
 fn the_offered_lot(bb: &mut Bb) {
-    bb.record_lot(offered_lot()).unwrap();
+    bb.record_lot(offered_lot(), Time(0)).unwrap();
 }
 
 /// Wren names 46,480 at spot 8,000,000 per bitcoin, which reserves 46,480 and takes 560,000 sats.
@@ -232,13 +232,16 @@ fn the_worked_lot_with_the_open_p1_sale(bb: &mut Bb) {
 
 /// 184,467,440,738 net sats at 100,000,000 per bitcoin, so 1 sat can take a price above any Fiat.
 fn the_costliest_lot(bb: &mut Bb) {
-    bb.record_lot(Recorded {
-        net_sats: 184_467_440_738.into(),
-        acquisition_price: per_bitcoin(100_000_000),
-        purchase_cost: 184_467_440_738.into(),
-        base_price: per_bitcoin(100_000_000),
-        ..worked_lot()
-    })
+    bb.record_lot(
+        Recorded {
+            net_sats: 184_467_440_738.into(),
+            acquisition_price: per_bitcoin(100_000_000),
+            purchase_cost: 184_467_440_738.into(),
+            base_price: per_bitcoin(100_000_000),
+            ..worked_lot()
+        },
+        Time(0),
+    )
     .unwrap();
 }
 
@@ -247,11 +250,14 @@ fn the_costliest_lot(bb: &mut Bb) {
 fn on_lot_2s_screen(folder: &Folder) -> Bb {
     let mut bb = open(folder);
     the_worked_lot(&mut bb);
-    bb.record_lot(Recorded {
-        net_sats: 266_666.into(),
-        purchase_cost: 20_000.into(),
-        ..worked_lot()
-    })
+    bb.record_lot(
+        Recorded {
+            net_sats: 266_666.into(),
+            purchase_cost: 20_000.into(),
+            ..worked_lot()
+        },
+        Time(0),
+    )
     .unwrap();
     send_all(&mut bb, &["menu", "3", "2", "2"]);
     bb

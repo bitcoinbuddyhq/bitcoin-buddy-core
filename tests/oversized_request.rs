@@ -205,15 +205,15 @@ fn at_spot(folder: &Folder, fiat_per_bitcoin: u64) -> Chat<FixedSpot> {
 
 fn worked_lot_at_8000000(folder: &Folder) -> Chat<FixedSpot> {
     let mut chat = at_spot(folder, 8_000_000);
-    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
     chat
 }
 
 fn worked_and_newer_lot_at_base_price_5000000_at_6000000(folder: &Folder) -> Chat<FixedSpot> {
     let mut chat = at_spot(folder, 6_000_000);
-    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
     chat.bb
-        .record_lot(newer_lot_at_base_price_5000000())
+        .record_lot(newer_lot_at_base_price_5000000(), Time(0))
         .unwrap();
     chat
 }
@@ -305,7 +305,7 @@ fn after_that_external_sale_naming_5600_above_the_saleable_sats_before_the_floor
 fn at_spot_7700000_naming_30000_priced_below_the_base_price_reports_the_maximum_available_24999() {
     let folder = Folder::fresh();
     let mut chat = at_spot(&folder, 7_700_000);
-    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
     let outcome = chat.wren_opens_a_sale(30_000);
     assert_eq!(
         (outcome, chat.reserved_fiat()),
@@ -318,7 +318,7 @@ fn with_a_send_later_external_sale_of_975000_for_78000_on_the_worked_lot_and_an_
  {
     let folder = Folder::fresh();
     let mut chat = worked_lot_at_8000000(&folder);
-    chat.bb.record_lot(newer_lot()).unwrap();
+    chat.bb.record_lot(newer_lot(), Time(0)).unwrap();
     chat.records_a_send_later_external_sale(1, 975_000, 78_000);
     let outcome = chat.wren_opens_a_sale(25_000);
     assert_eq!(
@@ -332,7 +332,7 @@ fn with_a_send_later_external_sale_of_240000_for_18000_on_the_newer_lot_naming_5
  {
     let folder = Folder::fresh();
     let mut chat = worked_lot_at_8000000(&folder);
-    chat.bb.record_lot(newer_lot()).unwrap();
+    chat.bb.record_lot(newer_lot(), Time(0)).unwrap();
     chat.records_a_send_later_external_sale(2, 240_000, 18_000);
     let outcome = chat.wren_opens_a_sale(50_001);
     assert_eq!(
@@ -358,7 +358,7 @@ fn with_send_later_external_sales_of_975000_for_78000_and_240000_for_18000_on_bo
  {
     let folder = Folder::fresh();
     let mut chat = worked_lot_at_8000000(&folder);
-    chat.bb.record_lot(newer_lot()).unwrap();
+    chat.bb.record_lot(newer_lot(), Time(0)).unwrap();
     chat.records_a_send_later_external_sale(1, 975_000, 78_000);
     chat.records_a_send_later_external_sale(2, 240_000, 18_000);
     let outcome = chat.wren_opens_a_sale(2_500);
@@ -398,7 +398,7 @@ fn other_amount_30000_at_spot_7700000_priced_below_the_base_price_says_above_the
  {
     let folder = Folder::fresh();
     let mut chat = at_spot(&folder, 7_700_000);
-    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
     chat.walk(&["1", "5"]);
     let reply = chat.send("30000");
     assert_eq!(

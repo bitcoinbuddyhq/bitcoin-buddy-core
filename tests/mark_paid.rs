@@ -127,7 +127,7 @@ impl Chat {
         let mut bb = open(folder);
         bb.add_p1(wren()).unwrap().unwrap();
         answer_sends(&mut bb);
-        bb.record_lot(worked_lot()).unwrap();
+        bb.record_lot(worked_lot(), Time(0)).unwrap();
         let mut chat = Self {
             bb,
             oracle: FixedSpot::new(Some(spot(8_000_000))),
@@ -450,7 +450,7 @@ fn a_sale_opened_on_an_older_lot_after_open_sales_was_shown_leaves_each_row_on_t
  {
     let folder = Folder::fresh();
     let mut chat = Chat::worked_lot_at_8000000(&folder);
-    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
     for (signal_number, nickname) in [
         ("+910000000001", "Ada"),
         ("+910000000002", "Bea"),

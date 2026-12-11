@@ -977,15 +977,18 @@ fn zero_on_cid_s_deactivated_screen_shows_open_a_friend_s_list_with_west_deactiv
 
 fn open_ada_s_sale_of_46480(bb: &mut Bb) {
     let rate = |fiat: u64| FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap();
-    bb.record_lot(Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: rate(7_500_000),
-        purchase_cost: 80_000.into(),
-        base_price: rate(8_000_000),
-        fiat_account: "p2-lot@fixture".to_owned(),
-        offering: Offering::NotOffered,
-        comment: None,
-    })
+    bb.record_lot(
+        Recorded {
+            net_sats: 1_066_666.into(),
+            acquisition_price: rate(7_500_000),
+            purchase_cost: 80_000.into(),
+            base_price: rate(8_000_000),
+            fiat_account: "p2-lot@fixture".to_owned(),
+            offering: Offering::NotOffered,
+            comment: None,
+        },
+        Time(0),
+    )
     .unwrap();
     let oracle = FixedSpot::new(Some(rate(8_000_000)));
     let request = Request::Fiat(46_480.into());

@@ -334,7 +334,7 @@ impl<O: PriceOracle> Chat<O> {
 
 fn worked_lot_at_8000000(folder: &Folder, p1: NewP1) -> Chat<FixedSpot> {
     let mut chat = Chat::on_the_p1_main_menu(folder, FixedSpot::new(Some(spot(8_000_000))), p1);
-    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
     chat
 }
 
@@ -394,7 +394,7 @@ fn with_that_open_sale_and_another_open_lot_the_same_p1_naming_2500_opens_no_sal
     let folder = Folder::fresh();
     let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.wren_opens_a_sale(46_480);
-    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
     chat.wren_opens_a_sale(2_500);
     assert_eq!(chat.reserved_fiat(), vec![46_480, 0]);
 }
@@ -466,7 +466,7 @@ fn naming_1000_the_default_minimum_buy_opens_11682_sats_at_premium_7_percent_and
 fn with_a_newer_open_lot_naming_2500_opens_on_the_worked_lot_and_leaves_the_newer_lot_untouched() {
     let folder = Folder::fresh();
     let mut chat = worked_lot_at_8000000(&folder, wren());
-    chat.bb.record_lot(newer_lot()).unwrap();
+    chat.bb.record_lot(newer_lot(), Time(0)).unwrap();
     let opened = premium_and_price(chat.wren_opens_a_sale(2_500).as_ref());
     let lots = chat.bb.lots().unwrap();
     let newer_saleable_sats = lots[1].1.saleable_sats().get();
@@ -491,9 +491,9 @@ fn at_spot_6000000_naming_2500_opens_on_the_newer_lot_at_base_price_5000000_not_
     let folder = Folder::fresh();
     let oracle = FixedSpot::new(Some(spot(6_000_000)));
     let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
-    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
     chat.bb
-        .record_lot(newer_lot_at_base_price_5000000())
+        .record_lot(newer_lot_at_base_price_5000000(), Time(0))
         .unwrap();
     let opened = premium_and_price(chat.wren_opens_a_sale(2_500).as_ref());
     assert_eq!(
@@ -699,8 +699,9 @@ fn with_one_offered_lot_and_no_open_lot_other_amount_2500_says_the_lot_is_not_op
     let folder = Folder::fresh();
     let oracle = FixedSpot::new(Some(spot(8_000_000)));
     let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
-    chat.bb.record_lot(offered_lot()).unwrap();
-    chat.walk(&["1", "5"]);
+    chat.bb.record_lot(offered_lot(), Time(0)).unwrap();
+    answer_sends(&mut chat.bb);
+    chat.walk(&["trade", "1", "5"]);
     let reply = chat.send("2500");
     assert_eq!(
         (reply.as_deref(), chat.reserved_fiat()),
@@ -711,11 +712,11 @@ fn with_one_offered_lot_and_no_open_lot_other_amount_2500_says_the_lot_is_not_op
 fn two_offered_lots(folder: &Folder) -> Chat<FixedSpot> {
     let oracle = FixedSpot::new(Some(spot(8_000_000)));
     let mut chat = Chat::on_the_p1_main_menu(folder, oracle, wren());
-    chat.bb.record_lot(offered_lot()).unwrap();
-    chat.bb.record_lot(offered_lot()).unwrap();
+    chat.bb.record_lot(offered_lot(), Time(0)).unwrap();
+    chat.bb.record_lot(offered_lot(), Time(0)).unwrap();
     chat.p2_sends("menu");
     chat.p2_sends("4");
-    chat.walk(&["1", "5"]);
+    chat.walk(&["trade", "1", "5"]);
     chat
 }
 
@@ -942,7 +943,7 @@ fn with_a_send_later_external_sale_of_975000_sats_for_78000_on_the_worked_lot_na
  {
     let folder = Folder::fresh();
     let mut chat = worked_lot_at_8000000(&folder, wren());
-    chat.bb.record_lot(newer_lot()).unwrap();
+    chat.bb.record_lot(newer_lot(), Time(0)).unwrap();
     chat.records_a_send_later_external_sale(1, 975_000, 78_000);
     let opened = premium_and_price(chat.wren_opens_a_sale(10_000).as_ref());
     assert_eq!(
@@ -966,7 +967,7 @@ fn with_send_later_external_sales_of_975000_for_78000_and_240000_for_18000_on_bo
  {
     let folder = Folder::fresh();
     let mut chat = worked_lot_at_8000000(&folder, wren());
-    chat.bb.record_lot(newer_lot()).unwrap();
+    chat.bb.record_lot(newer_lot(), Time(0)).unwrap();
     chat.records_a_send_later_external_sale(1, 975_000, 78_000);
     chat.records_a_send_later_external_sale(2, 240_000, 18_000);
     chat.wren_opens_a_sale(2_500);

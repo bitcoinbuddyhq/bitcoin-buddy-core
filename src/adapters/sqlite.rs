@@ -215,12 +215,7 @@ impl Database {
     }
 
     pub(crate) fn screen(&self, sender: &SignalNumber) -> Result<Option<String>, Error> {
-        let screen = self.connection.query_row(
-            "SELECT screen FROM screen WHERE sender = ?1",
-            (sender.as_str(),),
-            |row| row.get(0),
-        );
-        Ok(screen.optional()?)
+        stored_screen(&self.connection, sender)
     }
 }
 
@@ -261,6 +256,10 @@ impl Write<'_> {
         lots(&self.transaction)
     }
 
+    pub(crate) fn stored_screen(&self, sender: &SignalNumber) -> Result<Option<String>, Error> {
+        stored_screen(&self.transaction, sender)
+    }
+
     pub(crate) fn screen(
         &mut self,
         sender: &SignalNumber,
@@ -282,6 +281,15 @@ impl Write<'_> {
     pub(crate) fn commit(self) -> Result<(), Error> {
         Ok(self.transaction.commit()?)
     }
+}
+
+fn stored_screen(connection: &Connection, sender: &SignalNumber) -> Result<Option<String>, Error> {
+    let screen = connection.query_row(
+        "SELECT screen FROM screen WHERE sender = ?1",
+        (sender.as_str(),),
+        |row| row.get(0),
+    );
+    Ok(screen.optional()?)
 }
 
 fn lot_events(connection: &Connection, lot: LotId) -> Result<Vec<Appended>, Error> {

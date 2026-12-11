@@ -89,6 +89,27 @@ impl Write<'_> {
         Ok(())
     }
 
+    pub(crate) fn close_screen(&mut self, sender: &SignalNumber) -> Result<(), Error> {
+        self.transaction.execute(
+            "DELETE FROM outbound WHERE id = (SELECT send FROM awaiting_screen WHERE sender = ?1)",
+            (sender.as_str(),),
+        )?;
+        self.transaction.execute(
+            "DELETE FROM awaiting_screen WHERE sender = ?1",
+            (sender.as_str(),),
+        )?;
+        self.screen(sender, None)
+    }
+
+    pub(crate) fn awaits(&self, send: SendId) -> Result<bool, Error> {
+        let awaits = self.transaction.query_row(
+            "SELECT 1 FROM awaiting_screen WHERE send = ?1",
+            (send.0,),
+            |_| Ok(()),
+        );
+        Ok(awaits.optional()?.is_some())
+    }
+
     pub(crate) fn stop_awaiting(&mut self, send: SendId) -> Result<(), Error> {
         self.transaction
             .execute("DELETE FROM awaiting_screen WHERE send = ?1", (send.0,))?;

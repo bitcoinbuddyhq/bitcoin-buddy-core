@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use super::{
     NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, TO_BE_IMPLEMENTED,
-    below_default_minimum_buy, is_digit, number, to_be_implemented,
+    below_default_minimum_buy, is_digit, number, priced_line, to_be_implemented,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::SpotSource;
@@ -178,10 +178,8 @@ impl Screen {
             }
             Self::OtherAmount => OTHER_AMOUNT.to_owned(),
             Self::Price(Ok(PriceShown { priced, .. })) => format!(
-                "{} — {} sats at {} per bitcoin\nYour premium: {}\n{PRICE_ROWS}",
-                Rupees(priced.fiat),
-                priced.sats(),
-                Rupees(priced.price.nearest_per_bitcoin()),
+                "{}\nYour premium: {}\n{PRICE_ROWS}",
+                priced_line(*priced),
                 priced.premium,
             ),
             Self::Address(_) => ADDRESS_PROMPT.to_owned(),
@@ -324,25 +322,31 @@ fn shows(screen: Screen) -> P1Answer<'static> {
     P1Answer::shows(P1Screen::Buy(screen))
 }
 
-fn encode_priced(priced: Priced) -> Value {
-    let (fiat, sats) = priced.price.ratio();
-    let sats = u64::try_from(sats.get()).expect("a rate's sats fit a u64");
+pub(super) fn encode_priced(priced: Priced) -> Value {
     json!({
         "fiat": priced.fiat.get(),
         "premium": priced.premium.to_string(),
-        "price": { "fiat": fiat.get(), "sats": sats },
+        "price": encode_rate(priced.price),
     })
 }
 
-fn decode_priced(row: &Value) -> Option<Priced> {
-    let whole = |value: &Value, key: &str| value.get(key)?.as_u64();
-    let price = row.get("price")?;
-    let (fiat, sats) = (whole(price, "fiat")?, whole(price, "sats")?);
+pub(super) fn decode_priced(row: &Value) -> Option<Priced> {
     Some(Priced {
-        fiat: whole(row, "fiat")?.into(),
+        fiat: row.get("fiat")?.as_u64()?.into(),
         premium: row.get("premium")?.as_str()?.parse().ok()?,
-        price: FiatPerBitcoin::new(fiat.into(), sats.into()).ok()?,
+        price: decode_rate(row.get("price")?)?,
     })
+}
+
+pub(super) fn encode_rate(rate: FiatPerBitcoin) -> Value {
+    let (fiat, sats) = rate.ratio();
+    let sats = u64::try_from(sats.get()).expect("a rate's sats fit a u64");
+    json!({ "fiat": fiat.get(), "sats": sats })
+}
+
+pub(super) fn decode_rate(rate: &Value) -> Option<FiatPerBitcoin> {
+    let whole = |key: &str| rate.get(key)?.as_u64();
+    FiatPerBitcoin::new(whole("fiat")?.into(), whole("sats")?.into()).ok()
 }
 
 fn confirm(

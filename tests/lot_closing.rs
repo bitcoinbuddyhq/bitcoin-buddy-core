@@ -115,7 +115,7 @@ fn records(bb: &mut Bb, sale: ExternalSale) -> bool {
 
 /// The worked lot, and Wren, Cid, and Ada with no sale.
 fn the_worked_lot(bb: &mut Bb) {
-    bb.record_lot(worked_lot()).unwrap();
+    bb.record_lot(worked_lot(), Time(0)).unwrap();
     for p1 in [wren(), cid(), ada()] {
         bb.add_p1(p1).unwrap().unwrap();
     }

@@ -294,7 +294,7 @@ impl<O: PriceOracle> Chat<O> {
 
 fn worked_lot_at_8000000(folder: &Folder, p1: NewP1) -> Chat<FixedSpot> {
     let mut chat = Chat::on_the_p1_main_menu(folder, FixedSpot::new(Some(spot(8_000_000))), p1);
-    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
     chat
 }
 
@@ -398,7 +398,7 @@ fn other_amount_50000_is_within_the_maximum_buy_and_shows_602409_sats_price_8300
 fn buy_on_the_p1_main_menu_with_no_spot_says_there_is_no_price_then_the_p1_main_menu() {
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_p1_main_menu(&folder, NoSpot, ada());
-    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
     let reply = chat.send("1");
     assert_eq!(
         (reply.as_deref(), chat.reserved_fiat()),
@@ -456,7 +456,7 @@ fn buy_on_the_p1_main_menu_at_spot_6000000_says_sats_are_not_available_then_the_
     let folder = Folder::fresh();
     let oracle = FixedSpot::new(Some(spot(6_000_000)));
     let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
-    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
     let reply = chat.send("1");
     assert_eq!(
         (reply.as_deref(), chat.reserved_fiat()),
@@ -472,7 +472,7 @@ fn buy_on_the_p1_main_menu_at_spot_7600000_shows_buy() {
     let folder = Folder::fresh();
     let oracle = FixedSpot::new(Some(spot(7_600_000)));
     let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
-    chat.bb.record_lot(worked_lot()).unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
     assert_eq!(chat.send("1").as_deref(), Some(BUY));
 }
 
@@ -513,8 +513,8 @@ fn buy_1_at_spot_6000000_with_a_newer_lot_at_base_price_5000000_shows_the_price_
     let folder = Folder::fresh();
     let oracle = FixedSpot::new(Some(spot(6_000_000)));
     let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
-    chat.bb.record_lot(worked_lot()).unwrap();
-    chat.bb.record_lot(newer_lot()).unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
+    chat.bb.record_lot(newer_lot(), Time(0)).unwrap();
     chat.walk(&["1"]);
     assert_eq!(
         chat.send("1").as_deref(),
