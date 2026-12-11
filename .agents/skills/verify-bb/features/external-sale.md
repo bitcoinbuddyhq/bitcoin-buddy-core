@@ -10,6 +10,7 @@ P2 records fiat and sats sold on a lot with no P1, from the lot screen's Externa
 - `ext-closing`: recovering the cost while P1 sales are open: `closing`.
 - `ext-settlement-pending`: recovering the cost with no open sale: `settlement pending`.
 - `ext-loss`: selling every sat below the cost: `closed at a loss`.
+- `ext-final-sale`: the final sale, for the exact remainder below 1,000: `settlement pending`.
 
 ## How to get to it (user POV)
 
@@ -31,6 +32,7 @@ Preconditions:
 - **Closing (`ext-closing`).** Run `cleanup`, then `launch --spot 9000000`, so lot 1 has no external sale. Play [baselines/p1-asha.txt](../baselines/p1-asha.txt) and [baselines/lot-1.txt](../baselines/lot-1.txt), and open Asha's Rs. 10,000 sale ([buy.md](./buy.md) up to the pay screen). Then as P2, record a send-later external sale on lot 1 of `500000` sats for `75000`. The lot screen starts `Lot 1: closing`, with `Rs. 0 to recover`.
 - **Settlement pending (`ext-settlement-pending`).** On a lot like lot 1 with no sale, record `850000` sats for `85000`. The lot screen starts `Lot <n>: settlement pending`, with `Current: 150,000 sats left, Rs. 0 to recover`.
 - **Closed at a loss (`ext-loss`).** On a lot like lot 1 with no sale, record `1000000` sats for `50000`. The lot screen starts `Lot <n>: closed at a loss`, with `Current: 0 sats left, Rs. 35,000 to recover`.
+- **Final sale (`ext-final-sale`).** On a lot like lot 1 with no sale, record `990000` sats for `84572`. The lot screen shows `Current: 10,000 sats left, Rs. 428 to recover`. Then `1`, `4280`, `429` gets the does-not-fit lines. `428`, `2`, `2` gets a confirm with `Price: Rs. 1,00,00,000 per bitcoin`. `1` gets `External sale recorded.`, then `Lot 1: settlement pending` and `Current: 5,720 sats left, Rs. 0 to recover`.
 
 ## Gotchas
 

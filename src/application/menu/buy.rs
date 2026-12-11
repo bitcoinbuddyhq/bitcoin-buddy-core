@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 
 use super::{
-    NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, TO_BE_IMPLEMENTED,
-    below_default_minimum_buy, is_digit, number, priced_line, to_be_implemented,
+    NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, below_default_minimum_buy, is_digit,
+    number, priced_line, to_be_implemented,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::SpotSource;
@@ -42,6 +42,8 @@ const PAY_ROWS: &str = "\
 const SATS_NOT_AVAILABLE: &str = "Sats are not available for sale now.";
 
 const LOT_NOT_OPEN: &str = "The lot is not open.";
+
+const NO_MAXIMUM_AVAILABLE: &str = "There is no maximum available.";
 
 const ADD_LIQUIDITY: &str =
     "Sats are not available for sale now. Add liquidity by recording an open lot.";
@@ -90,7 +92,7 @@ pub(super) fn open(
             | NoSale::OversizedRequest { .. }
             | NoSale::LotNotOpen
             | NoSale::OnlyOfferedLots
-            | NoSale::DoesNotFit),
+            | NoSale::NoMaximumAvailable),
         ) => panic!("the default minimum buy is priced without a lot, not {why:?}"),
     };
     let reply = format!("{line}\n{P1_MAIN_MENU}");
@@ -202,7 +204,7 @@ impl Screen {
                         SATS_NOT_AVAILABLE.to_owned()
                     }
                     NoSale::LotNotOpen => LOT_NOT_OPEN.to_owned(),
-                    NoSale::DoesNotFit => TO_BE_IMPLEMENTED.to_owned(),
+                    NoSale::NoMaximumAvailable => NO_MAXIMUM_AVAILABLE.to_owned(),
                 };
                 let rows = if offers_change_amount(why) {
                     NO_SALE_ROWS
@@ -248,7 +250,9 @@ impl Screen {
             }
             Self::Price(Err(NoSale::LotNotOpen)) => json!({ "no sale": "the lot is not open" }),
             Self::Price(Err(NoSale::OnlyOfferedLots)) => json!({ "no sale": "only offered lots" }),
-            Self::Price(Err(NoSale::DoesNotFit)) => json!({ "no sale": "does not fit" }),
+            Self::Price(Err(NoSale::NoMaximumAvailable)) => {
+                json!({ "no sale": "no maximum available" })
+            }
         };
         stored["screen"] = json!("Buy: price");
         stored.to_string()
@@ -298,7 +302,7 @@ impl Screen {
             Some(Some("below the base price")) => Err(NoSale::BelowBasePrice),
             Some(Some("the lot is not open")) => Err(NoSale::LotNotOpen),
             Some(Some("only offered lots")) => Err(NoSale::OnlyOfferedLots),
-            Some(Some("does not fit")) => Err(NoSale::DoesNotFit),
+            Some(Some("no maximum available")) => Err(NoSale::NoMaximumAvailable),
             Some(_) => return None,
         };
         Some(Self::Price(shown))

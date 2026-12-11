@@ -73,8 +73,8 @@ pub enum NoSale {
     LotNotOpen,
     /// No lot is open, and at least two are offered.
     OnlyOfferedLots,
-    /// A lot is open at this price, the amount fits on none, and there is no maximum available.
-    DoesNotFit,
+    /// A lot is open, the amount fits on none, and there is no maximum available.
+    NoMaximumAvailable,
 }
 
 /// A sale a named fiat amount opens: its price, and the lot it opens on.
@@ -125,11 +125,11 @@ impl P1Price {
 ///
 /// # Errors
 ///
-/// [`NoSale::NoSpot`] without a spot, else [`NoSale::BelowDefaultMinimumBuy`], else
-/// [`NoSale::LotNotOpen`] or [`NoSale::OnlyOfferedLots`] when no lot is open, else, when `fiat`
-/// fits on no open lot, [`NoSale::OversizedRequest`] when it is above the maximum available, else
-/// [`NoSale::BelowBasePrice`] when its price is below the base price of every open lot, else
-/// [`NoSale::DoesNotFit`].
+/// [`NoSale::NoSpot`] without a spot, else [`NoSale::LotNotOpen`] or [`NoSale::OnlyOfferedLots`]
+/// when no lot is open, else, when `fiat` fits on no open lot, [`NoSale::OversizedRequest`] when it
+/// is above the maximum available, else [`NoSale::BelowDefaultMinimumBuy`] when it is below the
+/// default minimum buy and there is a maximum available, else [`NoSale::BelowBasePrice`] when its
+/// price is below the base price of every open lot, else [`NoSale::NoMaximumAvailable`].
 pub fn opening(
     base_premium: BasePremium,
     fiat: Fiat,
@@ -137,9 +137,6 @@ pub fn opening(
     lots: &[(LotId, Lot)],
 ) -> Result<Opening, NoSale> {
     let spot = spot.ok_or(NoSale::NoSpot)?;
-    if let Some(OutsideBuyBounds::BelowDefaultMinimumBuy(least)) = outside_buy_bounds(fiat) {
-        return Err(NoSale::BelowDefaultMinimumBuy(least));
-    }
     let is = |state| move |(_, lot): &&(LotId, Lot)| lot.state() == state;
     let open = || lots.iter().filter(is(LotState::Open));
     if open().next().is_none() {
@@ -160,14 +157,17 @@ pub fn opening(
     let maximum_available = open()
         .filter_map(|(_, lot)| p1_price.maximum_available_on(lot))
         .max();
-    Err(match maximum_available {
-        Some(maximum_available) if maximum_available < fiat => {
+    Err(match (maximum_available, outside_buy_bounds(fiat)) {
+        (Some(maximum_available), _) if maximum_available < fiat => {
             NoSale::OversizedRequest { maximum_available }
+        }
+        (Some(_), Some(OutsideBuyBounds::BelowDefaultMinimumBuy(least))) => {
+            NoSale::BelowDefaultMinimumBuy(least)
         }
         _ if is_below_every_base_price(priced.price, open().map(|(_, lot)| lot)) => {
             NoSale::BelowBasePrice
         }
-        _ => NoSale::DoesNotFit,
+        _ => NoSale::NoMaximumAvailable,
     })
 }
 

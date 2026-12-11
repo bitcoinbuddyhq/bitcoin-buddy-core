@@ -15,6 +15,7 @@ The other paths through Buy: another amount, Change amount, a refused address, a
 - `no-sale-lot`: no open lot: `The lot is not open.`.
 - `no-sale-minimum`: below 1,000: `That is below the default minimum buy of Rs. 1,000.`.
 - `no-sale-maximum`: above what the lots can sell: `That is above the maximum available of Rs. 50,000.`.
+- `no-sale-no-maximum`: only a remainder below 1,000 is left to recover: `There is no maximum available.`.
 - `no-sale-sats`: every open lot's base price above the price: `Sats are not available for sale now.`.
 
 ## How to get to it (user POV)
@@ -40,6 +41,7 @@ Preconditions:
 - **No open lot (`no-sale-lot`).** On a launch with only [baselines/p1-asha.txt](../baselines/p1-asha.txt) played, so no lot is recorded: as Asha, `trade`, `1`, `3`. She gets `The lot is not open.`, `2. Change amount`, `0. Go back`.
 - **Below minimum (`no-sale-minimum`).** `0` gets Buy's six rows. Then `5`, then `999` gets `That is below the default minimum buy of Rs. 1,000.`, `2. Change amount`, `0. Go back`.
 - **Above the maximum (`no-sale-maximum`).** Play [baselines/lot-1.txt](../baselines/lot-1.txt). As Asha, `0` gets Buy's six rows. Then `5`, then `50001` gets `That is above the maximum available of Rs. 50,000.`, `2. Change amount`, `0. Go back`.
+- **No maximum available (`no-sale-no-maximum`).** Run `cleanup`, then `launch --spot 9000000`, and play both baselines. As P2, record a send-later external sale on lot 1 of `990000` sats for `84572` ([external-sale.md](./external-sale.md)). The lot screen shows `Rs. 428 to recover`. As Asha, `trade`, `1`, `5`, then `1000` gets `There is no maximum available.`, `2. Change amount`, `0. Go back`. After `2`, `428` and `400` get the same, and so does Buy `1`. `$B db "select count(*) from lot_event where kind = 'sale opened';"` prints `0`. After `restart`, `2` still gets the amount prompt.
 - **No price (`no-sale-price`).** On a launch with no `--spot`, an onboarded P1's `trade`, `1` gets `There is no price now.` above the P1 menu.
 - **No sats (`no-sale-sats`).** On a launch with `--spot 8000000` and lot 1 recorded, an onboarded P1's `trade`, `1` gets `Sats are not available for sale now.` above the P1 menu.
 
@@ -48,5 +50,5 @@ Preconditions:
 - The figures above hold only for spot 90,00,000 and a P1 with no earlier sale. The premium carries a volume adjustment that depends on the amount: at base premium 2 it is 5% for 2,500, 3% for 5,000, and 2% for 10,000.
 - `0` on Change amount's prompt shows Buy, not the price screen it came from.
 - The lot-not-open reply also comes when every lot is closing, settlement pending, or closed at a loss ([external-sale.md](./external-sale.md)).
-- No maximum available (when lots hold sats but no amount fits) answers `To be implemented.` until Code item `final-sale` lands. No free payment slot has no reply at all until `slot-lot`.
+- No free payment slot has no reply at all until `slot-lot`.
 - The P1's own text outside a menu gets no reply, so `say` ends with `(no reply to <number>)`.
