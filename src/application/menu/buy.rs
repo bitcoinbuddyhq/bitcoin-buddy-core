@@ -81,7 +81,8 @@ pub(super) fn open(
     let spot = oracle.spot(write)?;
     let lots = write.lots()?;
     let lots = lots.iter().map(|(_, lot)| lot);
-    let line = match pricing::price_default_minimum_buy(p1.base_premium, spot, lots) {
+    let minimum = write.default_minimum_buy()?;
+    let line = match pricing::price_default_minimum_buy(p1.base_premium, spot, lots, minimum) {
         Ok(_) => return Ok(Some(P1Answer::shows(P1Screen::Buy(Screen::Amounts)))),
         Err(NoSale::NoSpot) => NO_PRICE,
         Err(NoSale::BelowBasePrice) => SATS_NOT_AVAILABLE,
@@ -378,7 +379,9 @@ fn price(
     let p1 = write.p1(sender)?.expect("only a P1 opens Buy");
     let spot = oracle.spot(write)?;
     let lots = write.lots()?;
-    Ok(match pricing::opening(p1.base_premium, fiat, spot, &lots) {
+    let minimum = write.default_minimum_buy()?;
+    let opening = pricing::opening(p1.base_premium, fiat, spot, &lots, minimum);
+    Ok(match opening {
         Ok(opening) => shows(Screen::shown(opening.priced, None)),
         Err(why) => no_sale_alerting_p2(why, write)?,
     })

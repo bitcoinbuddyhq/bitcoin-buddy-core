@@ -2,8 +2,8 @@
 
 use crate::lot::{Lot, LotId, LotState, Time};
 use crate::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedPercent};
-use crate::p1::{DEFAULT_MINIMUM_BUY, MAXIMUM_BUY, OutsideBuyBounds, outside_buy_bounds};
-use crate::{BasePremium, P1};
+use crate::p1::{MAXIMUM_BUY, OutsideBuyBounds};
+use crate::{BasePremium, DefaultMinimumBuy, P1};
 
 const MINIMUM_PREMIUM: Percent = Percent::whole(1);
 /// A kept spot this old is fetched again.
@@ -103,9 +103,9 @@ impl P1Price {
 
     // The premium never rises with the amount, so the amounts that fit run from the default
     // minimum buy up to one greatest amount, and a binary search finds it.
-    fn maximum_available_on(self, lot: &Lot) -> Option<Fiat> {
-        let fits_at = |fiat: u64| fits(self.of(fiat.into()), lot);
-        let (mut fitting, mut over) = (DEFAULT_MINIMUM_BUY, MAXIMUM_BUY + 1);
+    fn maximum_available_on(self, lot: &Lot, minimum: DefaultMinimumBuy) -> Option<Fiat> {
+        let fits_at = |fiat: u64| fits(self.of(fiat.into()), lot, minimum);
+        let (mut fitting, mut over) = (minimum.get().get(), MAXIMUM_BUY + 1);
         if !fits_at(fitting) {
             return None;
         }
@@ -121,7 +121,8 @@ impl P1Price {
     }
 }
 
-/// The sale `fiat` opens for a P1 with `base_premium` at `spot`, on the oldest of `lots` it fits.
+/// The sale `fiat` opens for a P1 with `base_premium` at `spot`, on the oldest of `lots` it fits,
+/// when the default minimum buy is `minimum`.
 ///
 /// # Errors
 ///
@@ -135,9 +136,11 @@ pub fn opening(
     fiat: Fiat,
     spot: Option<FiatPerBitcoin>,
     lots: &[(LotId, Lot)],
+    minimum: DefaultMinimumBuy,
 ) -> Result<Opening, NoSale> {
     let spot = spot.ok_or(NoSale::NoSpot)?;
-    if let Some(OutsideBuyBounds::BelowDefaultMinimumBuy(least)) = outside_buy_bounds(fiat) {
+    if let Some(OutsideBuyBounds::BelowDefaultMinimumBuy(least)) = minimum.outside_buy_bounds(fiat)
+    {
         return Err(NoSale::BelowDefaultMinimumBuy(least));
     }
     let is = |state| move |(_, lot): &&(LotId, Lot)| lot.state() == state;
@@ -154,11 +157,11 @@ pub fn opening(
         rate: spot,
     };
     let priced = p1_price.of(fiat);
-    if let Some((lot, _)) = open().find(|(_, lot)| fits(priced, lot)) {
+    if let Some((lot, _)) = open().find(|(_, lot)| fits(priced, lot, minimum)) {
         return Ok(Opening { priced, lot: *lot });
     }
     let maximum_available = open()
-        .filter_map(|(_, lot)| p1_price.maximum_available_on(lot))
+        .filter_map(|(_, lot)| p1_price.maximum_available_on(lot, minimum))
         .max();
     Err(match maximum_available {
         Some(maximum_available) if maximum_available < fiat => {
@@ -171,8 +174,8 @@ pub fn opening(
     })
 }
 
-fn fits(priced: Priced, lot: &Lot) -> bool {
-    outside_buy_bounds(priced.fiat).is_none()
+fn fits(priced: Priced, lot: &Lot, minimum: DefaultMinimumBuy) -> bool {
+    minimum.outside_buy_bounds(priced.fiat).is_none()
         && !priced.price.is_below(lot.recorded().base_price)
         && priced.fiat.buys_at_most(priced.price, lot.saleable_sats())
         && lot.takes_p1_sale(priced.fiat, priced.sats())
@@ -197,8 +200,8 @@ pub fn price_offer(p1: &P1, base_price: FiatPerBitcoin) -> Priced {
     .of(p1.default_trade_amount.get())
 }
 
-/// Prices the default minimum buy, which has the highest price a P1 can get, for a P1 with
-/// `base_premium` at `spot`, against `lots`.
+/// Prices `minimum`, the default minimum buy, which has the highest price a P1 can get, for a P1
+/// with `base_premium` at `spot`, against `lots`.
 ///
 /// # Errors
 ///
@@ -208,13 +211,14 @@ pub fn price_default_minimum_buy<'l>(
     base_premium: BasePremium,
     spot: Option<FiatPerBitcoin>,
     lots: impl IntoIterator<Item = &'l Lot>,
+    minimum: DefaultMinimumBuy,
 ) -> Result<Priced, NoSale> {
     let spot = spot.ok_or(NoSale::NoSpot)?;
     let priced = P1Price {
         base_premium,
         rate: spot,
     }
-    .of(DEFAULT_MINIMUM_BUY.into());
+    .of(minimum.get());
     let open = lots.into_iter().filter(|lot| lot.state() == LotState::Open);
     if is_below_every_base_price(priced.price, open) {
         return Err(NoSale::BelowBasePrice);

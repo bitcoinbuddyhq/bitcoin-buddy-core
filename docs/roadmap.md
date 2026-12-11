@@ -102,8 +102,8 @@ The P1 menu is first. signal-cli on loopback and its fake follow it ([ADR-0063](
 27. `default-trade-amount`: Set one P1's default trade amount or base premium. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
 28. `announce`: Announce to every P1 who is not deactivated. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
 29. `send-offers`: Confirming an offered lot sends offers. Specified in [`offer.md`](spec/offer.md), [`menu.md`](spec/menu.md), and [`inventory.md`](spec/inventory.md).
-30. `accept-offer`: Accept an offer. The fake signal-cli holds its answers to P2's sends to one number. Specified in [`offer.md`](spec/offer.md), [`p1.md`](spec/p1.md), [`external-sale.md`](spec/external-sale.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
-31. `default-minimum-buy`: Set the default minimum buy. Specified in [`minimum-buy.md`](spec/minimum-buy.md), [`p1.md`](spec/p1.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
+30. `default-minimum-buy`: Set the default minimum buy. Specified in [`minimum-buy.md`](spec/minimum-buy.md), [`p1.md`](spec/p1.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
+31. `accept-offer`: Accept an offer. The fake signal-cli holds its answers to P2's sends to one number. Specified in [`offer.md`](spec/offer.md), [`p1.md`](spec/p1.md), [`external-sale.md`](spec/external-sale.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md).
 32. `final-sale`: Allow a final sale below the default minimum buy. Specified in [`external-sale.md`](spec/external-sale.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
 33. `acquisition-fee`: Enter the acquisition fee. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), and [`menu.md`](spec/menu.md).
 34. `cancel-sale`: During an offered lot's first 24 hours, a cancellation leaves the lot offered. Specified in [`offer.md`](spec/offer.md), [`lot.md`](spec/lot.md), and [`menu.md`](spec/menu.md).

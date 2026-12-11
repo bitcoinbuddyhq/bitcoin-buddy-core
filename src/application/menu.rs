@@ -237,15 +237,27 @@ pub(super) fn offer(
 }
 
 pub(super) fn drop_offer(write: &mut Write<'_>, p1: &SignalNumber) -> Result<(), Error> {
-    let stored = write.stored_screen(p1)?;
-    if stored
-        .as_deref()
-        .and_then(offer::Screen::from_stored)
-        .is_some()
-    {
+    if holds_an_offer(write, p1)? {
         write.close_screen(p1)?;
     }
     Ok(())
+}
+
+/// Whether a P1 holds an offer. BB neither accepts nor expires an offer yet, so each one a P1
+/// holds was not accepted and has not expired.
+pub(super) fn an_offer_is_out(write: &Write<'_>) -> Result<bool, Error> {
+    for (_, p1) in write.p1s()? {
+        if holds_an_offer(write, &p1.signal_number)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn holds_an_offer(write: &Write<'_>, p1: &SignalNumber) -> Result<bool, Error> {
+    let stored = write.stored_screen(p1)?;
+    let offer = stored.as_deref().and_then(offer::Screen::from_stored);
+    Ok(offer.is_some())
 }
 
 impl P2Screen {

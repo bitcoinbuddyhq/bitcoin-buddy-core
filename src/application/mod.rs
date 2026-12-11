@@ -12,14 +12,14 @@ use crate::adapters::clock;
 use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
 use crate::adapters::sqlite::{self, ActiveSender, Database, SendId, Write};
 use crate::domain::lot::{
-    ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, Recorded, Screenshot, Time,
+    ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, Recorded, Screenshot, Time,
 };
 use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats};
 use crate::domain::pricing::{self, KeptSpot, SpotNeed};
-use crate::domain::sale::{SaleRef, open_sale_of};
+use crate::domain::sale::{SaleRef, open_sale_of, open_sales};
 use crate::domain::{
-    Attachment, BasePremium, DefaultTradeAmount, File, MainnetAddress, Message, NewP1, P1, P1Id,
-    P1Setting, Sender, SignalNumber,
+    Attachment, BasePremium, DefaultMinimumBuy, DefaultTradeAmount, File, MainnetAddress, Message,
+    NewP1, P1, P1Id, P1Setting, Sender, SignalNumber,
 };
 use crate::ports::{ElectrumRpc, PriceOracle};
 
@@ -220,10 +220,10 @@ impl<E: ElectrumRpc> Bb<E> {
     ///
     /// The write does not complete. No P1 is then added, and no welcome is queued.
     pub fn add_p1(&mut self, p1: NewP1) -> Result<Option<P1Id>, sqlite::Error> {
-        let Some(p1) = p1.checked() else {
+        let mut write = self.database.write()?;
+        let Some(p1) = p1.checked(write.default_minimum_buy()?) else {
             return Ok(None);
         };
-        let mut write = self.database.write()?;
         let added = add_p1(&mut write, &p1, clock::now())?;
         write.commit()?;
         Ok(added)
@@ -301,10 +301,13 @@ impl<E: ElectrumRpc> Bb<E> {
         number: &SignalNumber,
         amount: Fiat,
     ) -> Result<Option<P1Id>, sqlite::Error> {
-        let Ok(amount) = DefaultTradeAmount::try_from(amount) else {
+        let mut write = self.database.write()?;
+        let Ok(amount) = DefaultTradeAmount::new(amount, write.default_minimum_buy()?) else {
             return Ok(None);
         };
-        self.set_p1(number, P1Setting::DefaultTradeAmount(amount))
+        let set = set_p1(&mut write, number, P1Setting::DefaultTradeAmount(amount))?;
+        write.commit()?;
+        Ok(set)
     }
 
     /// P2's set-a-base-premium command. None, and nothing recorded, for a percent outside 1%
@@ -321,21 +324,41 @@ impl<E: ElectrumRpc> Bb<E> {
         let Ok(premium) = BasePremium::try_from(premium) else {
             return Ok(None);
         };
-        self.set_p1(number, P1Setting::BasePremium(premium))
-    }
-
-    fn set_p1(
-        &mut self,
-        number: &SignalNumber,
-        setting: P1Setting,
-    ) -> Result<Option<P1Id>, sqlite::Error> {
         let mut write = self.database.write()?;
-        let set = match write.p1_id(number)? {
-            Some(id) if write.set_p1(id, setting, clock::now())? => Some(id),
-            _ => None,
-        };
+        let set = set_p1(&mut write, number, P1Setting::BasePremium(premium))?;
         write.commit()?;
         Ok(set)
+    }
+
+    /// P2's set-the-default-minimum-buy command. None, and nothing recorded, for a fiat amount
+    /// below 1,000 or above the maximum buy, and while a sale, an offer, or a lot is still for
+    /// sale. Otherwise each default trade amount below it rises to it, except a deactivated P1's,
+    /// in the same write.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The default minimum buy and each default trade amount then
+    /// stay as they were.
+    pub fn set_default_minimum_buy(
+        &mut self,
+        minimum: Fiat,
+    ) -> Result<Option<DefaultMinimumBuy>, sqlite::Error> {
+        let Ok(minimum) = DefaultMinimumBuy::try_from(minimum) else {
+            return Ok(None);
+        };
+        let mut write = self.database.write()?;
+        let set = set_default_minimum_buy(&mut write, minimum, clock::now())?;
+        write.commit()?;
+        Ok(set.is_ok().then_some(minimum))
+    }
+
+    /// The default minimum buy: 1,000 until P2 sets it.
+    ///
+    /// # Errors
+    ///
+    /// The database cannot be read.
+    pub fn default_minimum_buy(&self) -> Result<DefaultMinimumBuy, sqlite::Error> {
+        self.database.default_minimum_buy()
     }
 
     /// P2's announce command (ADR-0064). Queues `body`, with `file` when P2 gave one, to every P1
@@ -607,6 +630,56 @@ fn deactivate_p1(
     }
     write.deactivate(p1, now)?;
     Ok(Deactivation::Deactivated)
+}
+
+fn set_p1(
+    write: &mut Write<'_>,
+    number: &SignalNumber,
+    setting: P1Setting,
+) -> Result<Option<P1Id>, sqlite::Error> {
+    Ok(match write.p1_id(number)? {
+        Some(id) if write.set_p1(id, setting, clock::now())? => Some(id),
+        _ => None,
+    })
+}
+
+/// What keeps P2 from replacing the default minimum buy, because its amount would change under
+/// it. P2 is told each one that holds, in this order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StillForSale {
+    OpenSale,
+    /// An offer that was not accepted and has not expired.
+    Offer,
+    OfferedLot,
+    OpenLot,
+}
+
+impl StillForSale {
+    const IN_ORDER: [Self; 4] = [Self::OpenSale, Self::Offer, Self::OfferedLot, Self::OpenLot];
+}
+
+/// Records `minimum` and raises each default trade amount below it to it, except a deactivated
+/// P1's, when nothing is still for sale. Otherwise it records nothing, and returns what is.
+fn set_default_minimum_buy(
+    write: &mut Write<'_>,
+    minimum: DefaultMinimumBuy,
+    at: Time,
+) -> Result<Result<(), Vec<StillForSale>>, sqlite::Error> {
+    let lots = write.lots()?;
+    let an_offer = menu::an_offer_is_out(write)?;
+    let a_lot = |state| lots.iter().any(|(_, lot)| lot.state() == state);
+    let holds = |still: &StillForSale| match still {
+        StillForSale::OpenSale => open_sales(&lots).next().is_some(),
+        StillForSale::Offer => an_offer,
+        StillForSale::OfferedLot => a_lot(LotState::Offered),
+        StillForSale::OpenLot => a_lot(LotState::Open),
+    };
+    let still: Vec<_> = StillForSale::IN_ORDER.into_iter().filter(holds).collect();
+    if !still.is_empty() {
+        return Ok(Err(still));
+    }
+    write.set_default_minimum_buy(minimum, at)?;
+    Ok(Ok(()))
 }
 
 /// Every P1 who is not deactivated, in the order P2 added them: who an announcement goes to.

@@ -106,6 +106,11 @@ That is below the default minimum buy of Rs. 1,000.
 2. Change amount
 0. Go back";
 
+const BELOW_A_DEFAULT_MINIMUM_BUY_OF_2500: &str = "\
+That is below the default minimum buy of Rs. 2,500.
+2. Change amount
+0. Go back";
+
 const SATS_NOT_AVAILABLE: &str = "\
 Sats are not available for sale now.
 0. Go back";
@@ -447,6 +452,27 @@ fn other_amount_999_says_below_the_default_minimum_buy_and_the_lot_stays_open() 
             Some(BELOW_THE_DEFAULT_MINIMUM_BUY),
             vec![Fiat::from(0)],
             vec![LotState::Open]
+        )
+    );
+}
+
+#[test]
+fn at_a_default_minimum_buy_of_2500_other_amount_2499_says_below_the_default_minimum_buy() {
+    let folder = Folder::fresh();
+    let oracle = FixedSpot::new(Some(spot(8_000_000)));
+    let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
+    chat.bb
+        .set_default_minimum_buy(2_500.into())
+        .unwrap()
+        .unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
+    chat.walk(&["1", "5"]);
+    let reply = chat.send("2499");
+    assert_eq!(
+        (reply.as_deref(), chat.reserved_fiat()),
+        (
+            Some(BELOW_A_DEFAULT_MINIMUM_BUY_OF_2500),
+            vec![Fiat::from(0)]
         )
     );
 }

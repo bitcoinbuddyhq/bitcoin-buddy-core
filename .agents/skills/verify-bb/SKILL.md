@@ -59,7 +59,7 @@ $B restart                       # stop the bot and start it again on the same d
 - Send replies exactly as the screen asks: a digit on a menu, `0` for Back, `menu` to return P2 to the main menu. The P1 wake words are `trade` and `buy`.
 - `play` runs a script, one step per line: `say <number> <text>`, `listen <number>`, `note <text>`, or `expect <text>`. `expect` stops the script unless the last `say` printed that text. Lines starting with `#` are skipped. [`baselines/`](baselines/) holds scripts for the common starting states.
 - `restart` stops this run's bot, starts it again with the same flags and database, and reopens each terminal that was open. It proves what survives a restart ([system.md](features/system.md)).
-- Tables: `p1`, `onboarding`, `lot_event`, `screen`, `outbound`, `inbox`, `backup`, `kept_spot`, `p2`, `awaiting_screen`.
+- Tables: `p1`, `onboarding`, `lot_event`, `screen`, `outbound`, `inbox`, `backup`, `kept_spot`, `desk`, `p2`, `awaiting_screen`.
 
 The recipes are in the [feature map](features/README.md).
 

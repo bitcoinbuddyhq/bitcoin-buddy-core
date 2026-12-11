@@ -292,6 +292,36 @@ fn default_trade_amount_50001_does_not_add_a_p1() {
     assert_eq!(add_alone(p1), (None, vec![]));
 }
 
+/// A new database with the default minimum buy set to 2,500.
+fn at_a_default_minimum_buy_of_2500() -> (Folder, Bb) {
+    let (folder, mut bb) = fresh();
+    bb.set_default_minimum_buy(2_500.into()).unwrap().unwrap();
+    (folder, bb)
+}
+
+#[test]
+fn at_a_default_minimum_buy_of_2500_default_trade_amount_2499_does_not_add_a_p1() {
+    let (_folder, mut bb) = at_a_default_minimum_buy_of_2500();
+    let p1 = NewP1 {
+        default_trade_amount: 2_499.into(),
+        ..ada()
+    };
+    let added = bb.add_p1(p1).unwrap();
+    assert_eq!((added, p1s(&bb)), (None, vec![]));
+}
+
+#[test]
+fn at_a_default_minimum_buy_of_2500_default_trade_amount_2500_adds_a_p1() {
+    let (_folder, mut bb) = at_a_default_minimum_buy_of_2500();
+    let p1 = NewP1 {
+        default_trade_amount: 2_500.into(),
+        ..ada()
+    };
+    let added = bb.add_p1(p1).unwrap();
+    let ada = "1 +910000000001 Ada North 3% 2500 custody".to_owned();
+    assert_eq!((added, p1s(&bb)), (Some(P1Id(1)), vec![ada]));
+}
+
 #[test]
 fn cid_introduced_by_ada_with_the_referral_share_omitted_is_a_p1c_with_referral_share_50_percent() {
     let cid_added = format!("{CID_INTRODUCED_BY_ADA}, referral share 50%");
@@ -588,6 +618,30 @@ fn confirming_2499_for_910000000002_records_2499() {
     let (_folder, mut bb) = after_ada_bea_and_cid();
     let set = set_amount(&mut bb, "+910000000002", 2_499);
     let bea = "2 +910000000002 Bea East 5% 2499 self-custody";
+    assert_eq!((set, p1s(&bb)[1].as_str()), (Some(P1Id(2)), bea));
+}
+
+/// Ada, Bea, and Cid, with the default minimum buy set to 2,500.
+fn after_ada_bea_and_cid_at_a_default_minimum_buy_of_2500() -> (Folder, Bb) {
+    let (folder, mut bb) = at_a_default_minimum_buy_of_2500();
+    for p1 in [ada(), bea(), cid(None)] {
+        bb.add_p1(p1).unwrap().unwrap();
+    }
+    (folder, bb)
+}
+
+#[test]
+fn at_a_default_minimum_buy_of_2500_confirming_2499_for_910000000002_leaves_5000() {
+    let (_folder, mut bb) = after_ada_bea_and_cid_at_a_default_minimum_buy_of_2500();
+    let set = set_amount(&mut bb, "+910000000002", 2_499);
+    assert_eq!((set, p1s(&bb)[1].as_str()), (None, BEA));
+}
+
+#[test]
+fn at_a_default_minimum_buy_of_2500_confirming_2500_for_910000000002_records_2500() {
+    let (_folder, mut bb) = after_ada_bea_and_cid_at_a_default_minimum_buy_of_2500();
+    let set = set_amount(&mut bb, "+910000000002", 2_500);
+    let bea = "2 +910000000002 Bea East 5% 2500 self-custody";
     assert_eq!((set, p1s(&bb)[1].as_str()), (Some(P1Id(2)), bea));
 }
 

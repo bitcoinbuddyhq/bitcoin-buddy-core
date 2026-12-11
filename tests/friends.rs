@@ -294,6 +294,15 @@ fn bb_at(messages: &str) -> (Folder, Bb) {
     (folder, bb)
 }
 
+/// A new database with the default minimum buy set to 2,500, then P2's `messages`.
+fn at_a_default_minimum_buy_of_2500(messages: &str) -> (Folder, Bb) {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    bb.set_default_minimum_buy(2_500.into()).unwrap().unwrap();
+    send_all(&mut bb, messages);
+    (folder, bb)
+}
+
 fn after_ada(messages: &str) -> (Folder, Bb) {
     bb_at(&format!("{ADA_ADDED} {messages}"))
 }
@@ -466,6 +475,24 @@ fn default_trade_amounts_1000_and_2499_record() {
         amounts.collect::<Vec<_>>()
     });
     assert_eq!(amounts, [[1_000], [2_499]]);
+}
+
+#[test]
+fn at_a_default_minimum_buy_of_2500_default_trade_amount_2499_repeats_the_prompt_and_says_so() {
+    let (_folder, mut bb) = at_a_default_minimum_buy_of_2500(TO_THE_DEFAULT_TRADE_AMOUNT_PROMPT);
+    let below = "That is below the default minimum buy of Rs. 2,500.";
+    let reply = send(&mut bb, "2499");
+    assert_eq!(
+        (reply, amounts(&bb)),
+        (Some(above(below, DEFAULT_TRADE_AMOUNT_PROMPT)), vec![])
+    );
+}
+
+#[test]
+fn at_a_default_minimum_buy_of_2500_default_trade_amount_2500_records() {
+    let (_folder, mut bb) = at_a_default_minimum_buy_of_2500(TO_THE_DEFAULT_TRADE_AMOUNT_PROMPT);
+    send_all(&mut bb, "2500 1 1");
+    assert_eq!(amounts(&bb), [2_500]);
 }
 
 #[test]
@@ -1097,6 +1124,30 @@ fn ada_s_default_trade_amount_prompt_repeats_on_50001_and_says_above_the_maximum
         (reply, amounts(&bb)),
         (Some(above_the_maximum), vec![10_000, 5_000, 10_000])
     );
+}
+
+#[test]
+fn at_a_default_minimum_buy_of_2500_ada_s_default_trade_amount_prompt_repeats_on_2499_and_leaves_10000()
+ {
+    let to_the_prompt = format!("{ADA_BEA_AND_CID_ADDED} 2 1 1");
+    let (_folder, mut bb) = at_a_default_minimum_buy_of_2500(&to_the_prompt);
+    let reply = send(&mut bb, "2499");
+    let below = above(
+        "That is below the default minimum buy of Rs. 2,500.",
+        NEW_DEFAULT_TRADE_AMOUNT_PROMPT,
+    );
+    assert_eq!(
+        (reply, amounts(&bb)),
+        (Some(below), vec![10_000, 5_000, 10_000])
+    );
+}
+
+#[test]
+fn at_a_default_minimum_buy_of_2500_ada_s_default_trade_amount_prompt_records_2500() {
+    let to_the_prompt = format!("{ADA_BEA_AND_CID_ADDED} 2 1 1");
+    let (_folder, mut bb) = at_a_default_minimum_buy_of_2500(&to_the_prompt);
+    send(&mut bb, "2500");
+    assert_eq!(amounts(&bb), [2_500, 5_000, 10_000]);
 }
 
 #[test]

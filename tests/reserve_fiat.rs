@@ -7,7 +7,7 @@ use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
-use bitcoin_buddy::domain::pricing::Priced;
+use bitcoin_buddy::domain::pricing::{NoSale, Priced};
 use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, Sender, SignalNumber};
 use bitcoin_buddy::ports::PriceOracle;
 use sends::{answer_sends, answer_sends_with_recipients};
@@ -457,6 +457,29 @@ fn naming_1000_the_default_minimum_buy_opens_11682_sats_at_premium_7_percent_and
             ("7%".to_owned(), Some(8_560_000)),
             vec![vec![(1_000, 11_682, Some(ADDRESS.to_owned()))]],
             vec![1_000],
+            vec![LotState::Open]
+        )
+    );
+}
+
+#[test]
+fn at_a_default_minimum_buy_of_2500_naming_2499_opens_no_sale_and_the_lot_stays_open() {
+    let folder = Folder::fresh();
+    let oracle = FixedSpot::new(Some(spot(8_000_000)));
+    let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
+    chat.bb
+        .set_default_minimum_buy(2_500.into())
+        .unwrap()
+        .unwrap();
+    chat.bb.record_lot(worked_lot(), Time(0)).unwrap();
+    let outcome = chat.wren_opens_a_sale(2_499);
+    assert_eq!(
+        (outcome, chat.reserved_fiat(), states(&chat)),
+        (
+            Some(SaleOutcome::NoSale(NoSale::BelowDefaultMinimumBuy(
+                2_500.into()
+            ))),
+            vec![0],
             vec![LotState::Open]
         )
     );

@@ -10,8 +10,8 @@ use crate::application::{Deactivation, add_p1, deactivate_p1, nickname_taken};
 use crate::domain::lot::{CustodyMode, Time};
 use crate::domain::money::{Fiat, Percent, Rupees};
 use crate::domain::{
-    BasePremium, DefaultTradeAmount, File, Introduction, NotADefaultTradeAmount, P1, P1Id,
-    P1Setting, ReferralShare, SignalNumber,
+    BasePremium, DefaultMinimumBuy, DefaultTradeAmount, File, Introduction, NotADefaultTradeAmount,
+    P1, P1Id, P1Setting, ReferralShare, SignalNumber,
 };
 
 const ROWS: &str = "\
@@ -175,14 +175,16 @@ impl Screen {
                 }
                 None => (None, State::OpenAFriend),
             },
-            (State::Prompt(id, prompt), _) => match prompt.parse(text) {
-                Ok(setting) => {
-                    write.set_p1(id, setting, now)?;
-                    let set = format!("{} set.", prompt.name());
-                    (Some(set), State::Friend(id))
+            (State::Prompt(id, prompt), _) => {
+                match prompt.parse(text, write.default_minimum_buy()?) {
+                    Ok(setting) => {
+                        write.set_p1(id, setting, now)?;
+                        let set = format!("{} set.", prompt.name());
+                        (Some(set), State::Friend(id))
+                    }
+                    Err(line) => (Some(line), State::Prompt(id, prompt)),
                 }
-                Err(line) => (Some(line), State::Prompt(id, prompt)),
-            },
+            }
             (state @ (State::Friends | State::Friend(_) | State::Deactivate(_)), _) => {
                 (None, state)
             }
@@ -302,12 +304,12 @@ impl Prompt {
         format!("{prompt}\n0. Go back")
     }
 
-    /// The value `text` sets, or the line above the repeated prompt. Add's parsers, so both
-    /// refuse alike.
-    fn parse(self, text: &str) -> Result<P1Setting, String> {
+    /// The value `text` sets when the default minimum buy is `minimum`, or the line above the
+    /// repeated prompt. Add's parsers, so both refuse alike.
+    fn parse(self, text: &str, minimum: DefaultMinimumBuy) -> Result<P1Setting, String> {
         match self {
             Self::DefaultTradeAmount => {
-                default_trade_amount(text).map(P1Setting::DefaultTradeAmount)
+                default_trade_amount(text, minimum).map(P1Setting::DefaultTradeAmount)
             }
             Self::BasePremium => base_premium(text)
                 .map(P1Setting::BasePremium)
@@ -450,7 +452,7 @@ impl Step {
                 None => Self::IntroductionMenu(profile),
             },
             (Self::DefaultTradeAmount(profile, introduction), _) => {
-                match default_trade_amount(text) {
+                match default_trade_amount(text, write.default_minimum_buy()?) {
                     Ok(default_trade_amount) => Self::CustodyMode(Terms {
                         profile,
                         introduction,
@@ -611,11 +613,13 @@ impl Step {
             })),
         };
         let terms = || {
+            // The default-trade-amount step checked it against the default minimum buy.
             let amount = Fiat::from(row.get("default_trade_amount")?.as_u64()?);
             Some(Terms {
                 profile: profile()?,
                 introduction: introduction()?,
-                default_trade_amount: amount.try_into().ok()?,
+                default_trade_amount: DefaultTradeAmount::new(amount, DefaultMinimumBuy::default())
+                    .ok()?,
             })
         };
         Some(match text("screen")?.strip_prefix("Add: ")? {
@@ -668,9 +672,12 @@ fn referral_share(text: &str) -> Option<ReferralShare> {
     text.parse::<Percent>().ok()?.try_into().ok()
 }
 
-fn default_trade_amount(text: &str) -> Result<DefaultTradeAmount, String> {
+fn default_trade_amount(
+    text: &str,
+    minimum: DefaultMinimumBuy,
+) -> Result<DefaultTradeAmount, String> {
     let fiat = Fiat::from(number(text).ok_or_else(|| NOT_ACCEPTED.to_owned())?);
-    fiat.try_into().map_err(|why| match why {
+    DefaultTradeAmount::new(fiat, minimum).map_err(|why| match why {
         NotADefaultTradeAmount::BelowDefaultMinimumBuy(least) => below_default_minimum_buy(least),
         NotADefaultTradeAmount::AboveMaximumBuy(most) => above_maximum_buy(most),
     })

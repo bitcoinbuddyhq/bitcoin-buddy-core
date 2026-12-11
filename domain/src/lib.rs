@@ -18,9 +18,9 @@ pub mod status;
 pub use address::{MainnetAddress, NotAMainnetAddress};
 pub use message::{Attachment, File, Message, SendFile};
 pub use p1::{
-    BasePremium, DefaultTradeAmount, Introduction, NewIntroduction, NewP1, NotABasePremium,
-    NotADefaultTradeAmount, NotAReferralShare, NotAnOnboardingStep, OnboardingStep, P1, P1Id,
-    P1Setting, ReferralShare,
+    BasePremium, DefaultMinimumBuy, DefaultTradeAmount, Introduction, NewIntroduction, NewP1,
+    NotABasePremium, NotADefaultMinimumBuy, NotADefaultTradeAmount, NotAReferralShare,
+    NotAnOnboardingStep, OnboardingStep, P1, P1Id, P1Setting, ReferralShare,
 };
 pub use sender::Sender;
 pub use signal_number::{SignalNumber, SignalNumberError};

@@ -68,7 +68,8 @@ pub(super) fn open_sale(
     }
     let now = spot.now;
     let spot = spot.spot(write)?;
-    let opening = match pricing::opening(p1.base_premium, request.fiat(), spot, &lots) {
+    let minimum = write.default_minimum_buy()?;
+    let opening = match pricing::opening(p1.base_premium, request.fiat(), spot, &lots, minimum) {
         Ok(opening) => opening,
         Err(why) => return Ok(Some(SaleOutcome::NoSale(why))),
     };
