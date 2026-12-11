@@ -11,4 +11,6 @@ Cursor loads these from the repo, so they are available in Cloud Agents, where `
 
 Project-specific overrides live in [`.cursor/rules/`](../../.cursor/rules/); where they and an upstream skill or guideline disagree, the project rule wins, except pstack's TDD flow, which is used as it is. [`rust.mdc`](../../.cursor/rules/rust.mdc) names the guidelines it adopts and the ones it leaves.
 
+[`verify-bb/`](verify-bb/SKILL.md) is this repo's own skill, generated with pstack's `create-verification-skill`. It drives `bitcoin-buddy dev` as P2 and P1s and keeps proof in `var/verify-bb/`. `.claude/skills/verify-bb` links to it for Claude Code.
+
 `tdd/SKILL.md` refers to `code-review`; it is not vendored. [`tdd.mdc`](../../.cursor/rules/tdd.mdc) does not replace pstack's TDD flow.
