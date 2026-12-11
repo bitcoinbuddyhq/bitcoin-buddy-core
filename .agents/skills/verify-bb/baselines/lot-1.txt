@@ -1,0 +1,16 @@
+# Lot 1: 1,000,000 net sats, acquisition price 85,00,000, base price 88,00,000,
+# fiat account p2@upi, not offered, no comment. From features/record-lot.md.
+say +910000000000 menu
+say +910000000000 3
+say +910000000000 1
+expect 1/7 Enter the sats to sell.
+say +910000000000 1000000
+say +910000000000 8500000
+say +910000000000 8800000
+say +910000000000 p2@upi
+say +910000000000 2
+say +910000000000 2
+expect 7/7 Confirm this lot.
+say +910000000000 1
+expect Lot 1 recorded.
+say +910000000000 menu
