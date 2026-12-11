@@ -30,7 +30,7 @@ From Code item `backup`, each entry in a `send`'s `attachments` is a data URI th
 
 From Code item `announce`, a test can give the fake a file's bytes under that file's id, as signal-cli keeps each file it receives. `getAttachment` with that id answers with those bytes as base64 `data`. For an id with no bytes, it answers the JSON-RPC error `-1`. The fake reads a send's data URI as signal-cli does: its first `,` starts the data, and it URL-decodes the file name, where `+` is a space.
 
-From Code item `check-price`, `bitcoin-buddy dev --spot` and a spot in fiat per bitcoin runs the bot with a fixed-spot fake at the price oracle port, a boundary where [`tests/README.md`](../../tests/README.md) allows a fake ([ADR-0058](../adr/0058-a-slice-lands-the-screens-that-call-it.md)). Without it, the price oracle gives none.
+From Code item `price-oracle`, `bitcoin-buddy` asks the HTTP price oracle in [sale](sale.md#spot) for spot. From Code item `check-price`, `bitcoin-buddy dev --spot` and a spot in fiat per bitcoin runs the bot with a fixed-spot fake at the price oracle port, a boundary where [`tests/README.md`](../../tests/README.md) allows a fake ([ADR-0058](../adr/0058-a-slice-lands-the-screens-that-call-it.md)). Without it, the price oracle gives none.
 
 From Code item `deposit-address`, `bitcoin-buddy dev --deposit-address` and a mainnet address runs the bot with the Electrum plugin on, with a fixture daemon at the Electrum RPC port that gives that address. It can follow `--spot`. Without it, the plugin is off.
 

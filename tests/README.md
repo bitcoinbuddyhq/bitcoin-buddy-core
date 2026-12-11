@@ -22,6 +22,7 @@ CI runs this block, as written here, on every pull request and every push to `ma
 | `tests/seam_cases.rs` | Checks the case data in [`docs/spec/cases/`](../docs/spec/cases/) against its spec. It runs no case. The slice that builds a case runs it from that data. |
 | `tests/support/` | A new folder for a seam test's database file, removed when the test ends. A `bitcoin-buddy` binary that a test runs gets one as its home folder. |
 | `tests/sends/` | For a seam test that calls `Bb` with no bot. It answers each queued send with a timestamp, as signal-cli would. |
+| `tests/exchanges/` | For a seam test that runs the HTTP price oracle. Fake CoinDCX and Zebpay on loopback answer one request each, in that exchange's shape. |
 | `tests/onboarded/` | For a seam test that starts from a P1 who has finished onboarding. It adds that P1 and answers the five steps. |
 | `src/` | The library. |
 | `domain/` | The `bitcoin_buddy::domain` crate. It has no I/O. |
@@ -30,7 +31,7 @@ CI runs this block, as written here, on every pull request and every push to `ma
 
 ## Conventions
 
-- Fakes exist only for the boundaries named in [`tdd.mdc`](../.cursor/rules/tdd.mdc): Signal transport, price oracle, clock, persistence, Electrum RPC. Everything else runs real. Ports live in `bitcoin_buddy::ports`. The Signal transport fake is the fake signal-cli in `bitcoin_buddy::dev`. It stands at the wire, so the signal-cli adapter runs real.
+- Fakes exist only for the boundaries named in [`tdd.mdc`](../.cursor/rules/tdd.mdc): Signal transport, price oracle, clock, persistence, Electrum RPC. Everything else runs real. Ports live in `bitcoin_buddy::ports`. The Signal transport fake is the fake signal-cli in `bitcoin_buddy::dev`. It stands at the wire, so the signal-cli adapter runs real. The fake exchanges in `tests/exchanges/` stand at the wire too, so the HTTP price oracle runs real.
 - Seeded data only. No live phone numbers, tokens, or live paths; seeded fixture numbers only ([`safety-privacy.mdc`](../.cursor/rules/safety-privacy.mdc)).
 - Expected values are literals from the spec, or read from its case file, never recomputed.
 - A property test runs next to the literals, replaces none, and does not recompute a figure the way the code does ([`tdd.mdc`](../.cursor/rules/tdd.mdc)). The project check runs it from fixed seeds. A stress test runs it from new seeds.
