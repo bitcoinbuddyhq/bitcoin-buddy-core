@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use bitcoin_buddy::adapters::clock::SystemClock;
-use bitcoin_buddy::adapters::price_oracle::NoSpot;
+use bitcoin_buddy::adapters::price_oracle::{HttpPriceOracle, NoSpot};
 use bitcoin_buddy::adapters::signal_cli::{self, LoopbackUrl, SignalCli};
 use bitcoin_buddy::application::{self, Bb, NotRestored};
 use bitcoin_buddy::bot;
@@ -49,12 +49,12 @@ async fn run() -> Result<(), Box<dyn Error>> {
     match (args.as_slice(), data) {
         ([], data) => {
             let (_lock, bb) = open_bb(&data_folder(data)?)?;
-            serve(LoopbackUrl::default(), bb, NoSpot).await
+            serve(LoopbackUrl::default(), bb, HttpPriceOracle::default()).await
         }
         (["--signal-cli", url], data) => {
             let url = url.parse()?;
             let (_lock, bb) = open_bb(&data_folder(data)?)?;
-            serve(url, bb, NoSpot).await
+            serve(url, bb, HttpPriceOracle::default()).await
         }
         (["restore", backup], data) => {
             let file = std::fs::read(backup).map_err(|err| format!("{backup}: {err}"))?;

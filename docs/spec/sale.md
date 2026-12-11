@@ -28,7 +28,7 @@ Base premium 1%, completed purchases of 10,000 confirmed in the 30 days, P1 name
 
 ## Spot
 
-BB keeps the last spot it fetched, with the time it fetched it, in its database ([backup](backup.md)). When a screen or a command needs spot, and none is kept or the kept one is at least 5 minutes old, BB fetches a new one. When that fetch gives none, BB uses the kept one until it is more than 65 minutes old. After that, or with none kept, the oracle has no spot. BB keeps a spot for those 5 minutes, because a spot that moved between every two replies would show a P1 the changed price without end ([menu](menu.md)). P2 carries a move only until BB fetches again. Outside the spot seam, the spot a case gives is the one BB keeps. In production, the price oracle asks CoinDCX for spot in rupees, and asks Zebpay when CoinDCX gives none. A fetch gives none only when both give none.
+BB keeps the last spot it fetched, with the time it fetched it, in its database ([backup](backup.md)). When a screen or a command needs spot, and none is kept or the kept one is at least 5 minutes old, BB fetches a new one. When that fetch gives none, BB uses the kept one until it is more than 65 minutes old. After that, or with none kept, the oracle has no spot. BB keeps a spot for those 5 minutes, because a spot that moved between every two replies would show a P1 the changed price without end ([menu](menu.md)). P2 carries a move only until BB fetches again. Outside the spot seam, the spot a case gives is the one BB keeps. In production, the price oracle asks CoinDCX for spot in rupees, and asks Zebpay when CoinDCX gives none. A fetch gives none only when both give none. Spot from CoinDCX is the price of its latest BTCINR trade. Spot from Zebpay is the market price on its BTC-INR ticker, not its buy or sell price. An exchange gives none when it answers with an error, answers with no price, or has not answered within 5 seconds, because BB answers no message while it waits ([ADR-0080](../adr/0080-fetch-spot-inside-the-messages-write.md)).
 
 ## A worked lot
 
@@ -129,6 +129,14 @@ A P1 opens Check bitcoin price ([menu](menu.md)). The price oracle fake gives th
 This runs with Code item `check-price` ([roadmap](../roadmap.md)).
 
 Given a price oracle at 8,000,000 per bitcoin, Check bitcoin price shows `Spot: Rs. 80,00,000 per bitcoin`, and the fake counts one fetch. The oracle moves to 10,000,000 per bitcoin. 4 minutes 59 seconds after that fetch, the screen shows `Spot: Rs. 80,00,000 per bitcoin`, and the fake counts one fetch. 5 minutes after it, the screen shows `Spot: Rs. 1,00,00,000 per bitcoin`, and the fake counts two. 4 minutes 59 seconds after that second fetch, the screen shows `Spot: Rs. 1,00,00,000 per bitcoin`, and the fake counts two. Standing alone, the oracle gives no spot after the first fetch. 65 minutes after it, the screen shows `Spot: Rs. 80,00,000 per bitcoin`. 65 minutes and 1 second after it, the screen says `There is no price now.` Standing alone, BB stops and starts again, and 1 minute after the first fetch the screen shows `Spot: Rs. 80,00,000 per bitcoin`, and the fake counts one fetch.
+
+### Message: spot from CoinDCX and Zebpay
+
+A P1 opens Check bitcoin price ([menu](menu.md)), and BB runs with the HTTP price oracle. Fake exchanges on loopback stand in for CoinDCX and Zebpay. CoinDCX answers `/market_data/trade_history?pair=I-BTC_INR&limit=1` with its latest BTCINR trade, and Zebpay answers `/pro/v1/market/BTC-INR/ticker` with its BTC-INR ticker, each in that exchange's shape. Each answers any other request with status 404.
+
+This runs with Code item `price-oracle` ([roadmap](../roadmap.md)).
+
+Given CoinDCX's latest BTCINR trade at 8,000,000 per bitcoin, and Zebpay's ticker with market price 10,000,000, buy price 10,050,000, and sell price 9,950,000 per bitcoin, Check bitcoin price shows `Spot: Rs. 80,00,000 per bitcoin`. Standing alone, CoinDCX answers status 503, and the screen shows `Spot: Rs. 1,00,00,000 per bitcoin`. Standing alone, CoinDCX answers status 503 and Zebpay answers status 403, and the screen says `There is no price now.` Standing alone, CoinDCX does not answer, and the screen shows `Spot: Rs. 1,00,00,000 per bitcoin` no sooner than 5 seconds and within 7 seconds after the P1's message. Standing alone, CoinDCX's latest BTCINR trade is at 8,000,049.5 per bitcoin, and the screen shows `Spot: Rs. 80,00,050 per bitcoin`.
 
 ### Command: open a sale
 

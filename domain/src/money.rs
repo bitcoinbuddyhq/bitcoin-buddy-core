@@ -249,6 +249,30 @@ impl FiatPerBitcoin {
     }
 }
 
+/// A text that is not a [`FiatPerBitcoin`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotARate;
+
+/// The text is digits of fiat per bitcoin, with an optional `.` and decimal places, as in
+/// `8000000` or `8000049.5`. It never rounds.
+impl FromStr for FiatPerBitcoin {
+    type Err = NotARate;
+
+    fn from_str(text: &str) -> Result<Self, NotARate> {
+        let digits =
+            |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+        let (whole, fraction) = text.split_once('.').unwrap_or((text, "0"));
+        let fraction = (digits(whole) && digits(fraction)).then(|| fraction.trim_end_matches('0'));
+        let rate = fraction.and_then(|fraction| {
+            let fiat = [whole, fraction].concat().parse::<u64>().ok()?;
+            let scale = 10_u64.checked_pow(fraction.len().try_into().ok()?)?;
+            let sats = scale.checked_mul(SATS_PER_BITCOIN)?;
+            Self::new(fiat.into(), sats.into()).ok()
+        });
+        rate.ok_or(NotARate)
+    }
+}
+
 /// A percent, held in hundredths so that 2.5% is exact.
 ///
 /// Its text is a number with at most two decimal places and an optional `%`, as in `3`, `2.5%`,
