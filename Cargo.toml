@@ -16,10 +16,9 @@ base64 = "0.22.1"
 bech32 = "0.11.1"
 bitcoin-buddy-domain = { path = "domain" }
 rusqlite = { version = "0.40.2", features = ["bundled", "serialize"] }
-rustls = { version = "0.23", default-features = false, features = ["ring"] }
 serde_json = { version = "1.0.151", features = ["raw_value"] }
 tokio = { version = "1.53.2", features = ["macros", "rt-multi-thread", "net", "time", "sync", "io-util", "io-std"] }
-ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls"] }
 x25519-dalek = "2.0.1"
 
 [dev-dependencies]

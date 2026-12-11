@@ -1,10 +1,8 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::value::RawValue;
 use ureq::Agent;
-use ureq::tls::TlsConfig;
 
 use crate::domain::money::FiatPerBitcoin;
 use crate::ports::PriceOracle;
@@ -32,18 +30,8 @@ impl HttpPriceOracle {
     /// The oracle on CoinDCX at `coindcx` and Zebpay at `zebpay`, each an origin.
     #[must_use]
     pub fn new(coindcx: &str, zebpay: &str) -> Self {
-        #[expect(
-            deprecated,
-            reason = "ring has no post-quantum key exchange, and aws-lc-rs, which has it, needs \
-                      cmake to cross-build for Termux"
-        )]
-        let ring = Arc::new(rustls::crypto::ring::default_provider());
-        let tls = TlsConfig::builder()
-            .unversioned_rustls_crypto_provider(ring)
-            .build();
         let agent = Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(5)))
-            .tls_config(tls)
             .build()
             .new_agent();
         Self {
