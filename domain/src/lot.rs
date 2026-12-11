@@ -232,6 +232,17 @@ pub enum LotState {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Refused;
 
+/// Why a lot opens no sale on an offer a P1 accepts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoAcceptance {
+    /// The offer expired.
+    Expired,
+    /// The lot closed at a loss.
+    ClosedAtLoss,
+    /// The offer's fiat or sats do not fit the lot.
+    DoesNotFit,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SaleState {
     Open { marked_paid: bool },
@@ -372,7 +383,7 @@ impl Lot {
     }
 
     fn accept(&mut self, id: LotEventId, at: Time, event: LotEvent) -> Result<(), Refused> {
-        use LotState::{ClosedAtLoss, Closing, Offered, SettlementPending};
+        use LotState::{ClosedAtLoss, Closing, SettlementPending};
         match event {
             LotEvent::Recorded(_) => return Err(Refused),
             LotEvent::Restored => self.restored = true,
@@ -380,9 +391,7 @@ impl Lot {
                 let takes = match opened.opened_by {
                     OpenedBy::P1 => self.takes_p1_sale(opened.fiat, opened.sats),
                     OpenedBy::OfferAcceptance => {
-                        self.is_in(&[Offered])
-                            && !self.is_offer_expiry_due(at)
-                            && self.fits_sale(opened.fiat, opened.sats)
+                        self.offer_acceptance(opened.fiat, opened.sats, at).is_ok()
                     }
                 };
                 accept_if(takes)?;
@@ -534,6 +543,24 @@ impl Lot {
     #[must_use]
     pub fn takes_p1_sale(&self, fiat: Fiat, sats: Sats) -> bool {
         self.is_in(&[LotState::Open]) && self.fits_sale(fiat, sats)
+    }
+
+    /// Whether this lot's lot ledger takes a sale opened at `at` on an offer of `fiat` for `sats`
+    /// that a P1 accepts.
+    ///
+    /// # Errors
+    ///
+    /// Why the lot opens no such sale.
+    pub fn offer_acceptance(&self, fiat: Fiat, sats: Sats, at: Time) -> Result<(), NoAcceptance> {
+        if self.on_offer_since.is_none() || self.is_offer_expiry_due(at) {
+            Err(NoAcceptance::Expired)
+        } else if self.is_in(&[LotState::ClosedAtLoss]) {
+            Err(NoAcceptance::ClosedAtLoss)
+        } else if self.is_in(&[LotState::Offered]) && self.fits_sale(fiat, sats) {
+            Ok(())
+        } else {
+            Err(NoAcceptance::DoesNotFit)
+        }
     }
 
     /// Whether this lot's lot ledger takes an external sale of `fiat` for `sats`. A price a

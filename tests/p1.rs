@@ -5,7 +5,7 @@ mod support;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
-use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
+use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Screenshot, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, P1, P1Id, SendFile, Sender};
 use bitcoin_buddy::ports::PriceOracle;
@@ -455,6 +455,103 @@ fn a_bitcoin_address_from_910000000002_deactivated_at_the_address_prompt_gets_no
     answer_sends(&mut bb);
     let address = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
     let reply = send_with(&mut bb, &oracle, other("+910000000002"), address);
+    assert_eq!(
+        (prompt.as_deref(), reply, reservations(&bb)),
+        (Some(ADDRESS_PROMPT), None, vec![(0, 0)])
+    );
+}
+
+fn offered_lot() -> Recorded {
+    let rate_png = File {
+        id: "9bd8f2c1.png".to_owned(),
+        name: "rate.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    };
+    Recorded {
+        offering: Offering::Offered(Screenshot::try_from(&rate_png).unwrap()),
+        ..worked_lot()
+    }
+}
+
+/// Ada, Bea onboarded, and Cid, with no send waiting.
+fn ada_bea_onboarded_and_cid() -> (Folder, Bb) {
+    let (folder, mut bb) = fresh();
+    bb.add_p1(ada()).unwrap().unwrap();
+    add_onboarded(&mut bb, bea());
+    bb.add_p1(cid(None)).unwrap().unwrap();
+    answer_sends(&mut bb);
+    (folder, bb)
+}
+
+fn deactivate_bea(bb: &mut Bb) {
+    bb.deactivate_p1(&"+910000000002".parse().unwrap())
+        .unwrap()
+        .unwrap();
+}
+
+fn bea_accepts(bb: &mut Bb) {
+    let address = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
+        .parse()
+        .unwrap();
+    bb.accept_offer(&"+910000000002".parse().unwrap(), Some(address), Time(0))
+        .unwrap();
+}
+
+#[test]
+fn an_offer_already_sent_to_910000000002_is_dropped_when_that_p1_is_deactivated_and_accepting_it_opens_no_sale()
+ {
+    let (_folder, mut bb) = ada_bea_onboarded_and_cid();
+    bb.record_lot(offered_lot(), Time(0)).unwrap();
+    let offered = answer_sends(&mut bb).len();
+    deactivate_bea(&mut bb);
+    bea_accepts(&mut bb);
+    assert_eq!((offered, reservations(&bb)), (1, vec![(0, 0)]));
+}
+
+#[test]
+fn an_offer_to_910000000002_on_the_outbound_queue_is_removed_before_it_is_sent_when_that_p1_is_deactivated_and_accepting_it_opens_no_sale()
+ {
+    let (_folder, mut bb) = ada_bea_onboarded_and_cid();
+    bb.record_lot(offered_lot(), Time(0)).unwrap();
+    deactivate_bea(&mut bb);
+    let sent = answer_sends(&mut bb);
+    bea_accepts(&mut bb);
+    assert_eq!((sent, reservations(&bb)), (vec![], vec![(0, 0)]));
+}
+
+#[test]
+fn the_announcement_desk_note_to_910000000002_on_the_outbound_queue_is_removed_before_it_is_sent_when_that_p1_is_deactivated()
+ {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    answer_sends(&mut bb);
+    bb.announce("Desk note", None, Time(0)).unwrap();
+    deactivate_bea(&mut bb);
+    let sent = answer_sends_until(&mut bb, None, Time(30_000)).into_iter();
+    let sent: Vec<_> = sent.map(|(at, to, body, _)| (at, to, body)).collect();
+    assert_eq!(
+        sent,
+        [
+            (Time(0), "+910000000001".to_owned(), "Desk note".to_owned()),
+            (
+                Time(30_000),
+                "+910000000003".to_owned(),
+                "Desk note".to_owned()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn an_address_from_910000000002_deactivated_at_its_offer_s_address_prompt_gets_no_reply_and_accepts_no_offer()
+ {
+    let (_folder, mut bb) = ada_bea_onboarded_and_cid();
+    bb.record_lot(offered_lot(), Time(0)).unwrap();
+    answer_sends(&mut bb);
+    let prompt = send(&mut bb, other("+910000000002"), "1");
+    deactivate_bea(&mut bb);
+    answer_sends(&mut bb);
+    let address = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
+    let reply = send(&mut bb, other("+910000000002"), address);
     assert_eq!(
         (prompt.as_deref(), reply, reservations(&bb)),
         (Some(ADDRESS_PROMPT), None, vec![(0, 0)])

@@ -74,7 +74,8 @@ CREATE TABLE IF NOT EXISTS outbound (
     recipient TEXT NOT NULL,
     body TEXT NOT NULL,
     file TEXT,
-    not_before INTEGER NOT NULL DEFAULT 0
+    not_before INTEGER NOT NULL DEFAULT 0,
+    announcement INTEGER NOT NULL DEFAULT 0 CHECK (announcement IN (0, 1))
 ) STRICT;
 CREATE TABLE IF NOT EXISTS awaiting_screen (
     sender TEXT PRIMARY KEY NOT NULL,

@@ -7,6 +7,7 @@ mod offer;
 mod onboarding;
 mod open_sales;
 
+use super::sale::Offer;
 use super::{START_LINE, SpotSource};
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
 use crate::domain::lot::{LotId, Screenshot};
@@ -180,7 +181,7 @@ impl<'a> P1Screen<'a> {
 
     const fn file(&self) -> Option<&File> {
         match self {
-            Self::Offer(screen) => Some(screen.screenshot()),
+            Self::Offer(screen) => screen.file(),
             Self::Main | Self::More | Self::Step(_) | Self::Buy(_) | Self::Faq => None,
         }
     }
@@ -236,13 +237,17 @@ pub(super) fn offer(
     P1Answer::shows(P1Screen::Offer(screen)).into()
 }
 
-pub(super) fn drop_offer(write: &mut Write<'_>, p1: &SignalNumber) -> Result<(), Error> {
+/// The offer `p1`'s screen holds, on the offer or its address prompt.
+pub(super) fn held_offer(write: &Write<'_>, p1: &SignalNumber) -> Result<Option<Offer>, Error> {
     let stored = write.stored_screen(p1)?;
-    if stored
-        .as_deref()
-        .and_then(offer::Screen::from_stored)
-        .is_some()
-    {
+    let screen = stored.as_deref().and_then(offer::Screen::from_stored);
+    Ok(screen.map(|screen| screen.offer()))
+}
+
+/// Drops the offer `p1`'s screen holds, with its send when that send is still on the outbound
+/// queue.
+pub(super) fn drop_offer(write: &mut Write<'_>, p1: &SignalNumber) -> Result<(), Error> {
+    if held_offer(write, p1)?.is_some() {
         write.close_screen(p1)?;
     }
     Ok(())
@@ -436,7 +441,7 @@ fn p1<'a>(
         (Some(P1Screen::More), _) if is_digit(text) => P1Answer::replies(screen, MORE_MENU),
         (Some(P1Screen::Buy(buy)), _) => buy.answer(text, number, write, oracle)?,
         (Some(P1Screen::Faq), _) => faq::answer(text),
-        (Some(P1Screen::Offer(offer)), _) => offer.answer(text),
+        (Some(P1Screen::Offer(offer)), _) => offer.answer(text, number, write, oracle.now)?,
         (Some(P1Screen::Main | P1Screen::More | P1Screen::Step(_)) | None, _) => {
             P1Answer::stays(screen)
         }

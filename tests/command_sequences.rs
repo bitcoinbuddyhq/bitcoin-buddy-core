@@ -1,3 +1,5 @@
+mod onboarded;
+mod sends;
 mod support;
 
 use std::ops::RangeInclusive;
@@ -7,11 +9,12 @@ use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{
-    CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, Recorded, SaleState,
-    Sending, Time,
+    CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, OpenedBy, Recorded,
+    SaleState, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
-use bitcoin_buddy::domain::{NewP1, SignalNumber};
+use bitcoin_buddy::domain::{File, NewP1, SignalNumber};
+use onboarded::add_onboarded;
 use support::Folder;
 
 const FIXED_SEEDS: RangeInclusive<u64> = 0..=15;
@@ -28,6 +31,7 @@ enum Step {
     OpenASale,
     RecordAnExternalSale,
     MarkPaid,
+    AcceptAnOffer,
     StopAndStart,
 }
 
@@ -42,6 +46,12 @@ fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
             matches!(event, LotEvent::ExternalSale(_))
         }),
         Step::MarkPaid => marks_at_most_one_open_sale_paid(before, after),
+        Step::AcceptAnOffer => appends_at_most_one(before, after, |event| {
+            matches!(
+                event,
+                LotEvent::SaleOpened(sale) if sale.opened_by == OpenedBy::OfferAcceptance
+            )
+        }),
         Step::StopAndStart => true,
     });
 }
@@ -126,14 +136,14 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
         let path = folder.path().join("bitcoin-buddy.db");
         let mut bb = Bb::open(&path).unwrap();
         for nth in 0..P1S {
-            bb.add_p1(p1(nth)).unwrap().unwrap();
+            add_onboarded(&mut bb, p1(nth));
         }
         let mut before = lots(&bb, &path);
         let mut state = seed;
         for nth in 0..40 {
             let bits = split_mix_64(&mut state);
-            let rest = bits / 9;
-            let step = match bits % 9 {
+            let rest = bits / 11;
+            let step = match bits % 11 {
                 0 => {
                     drop(bb);
                     bb = Bb::open(&path).unwrap();
@@ -155,6 +165,14 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                 5..=6 => {
                     bb.record_lot(lot(rest), Time(0)).unwrap();
                     Step::RecordALot
+                }
+                7..=8 => {
+                    let (number, mode) = (signal_number(rest % P1S), mode(rest % P1S));
+                    let gives_an_address = !(rest / P1S).is_multiple_of(4);
+                    let destination = (mode == CustodyMode::SelfCustody && gives_an_address)
+                        .then(|| ADDRESS.parse().unwrap());
+                    bb.accept_offer(&number, destination, Time(0)).unwrap();
+                    Step::AcceptAnOffer
                 }
                 _ => {
                     let lot = LotId(u32::try_from(1 + rest % 4).unwrap());
@@ -190,8 +208,20 @@ fn lot(bits: u64) -> Recorded {
         acquisition_price: spot(7_500_000),
         base_price: spot(8_000_000),
         fiat_account: "p2-lot@fixture".to_owned(),
-        offering: Offering::NotOffered,
+        offering: if (bits / 2).is_multiple_of(3) {
+            Offering::Offered(Screenshot::try_from(&rate_png()).unwrap())
+        } else {
+            Offering::NotOffered
+        },
         comment: bits.is_multiple_of(2).then(|| "March buy".to_owned()),
+    }
+}
+
+fn rate_png() -> File {
+    File {
+        id: "9bd8f2c1.png".to_owned(),
+        name: "rate.png".to_owned(),
+        content_type: "image/png".to_owned(),
     }
 }
 

@@ -424,20 +424,6 @@ fn other_text_on_the_offer_gets_no_reply_and_the_offer_stays() {
 }
 
 #[test]
-fn one_on_the_offer_answers_to_be_implemented_above_it_and_reserves_nothing() {
-    let folder = Folder::fresh();
-    let mut bb = wren_on_her_offer(&folder);
-    let reply = reply_to(&mut bb, WREN, "1").map(|(body, _)| body);
-    assert_eq!(
-        (reply, reserved_fiat(&bb)),
-        (
-            Some(format!("To be implemented.\n{OFFER_TO_WREN}")),
-            vec![0]
-        )
-    );
-}
-
-#[test]
 fn when_signal_cli_rejects_wren_s_offer_bb_drops_it_and_her_trade_shows_the_p1_menu() {
     let folder = Folder::fresh();
     let mut bb = open(&folder);

@@ -1,3 +1,4 @@
+mod onboarded;
 mod sends;
 mod support;
 
@@ -9,6 +10,7 @@ use bitcoin_buddy::domain::lot::{
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
 use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
+use onboarded::add_onboarded;
 use sends::answer_sends;
 use support::Folder;
 
@@ -228,6 +230,16 @@ fn the_open_p1_sale(bb: &mut Bb) {
 fn the_worked_lot_with_the_open_p1_sale(bb: &mut Bb) {
     the_worked_lot(bb);
     the_open_p1_sale(bb);
+}
+
+/// Wren's offer on the offered lot, accepted, which reserves 46,480 and leaves the lot offered.
+fn the_offered_lot_after_wren_accepts(bb: &mut Bb) {
+    add_onboarded(bb, wren());
+    the_offered_lot(bb);
+    answer_sends(bb);
+    let destination = Some(DESTINATION.parse().unwrap());
+    bb.accept_offer(&WREN.parse().unwrap(), destination, Time(0))
+        .unwrap();
 }
 
 /// 184,467,440,738 net sats at 100,000,000 per bitcoin, so 1 sat can take a price above any Fiat.
@@ -502,6 +514,35 @@ fn on_a_fresh_offered_lot_each_way_1000000_sats_for_80000_fiat_makes_the_lot_set
         (recorded, lot.state())
     });
     assert_eq!(recordings, [(true, LotState::SettlementPending); 2]);
+}
+
+#[test]
+fn on_the_offered_lot_after_wren_accepts_neither_way_records_50000_sats_for_50000_fiat_and_recovered_and_reserved_fiat_stay_0_and_46480()
+ {
+    let recordings = each_way(50_000, 50_000).map(|sale| {
+        let (recorded, lot) = record(the_offered_lot_after_wren_accepts, sale);
+        let fiat = (lot.recovered_fiat().get(), lot.reserved_fiat().get());
+        (recorded, prices(&lot), fiat, lot.state())
+    });
+    let refused = (false, vec![], (0, 46_480), LotState::Offered);
+    assert_eq!(recordings, [refused.clone(), refused]);
+}
+
+#[test]
+fn on_the_offered_lot_after_wren_accepts_each_way_records_419000_sats_for_33520_fiat_at_price_8000000_recovering_33520_and_the_lot_is_closing()
+ {
+    let recordings = each_way(419_000, 33_520).map(|sale| {
+        let (recorded, lot) = record(the_offered_lot_after_wren_accepts, sale);
+        let fiat = (lot.recovered_fiat().get(), lot.reserved_fiat().get());
+        (recorded, prices(&lot), fiat, lot.state())
+    });
+    let recorded = (
+        true,
+        vec![Some(8_000_000)],
+        (33_520, 46_480),
+        LotState::Closing,
+    );
+    assert_eq!(recordings, [recorded.clone(), recorded]);
 }
 
 #[test]
