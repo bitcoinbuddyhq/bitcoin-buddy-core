@@ -134,18 +134,27 @@ cmd_launch() {
   log "# run $(basename "$dir"): bitcoin-buddy dev ${args[*]+"${args[*]}"} (pid $pid)"
 
   local i=0
-  until grep -q "$URL" "$dir/evidence/dev.log" 2>/dev/null; do
+  until grep -qxF "$URL" "$dir/evidence/dev.log" 2>/dev/null; do
     alive "$pid" || { cat "$dir/evidence/dev.log" >&2; die "bitcoin-buddy dev exited"; }
     i=$((i + 1)); [ $i -lt 300 ] || die "no URL line after 30s; see $dir/evidence/dev.log"
     sleep 0.1
   done
 
-  # Ready means usable: P2's `menu` must answer with the P2 main menu.
-  local probe; probe=$(printf 'menu\n' | "$BIN" client "$P2" 2>&1) || true
-  printf '%s\n' "$probe" >"$dir/evidence/launch-probe.txt"
+  bot_up "$dir" || die "bitcoin-buddy dev does not own port $PORT; see $dir/evidence/dev.log"
+
+  # Ready means usable: P2's `menu` must answer with the P2 main menu. The URL line comes
+  # before the bot subscribes, so an early probe can go unanswered: try up to 5 times.
+  local probe="" try
+  : >"$dir/evidence/launch-probe.txt"
+  for try in 1 2 3 4 5; do
+    probe=$(printf 'menu\n' | "$BIN" client "$P2" 2>&1) || true
+    printf '# probe %s\n%s\n' "$try" "$probe" >>"$dir/evidence/launch-probe.txt"
+    case "$probe" in *"1. Open sales"*) break ;; esac
+    sleep 0.5
+  done
   case "$probe" in
     *"1. Open sales"*) ;;
-    *) printf '%s\n' "$probe" >&2; die "P2 menu probe failed; see $dir/evidence/launch-probe.txt" ;;
+    *) printf '%s\n' "$probe" >&2; die "P2 menu probe failed 5 times; see $dir/evidence/launch-probe.txt" ;;
   esac
   echo "ready: $URL, pid $pid, run $dir"
 }
@@ -195,16 +204,17 @@ cmd_restart() {
 
   local args=() a before
   while IFS= read -r a; do args+=("$a"); done <"$dir/launch.args"
-  before=$(grep -c "$URL" "$dir/evidence/dev.log" || true)
+  before=$(grep -cxF "$URL" "$dir/evidence/dev.log" || true)
   (cd "$dir" || exit 1
    HOME="$dir/home" nohup "$BIN" dev ${args[@]+"${args[@]}"} >>"$dir/evidence/dev.log" 2>&1 &
    echo $! >"$dir/dev.pid")
   pid=$(cat "$dir/dev.pid"); i=0
-  until [ "$(grep -c "$URL" "$dir/evidence/dev.log" || true)" -gt "$before" ]; do
+  until [ "$(grep -cxF "$URL" "$dir/evidence/dev.log" || true)" -gt "$before" ]; do
     alive "$pid" || { tail -n 5 "$dir/evidence/dev.log" >&2; die "bitcoin-buddy dev exited on restart"; }
     i=$((i + 1)); [ $i -lt 300 ] || die "no URL line after 30s on restart"
     sleep 0.1
   done
+  bot_up "$dir" || die "bitcoin-buddy dev does not own port $PORT after restart; see $dir/evidence/dev.log"
   log "# restart: bot started (pid $pid)"
   for n in $open; do open_terminal "$dir" "$n"; done
   echo "restarted: pid $pid; terminals reopened:${open:- none}"

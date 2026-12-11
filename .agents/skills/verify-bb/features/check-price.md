@@ -20,7 +20,7 @@ Preconditions:
 
 - **Open the P1 menu.** Run `$B say +910000000001 trade`. The P1 gets the P1 menu.
 - **Check the price (`price-spot`).** Run `$B say +910000000001 2`. The P1 gets `Spot: Rs. 90,00,000 per bitcoin`, `Your price: Rs. 94,50,000 per bitcoin`, `Your premium: 5%`, then the P1 menu.
-- **Check with no spot (`price-none`).** On a launch with no `--spot`, run `$B say +910000000001 2`. The P1 gets `There is no price now.` (from `docs/spec/sale.md`).
+- **Check with no spot (`price-none`).** On a launch with no `--spot`, after onboarding, run `$B say +910000000001 trade`, then `$B say +910000000001 2`. The P1 gets `There is no price now.` (from `docs/spec/sale.md`).
 - **No sale opened.** Run `$B db "select count(*) from lot_event where kind = 'sale opened';"`. It prints `0`.
 
 ## Gotchas

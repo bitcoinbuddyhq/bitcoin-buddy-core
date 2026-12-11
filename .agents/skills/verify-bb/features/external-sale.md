@@ -19,7 +19,7 @@ P2 records fiat and sats sold on a lot with no P1, from the lot screen's Externa
 
 Preconditions:
 
-- A launch with `--spot 9000000`, and [baselines/lot-1.txt](../baselines/lot-1.txt) played. For `ext-closing`, also Asha's open sale on lot 1 ([buy.md](./buy.md) up to the pay screen).
+- A launch with `--spot 9000000`, and [baselines/lot-1.txt](../baselines/lot-1.txt) played. `ext-closing` needs a launch of its own.
 
 - **Sats (`ext-refusals`).** As P2: `menu`, `3`, `2`, `1`. P2 gets `Enter the sats sold.` and `0. Go back`. `abc` gets `That was not accepted.` above it. `50000` gets `Enter the fiat received, like 10,000.`.
 - **Fiat that doesn't fit (`ext-refusals`).** `99999` gets `The fiat or the sats do not fit.`, then the lot's `Current:` line, then the fiat prompt.
@@ -28,7 +28,7 @@ Preconditions:
 - **Confirm.** `1` gets `External sale recorded.` and the lot screen.
 - **Send later (`ext-send-later`).** `1`, `100000`, `8000`, `2`, `2` gets a confirm that ends `No note`, `Send later`, `1. Confirm`, `0. Go back`. `1` gets `External sale recorded.`.
 - **Check the lot ledger.** `$B db "select kind, fields from lot_event where kind = 'external sale';"` shows `{"fiat":4000,"note":"cash at the meetup","sats":50000,"send":{"now":"bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"}}` and `{"fiat":8000,"sats":100000,"send":"later"}`. Lot sales lists both as `External sale` rows.
-- **Closing (`ext-closing`).** With Asha's Rs. 10,000 sale open on lot 1 and no other external sale, record a send-later external sale of `500000` sats for `75000`. The lot screen starts `Lot 1: closing`, with `Rs. 0 to recover`.
+- **Closing (`ext-closing`).** Run `cleanup`, then `launch --spot 9000000`, so lot 1 has no external sale. Play [baselines/p1-asha.txt](../baselines/p1-asha.txt) and [baselines/lot-1.txt](../baselines/lot-1.txt), and open Asha's Rs. 10,000 sale ([buy.md](./buy.md) up to the pay screen). Then as P2, record a send-later external sale on lot 1 of `500000` sats for `75000`. The lot screen starts `Lot 1: closing`, with `Rs. 0 to recover`.
 - **Settlement pending (`ext-settlement-pending`).** On a lot like lot 1 with no sale, record `850000` sats for `85000`. The lot screen starts `Lot <n>: settlement pending`, with `Current: 150,000 sats left, Rs. 0 to recover`.
 - **Closed at a loss (`ext-loss`).** On a lot like lot 1 with no sale, record `1000000` sats for `50000`. The lot screen starts `Lot <n>: closed at a loss`, with `Current: 0 sats left, Rs. 35,000 to recover`.
 
