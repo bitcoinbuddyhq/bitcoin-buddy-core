@@ -6,7 +6,7 @@ An onboarded P1 opens the P1 menu with `trade` or `buy`. Its rows are Buy, Check
 
 - `p1-wake`: `trade` and `buy` open the P1 menu.
 - `p1-faq`: FAQ and its three answers.
-- `p1-more`: More's two rows. Not built: each answers `To be implemented.`.
+- `p1-more`: More's one row, Refer a friend. Not built: `To be implemented.`.
 - `p1-purchases`: Purchases. Not built: `To be implemented.`.
 - `p1-back`: `0` closes the menu with a goodbye.
 - `p1-no-reply`: text outside a menu, a deactivated P1, and a non-P1 number get no reply.
@@ -28,7 +28,7 @@ Preconditions:
   - `2`: `This desk runs on my phone. Anything else stays a chat with me.`, then FAQ.
   - `3`: `A SIP is a recurring buy. Ask me and I'll set one up.`, then FAQ.
   - `9`: FAQ again. `0`: the P1 menu.
-- **More (`p1-more`).** `5` gets `1. Sell`, `2. Refer a friend`, `0. Go back`. `1` and `2` each get `To be implemented.` above More. `0`: the P1 menu.
+- **More (`p1-more`).** `5` gets `1. Refer a friend`, `0. Go back`. `1` gets `To be implemented.` above More. `0`: the P1 menu.
 - **Text on a menu (`p1-no-reply`).** `hello` gets no reply, and `say` ends with `(no reply to +910000000001)`. The menu stays.
 - **Back to chat (`p1-back`).** `0` gets `Thanks for securing generational wealth.` and `trade or buy opens the menu`. After it, `4` gets no reply, because no menu is open.
 - **No reply for others (`p1-no-reply`).** `$B say +910000000099 trade` ends with `(no reply to +910000000099)`. For a deactivated P1, see [friends.md](./friends.md).

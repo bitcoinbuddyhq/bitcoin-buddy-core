@@ -77,8 +77,7 @@ const P1_MENU: &str = "\
 0. Back to chat";
 
 const MORE_MENU: &str = "\
-1. Sell
-2. Refer a friend
+1. Refer a friend
 0. Go back";
 
 const COMMENT_MENU: &str = "\

@@ -1,8 +1,14 @@
 # Vision
 
-BB is Bitcoin Buddy, publicly Bitcoin Buddy.
+This is the product vision for Bitcoin Buddy (BB).
 
-This is direction. Where it goes beyond the specs, the specs state what BB does today, until a spec change lands.
+The [specs](docs/spec/) define intended behavior, and [STATUS](docs/STATUS.md) tracks the current phase. Where this vision goes beyond the specs, the specs hold until a spec change lands.
+
+## Pitch
+
+Normies aren't dumb. Our pitch is.
+
+People new to bitcoin often start with a friend they trust. Bitcoin Buddy gives that friend a desk on Signal to sell bitcoin to their circle and explain what's happening when prices drop. The goal is to help one friend support 30 people without burning out.
 
 ## Why
 
@@ -21,14 +27,14 @@ Bitcoiners already bring normies into bitcoin one friend or relative at a time. 
 ## What BB does
 
 1. **The desk comes first.** P2 sells bitcoin to P1s through BB.
-2. **Understanding.** BB helps P1s understand bitcoin until they have enough conviction to buy, and keeps them steady afterwards.
+2. **Understanding.** BB helps P2 prepare P1s to hold bitcoin before their first buy. P1s learn what a 70% price drop could mean for them, how to hold their own keys in self-custody, and how to spread purchases over time with a monthly SIP (dollar-cost averaging).
 3. **One narrative per circle.** When a headline, FUD, or a crash hits, P1s turn to P2, and these moments can be emotional when their money is in. Talking each P1 through it drains P2's time. BB lets P2 tell the whole circle one story and answer each P1 from it. The narrative belongs to one P2's circle. BB does not share it across P2s.
 
 ## Winning
 
-For one P1: they hold through their first 50% drawdown without a 2 a.m. call to P2, and they eventually hold their own keys.
+A P1 wins when they make their own decisions through a downturn and move to self-custody at their own pace.
 
-For one P2: helping 30 people in their circle retire early, without burning out.
+A P2 wins when they can support 30 people in their circle without burning out. Early retirement is a longer-term aspiration for the circle.
 
 ## Principles
 
@@ -44,7 +50,7 @@ For one P2: helping 30 people in their circle retire early, without burning out.
 - **Primer before the first buy.** A P1 reads P2's primer on volatility, time horizon, and sizing before their first sale opens, whether through Buy or by accepting an offer.
 - **Crashes through P2's words.** In a crash, P2 reaches the circle through announcements and replies. BB adds no position view and no ranking of whom to call.
 - **FOMO reaches P2.** The maximum buy caps one sale. On an oversized request, the P1 still sees the maximum available, and P2 is also alerted, so P2 can talk it through with that P1.
-- **Exits.** When a P1 wants to sell, P2 first helps them understand the current FUD so they do not panic. If the P1 still insists, P2 helps them sell it somewhere else. A custody-mode P1 first moves their custodial sats to self-custody. Whenever a P1 asks for their sats, P2 releases them. P2 never holds them back to make a point. P2 does not buy it back.
+- **Exits.** P2 releases custodial sats to a P1's own wallet on request, and never holds them back to make a point. P2 does not buy bitcoin back. P1s sell elsewhere, after moving to self-custody if they are in custody mode. P2 can help them talk through the decision and find somewhere to sell.
 - **A named successor.** P2 names a trusted person who can recover custodial sats and return them to P1s if P2 is incapacitated. That recovery happens outside BB, which holds no keys and moves no sats for it.
 - **Tax reports.** BB helps P2 make tax reports.
 

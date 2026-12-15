@@ -71,8 +71,7 @@ Buy shows six rows: `1` is 2,500, `2` is 5,000, `3` is 10,000, `4` is 25,000, `5
    3. SIP
    0. Go back
 5. More
-   1. Sell (later)
-   2. Refer a friend (later)
+   1. Refer a friend (later)
    0. Go back
 0. Back to chat
 ```
@@ -97,7 +96,7 @@ Purchases lists completed purchases, ten per page: fiat, sats, the price, and wh
 
 FAQ `1` shows that the premium is that P1's base premium plus the volume adjustment, and at least 1% ([sale](sale.md)). FAQ `2` shows that the desk runs on P2's phone and that any other message stays a chat with P2. FAQ `3` shows that a SIP is a recurring buy, and that P2 configures it when the P1 asks. This screen does not configure one. No sale opens. The schedule stays unsettled in [roadmap](../roadmap.md). Each answer shows FAQ below it. `0` returns to the P1 main menu.
 
-More: Sell and Refer a friend answer `To be implemented.`.
+More: Refer a friend answers `To be implemented.`.
 
 An offer is not on this menu. The offer message is its own screen, with the screenshot ([offer](offer.md)). It opens without `trade` or `buy`. While that P1 has an open sale, that message is dropped. It does not open, and it is not kept when the sale ends.
 
@@ -385,7 +384,7 @@ Reply: 4 years
 `SIP` gets no reply, and the second step stays. `trade` shows the P1 main menu, and `1` replies `Type start to begin your bitcoin journey.` and shows that menu. `start` shows the second step again. `4 years` shows:
 
 ```
-3/5 Bitcoin, not crypto. Other coins are gambling. You're here to retire early.
+3/5 Bitcoin, not crypto. Other coins are gambling. Retiring early is a long-term hope, not a promise.
 Reply: Bitcoin only
 ```
 
@@ -455,12 +454,11 @@ A P1 or P2 sends a digit or a value while a screen is open.
 The P1 menu with no open sale and no offer runs with Code item `p1-menu`. P1 main `5` shows More:
 
 ```
-1. Sell
-2. Refer a friend
+1. Refer a friend
 0. Go back
 ```
 
-More `0` shows the P1 main menu. Digit `9` on More repeats More.
+More `0` shows the P1 main menu. Digits `2` and `9` on More each repeat More.
 
 Each screen below runs with the Code item the table above names, except these cases, which start from a later item's records ([roadmap](../roadmap.md)):
 
@@ -635,12 +633,11 @@ With Code item `outbound-queue`, given P1 `+910000000001` on More, before signal
 
 A P1 or P2 sends the digit of a later row, or of a row whose Code item has not landed.
 
-A P1 later row with no open sale and no offer runs with Code item `p1-menu`. More `1` and More `2` each reply:
+A P1 later row with no open sale and no offer runs with Code item `p1-menu`. More `1` replies:
 
 ```
 To be implemented.
-1. Sell
-2. Refer a friend
+1. Refer a friend
 0. Go back
 ```
 
@@ -670,7 +667,7 @@ To be implemented.
 6. Desk
 ```
 
-Each of these replies `To be implemented.` and shows the same menu: P1 Purchases `2` and `3`; P1 More `1` and `2`; Payout batch `2` Mark one paid and `3` Payment failed; Payouts `3` and `4`; a lot's screen `3`, `4`, and `5`; a friend's screen `3`; a P1C's screen `5`; P2 main `5` Reports; Desk `3` Wallet and `4` Phone. The digit of each row stays. Reports, Wallet, Phone, the referral payout, and SIP do not open.
+Each of these replies `To be implemented.` and shows the same menu: P1 Purchases `2` and `3`; P1 More `1`; Payout batch `2` Mark one paid and `3` Payment failed; Payouts `3` and `4`; a lot's screen `3`, `4`, and `5`; a friend's screen `3`; a P1C's screen `5`; P2 main `5` Reports; Desk `3` Wallet and `4` Phone. The digit of each row stays. Reports, Wallet, Phone, the referral payout, and SIP do not open.
 
 ### Message: Inventory and Record a lot
 

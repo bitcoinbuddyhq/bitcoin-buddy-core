@@ -22,12 +22,11 @@ const CHAT: &str = "hello from a friend";
 
 const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
 To be implemented.
-1. Sell
-2. Refer a friend
+1. Refer a friend
 0. Go back";
 
 const THIRD_STEP: &str = "\
-3/5 Bitcoin, not crypto. Other coins are gambling. You're here to retire early.
+3/5 Bitcoin, not crypto. Other coins are gambling. Retiring early is a long-term hope, not a promise.
 Reply: Bitcoin only";
 
 const P2_MAIN_MENU: &str = "\
