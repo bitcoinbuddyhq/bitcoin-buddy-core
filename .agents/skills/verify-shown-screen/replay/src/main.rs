@@ -152,11 +152,9 @@ impl Replay {
                 if send.to().as_str() != number(to) {
                     return Err(format!("BB releases a send to {}", send.to()));
                 }
-                if Some(send.body()) != self.body(id).as_deref() {
-                    return Err(format!(
-                        "BB releases a send that is not {id}: {}",
-                        send.body()
-                    ));
+                let released = self.model_id(&id_of(&send));
+                if released.to_string() != id {
+                    return Err(format!("BB releases send {released}"));
                 }
                 self.in_flight = Some(send);
             }
@@ -274,16 +272,18 @@ impl Replay {
         row.optional().expect("the tables read")
     }
 
-    /// The body of the send the model calls `id`.
-    fn body(&self, id: &str) -> Option<String> {
-        let id = id.parse::<i64>().expect("an id is a whole number") + self.sends_before;
-        let body = "SELECT body FROM outbound WHERE id = CAST(?1 AS INTEGER)";
-        self.one(body, &id.to_string())
-    }
-
     fn model_id(&self, id: &str) -> i64 {
         id.parse::<i64>().expect("an id is a whole number") - self.sends_before
     }
+}
+
+/// Its id in `outbound`, which BB shows only in a send's debug text.
+fn id_of(send: &Outbound) -> String {
+    let shown = format!("{send:?}");
+    let id = shown
+        .split_once("id: SendId(")
+        .and_then(|(_, rest)| rest.split_once(')'));
+    id.expect("a send's debug text has its id").0.to_owned()
 }
 
 /// Ada and Bea, onboarded, with no screen and an empty queue, and one lot that is not offered, for
