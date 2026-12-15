@@ -13,4 +13,6 @@ Project-specific overrides live in [`.cursor/rules/`](../../.cursor/rules/); whe
 
 [`verify-bb/`](verify-bb/SKILL.md) is this repo's own skill, generated with pstack's `create-verification-skill`. It drives `bitcoin-buddy dev` as P2 and P1s and keeps proof in `var/verify-bb/`. `.claude/skills/verify-bb` links to it for Claude Code.
 
+[`verify-shown-screen/`](verify-shown-screen/SKILL.md) is this repo's own skill too, generated with pstack's `create-formal-verification-skill`. It checks with TLA+ that BB acts on a digit only on the screen its sender was shown, and replays the model's runs on the real `Bb`. `.claude/skills/verify-shown-screen` links to it.
+
 `tdd/SKILL.md` refers to `code-review`; it is not vendored. [`tdd.mdc`](../../.cursor/rules/tdd.mdc) does not replace pstack's TDD flow.

@@ -1,0 +1,13 @@
+# A crate of its own, outside the workspace, so the project check and the version hook do not see
+# it. ../check.sh copies the repo's Cargo.lock beside it, so it builds the same dependencies.
+[package]
+name = "shown-screen-replay"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+bitcoin-buddy = { path = "../../../.." }
+rusqlite = { version = "0.40.2", features = ["bundled", "serialize"] }
