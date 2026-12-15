@@ -21,8 +21,8 @@ About a minute. It needs Java 11 or later and `cargo`. The first run downloads T
 
 | Part | What it does | Good result |
 |---|---|---|
-| `drift` | Lists covered functions that changed since the sync commit | `ok`, or `READ` and you follow [When covered code changed](#when-covered-code-changed) |
-| `replay` | Steps the real `Bb` through 500 random runs of the model, and compares `screen`, `awaiting_screen`, `outbound`, and `inbox` after each step | `ok` |
+| `drift` | Lists what changed since the sync commit in `src/bot.rs` and `src/adapters/signal_cli.rs`, which `replay` does not run | `ok`, or `READ` and you follow [When covered code changed](#when-covered-code-changed) |
+| `replay` | Steps the real `Bb` through 500 random runs of the model, and compares `screen`, `awaiting_screen`, `outbound`, `inbox`, the lot of an offer, and the next send after each step | `ok` |
 | `model` | Checks both rules in every order of steps, within the bounds | `ok` |
 | `breaks` | Breaks one part of the code in the model at a time | `ok`: each break is caught |
 | `lag` | Checks the rules when Signal is slow | `KNOWN`: the open finding below |
@@ -65,7 +65,7 @@ When Signal is slow, BB can act on a digit typed on an earlier screen. signal-cl
 
 Sync commit: `586d166f8c17fe4863436d729e3daf8a1645f45402be97b587dcc1e6bde571f9`
 
-The last commit at which someone confirmed that the model describes this code.
+The last commit at which someone confirmed that the model describes `src/bot.rs` and `src/adapters/signal_cli.rs`.
 
 | File | Functions | In `model/ShownScreen.tla` |
 |---|---|---|
@@ -82,21 +82,22 @@ The last commit at which someone confirmed that the model describes this code.
 | `src/bot.rs` | `serve` | `ReleasesSend` (one send in flight), `Stops`, `Starts` |
 | `src/adapters/signal_cli.rs` | `next`, `post` | `wire`, `SignalCliAnswers` |
 
-`replay` runs every row except the last two, which only a reader checks.
+`replay` runs every row except the last two, which only a reader checks. `drift` names a change to those two, and to no other row.
 
 ## When covered code changed
 
-1. Run `check.sh drift`, and read the diff of each function it names against its action in the table.
-2. Look for a new writer. These are the callers the model knows about, plus sends that show no screen (`backup.rs`, `buy.rs`, `add_p1`, and the notice in `mark_paid`), which act as `Announces` does:
+1. Run `check.sh drift` and `check.sh replay`. Read the diff of each function `drift` names against its action in the table.
+2. Look for a new way to send, show, or drop a screen. No part notices one: `replay` takes only the steps the model has. These are the calls your change adds or removes:
 
    ```sh
-   grep -rnE '(await_screen|stop_awaiting|close_screen|drop_offer|open_screen|dequeue|hold_until|\.screen|\.queue)\(' src --include='*.rs' | grep -v ' fn '
+   git diff "$(git merge-base origin/main HEAD)" -- src | grep -E '^[+-].*(await_screen|stop_awaiting|close_screen|drop_offer|open_screen|dequeue|hold_until|\.screen|\.queue)\('
    ```
 
+   Each one needs an action in the model. A send that shows no screen, such as a backup or the notice in `mark_paid`, acts as `Announces` does, and needs none.
 3. If the change is intended and the model no longer says what the code does, change the model first: one action for one SQLite write, named for what BB does, with the function in its comment. Add its label to `model/Traces.tla` and its step to `replay/src/main.rs`.
 4. If the new code is what keeps the rule true, add its break to `Broken` in the model and to `breaks` in `check.sh`. A check nobody has seen fail proves nothing.
 5. Run `check.sh`, then `check.sh deep`.
-6. Move the sync commit to the commit you read, only after steps 1 to 5. A green run alone does not earn it, because `replay` does not run `bot.rs` or `signal_cli.rs`.
+6. If `drift` named a change, move the sync commit to the commit you read, only after steps 1 to 5. A green run alone does not earn it.
 
 ## Bounds and assumptions
 

@@ -26,7 +26,7 @@ usage() {
     cat <<'EOF'
 usage: check.sh [all | drift | replay | model | breaks | lag | deep]
   all     every part below but deep, in this order (the default)
-  drift   what changed in the covered code since the sync commit in SKILL.md
+  drift   what changed in the two covered files replay does not run, since the sync commit in SKILL.md
   replay  random runs of the model, stepped through the real Bb. Must match
   model   every order of steps in the model, within its bounds. Must pass
   breaks  the model with one part of the code broken at a time. Each must break its rule
@@ -75,25 +75,20 @@ steps() {
     sed -nE 's/^State ([0-9]+): <([A-Za-z0-9]+).*/  \1 \2/p' "$work/$1.txt"
 }
 
+# The covered files that replay does not run, so only a reader can compare them with the model.
 drift() {
-    local sync
+    local sync files=(src/bot.rs src/adapters/signal_cli.rs)
     sync=$(sed -n 's/^Sync commit: `\([0-9a-f]*\)`.*/\1/p' "$here/SKILL.md")
     [ -n "$sync" ] || fail "SKILL.md names no sync commit"
     git -C "$repo" cat-file -e "$sync^{commit}" 2>/dev/null ||
         fail "the sync commit $sync is not in this clone. Fetch main, then run this again."
-    # The covered files are the table rows in SKILL.md that start with a path in backticks.
-    local files=()
-    while IFS= read -r file; do files+=("$file"); done < <(
-        sed -n '/^## Covered code/,/^## /s/^| `\([^`]*\)`.*/\1/p' "$here/SKILL.md" | sort -u
-    )
-    [ "${#files[@]}" -gt 0 ] || fail "SKILL.md lists no covered file"
     for file in "${files[@]}"; do
         [ -f "$repo/$file" ] || fail "the covered file $file is gone. Find where its code went."
     done
     if git -C "$repo" diff --quiet "$sync" -- "${files[@]}"; then
-        echo "ok    drift: no covered file changed since $sync"
+        echo "ok    drift: ${files[*]} did not change since $sync"
     else
-        echo "READ  drift: covered files changed since $sync. Follow \"When covered code changed\" in SKILL.md:"
+        echo "READ  drift: changed since $sync. Follow \"When covered code changed\" in SKILL.md:"
         # Each changed file, with the functions its changed lines are in.
         echo '*.rs diff=rust' >"$work/attributes"
         git -C "$repo" -c core.attributesFile="$work/attributes" diff -U0 "$sync" -- "${files[@]}" |
