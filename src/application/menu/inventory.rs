@@ -1,7 +1,5 @@
 mod external_sale;
 
-use std::ops::RangeInclusive;
-
 use serde_json::{Map, Value, json};
 
 use super::{NOT_ACCEPTED, number, to_be_implemented};
@@ -9,6 +7,7 @@ use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::{record_external_sale, record_lot};
 use crate::domain::lot::{self, Lot, LotId, LotSale, LotState, Offering, Recorded, Sending, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
+use crate::domain::pricing::PRICES;
 use crate::domain::{File, MainnetAddress, P1, P1Id};
 use crate::ports::ElectrumRpc;
 
@@ -47,9 +46,6 @@ const NO_DEPOSIT_ADDRESS: &str = "\
 7/7 Electrum gave no deposit address.
 1. Retry
 0. Go back";
-
-/// The prices, in fiat per bitcoin, that Record a lot takes. A price outside them is a typo.
-const PRICES: RangeInclusive<u64> = 100_000..=100_000_000;
 
 #[derive(Debug)]
 pub(super) struct Screen(State);

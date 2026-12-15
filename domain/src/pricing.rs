@@ -1,10 +1,14 @@
 //! The premium, the price of a named fiat amount, and when BB fetches spot.
 
+use core::ops::RangeInclusive;
+
 use crate::lot::{Lot, LotId, LotState, Time};
 use crate::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedPercent};
 use crate::p1::{DEFAULT_MINIMUM_BUY, MAXIMUM_BUY, OutsideBuyBounds, outside_buy_bounds};
 use crate::{BasePremium, P1};
 
+/// The prices, in fiat per bitcoin, that BB takes at Record a lot and from an exchange.
+pub const PRICES: RangeInclusive<u64> = 100_000..=100_000_000;
 const MINIMUM_PREMIUM: Percent = Percent::whole(1);
 /// A kept spot this old is fetched again.
 const FETCH_AT_MILLIS: i64 = 5 * 60 * 1000;
