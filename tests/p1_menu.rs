@@ -23,8 +23,7 @@ const MAIN_MENU: &str = "\
 0. Back to chat";
 
 const MORE_MENU: &str = "\
-1. Sell
-2. Refer a friend
+1. Refer a friend
 0. Go back";
 
 const TO_BE_IMPLEMENTED_ON_MAIN: &str = "\
@@ -46,8 +45,7 @@ const BUY: &str = "\
 
 const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
 To be implemented.
-1. Sell
-2. Refer a friend
+1. Refer a friend
 0. Go back";
 
 const BACK_REPLY: &str = "\
@@ -118,7 +116,7 @@ fn back_on_the_p1_main_menu_returns_to_chat() {
 }
 
 #[test]
-fn main_menu_more_shows_sell_and_refer() {
+fn main_menu_more_shows_refer_a_friend() {
     let (_folder, mut bb) = ada_onboarded();
     send(&mut bb, "trade");
     assert_eq!(send(&mut bb, "5").as_deref(), Some(MORE_MENU));
@@ -147,23 +145,12 @@ fn purchases_on_the_p1_main_menu_answers_to_be_implemented() {
 }
 
 #[test]
-fn more_sell_answers_to_be_implemented() {
-    let (_folder, mut bb) = ada_onboarded();
-    send(&mut bb, "trade");
-    send(&mut bb, "5");
-    assert_eq!(
-        send(&mut bb, "1").as_deref(),
-        Some(TO_BE_IMPLEMENTED_ON_MORE)
-    );
-}
-
-#[test]
 fn more_refer_a_friend_answers_to_be_implemented() {
     let (_folder, mut bb) = ada_onboarded();
     send(&mut bb, "trade");
     send(&mut bb, "5");
     assert_eq!(
-        send(&mut bb, "2").as_deref(),
+        send(&mut bb, "1").as_deref(),
         Some(TO_BE_IMPLEMENTED_ON_MORE)
     );
 }
@@ -199,10 +186,16 @@ fn digit_9_on_the_p1_main_menu_repeats_it() {
 
 #[test]
 fn a_digit_not_on_more_repeats_more() {
-    let (_folder, mut bb) = ada_onboarded();
-    send(&mut bb, "trade");
-    send(&mut bb, "5");
-    assert_eq!(send(&mut bb, "9").as_deref(), Some(MORE_MENU));
+    let replies = ["2", "9"].map(|digit| {
+        let (_folder, mut bb) = ada_onboarded();
+        send(&mut bb, "trade");
+        send(&mut bb, "5");
+        send(&mut bb, digit)
+    });
+    assert_eq!(
+        replies.each_ref().map(Option::as_deref),
+        [Some(MORE_MENU); 2]
+    );
 }
 
 fn answer_the_oldest_send(bb: &mut Bb) -> Option<String> {

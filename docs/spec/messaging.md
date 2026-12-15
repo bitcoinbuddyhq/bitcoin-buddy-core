@@ -76,8 +76,7 @@ With Code item `signal-cli`, the same fake and bot, and the same terminal subscr
 With Code item `signal-cli`, the same fake and bot, the fake holds its answers to P2's sends. A connection subscribed as `+910000000001` sends `trade` to P2 and receives its reply, so the bot waits for the answer to that send. That connection then sends `5`, then `1`, and the fake writes the held answer. Within 4 seconds, the connection receives exactly this:
 
 ```
-1. Sell
-2. Refer a friend
+1. Refer a friend
 0. Go back
 ```
 
@@ -85,14 +84,13 @@ Then it receives exactly this:
 
 ```
 To be implemented.
-1. Sell
-2. Refer a friend
+1. Refer a friend
 0. Go back
 ```
 
 Both messages that reached P2 while the bot waited got answers, in the order they arrived. From Code item `outbound-queue`, the connection receives neither, because both reached P2 before signal-cli answered the send that showed that menu ([menu](menu.md)). It then sends `5` again and receives the first screen above.
 
-With Code item `signal-cli`, the same fake and bot, the fake holds its answers to P2's sends. A connection subscribed as `+910000000001` sends `trade` to P2 and receives its reply. A connection subscribed as `+910000000002` sends `trade` to P2, and the fake then takes `+910000000002` off Signal. `+910000000001` sends `5`, and the fake writes the held answer. From Code item `outbound-queue`, the fake writes the held answer before `+910000000001` sends `5`. Within 4 seconds, `+910000000001` receives exactly the `1. Sell` screen above, and the fake's record of sends to numbers off Signal lists the P1 menu from `+910000000000` to `+910000000002`. The bot's send to `+910000000002` was rejected, and the rejection did not stop the bot.
+With Code item `signal-cli`, the same fake and bot, the fake holds its answers to P2's sends. A connection subscribed as `+910000000001` sends `trade` to P2 and receives its reply. A connection subscribed as `+910000000002` sends `trade` to P2, and the fake then takes `+910000000002` off Signal. `+910000000001` sends `5`, and the fake writes the held answer. From Code item `outbound-queue`, the fake writes the held answer before `+910000000001` sends `5`. Within 4 seconds, `+910000000001` receives exactly the `1. Refer a friend` screen above, and the fake's record of sends to numbers off Signal lists the P1 menu from `+910000000000` to `+910000000002`. The bot's send to `+910000000002` was rejected, and the rejection did not stop the bot.
 
 Those four cases hold only before Code item `no-reply`, while the bot answers any number and no P1 has been added.
 
@@ -102,7 +100,7 @@ With Code item `p2-menu`, the fake first delivers `1`, which P2 sent `+910000000
 
 With Code item `p2-menu`, a connection subscribed as `+910000000000` sends `menu` to P2, in Note to Self, and receives the P2 main menu. The fake then delivers `trade` to P2's connections, as a data message from `+910000000000`, and that connection sends `5`. Its next message, within 4 seconds, is exactly `To be implemented.` with the P2 main menu ([menu](menu.md)). The data message got no reply and left P2's screen as it was.
 
-With Code item `p2-menu`, the fake holds its answers to P2's sends. A connection subscribed as `+910000000001` sends `trade` to P2 and receives the P1 menu above, and BB stops. The fake then stops holding answers. After BB starts again on the same database file, within 4 seconds that connection receives the P1 menu again. It sends `5` and receives exactly the `1. Sell` screen above. Two seconds later, BB stops and starts again, and that connection receives nothing within 2 seconds. From Code item `no-reply`, P2 first adds `+910000000001`, with the values the add-a-P1 seam in [p1](p1.md) gives that number.
+With Code item `p2-menu`, the fake holds its answers to P2's sends. A connection subscribed as `+910000000001` sends `trade` to P2 and receives the P1 menu above, and BB stops. The fake then stops holding answers. After BB starts again on the same database file, within 4 seconds that connection receives the P1 menu again. It sends `5` and receives exactly the `1. Refer a friend` screen above. Two seconds later, BB stops and starts again, and that connection receives nothing within 2 seconds. From Code item `no-reply`, P2 first adds `+910000000001`, with the values the add-a-P1 seam in [p1](p1.md) gives that number.
 
 With Code item `offered-lot`, a connection subscribed as `+910000000000` sends, in Note to Self, the messages that bring P2 to Record a lot's screenshot prompt ([menu](menu.md)). The fake then delivers file `rate.png` of type `image/png`, with no text, which P2 sent in Note to Self from P2's phone, to P2's connections. That connection receives that file message, and its next message, within 4 seconds, is exactly the comment menu ([menu](menu.md)). Standing alone, that file has id `9bd8f2c1.png` and a null `filename`, and that connection's `2` on the comment menu gets the confirm with `Screenshot: 9bd8f2c1.png`.
 

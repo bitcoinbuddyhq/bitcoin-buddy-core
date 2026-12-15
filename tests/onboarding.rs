@@ -25,7 +25,7 @@ const SECOND_STEP: &str = "\
 Reply: 4 years";
 
 const THIRD_STEP: &str = "\
-3/5 Bitcoin, not crypto. Other coins are gambling. You're here to retire early.
+3/5 Bitcoin, not crypto. Other coins are gambling. Retiring early is a long-term hope, not a promise.
 Reply: Bitcoin only";
 
 const FOURTH_STEP: &str = "\

@@ -59,8 +59,7 @@ const P1_MAIN_MENU: &str = "\
 0. Back to chat";
 
 const MORE_MENU: &str = "\
-1. Sell
-2. Refer a friend
+1. Refer a friend
 0. Go back";
 
 const TO_BE_IMPLEMENTED_ON_P1_MAIN: &str = "\
@@ -74,8 +73,7 @@ To be implemented.
 
 const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
 To be implemented.
-1. Sell
-2. Refer a friend
+1. Refer a friend
 0. Go back";
 
 const NO_PRICE: &str = "There is no price now.";
@@ -432,7 +430,7 @@ fn p1<'a>(
         (Some(P1Screen::Main), "5") => P1Answer::shows(P1Screen::More),
         (Some(P1Screen::Main), "6" | "7" | "8" | "9") => P1Answer::replies(screen, P1_MAIN_MENU),
         (Some(P1Screen::More), "0") => P1Answer::shows(P1Screen::Main),
-        (Some(P1Screen::More), "1" | "2") => P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_MORE),
+        (Some(P1Screen::More), "1") => P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_MORE),
         (Some(P1Screen::More), _) if is_digit(text) => P1Answer::replies(screen, MORE_MENU),
         (Some(P1Screen::Buy(buy)), _) => buy.answer(text, number, write, oracle)?,
         (Some(P1Screen::Faq), _) => faq::answer(text),

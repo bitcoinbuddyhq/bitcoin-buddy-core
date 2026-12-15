@@ -25,7 +25,7 @@ const fn disclaimer(step: OnboardingStep, custody_mode: CustodyMode) -> Disclaim
             "4 years",
         ),
         (Third, _) => (
-            "Bitcoin, not crypto. Other coins are gambling. You're here to retire early.",
+            "Bitcoin, not crypto. Other coins are gambling. Retiring early is a long-term hope, not a promise.",
             "Bitcoin only",
         ),
         (Fourth, _) => (
