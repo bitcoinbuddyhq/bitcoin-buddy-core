@@ -54,9 +54,9 @@ Never weaken a rule, narrow an action, or drop a break to get a pass. A finding 
 
 ## Known finding
 
-When Signal is slow, BB can act on a digit typed on an earlier screen. signal-cli answers a send once Signal's server takes it. The phone can get it later, and a digit typed before that reaches BB after the answer. BB then takes it as a digit on the new screen. This is [`ISSUE.md`](../../../ISSUE.md) 24, to settle before `accept-offer`. There are two ways to it:
+When Signal is slow, BB can act on a digit typed on an earlier screen. signal-cli answers a send once Signal's server takes it. The phone can get it later, and a digit typed before that reaches BB after the answer. BB then takes it as a digit on the new screen. This is [`ISSUE.md`](../../../ISSUE.md) 24, to settle before `accept-offer`. It tells both ways to it:
 
-- **A repeated tap.** A custody P1 taps Confirm `1` twice. The second arrives after signal-cli answers the pay screen, and counts as I've paid. ISSUE.md 24 tells this one.
+- **A repeated tap.** A custody P1 taps Confirm `1` twice. The second arrives after signal-cli answers the pay screen, and counts as I've paid.
 - **An offer nobody asked for.** A P1 types a digit, and an offer goes out before it arrives. BB takes the digit as an answer to the offer. Until `accept-offer` lands, `1` there only repeats the offer. After it, `1` accepts an offer the P1 had not seen.
 
 `lag` stops at the first break, so it says nothing about the second rule, that a screen takes one digit. It fails if the rules start to hold there. Then ISSUE.md 24 is settled: make `lag` a part that must pass, and update this section.
