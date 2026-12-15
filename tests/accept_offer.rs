@@ -639,10 +639,8 @@ fn a_sale_of_46480_on_another_lot_drops_wren_s_offer_at_its_address_prompt_and_h
     );
 }
 
-#[test]
-fn with_two_offered_lots_after_wren_names_2500_cid_s_offer_on_the_newer_lot_still_accepts() {
-    let folder = Folder::fresh();
-    let mut bb = on_their_offers(&folder, [wren(), cid()]);
+fn with_two_offered_lots_after_wren_names_2500(folder: &Folder) -> Bb {
+    let mut bb = on_their_offers(folder, [wren(), cid()]);
     record_the_offered_lot_and_answer_its_offers(&mut bb);
     let oracle = FixedSpot::new(Some(spot(8_000_000)));
     for text in ["trade", "1", "5", "2500"] {
@@ -650,6 +648,27 @@ fn with_two_offered_lots_after_wren_names_2500_cid_s_offer_on_the_newer_lot_stil
             .unwrap();
         answer_sends(&mut bb);
     }
+    bb
+}
+
+#[test]
+fn with_two_offered_lots_after_wren_names_2500_her_acceptance_opens_no_sale_on_either_lot() {
+    let folder = Folder::fresh();
+    let mut bb = with_two_offered_lots_after_wren_names_2500(&folder);
+    let outcome = accepts(&mut bb, WREN);
+    assert_eq!(
+        (outcome, recovered_reserved_and_state(&bb)),
+        (
+            Some(AcceptanceOutcome::NoOffer),
+            vec![(0, 0, LotState::Offered), (0, 0, LotState::Offered)]
+        )
+    );
+}
+
+#[test]
+fn with_two_offered_lots_after_wren_names_2500_cid_s_offer_on_the_newer_lot_still_accepts() {
+    let folder = Folder::fresh();
+    let mut bb = with_two_offered_lots_after_wren_names_2500(&folder);
     assert_eq!(
         (
             reply_to(&mut bb, CID, "1"),
