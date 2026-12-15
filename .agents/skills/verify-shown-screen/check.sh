@@ -177,11 +177,14 @@ check_replay() {
     echo "ok    replay: the real Bb matches the model. $(cat "$work/replay.txt")"
 }
 
-# The parts share files in $work, so one check runs at a time in a checkout.
+# The parts share files in $work, so one check runs at a time in a checkout. TLC outlives a
+# check.sh that is killed with -9, and still writes to them.
 one_at_a_time() {
     mkdir -p "$work"
     mkdir "$work/running" 2>/dev/null ||
-        fail "another check.sh runs in this checkout. If none does, delete ${work#"$repo"/}/running"
+        fail "another check.sh, or a program it started, runs in this checkout. If
+      pgrep -fl 'check\.sh|tla2tools|shown-screen-replay'
+      lists nothing, delete ${work#"$repo"/}/running"
     trap 'rmdir "$work/running"' EXIT
 }
 
