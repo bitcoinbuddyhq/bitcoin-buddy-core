@@ -17,9 +17,14 @@ Queue(queue) ==
     ELSE "/" \o ToString(Head(queue).id) \o ":" \o Head(queue).to \o ":"
              \o (IF Head(queue).due THEN "due" ELSE "held") \o Queue(Tail(queue))
 
+\* The send BB releases when bot.rs asks, or 0 while it waits.
+NextSend ==
+    IF ~running THEN "stopped"
+    ELSE ToString(IF Releasable = {} THEN 0 ELSE outbound[Min(Releasable)].id)
+
 Log(label) ==
     log' = log \o ";" \o label \o "|" \o Table("ada") \o " " \o Table("bea")
-               \o " " \o Queue(outbound') \o " " \o ToString(Len(inbox'))
+               \o " " \o Queue(outbound') \o " " \o ToString(Len(inbox')) \o " " \o NextSend'
 
 \* The queues stay short, few answers are rejections, and no sale opens early, since that P1 then
 \* gets no offer. So a run reaches many digits that act.

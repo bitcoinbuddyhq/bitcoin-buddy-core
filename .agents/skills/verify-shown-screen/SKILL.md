@@ -38,7 +38,7 @@ Read every result of `model`, `deep`, and `lag` with pstack's `statechart` skill
 
 ### `replay` differs
 
-It prints the steps so far, then the tables the model expects and the tables BB has. One P1 reads `screen:send`, where `screen` is `none`, `offer`, `sale` for the pay screen, or `menu` for any other, and `send` is the id in `awaiting_screen`, or 0. Then come the `outbound` rows as `/id:recipient:due` or `held`, and the number of `inbox` rows. The last step is the one that differs.
+It prints the steps so far, then the tables the model expects and the tables BB has. One P1 reads `screen:send`, where `screen` is `none`, `offer`, `sale` for the pay screen, or `menu` for any other, and `send` is the id in `awaiting_screen`, or 0. BB shows `offer-of-another-lot` for an offer that is not of the lot offered last. Then come the `outbound` rows as `/id:recipient:due` or `held`, the number of `inbox` rows, and the id of the send BB releases next: 0 while it waits, or `stopped`. The last step is the one that differs.
 
 1. Find the function that step names in [Covered code](#covered-code), and read what it does with those rows.
 2. Find that behavior in the spec. If the spec says what the model does, the code has the bug. If the spec says what the code does, the model is out of date: go to [When covered code changed](#when-covered-code-changed).
@@ -59,7 +59,7 @@ When Signal is slow, BB can act on a digit typed on an earlier screen. signal-cl
 - **A repeated tap.** A custody P1 taps Confirm `1` twice. The second arrives after signal-cli answers the pay screen, and counts as I've paid.
 - **An offer nobody asked for.** A P1 types a digit, and an offer goes out before it arrives. BB takes the digit as an answer to the offer. Until `accept-offer` lands, `1` there only repeats the offer. After it, `1` accepts an offer the P1 had not seen.
 
-`lag` stops at the first break, so it says nothing about the second rule, that a screen takes one digit. It fails if the rules start to hold there. Then ISSUE.md 24 is settled: make `lag` a part that must pass, and update this section.
+`lag` stops at the first break, so it says nothing about the second rule, that a screen takes one digit. If that rule is the one it stops at, `lag` fails. It also fails if the rules start to hold there. Then ISSUE.md 24 is settled: make `lag` a part that must pass, and update this section.
 
 ## Covered code
 

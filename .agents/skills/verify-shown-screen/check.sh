@@ -144,8 +144,11 @@ check_lag() {
     tlc lag "$work/lag.cfg" ShownScreen.tla -workers auto || true
     local rule
     rule=$(broken_rule lag)
-    if [ -n "$rule" ]; then
+    if [ "$rule" = DigitActsOnTheShownScreen ]; then
         echo "KNOWN lag: $rule breaks when Signal is slow (ISSUE.md 24). Steps: ${work#"$repo"/}/lag.txt"
+    elif [ -n "$rule" ]; then
+        steps lag
+        fail "lag: $rule breaks, which ISSUE.md 24 does not cover. Full states: ${work#"$repo"/}/lag.txt"
     elif passed lag; then
         fail "lag: the rules now hold when Signal is slow. If ISSUE.md 24 is settled, make this part a check that must pass, and update SKILL.md."
     else

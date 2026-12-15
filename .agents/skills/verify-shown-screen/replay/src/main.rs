@@ -11,7 +11,7 @@ use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{Answer, Reason};
 use bitcoin_buddy::application::{Bb, Due, Outbound, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
-use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Screenshot, Time};
+use bitcoin_buddy::domain::lot::{CustodyMode, LotId, Offering, Recorded, Screenshot, Time};
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
 use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
 use rusqlite::{Connection, OptionalExtension as _};
@@ -75,7 +75,9 @@ fn replay_all(folder: &Path) -> Result<BTreeMap<String, u32>, String> {
             *steps.entry(name.to_owned()).or_insert(0) += 1;
         }
         if replay.read.is_some() {
+            // The stop stores the message, and only a running BB says which send is next.
             replay.stop();
+            replay.step("start")?;
             compare(runs, &done, last, &replay.state())?;
         }
     }
@@ -107,6 +109,8 @@ struct Replay {
     read: Option<Message>,
     now: Time,
     sends_before: i64,
+    /// The lot of the latest offers. A P1's offer is never of an earlier one.
+    offered: Option<LotId>,
 }
 
 impl Replay {
@@ -119,6 +123,7 @@ impl Replay {
             read: None,
             now: Time(0),
             sends_before,
+            offered: None,
         }
     }
 
@@ -161,9 +166,8 @@ impl Replay {
             ["offers"] => {
                 let now = self.now;
                 let recorded = self.running().record_lot(lot(offered()), now);
-                recorded
-                    .expect("the lot records")
-                    .expect("no plugin to ask");
+                let recorded = recorded.expect("the lot records");
+                self.offered = Some(recorded.expect("no plugin to ask").lot);
             }
             ["sale", p1] => {
                 let (now, p1) = (self.now, number(p1).parse().expect("a fixture number"));
@@ -228,7 +232,14 @@ impl Replay {
             let screen = self.one("SELECT screen FROM screen WHERE sender = ?1", number);
             let kind = match screen.as_deref() {
                 None => "none",
-                Some(screen) if screen.contains("\"screen\":\"Offer") => "offer",
+                Some(screen) if screen.contains("\"screen\":\"Offer") => {
+                    let lot = self.offered.map(|lot| format!("\"lot\":{},", lot.0));
+                    if lot.is_some_and(|lot| screen.contains(&lot)) {
+                        "offer"
+                    } else {
+                        "offer-of-another-lot"
+                    }
+                }
                 Some(screen) if screen.contains("\"screen\":\"Buy: pay") => "sale",
                 Some(_) => "menu",
             };
@@ -263,7 +274,14 @@ impl Replay {
             .expect("the outbound queue reads");
         let inbox = "SELECT CAST(count(*) AS TEXT) FROM inbox WHERE ?1 = ?1";
         let inbox = self.one(inbox, "").expect("a count is one row");
-        format!("{} {} {queue} {inbox}", sender(ADA), sender(BEA))
+        let next = self.bb.as_ref().map_or_else(
+            || "stopped".to_owned(),
+            |bb| match bb.due(self.now).expect("the queue reads") {
+                Due::Send(send) => self.model_id(&id_of(&send)).to_string(),
+                Due::At(_) | Due::Nothing => "0".to_owned(),
+            },
+        );
+        format!("{} {} {queue} {inbox} {next}", sender(ADA), sender(BEA))
     }
 
     /// The one text `sql` reads for `value`, or none when no row has it.
