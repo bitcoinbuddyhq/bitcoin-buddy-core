@@ -146,12 +146,15 @@ Settle this before Code item `accept-offer`, whose custody acceptance shows the 
 
 BB skips a sender's messages until signal-cli answers the send that shows that sender's screen, so that a repeated `1` never counts as I've paid ([menu](docs/spec/menu.md)). signal-cli answers once Signal's server accepts the send, and the P1's phone can get it later. A custody P1 who taps Confirm `1` again before the pay screen arrives then marks I've paid. P2 gets a false alert, the sale no longer expires, and the P1 cannot cancel it. No bitcoin moves, because P2 confirms fiat only after it arrives.
 
+An offer opens its screen without that P1 asking, so one tap is enough there. A P1 types `1` for Buy on the P1 main menu, and an offer to that P1 goes out before the `1` reaches BB. Once signal-cli answers the offer's send, BB reads that `1` on the offer. Today it repeats the offer. From `accept-offer` it accepts an offer that P1 has not seen, which opens a sale and reserves its fiat.
+
 Proposal: BB reads that sender's messages once Signal's delivery receipt for that send arrives, in place of signal-cli's answer. That changes a rule that landed with `outbound-queue`, so it needs an ADR.
 
 Not settled:
 
 - Whether `subscribeReceive` gives the bot each delivery receipt with the timestamp signal-cli gave that send.
-- Whether moving I've paid off `1` is enough instead. The row left on `1` takes the repeated tap, and Cancel there would cancel the sale the P1 just opened.
+- Whether moving I've paid off `1` is enough instead. The row left on `1` takes the repeated tap, and Cancel there would cancel the sale the P1 just opened. It does not help with an offer.
+- Whether a digit the P1 typed before the offer arrived always reaches signal-cli before the offer's delivery receipt. If not, the proposal does not settle the offer.
 
 ## 25. Does Add take P2's own number as a P1?
 

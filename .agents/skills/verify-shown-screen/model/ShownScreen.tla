@@ -1,0 +1,413 @@
+---------------------------- MODULE ShownScreen ----------------------------
+(***************************************************************************)
+(* BB acts on a digit only on the screen its sender was shown.             *)
+(*                                                                         *)
+(* Each action is one indivisible step of the code it names: one SQLite    *)
+(* write, one event the bot reads, or one step outside BB. The rule is in  *)
+(* docs/spec/menu.md, under Restart. SKILL.md says what is left out.       *)
+(***************************************************************************)
+EXTENDS Naturals, Sequences, FiniteSets, TLC
+
+CONSTANTS
+    MaxMessages,    \* how many messages the P1s send
+    MaxSends,       \* how many sends BB queues
+    MaxStops,       \* how many times BB stops
+    Lag,            \* TRUE: a message takes time between a P1's phone and signal-cli
+    Broken          \* "nothing", or the one part of the code that is broken
+
+VARIABLES
+    \* The SQLite file. It survives a stop.
+    screen,         \* table `screen`, as the kind of screen
+    awaiting,       \* table `awaiting_screen`: the send that shows that screen, 0 for no row
+    outbound,       \* table `outbound`, in the order of its ids
+    lastId,         \* the AUTOINCREMENT counter of `outbound`
+    inbox,          \* table `inbox`
+    openSale,       \* whether `lot_event` holds an open sale of that P1
+    \* The bot's memory, gone after a stop.
+    running,
+    inFlight,       \* `in_flight` in bot.rs: the send signal-cli has not answered
+    \* signal-cli and Signal.
+    posted,         \* the send signal-cli works on
+    wire,           \* what signal-cli wrote to the bot and the bot has not read
+    toPhone, toP2,  \* on the way between a P1's phone and signal-cli, only with Lag
+    phone,          \* the last screen that reached each P1's phone
+    \* Only for the two rules. The code has none of these.
+    held,           \* which showing of a screen BB holds: every send that shows one has its own
+    used,           \* BB has acted on the showing it holds
+    lastShowing,
+    act,            \* what the last step did on a digit
+    typed, stops
+
+vars == <<screen, awaiting, outbound, lastId, inbox, openSale, running, inFlight, posted, wire,
+          toPhone, toP2, phone, held, used, lastShowing, act, typed, stops>>
+
+P1s == {"ada", "bea"}
+InOrderAdded == <<"ada", "bea">>
+
+\* `row` is a digit that repeats or changes the screen, `back` is 0 and leaves no screen, and
+\* `wake` is `trade` or `buy`.
+Texts == {"row", "back", "wake"}
+
+NoSend == [id |-> 0, to |-> "nobody", showing |-> 0, due |-> FALSE]
+NoPost == [send |-> NoSend, delivered |-> FALSE, heard |-> FALSE]
+NoAct == [typedOn |-> 0, held |-> 0, again |-> FALSE]
+
+Min(S) == CHOOSE x \in S : \A y \in S : x <= y
+Max(S) == CHOOSE x \in S : \A y \in S : x >= y
+Without(queue, id) == SelectSeq(queue, LAMBDA send : send.id # id)
+Ids(queue) == {queue[i].id : i \in 1..Len(queue)}
+
+Init ==
+    /\ screen = [p \in P1s |-> "none"]
+    /\ awaiting = [p \in P1s |-> 0]
+    /\ outbound = <<>>
+    /\ lastId = 0
+    /\ inbox = <<>>
+    /\ openSale = [p \in P1s |-> FALSE]
+    /\ running = TRUE
+    /\ inFlight = NoSend
+    /\ posted = NoPost
+    /\ wire = <<>>
+    /\ toPhone = [p \in P1s |-> <<>>]
+    /\ toP2 = [p \in P1s |-> <<>>]
+    /\ phone = [p \in P1s |-> 0]
+    /\ held = [p \in P1s |-> 0]
+    /\ used = [p \in P1s |-> FALSE]
+    /\ lastShowing = 0
+    /\ act = NoAct
+    /\ typed = 0
+    /\ stops = 0
+
+(***************************************************************************)
+(* Outside BB                                                              *)
+(***************************************************************************)
+
+\* A P1 sends a message while looking at the last screen that reached the phone.
+P1Types(p, text) ==
+    LET message == [from |-> p, text |-> text, typedOn |-> phone[p]]
+    IN  /\ typed < MaxMessages
+        /\ typed' = typed + 1
+        /\ IF Lag
+           THEN toP2' = [toP2 EXCEPT ![p] = Append(@, message)] /\ UNCHANGED wire
+           ELSE wire' = Append(wire, [kind |-> "message", message |-> message])
+                /\ UNCHANGED toP2
+        /\ act' = NoAct
+        /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, running, inFlight, posted,
+                       toPhone, phone, held, used, lastShowing, openSale, stops>>
+
+\* Only with Lag: signal-cli gets the next message a P1 sent.
+MessageReachesSignalCli(p) ==
+    /\ toP2[p] # <<>>
+    /\ wire' = Append(wire, [kind |-> "message", message |-> Head(toP2[p])])
+    /\ toP2' = [toP2 EXCEPT ![p] = Tail(@)]
+    /\ act' = NoAct
+    /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, running, inFlight, posted,
+                   toPhone, phone, held, used, lastShowing, openSale, typed, stops>>
+
+\* Only with Lag: a P1's phone gets the next screen Signal's server took.
+ScreenReachesPhone(p) ==
+    /\ toPhone[p] # <<>>
+    /\ phone' = [phone EXCEPT ![p] = Head(toPhone[p])]
+    /\ toPhone' = [toPhone EXCEPT ![p] = Tail(@)]
+    /\ act' = NoAct
+    /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, running, inFlight, posted, wire,
+                   toP2, held, used, lastShowing, openSale, typed, stops>>
+
+\* Signal's server takes the send signal-cli works on. A send that shows no screen, such as an
+\* announcement, leaves the P1 looking at the same screen.
+SignalTakesSend ==
+    LET send == posted.send
+    IN  /\ send # NoSend
+        /\ ~posted.delivered
+        /\ posted' = [posted EXCEPT !.delivered = TRUE]
+        /\ CASE send.showing = 0 -> UNCHANGED <<phone, toPhone>>
+             [] send.showing # 0 /\ Lag ->
+                    toPhone' = [toPhone EXCEPT ![send.to] = Append(@, send.showing)]
+                    /\ UNCHANGED phone
+             [] OTHER ->
+                    phone' = [phone EXCEPT ![send.to] = send.showing]
+                    /\ UNCHANGED toPhone
+        /\ act' = NoAct
+        /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, running, inFlight, wire,
+                       toP2, held, used, lastShowing, openSale, typed, stops>>
+
+\* signal-cli writes its answer. A network failure can hide a send that reached Signal's server.
+\* An answer to a bot that stopped goes nowhere.
+Answers == {"accepted", "network failure", "other rejection"}
+
+SignalCliAnswers(answer) ==
+    /\ posted # NoPost
+    /\ answer = "accepted" => posted.delivered
+    /\ answer = "other rejection" => ~posted.delivered
+    /\ wire' = IF posted.heard
+               THEN Append(wire, [kind |-> "answer", answer |-> answer])
+               ELSE wire
+    /\ posted' = NoPost
+    /\ act' = NoAct
+    /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, running, inFlight, toPhone, toP2,
+                   phone, held, used, lastShowing, openSale, typed, stops>>
+
+\* Time passes, and some held sends fall due: an offer or announcement spaced 15 seconds apart,
+\* or a send kept 60 seconds after a network failure.
+HeldSends == {i \in 1..Len(outbound) : ~outbound[i].due}
+
+SendsFallDue(falling) ==
+    /\ falling # {}
+    /\ outbound' = [i \in 1..Len(outbound) |->
+                        IF i \in falling THEN [outbound[i] EXCEPT !.due = TRUE] ELSE outbound[i]]
+    /\ act' = NoAct
+    /\ UNCHANGED <<screen, awaiting, lastId, inbox, running, inFlight, posted, wire, toPhone,
+                   toP2, phone, held, used, lastShowing, openSale, typed, stops>>
+
+ClockMoves == \E falling \in SUBSET HeldSends : SendsFallDue(falling)
+
+(***************************************************************************)
+(* BB                                                                      *)
+(***************************************************************************)
+
+\* src/adapters/sqlite/outbound.rs, `queue`, for one or more sends in one write. AUTOINCREMENT in
+\* src/adapters/sqlite.rs never gives an id twice.
+FirstNewId ==
+    IF Broken = "outbound reuses an id"
+    THEN (IF outbound = <<>> THEN 0 ELSE Max(Ids(outbound))) + 1
+    ELSE lastId + 1
+
+\* src/application/mod.rs, `open_screen`: the screen, the send that shows it, and the
+\* `awaiting_screen` row that names that send, in the caller's write.
+OpenScreen(p, kind) ==
+    /\ screen' = [screen EXCEPT ![p] = kind]
+    /\ outbound' = Append(outbound, [id |-> FirstNewId, to |-> p,
+                                     showing |-> lastShowing + 1, due |-> TRUE])
+    /\ awaiting' = [awaiting EXCEPT ![p] = FirstNewId]
+    /\ lastId' = FirstNewId
+    /\ held' = [held EXCEPT ![p] = lastShowing + 1]
+    /\ used' = [used EXCEPT ![p] = FALSE]
+    /\ lastShowing' = lastShowing + 1
+
+\* src/adapters/sqlite/outbound.rs, `close_screen`: the screen goes, with the `awaiting_screen` row
+\* and the send that row names, in the caller's write. `queue` is `outbound` as that write left it.
+CloseScreen(p, queue) ==
+    /\ screen' = [screen EXCEPT ![p] = "none"]
+    /\ outbound' = Without(queue, awaiting[p])
+    /\ awaiting' = [awaiting EXCEPT ![p] = 0]
+    /\ held' = [held EXCEPT ![p] = 0]
+    /\ used' = [used EXCEPT ![p] = FALSE]
+
+\* src/application/mod.rs, `Bb::answer_read` with `menu::answer` in src/application/menu.rs: one
+\* message, answered in one write (ADR-0075).
+AnswersOldestMessage ==
+    /\ running
+    /\ inbox # <<>>
+    /\ LET message == Head(inbox)
+           p == message.from
+           skipping == awaiting[p] # 0 /\ Broken # "BB skips nothing"
+           woken == CASE skipping /\ screen[p] # "none" -> screen[p]
+                      [] ~skipping /\ openSale[p] -> "sale"
+                      [] OTHER -> "menu"
+           \* The pay screen has no Back.
+           after == IF message.text = "back" /\ screen[p] # "sale" THEN "none" ELSE screen[p]
+           acts == [typedOn |-> message.typedOn, held |-> held[p], again |-> used[p]]
+       IN  CASE message.text = "wake" ->
+                    /\ OpenScreen(p, woken)
+                    /\ inbox' = Tail(inbox)
+                    /\ act' = NoAct
+                    /\ UNCHANGED <<running, inFlight, stops>>
+             [] message.text # "wake" /\ (skipping \/ screen[p] = "none") ->
+                    /\ inbox' = Tail(inbox)
+                    /\ act' = NoAct
+                    /\ UNCHANGED <<screen, outbound, awaiting, lastId, held, used, lastShowing,
+                                   running, inFlight, stops>>
+             [] OTHER ->
+                    \/ /\ OpenScreen(p, after)
+                       /\ inbox' = Tail(inbox)
+                       /\ act' = acts
+                       /\ UNCHANGED <<running, inFlight, stops>>
+                    \* What the message did commits first, and BB stops before the second write.
+                    \/ /\ Broken = "the screen has its own write"
+                       /\ stops < MaxStops
+                       /\ stops' = stops + 1
+                       /\ running' = FALSE
+                       /\ inFlight' = NoSend
+                       /\ used' = [used EXCEPT ![p] = TRUE]
+                       /\ act' = acts
+                       /\ UNCHANGED <<screen, outbound, awaiting, lastId, held, lastShowing,
+                                      inbox>>
+    /\ UNCHANGED <<posted, wire, toPhone, toP2, phone, openSale, typed>>
+
+\* src/application/outbound.rs, `release`: the oldest due send that no send before it to the same
+\* recipient holds back. src/bot.rs posts it, and posts no other until it has the answer.
+Releasable ==
+    {i \in 1..Len(outbound) :
+        /\ outbound[i].due
+        /\ \/ Broken = "a kept send holds back no other"
+           \/ \A j \in 1..(i - 1) : outbound[j].to # outbound[i].to}
+
+ReleasesSend ==
+    /\ running
+    /\ inbox = <<>>
+    /\ inFlight = NoSend
+    /\ posted = NoPost
+    /\ Releasable # {}
+    /\ inFlight' = outbound[Min(Releasable)]
+    /\ posted' = [send |-> outbound[Min(Releasable)], delivered |-> FALSE, heard |-> TRUE]
+    /\ act' = NoAct
+    /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, running, wire, toPhone, toP2,
+                   phone, held, used, lastShowing, openSale, typed, stops>>
+
+\* src/application/mod.rs, `Bb::receive`: the message is stored in a write of its own, before
+\* `AnswersOldestMessage`.
+ReadsMessage ==
+    /\ running
+    /\ inbox = <<>>
+    /\ wire # <<>>
+    /\ Head(wire).kind = "message"
+    /\ inbox' = <<Head(wire).message>>
+    /\ wire' = Tail(wire)
+    /\ act' = NoAct
+    /\ UNCHANGED <<screen, awaiting, outbound, lastId, running, inFlight, posted, toPhone, toP2,
+                   phone, held, used, lastShowing, openSale, typed, stops>>
+
+\* src/application/mod.rs, `Bb::answered`, one write per answer.
+ReadsAnswer(answer) ==
+    LET send == inFlight
+        named == {p \in P1s : awaiting[p] = send.id}
+        dropsOffer == named # {} /\ screen[send.to] = "offer"
+        notAwaiting(ps) == [p \in P1s |-> IF p \in ps THEN 0 ELSE awaiting[p]]
+    IN  /\ running
+        /\ inbox = <<>>
+        /\ wire # <<>>
+        /\ Head(wire).kind = "answer"
+        /\ Head(wire).answer = answer
+        /\ wire' = Tail(wire)
+        /\ inFlight' = NoSend
+        /\ CASE answer = "accepted" ->
+                    \* `dequeue`, then `stop_awaiting` by the send's id.
+                    /\ outbound' = Without(outbound, send.id)
+                    /\ awaiting' = notAwaiting(IF Broken = "any accepted send shows the screen"
+                                               THEN {send.to} ELSE named)
+                    /\ UNCHANGED <<screen, held, used>>
+             [] answer = "network failure" ->
+                    \* `hold_until`.
+                    /\ outbound' = [i \in 1..Len(outbound) |->
+                                        IF outbound[i].id = send.id
+                                        THEN [outbound[i] EXCEPT !.due = FALSE]
+                                        ELSE outbound[i]]
+                    /\ UNCHANGED <<screen, awaiting, held, used>>
+             [] answer = "other rejection" /\ dropsOffer ->
+                    \* `dequeue`, then `menu::drop_offer`.
+                    CloseScreen(send.to, Without(outbound, send.id))
+             [] OTHER ->
+                    /\ outbound' = Without(outbound, send.id)
+                    /\ awaiting' = notAwaiting(IF Broken = "a rejected send shows the screen"
+                                               THEN named ELSE {})
+                    /\ UNCHANGED <<screen, held, used>>
+        /\ act' = NoAct
+        /\ UNCHANGED <<lastId, inbox, running, posted, toPhone, toP2, phone, lastShowing, openSale,
+                       typed, stops>>
+
+\* src/application/mod.rs, `send_offers`: P2 records an offered lot, and each P1 with no open sale
+\* gets an offer in that write, the first at once and the next 15 seconds later.
+SendsOffers ==
+    LET offered == SelectSeq(InOrderAdded, LAMBDA p : ~openSale[p])
+        place(p) == CHOOSE i \in 1..Len(offered) : offered[i] = p
+    IN  /\ running
+        /\ inbox = <<>>
+        /\ offered # <<>>
+        /\ screen' = [p \in P1s |-> IF openSale[p] THEN screen[p] ELSE "offer"]
+        /\ outbound' = outbound \o [i \in 1..Len(offered) |->
+                            [id |-> FirstNewId + i - 1, to |-> offered[i],
+                             showing |-> lastShowing + i, due |-> i = 1]]
+        /\ awaiting' = [p \in P1s |-> IF openSale[p] THEN awaiting[p]
+                                      ELSE FirstNewId + place(p) - 1]
+        /\ lastId' = FirstNewId + Len(offered) - 1
+        /\ held' = [p \in P1s |-> IF openSale[p] THEN held[p] ELSE lastShowing + place(p)]
+        /\ used' = [p \in P1s |-> openSale[p] /\ used[p]]
+        /\ lastShowing' = lastShowing + Len(offered)
+        /\ act' = NoAct
+        /\ UNCHANGED <<inbox, running, inFlight, posted, wire, toPhone, toP2, phone, openSale,
+                       typed, stops>>
+
+\* src/application/sale.rs, `open_sale`: a P1 has one open sale at most, and a sale that opens
+\* drops the offer BB holds for that P1, also while signal-cli has that offer's send.
+OpensSale(p) ==
+    /\ running
+    /\ inbox = <<>>
+    /\ ~openSale[p]
+    /\ openSale' = [openSale EXCEPT ![p] = TRUE]
+    /\ IF screen[p] = "offer"
+       THEN CloseScreen(p, outbound)
+       ELSE UNCHANGED <<screen, outbound, awaiting, held, used>>
+    /\ act' = NoAct
+    /\ UNCHANGED <<lastId, inbox, running, inFlight, posted, wire, toPhone, toP2, phone,
+                   lastShowing, typed, stops>>
+
+\* src/application/mod.rs, `announce`: a send to each P1 that shows no screen.
+Announces ==
+    /\ running
+    /\ inbox = <<>>
+    /\ outbound' = outbound \o [i \in 1..2 |->
+                        [id |-> FirstNewId + i - 1, to |-> InOrderAdded[i],
+                         showing |-> 0, due |-> i = 1]]
+    /\ lastId' = FirstNewId + 1
+    /\ act' = NoAct
+    /\ UNCHANGED <<screen, awaiting, inbox, running, inFlight, posted, wire, toPhone, toP2, phone,
+                   held, used, lastShowing, openSale, typed, stops>>
+
+\* Android stops BB between any two steps. Answers the bot had not read are gone. Messages it had
+\* not read are gone with the connection, or still wait at Signal.
+Stops(keepsMessages) ==
+    /\ running
+    /\ stops < MaxStops
+    /\ stops' = stops + 1
+    /\ running' = FALSE
+    /\ inFlight' = NoSend
+    /\ posted' = [posted EXCEPT !.heard = FALSE]
+    /\ wire' = IF keepsMessages
+               THEN SelectSeq(wire, LAMBDA event : event.kind = "message")
+               ELSE <<>>
+    /\ act' = NoAct
+    /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, toPhone, toP2, phone, held, used,
+                   lastShowing, openSale, typed>>
+
+\* The bot starts again and answers what it had read first: `inbox` blocks every other step of BB.
+\* signal-cli is done with the send it had before the stop.
+Starts ==
+    /\ ~running
+    /\ posted = NoPost
+    /\ running' = TRUE
+    /\ act' = NoAct
+    /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, inFlight, posted, wire, toPhone,
+                   toP2, phone, held, used, lastShowing, openSale, typed, stops>>
+
+Next ==
+    \/ \E p \in P1s, text \in Texts : P1Types(p, text)
+    \/ \E p \in P1s : MessageReachesSignalCli(p)
+    \/ \E p \in P1s : ScreenReachesPhone(p)
+    \/ SignalTakesSend
+    \/ \E answer \in Answers : SignalCliAnswers(answer)
+    \/ ClockMoves
+    \/ AnswersOldestMessage
+    \/ ReleasesSend
+    \/ ReadsMessage
+    \/ \E answer \in Answers : ReadsAnswer(answer)
+    \/ SendsOffers
+    \/ \E p \in P1s : OpensSale(p)
+    \/ Announces
+    \/ \E keepsMessages \in BOOLEAN : Stops(keepsMessages)
+    \/ Starts
+
+Spec == Init /\ [][Next]_vars
+
+Bounded == lastId <= MaxSends
+
+(***************************************************************************)
+(* The two rules                                                           *)
+(***************************************************************************)
+
+\* A digit acts only on the screen its sender was looking at when they typed it.
+DigitActsOnTheShownScreen == act.typedOn = act.held
+
+\* A screen BB sent once takes one digit, so a repeated `1` never acts twice.
+AScreenActsOnce == ~act.again
+
+=============================================================================
