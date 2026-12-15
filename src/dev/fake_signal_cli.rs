@@ -153,12 +153,18 @@ impl FakeSignalCli {
     /// Hold the answer to each send P2 makes, as a send on P2's phone waits on the network.
     /// The fake still records the send and delivers its message.
     pub fn hold_answers_to_p2_sends(&self) {
-        lock(&self.exchange).held.get_or_insert_with(Vec::new);
+        lock(&self.exchange).held.get_or_insert_default().only_to = None;
+    }
+
+    /// Hold only the answers to P2's sends to `number`.
+    pub fn hold_answers_to_p2_sends_to(&self, number: &SignalNumber) {
+        lock(&self.exchange).held.get_or_insert_default().only_to = Some(number.clone());
     }
 
     /// Write every held answer, oldest first, and stop holding.
     pub fn answer_held_sends(&self) {
-        for (outbox, answer) in lock(&self.exchange).held.take().into_iter().flatten() {
+        let held = lock(&self.exchange).held.take().unwrap_or_default();
+        for (outbox, answer) in held.answers {
             let _ = outbox.send(answer);
         }
     }
@@ -226,8 +232,8 @@ struct Exchange {
     sent: Vec<Sent>,
     timestamp: u64,
     connections: usize,
-    /// Answers to P2's sends, with the connection each goes to, while the fake holds them.
-    held: Option<Vec<(UnboundedSender<String>, String)>>,
+    /// None while the fake answers each of P2's sends.
+    held: Option<Held>,
     left_signal: Vec<SignalNumber>,
     sent_off_signal: Vec<Sent>,
     network_failure: Option<SignalNumber>,
@@ -235,6 +241,13 @@ struct Exchange {
     list_contacts: ListContacts,
     /// Each file's bytes by its id, as signal-cli keeps them.
     attachments: HashMap<String, Vec<u8>>,
+}
+
+#[derive(Debug, Default)]
+struct Held {
+    /// None holds the answers to P2's sends to every number.
+    only_to: Option<SignalNumber>,
+    answers: Vec<(UnboundedSender<String>, String)>,
 }
 
 #[derive(Debug)]
@@ -353,8 +366,14 @@ impl Exchange {
         let reply = format!("{reply}\n");
         let from_p2 = self.account(params).as_ref() == Some(&self.p2);
         match &mut self.held {
-            Some(held) if from_p2 && request["method"] == "send" => {
-                held.push((outbox.clone(), reply));
+            Some(Held { only_to, answers })
+                if from_p2
+                    && request["method"] == "send"
+                    && only_to.as_ref().is_none_or(|to| {
+                        recipients(params).is_some_and(|recipients| recipients.contains(to))
+                    }) =>
+            {
+                answers.push((outbox.clone(), reply));
             }
             _ => {
                 let _ = outbox.send(reply);
@@ -381,11 +400,7 @@ impl Exchange {
 
     fn send(&mut self, params: &Value, outbox: &UnboundedSender<String>) -> Answer {
         let from = self.account(params).ok_or(INVALID_REQUEST)?;
-        let recipients = match &params["recipient"] {
-            Value::Array(recipients) => recipients.iter().map(number).collect(),
-            recipient => number(recipient).map(|recipient| vec![recipient]),
-        }
-        .ok_or(INVALID_REQUEST)?;
+        let recipients = recipients(params).ok_or(INVALID_REQUEST)?;
         let body = params["message"].as_str().ok_or(INVALID_REQUEST)?;
         let attachments = params["attachments"]
             .as_array()
@@ -498,6 +513,13 @@ impl Exchange {
             Value::Null => Some(self.p2.clone()),
             account => number(account),
         }
+    }
+}
+
+fn recipients(params: &Value) -> Option<Vec<SignalNumber>> {
+    match &params["recipient"] {
+        Value::Array(recipients) => recipients.iter().map(number).collect(),
+        recipient => number(recipient).map(|recipient| vec![recipient]),
     }
 }
 

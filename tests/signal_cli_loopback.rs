@@ -217,3 +217,27 @@ async fn a_held_answer_keeps_p2s_send_waiting() -> Result<(), Box<dyn Error>> {
     );
     Ok(())
 }
+
+#[tokio::test]
+async fn holding_its_answers_to_p2s_sends_to_one_number_the_fake_delivers_that_send_and_answers_a_send_to_another()
+-> Result<(), Box<dyn Error>> {
+    let (p2, p1): (SignalNumber, SignalNumber) = (P2.parse()?, P1.parse()?);
+    let another: SignalNumber = "+910000000003".parse()?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let mut bot = SignalCli::connect(fake.url()).await?;
+    let mut phone = SignalCli::connect_as(fake.url(), p1.clone()).await?;
+    fake.hold_answers_to_p2_sends_to(&p1);
+
+    let answered = timeout(CONNECT_WAIT, bot.send(&another, "one"))
+        .await
+        .is_ok();
+    let held = timeout(HOLD_WAIT, bot.send(&p1, "two")).await.is_err();
+
+    let delivered = timeout(CONNECT_WAIT, phone.receive()).await??.text;
+    let sent: Vec<_> = fake.sent().into_iter().map(|sent| sent.to).collect();
+    assert_eq!(
+        (answered, held, delivered.as_deref(), sent),
+        (true, true, Some("two"), vec![another, p1])
+    );
+    Ok(())
+}

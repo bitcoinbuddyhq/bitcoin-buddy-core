@@ -18,6 +18,7 @@ use rusqlite::{Connection, OptionalExtension as _};
 
 const ADA: &str = "+910000000001";
 const BEA: &str = "+910000000002";
+const BEAS_ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 /// Past every wait in the queue: 15 seconds for each P1, and 60 after a network failure.
 const TEN_MINUTES: i64 = 10 * 60 * 1000;
 
@@ -69,7 +70,7 @@ fn replay_all(folder: &Path) -> Result<BTreeMap<String, u32>, String> {
             let found = found.map_or_else(|why| why, Option::unwrap_or_default);
             compare(runs, &done, expected, &found)?;
             let name = match label.split_once(' ') {
-                Some((name @ ("release" | "sale"), _)) => name,
+                Some((name @ ("release" | "sale" | "deactivate" | "ignore"), _)) => name,
                 _ => label,
             };
             *steps.entry(name.to_owned()).or_insert(0) += 1;
@@ -140,7 +141,12 @@ impl Replay {
                 self.read = Some(message(from, text));
                 return Ok(None);
             }
-            ["answer" | "act"] => {
+            ["ignore", from, text] => {
+                let (now, message) = (self.now, message(from, text));
+                let ignored = self.running().receive(&message, now, &NoSpot);
+                ignored.map_err(|err| format!("BB did not read it: {err}"))?;
+            }
+            ["answer" | "act" | "accept"] => {
                 let (now, read) = (self.now, self.read.take());
                 let bb = self.running();
                 match read {
@@ -173,12 +179,21 @@ impl Replay {
                 let (now, p1) = (self.now, number(p1).parse().expect("a fixture number"));
                 let request = Request::Fiat(10_000.into());
                 let spot = FixedSpot::new(Some(price(8_000_000.into())));
-                let opened = self.running().open_sale(&p1, request, None, now, &spot);
+                let address = Some(BEAS_ADDRESS.parse().expect("a mainnet address"));
+                let opened = self.running().open_sale(&p1, request, address, now, &spot);
                 let opened = opened.expect("it writes");
                 assert!(
                     matches!(opened, Some(SaleOutcome::Opened { .. })),
                     "a sale opens on the lot that is not offered: {opened:?}"
                 );
+                // With a kept spot, `1` on the P1 main menu would open Buy, which the model has not.
+                let forget = self.tables.execute("DELETE FROM kept_spot", ());
+                forget.expect("it writes");
+            }
+            ["deactivate", p1] => {
+                let p1 = number(p1).parse().expect("a fixture number");
+                let deactivated = self.running().deactivate_p1(&p1).expect("it writes");
+                assert!(deactivated.is_some(), "a P1 with no open sale is deactivated");
             }
             ["announce"] => {
                 let now = self.now;
@@ -234,13 +249,16 @@ impl Replay {
                 None => "none",
                 Some(screen) if screen.contains("\"screen\":\"Offer") => {
                     let lot = self.offered.map(|lot| format!("\"lot\":{},", lot.0));
-                    if lot.is_some_and(|lot| screen.contains(&lot)) {
-                        "offer"
-                    } else {
+                    if !lot.is_some_and(|lot| screen.contains(&lot)) {
                         "offer-of-another-lot"
+                    } else if screen.contains("\"screen\":\"Offer: address\"") {
+                        "prompt"
+                    } else {
+                        "offer"
                     }
                 }
-                Some(screen) if screen.contains("\"screen\":\"Buy: pay") => "sale",
+                // The pay screen, before I've paid and after it.
+                Some(screen) if screen.contains("\"screen\":\"Buy: pa") => "sale",
                 Some(_) => "menu",
             };
             let awaiting = "SELECT CAST(send AS TEXT) FROM awaiting_screen WHERE sender = ?1";
@@ -304,7 +322,7 @@ fn id_of(send: &Outbound) -> String {
     id.expect("a send's debug text has its id").0.to_owned()
 }
 
-/// Ada and Bea, onboarded, with no screen and an empty queue, and one lot that is not offered, for
+/// Ada in custody mode and Bea in self-custody, onboarded, with no screen and an empty queue, and one lot that is not offered, for
 /// a sale. Returns the ids used so far.
 fn set_up(path: &Path) -> i64 {
     let mut bb = Bb::open(path).expect("the database opens");
@@ -312,7 +330,10 @@ fn set_up(path: &Path) -> i64 {
     recorded
         .expect("the lot records")
         .expect("no plugin to ask");
-    for (number, name) in [(ADA, "Ada"), (BEA, "Bea")] {
+    for (number, name, custody_mode, who_holds_it) in [
+        (ADA, "Ada", CustodyMode::Custody, "You hold it"),
+        (BEA, "Bea", CustodyMode::SelfCustody, "I hold it"),
+    ] {
         let p1 = NewP1 {
             signal_number: number.parse().expect("a fixture number"),
             display_name: name.to_owned(),
@@ -320,7 +341,7 @@ fn set_up(path: &Path) -> i64 {
             base_premium: "4%".parse().expect("a percent"),
             introduction: None,
             default_trade_amount: 10_000.into(),
-            custody_mode: CustodyMode::Custody,
+            custody_mode,
         };
         bb.add_p1(p1).expect("it writes").expect("a new P1");
         for text in [
@@ -329,7 +350,7 @@ fn set_up(path: &Path) -> i64 {
             "4 years",
             "Bitcoin only",
             "Signal only",
-            "You hold it",
+            who_holds_it,
         ] {
             accept_every_send(&mut bb);
             let message = message_from(number, text);
@@ -399,11 +420,12 @@ fn number(name: &str) -> &'static str {
     if name == "ada" { ADA } else { BEA }
 }
 
-/// `3` is a row on the P1 main menu that leaves it open, and is no row on an offer or the pay
-/// screen, which repeat. `0` is Back on the first two, and leaves no screen. The pay screen repeats.
+/// `1` accepts an offer. On the P1 main menu, with no spot, it shows that menu again. On the pay
+/// screen it is I've paid, which shows the pay screen again, and an address prompt refuses it. `0` is
+/// Back, which the pay screen has not.
 fn message(from: &str, text: &str) -> Message {
     let typed = match text {
-        "row" => "3",
+        "one" => "1",
         "back" => "0",
         _ => "trade",
     };

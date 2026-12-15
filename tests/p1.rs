@@ -3,9 +3,9 @@ mod sends;
 mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
-use bitcoin_buddy::application::{Bb, Request};
+use bitcoin_buddy::application::{AcceptanceOutcome, Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
-use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
+use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Screenshot, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, P1, P1Id, SendFile, Sender};
 use bitcoin_buddy::ports::PriceOracle;
@@ -455,6 +455,129 @@ fn a_bitcoin_address_from_910000000002_deactivated_at_the_address_prompt_gets_no
     answer_sends(&mut bb);
     let address = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
     let reply = send_with(&mut bb, &oracle, other("+910000000002"), address);
+    assert_eq!(
+        (prompt.as_deref(), reply, reservations(&bb)),
+        (Some(ADDRESS_PROMPT), None, vec![(0, 0)])
+    );
+}
+
+fn record_the_offered_lot(bb: &mut Bb) {
+    let file = File {
+        id: "9bd8f2c1.png".to_owned(),
+        name: "rate.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    };
+    let offered = Recorded {
+        offering: Offering::Offered(Screenshot::try_from(&file).unwrap()),
+        ..worked_lot()
+    };
+    bb.record_lot(offered, Time(0)).unwrap();
+}
+
+fn with_an_offer_queued_to_910000000002() -> (Folder, Bb) {
+    let (folder, mut bb) = fresh();
+    bb.add_p1(ada()).unwrap().unwrap();
+    add_onboarded(&mut bb, bea());
+    bb.add_p1(cid(None)).unwrap().unwrap();
+    answer_sends(&mut bb);
+    record_the_offered_lot(&mut bb);
+    (folder, bb)
+}
+
+fn accepts(bb: &mut Bb, number: &str) -> Option<AcceptanceOutcome> {
+    let address = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
+        .parse()
+        .unwrap();
+    bb.accept_offer(&number.parse().unwrap(), Some(address), Time(0))
+        .unwrap()
+}
+
+fn sends(bb: &mut Bb, until: Time) -> Vec<(Time, String, String)> {
+    let sent = answer_sends_until(bb, None, until).into_iter();
+    sent.map(|(at, to, body, _)| (at, to, body)).collect()
+}
+
+fn desk_note(at: i64, to: &str) -> (Time, String, String) {
+    (Time(at), to.to_owned(), "Desk note".to_owned())
+}
+
+#[test]
+fn after_910000000002_is_deactivated_an_acceptance_of_the_offer_already_sent_opens_no_sale() {
+    let (_folder, mut bb) = with_an_offer_queued_to_910000000002();
+    answer_sends(&mut bb);
+    bb.deactivate_p1(&"+910000000002".parse().unwrap())
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (accepts(&mut bb, "+910000000002"), reservations(&bb)),
+        (None, vec![(0, 0)])
+    );
+}
+
+#[test]
+fn deactivating_910000000002_removes_the_offer_queued_to_that_p1_and_an_acceptance_opens_no_sale() {
+    let (_folder, mut bb) = with_an_offer_queued_to_910000000002();
+    bb.deactivate_p1(&"+910000000002".parse().unwrap())
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (
+            sends(&mut bb, Time(0)),
+            accepts(&mut bb, "+910000000002"),
+            reservations(&bb)
+        ),
+        (vec![], None, vec![(0, 0)])
+    );
+}
+
+#[test]
+fn deactivating_910000000002_removes_desk_note_queued_to_that_p1_and_910000000001_and_910000000003_get_theirs()
+ {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    answer_sends(&mut bb);
+    bb.announce("Desk note", None, Time(0)).unwrap();
+    let mut sent = sends(&mut bb, Time(0));
+    bb.deactivate_p1(&"+910000000002".parse().unwrap())
+        .unwrap()
+        .unwrap();
+    sent.extend(sends(&mut bb, Time(30_000)));
+    assert_eq!(
+        sent,
+        [
+            desk_note(0, "+910000000001"),
+            desk_note(30_000, "+910000000003")
+        ]
+    );
+}
+
+#[test]
+fn given_an_open_sale_for_910000000001_deactivating_it_leaves_desk_note_queued_to_that_p1() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    answer_sends(&mut bb);
+    bb.record_lot(worked_lot(), Time(0)).unwrap();
+    let ada = "+910000000001".parse().unwrap();
+    let request = Request::Fiat(46_480.into());
+    bb.open_sale(&ada, request, None, Time(0), &at_8000000())
+        .unwrap();
+    bb.announce("Desk note", None, Time(0)).unwrap();
+    let deactivated = bb.deactivate_p1(&ada).unwrap();
+    assert_eq!(
+        (deactivated, sends(&mut bb, Time(0))),
+        (None, vec![desk_note(0, "+910000000001")])
+    );
+}
+
+#[test]
+fn a_bitcoin_address_from_910000000002_deactivated_at_an_offer_s_address_prompt_gets_no_reply_and_opens_no_sale()
+ {
+    let (_folder, mut bb) = with_an_offer_queued_to_910000000002();
+    answer_sends(&mut bb);
+    let prompt = send(&mut bb, other("+910000000002"), "1");
+    bb.deactivate_p1(&"+910000000002".parse().unwrap())
+        .unwrap()
+        .unwrap();
+    let address = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
+    let reply = send(&mut bb, other("+910000000002"), address);
     assert_eq!(
         (prompt.as_deref(), reply, reservations(&bb)),
         (Some(ADDRESS_PROMPT), None, vec![(0, 0)])
