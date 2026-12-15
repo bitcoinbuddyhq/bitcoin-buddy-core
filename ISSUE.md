@@ -162,7 +162,7 @@ Settle this before Code item `on-device-check`, the first item that runs BB on P
 
 Friends → Add accepts P2's own number, because a Signal number that is not already a P1 needs only the shape in [messaging](docs/spec/messaging.md) ([menu](docs/spec/menu.md)). BB reads every message from that number as P2's, so that P1 never finishes onboarding or opens a sale, and its welcome and each announcement go to P2's Note to Self. Backups → Backup holder already refuses P2's own number ([backup](docs/spec/backup.md)).
 
-Proposal: Add's Signal-number prompt refuses P2's own number and repeats, as Backup holder does.
+Proposal: Add's Signal-number prompt refuses P2's own number and repeats, as Backup holder does. The rule that deactivating that P1 removes nothing queued to P2 ([p1](docs/spec/p1.md)) then goes too.
 
 ## 27. What does a P1 get when their sale is cancelled or confirmed?
 

@@ -7,7 +7,9 @@ use bitcoin_buddy::application::{AcceptanceOutcome, Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Screenshot, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
-use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, P1, P1Id, SendFile, Sender};
+use bitcoin_buddy::domain::{
+    File, Message, NewIntroduction, NewP1, P1, P1Id, SendFile, Sender, SignalNumber,
+};
 use bitcoin_buddy::ports::PriceOracle;
 use onboarded::add_onboarded;
 use rusqlite::Connection;
@@ -564,6 +566,33 @@ fn given_an_open_sale_for_910000000001_deactivating_it_leaves_desk_note_queued_t
     assert_eq!(
         (deactivated, sends(&mut bb, Time(0))),
         (None, vec![desk_note(0, "+910000000001")])
+    );
+}
+
+#[test]
+fn deactivating_p2_s_own_number_910000000000_leaves_the_i_ve_paid_notice_queued_to_p2() {
+    let (_folder, mut bb) = after_ada_bea_and_cid();
+    let p2: SignalNumber = "+910000000000".parse().unwrap();
+    send(&mut bb, Sender::P2(p2.clone()), "menu");
+    let own_number = NewP1 {
+        signal_number: p2.clone(),
+        display_name: "Desk".to_owned(),
+        nickname: "Desk".to_owned(),
+        ..bea()
+    };
+    bb.add_p1(own_number).unwrap().unwrap();
+    answer_sends(&mut bb);
+    bb.record_lot(worked_lot(), Time(0)).unwrap();
+    let ada = "+910000000001".parse().unwrap();
+    let request = Request::Fiat(46_480.into());
+    bb.open_sale(&ada, request, None, Time(0), &at_8000000())
+        .unwrap();
+    bb.mark_paid(&ada, Time(0)).unwrap().unwrap();
+    bb.deactivate_p1(&p2).unwrap().unwrap();
+    let notice = "North marked I've paid on a sale of Rs. 46,480. Check p2-lot@fixture, then confirm the fiat in Open sales.";
+    assert_eq!(
+        sends(&mut bb, Time(0)),
+        [(Time(0), "+910000000000".to_owned(), notice.to_owned())]
     );
 }
 

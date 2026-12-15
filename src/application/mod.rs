@@ -230,8 +230,9 @@ impl<E: ElectrumRpc> Bb<E> {
     }
 
     /// P2's deactivate-a-P1 command. The P1 stays recorded, introduction included. BB drops their
-    /// screen, an offer included, and each send still queued to them, except a backup. None for a
-    /// Signal number that is no P1's, and for a P1 with an open sale, who stays active.
+    /// screen, an offer included, and each send still queued to them, except a backup. For P2's own
+    /// number, it drops neither. None for a Signal number that is no P1's, and for a P1 with an
+    /// open sale, who stays active.
     ///
     /// # Errors
     ///
@@ -630,8 +631,10 @@ fn deactivate_p1(
         return Ok(Deactivation::HasOpenSale);
     }
     write.deactivate(p1, now)?;
-    write.close_screen(number)?;
-    write.dequeue_all_but_a_backup(number)?;
+    if write.p2()?.as_ref() != Some(number) {
+        write.close_screen(number)?;
+        write.dequeue_all_but_a_backup(number)?;
+    }
     Ok(Deactivation::Deactivated)
 }
 
