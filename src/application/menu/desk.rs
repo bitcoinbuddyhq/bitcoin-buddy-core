@@ -1,10 +1,12 @@
-use super::{NOT_ACCEPTED, spot_line, to_be_implemented};
+use super::{NOT_ACCEPTED, above_maximum_buy, number, spot_line, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write};
-use crate::application::SpotSource;
 use crate::application::backup::{
     self, BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber,
 };
+use crate::application::{DefaultMinimumBuyOutcome, SpotSource, minimum_buy};
 use crate::domain::SignalNumber;
+use crate::domain::lot::Time;
+use crate::domain::minimum_buy::{Blocker, NotADefaultMinimumBuy};
 use crate::domain::money::Rupees;
 use crate::domain::status::Status;
 use crate::ports::PriceOracle;
@@ -30,6 +32,10 @@ age-keygen -pq=false -o backup-key.txt
 It prints the public key, which starts with age1. Enter that at Backups 1. Keep backup-key.txt off this phone. It holds the secret key that opens each backup.
 0. Go back";
 
+const MINIMUM_BUY_PROMPT: &str = "\
+Enter the default minimum buy, like 2,500.
+0. Go back";
+
 const KEY_PROMPT: &str = "\
 Enter the backup key, the age public key that starts with age1.
 0. Go back";
@@ -40,6 +46,7 @@ Enter the backup holder's Signal number, with the country code.
 
 const NO_SPOT: &str = "There is no spot now.";
 
+const MINIMUM_BUY_SET: &str = "Default minimum buy set.";
 const SECRET_KEY: &str = "That is a secret key. Delete that message, and make a new key pair.";
 const OWN_NUMBER: &str = "The backup holder must be another number.";
 const KEY_SET: &str = "Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.";
@@ -50,6 +57,7 @@ const BACKING_UP: &str = "Backing up now.";
 enum State {
     Desk,
     Status,
+    MinimumBuyPrompt,
     Backups,
     KeyPrompt,
     HolderPrompt,
@@ -57,9 +65,10 @@ enum State {
 }
 
 /// Each screen with the name BB stores it by.
-const NAMES: [(State, &str); 6] = [
+const NAMES: [(State, &str); 7] = [
     (State::Desk, "Desk"),
     (State::Status, "Status"),
+    (State::MinimumBuyPrompt, "Default minimum buy"),
     (State::Backups, "Backups"),
     (State::KeyPrompt, "Backup key"),
     (State::HolderPrompt, "Backup holder"),
@@ -84,11 +93,13 @@ impl Screen {
     ) -> Result<Option<(Self, String)>, Error> {
         let (above, state) = match (self.0, text) {
             (State::Desk, "0") => return Ok(None),
-            (State::Desk, "2" | "3" | "4") => {
+            (State::Desk, "3" | "4") => {
                 return Ok(Some((Self(State::Desk), to_be_implemented(DESK))));
             }
-            (State::Status, "0") => (None, State::Desk),
+            (State::Status | State::MinimumBuyPrompt, "0") => (None, State::Desk),
             (State::Desk, "1") | (State::Status, _) => (None, State::Status),
+            (State::Desk, "2") => (None, State::MinimumBuyPrompt),
+            (State::MinimumBuyPrompt, _) => confirm_minimum_buy(text, write, oracle.now)?,
             (State::Desk, "5")
             | (State::KeyPrompt | State::HolderPrompt | State::HowToMakeABackupKey, "0") => {
                 (None, State::Backups)
@@ -97,37 +108,38 @@ impl Screen {
             (State::Backups, "1") => (None, State::KeyPrompt),
             (State::Backups, "2") => (None, State::HolderPrompt),
             (State::Backups, "3") => match backup::back_up_now(write)? {
-                BackUpNow::Due => (Some(BACKING_UP), State::Backups),
-                BackUpNow::Reminder(reminder) => (Some(reminder.text()), State::Backups),
+                BackUpNow::Due => (Some(BACKING_UP.to_owned()), State::Backups),
+                BackUpNow::Reminder(reminder) => (Some(reminder.text().to_owned()), State::Backups),
             },
             (State::Backups, "4") | (State::HowToMakeABackupKey, _) => {
                 (None, State::HowToMakeABackupKey)
             }
             (State::Backups, _) => (None, State::Backups),
             (State::KeyPrompt, _) if text.contains("AGE-SECRET-KEY-") => {
-                (Some(SECRET_KEY), State::KeyPrompt)
+                (Some(SECRET_KEY.to_owned()), State::KeyPrompt)
             }
             (State::KeyPrompt, _) => match text.parse::<BackupKey>() {
                 Ok(key) => {
                     backup::set_key(write, &key)?;
-                    (Some(KEY_SET), State::Backups)
+                    (Some(KEY_SET.to_owned()), State::Backups)
                 }
-                Err(NotABackupKey) => (Some(NOT_ACCEPTED), State::KeyPrompt),
+                Err(NotABackupKey) => (Some(NOT_ACCEPTED.to_owned()), State::KeyPrompt),
             },
             (State::HolderPrompt, _) => {
                 match text.parse().map(|number| BackupHolder::new(number, own)) {
                     Ok(Ok(holder)) => {
                         backup::set_holder(write, &holder)?;
-                        (Some(HOLDER_SET), State::Backups)
+                        (Some(HOLDER_SET.to_owned()), State::Backups)
                     }
-                    Ok(Err(OwnNumber)) => (Some(OWN_NUMBER), State::HolderPrompt),
-                    Err(_) => (Some(NOT_ACCEPTED), State::HolderPrompt),
+                    Ok(Err(OwnNumber)) => (Some(OWN_NUMBER.to_owned()), State::HolderPrompt),
+                    Err(_) => (Some(NOT_ACCEPTED.to_owned()), State::HolderPrompt),
                 }
             }
         };
         let screen = match state {
             State::Desk => DESK.to_owned(),
             State::Status => status(write, oracle)?,
+            State::MinimumBuyPrompt => MINIMUM_BUY_PROMPT.to_owned(),
             State::Backups => backups(write)?,
             State::KeyPrompt => KEY_PROMPT.to_owned(),
             State::HolderPrompt => HOLDER_PROMPT.to_owned(),
@@ -148,6 +160,44 @@ impl Screen {
     pub(super) fn from_stored(stored: &str) -> Option<Self> {
         let named = NAMES.iter().find(|(_, name)| *name == stored);
         named.map(|(state, _)| Self(*state))
+    }
+}
+
+fn confirm_minimum_buy(
+    text: &str,
+    write: &mut Write<'_>,
+    now: Time,
+) -> Result<(Option<String>, State), Error> {
+    let Some(fiat) = number(text) else {
+        return Ok((Some(NOT_ACCEPTED.to_owned()), State::MinimumBuyPrompt));
+    };
+    let above = match minimum_buy::set_default(write, fiat.into(), now)? {
+        DefaultMinimumBuyOutcome::Replaced => {
+            return Ok((Some(MINIMUM_BUY_SET.to_owned()), State::Desk));
+        }
+        DefaultMinimumBuyOutcome::OutOfRange(NotADefaultMinimumBuy::BelowLowest(lowest)) => {
+            format!(
+                "That is below the lowest default minimum buy of {}.",
+                Rupees(lowest)
+            )
+        }
+        DefaultMinimumBuyOutcome::OutOfRange(NotADefaultMinimumBuy::AboveMaximumBuy(most)) => {
+            above_maximum_buy(most)
+        }
+        DefaultMinimumBuyOutcome::Blocked(blockers) => {
+            let lines: Vec<_> = blockers.into_iter().map(blocker_line).collect();
+            lines.join("\n")
+        }
+    };
+    Ok((Some(above), State::MinimumBuyPrompt))
+}
+
+const fn blocker_line(blocker: Blocker) -> &'static str {
+    match blocker {
+        Blocker::OpenSale => "There is an open sale.",
+        Blocker::Offer => "An offer has not been accepted and has not expired.",
+        Blocker::OfferedLot => "A lot is offered.",
+        Blocker::OpenLot => "A lot is open.",
     }
 }
 

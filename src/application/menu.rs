@@ -246,6 +246,21 @@ pub(super) fn drop_offer(write: &mut Write<'_>, p1: &SignalNumber) -> Result<(),
     Ok(())
 }
 
+/// Whether any P1's screen is an offer.
+pub(super) fn an_offer_waits(write: &Write<'_>) -> Result<bool, Error> {
+    for (_, p1) in write.p1s()? {
+        let stored = write.stored_screen(&p1.signal_number)?;
+        if stored
+            .as_deref()
+            .and_then(offer::Screen::from_stored)
+            .is_some()
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 impl P2Screen {
     fn stored(&self) -> String {
         match self {

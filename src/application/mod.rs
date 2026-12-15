@@ -2,6 +2,7 @@
 
 mod backup;
 mod menu;
+mod minimum_buy;
 mod outbound;
 mod restore;
 mod sale;
@@ -14,6 +15,7 @@ use crate::adapters::sqlite::{self, ActiveSender, Database, SendId, Write};
 use crate::domain::lot::{
     ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, Recorded, Screenshot, Time,
 };
+use crate::domain::minimum_buy::DefaultMinimumBuy;
 use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats};
 use crate::domain::pricing::{self, KeptSpot, SpotNeed};
 use crate::domain::sale::{SaleRef, open_sale_of};
@@ -24,6 +26,7 @@ use crate::domain::{
 use crate::ports::{ElectrumRpc, PriceOracle};
 
 pub use backup::{BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber, Reminder};
+pub use minimum_buy::DefaultMinimumBuyOutcome;
 pub use outbound::{Due, Outbound};
 pub use restore::{NotRestored, restore};
 pub use sale::{Request, SaleOutcome};
@@ -220,10 +223,10 @@ impl<E: ElectrumRpc> Bb<E> {
     ///
     /// The write does not complete. No P1 is then added, and no welcome is queued.
     pub fn add_p1(&mut self, p1: NewP1) -> Result<Option<P1Id>, sqlite::Error> {
-        let Some(p1) = p1.checked() else {
+        let mut write = self.database.write()?;
+        let Some(p1) = p1.checked(write.default_minimum_buy()?) else {
             return Ok(None);
         };
-        let mut write = self.database.write()?;
         let added = add_p1(&mut write, &p1, clock::now())?;
         write.commit()?;
         Ok(added)
@@ -289,6 +292,33 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(marked)
     }
 
+    /// P2's set-the-default-minimum-buy command. Nothing is recorded unless the outcome is
+    /// [`DefaultMinimumBuyOutcome::Replaced`].
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The default minimum buy and each default trade amount then
+    /// stay as they were.
+    pub fn set_default_minimum_buy(
+        &mut self,
+        fiat: Fiat,
+        now: Time,
+    ) -> Result<DefaultMinimumBuyOutcome, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let outcome = minimum_buy::set_default(&mut write, fiat, now)?;
+        write.commit()?;
+        Ok(outcome)
+    }
+
+    /// The default minimum buy in force.
+    ///
+    /// # Errors
+    ///
+    /// The database cannot be read.
+    pub fn default_minimum_buy(&self) -> Result<DefaultMinimumBuy, sqlite::Error> {
+        self.database.default_minimum_buy()
+    }
+
     /// P2's set-a-default-trade-amount command. None, and nothing recorded, for an amount below
     /// the default minimum buy or above the maximum buy, a Signal number that is no P1's, or a
     /// deactivated P1.
@@ -301,10 +331,13 @@ impl<E: ElectrumRpc> Bb<E> {
         number: &SignalNumber,
         amount: Fiat,
     ) -> Result<Option<P1Id>, sqlite::Error> {
-        let Ok(amount) = DefaultTradeAmount::try_from(amount) else {
+        let mut write = self.database.write()?;
+        let Ok(amount) = DefaultTradeAmount::new(amount, write.default_minimum_buy()?) else {
             return Ok(None);
         };
-        self.set_p1(number, P1Setting::DefaultTradeAmount(amount))
+        let set = set_p1(&mut write, number, P1Setting::DefaultTradeAmount(amount))?;
+        write.commit()?;
+        Ok(set)
     }
 
     /// P2's set-a-base-premium command. None, and nothing recorded, for a percent outside 1%
@@ -321,19 +354,8 @@ impl<E: ElectrumRpc> Bb<E> {
         let Ok(premium) = BasePremium::try_from(premium) else {
             return Ok(None);
         };
-        self.set_p1(number, P1Setting::BasePremium(premium))
-    }
-
-    fn set_p1(
-        &mut self,
-        number: &SignalNumber,
-        setting: P1Setting,
-    ) -> Result<Option<P1Id>, sqlite::Error> {
         let mut write = self.database.write()?;
-        let set = match write.p1_id(number)? {
-            Some(id) if write.set_p1(id, setting, clock::now())? => Some(id),
-            _ => None,
-        };
+        let set = set_p1(&mut write, number, P1Setting::BasePremium(premium))?;
         write.commit()?;
         Ok(set)
     }
@@ -589,6 +611,17 @@ fn add_p1(write: &mut Write<'_>, p1: &P1, now: Time) -> Result<Option<P1Id>, sql
     let id = write.add_p1(p1, now)?;
     write.queue(&p1.signal_number, &welcome(&p1.display_name), None)?;
     Ok(Some(id))
+}
+
+fn set_p1(
+    write: &mut Write<'_>,
+    number: &SignalNumber,
+    setting: P1Setting,
+) -> Result<Option<P1Id>, sqlite::Error> {
+    Ok(match write.p1_id(number)? {
+        Some(id) if write.set_p1(id, setting, clock::now())? => Some(id),
+        _ => None,
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

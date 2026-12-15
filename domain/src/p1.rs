@@ -2,10 +2,9 @@ use alloc::string::String;
 
 use crate::SignalNumber;
 use crate::lot::CustodyMode;
+use crate::minimum_buy::DefaultMinimumBuy;
 use crate::money::{Fiat, Percent};
 
-/// The default minimum buy before P2 sets it.
-pub(crate) const DEFAULT_MINIMUM_BUY: u64 = 1_000;
 pub(crate) const MAXIMUM_BUY: u64 = 50_000;
 const OMITTED_REFERRAL_SHARE: Percent = Percent::whole(50);
 
@@ -118,17 +117,16 @@ pub enum NotADefaultTradeAmount {
 }
 
 impl DefaultTradeAmount {
+    /// # Errors
+    ///
+    /// `fiat` is below `minimum` or above the maximum buy.
+    pub fn new(fiat: Fiat, minimum: DefaultMinimumBuy) -> Result<Self, NotADefaultTradeAmount> {
+        outside_buy_bounds(fiat, minimum).map_or(Ok(Self(fiat)), |why| Err(why.into()))
+    }
+
     #[must_use]
     pub const fn get(self) -> Fiat {
         self.0
-    }
-}
-
-impl TryFrom<Fiat> for DefaultTradeAmount {
-    type Error = NotADefaultTradeAmount;
-
-    fn try_from(fiat: Fiat) -> Result<Self, NotADefaultTradeAmount> {
-        outside_buy_bounds(fiat).map_or(Ok(Self(fiat)), |why| Err(why.into()))
     }
 }
 
@@ -138,13 +136,17 @@ pub(crate) enum OutsideBuyBounds {
     AboveMaximumBuy(Fiat),
 }
 
-pub(crate) fn outside_buy_bounds(fiat: Fiat) -> Option<OutsideBuyBounds> {
-    match fiat.get() {
-        ..DEFAULT_MINIMUM_BUY => Some(OutsideBuyBounds::BelowDefaultMinimumBuy(
-            DEFAULT_MINIMUM_BUY.into(),
-        )),
-        DEFAULT_MINIMUM_BUY..=MAXIMUM_BUY => None,
-        _ => Some(OutsideBuyBounds::AboveMaximumBuy(MAXIMUM_BUY.into())),
+pub(crate) fn outside_buy_bounds(
+    fiat: Fiat,
+    minimum: DefaultMinimumBuy,
+) -> Option<OutsideBuyBounds> {
+    let (least, most) = (minimum.get(), MAXIMUM_BUY.into());
+    if fiat < least {
+        Some(OutsideBuyBounds::BelowDefaultMinimumBuy(least))
+    } else if fiat > most {
+        Some(OutsideBuyBounds::AboveMaximumBuy(most))
+    } else {
+        None
     }
 }
 
@@ -223,7 +225,7 @@ impl NewP1 {
     /// The P1 P2 confirmed, when the base premium, any referral share, and the default trade
     /// amount are each in range. An omitted referral share is 50%.
     #[must_use]
-    pub fn checked(self) -> Option<P1> {
+    pub fn checked(self, minimum: DefaultMinimumBuy) -> Option<P1> {
         let introduction = match self.introduction {
             Some(NewIntroduction {
                 referring_p1,
@@ -240,7 +242,8 @@ impl NewP1 {
         Some(P1 {
             base_premium: self.base_premium.try_into().ok()?,
             introduction,
-            default_trade_amount: self.default_trade_amount.try_into().ok()?,
+            default_trade_amount: DefaultTradeAmount::new(self.default_trade_amount, minimum)
+                .ok()?,
             signal_number: self.signal_number,
             display_name: self.display_name,
             nickname: self.nickname,
