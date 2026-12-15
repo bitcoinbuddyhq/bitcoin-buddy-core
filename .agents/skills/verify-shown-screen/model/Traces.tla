@@ -21,15 +21,12 @@ Log(label) ==
     log' = log \o ";" \o label \o "|" \o Table("ada") \o " " \o Table("bea")
                \o " " \o Queue(outbound') \o " " \o ToString(Len(inbox'))
 
-\* The queues stay short and few answers are rejections, so a run reaches many digits that act.
+\* The queues stay short, few answers are rejections, and no sale opens early, since that P1 then
+\* gets no offer. So a run reaches many digits that act.
 Rarely == typed % 4 = 0
 
-\* A sale is a run's last step: with a sale open, `trade` shows the sale, which ShownScreen leaves
-\* out, and the code sends that P1 no offer. In an action, TLC's level is that of the state after it.
-LastStep == TLCGet("level") = Depth
-
 TraceNext ==
-    \/ \E p \in P1s : LastStep /\ OpensSale(p) /\ Log("sale " \o p)
+    \/ \E p \in P1s : typed > 12 /\ typed % 12 = 5 /\ OpensSale(p) /\ Log("sale " \o p)
     \/ \E p \in P1s, text \in Texts :
             /\ Len(wire) < 2
             /\ text = "wake" => Len(outbound) < 2

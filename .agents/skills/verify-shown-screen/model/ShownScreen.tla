@@ -22,6 +22,7 @@ VARIABLES
     outbound,       \* table `outbound`, in the order of its ids
     lastId,         \* the AUTOINCREMENT counter of `outbound`
     inbox,          \* table `inbox`
+    openSale,       \* whether `lot_event` holds an open sale of that P1
     \* The bot's memory, gone after a stop.
     running,
     inFlight,       \* `in_flight` in bot.rs: the send signal-cli has not answered
@@ -37,7 +38,7 @@ VARIABLES
     act,            \* what the last step did on a digit
     typed, stops
 
-vars == <<screen, awaiting, outbound, lastId, inbox, running, inFlight, posted, wire,
+vars == <<screen, awaiting, outbound, lastId, inbox, openSale, running, inFlight, posted, wire,
           toPhone, toP2, phone, held, used, lastShowing, act, typed, stops>>
 
 P1s == {"ada", "bea"}
@@ -62,6 +63,7 @@ Init ==
     /\ outbound = <<>>
     /\ lastId = 0
     /\ inbox = <<>>
+    /\ openSale = [p \in P1s |-> FALSE]
     /\ running = TRUE
     /\ inFlight = NoSend
     /\ posted = NoPost
@@ -91,7 +93,7 @@ P1Types(p, text) ==
                 /\ UNCHANGED toP2
         /\ act' = NoAct
         /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, running, inFlight, posted,
-                       toPhone, phone, held, used, lastShowing, stops>>
+                       toPhone, phone, held, used, lastShowing, openSale, stops>>
 
 \* Only with Lag: signal-cli gets the next message a P1 sent.
 MessageReachesSignalCli(p) ==
@@ -100,7 +102,7 @@ MessageReachesSignalCli(p) ==
     /\ toP2' = [toP2 EXCEPT ![p] = Tail(@)]
     /\ act' = NoAct
     /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, running, inFlight, posted,
-                   toPhone, phone, held, used, lastShowing, typed, stops>>
+                   toPhone, phone, held, used, lastShowing, openSale, typed, stops>>
 
 \* Only with Lag: a P1's phone gets the next screen Signal's server took.
 ScreenReachesPhone(p) ==
@@ -109,7 +111,7 @@ ScreenReachesPhone(p) ==
     /\ toPhone' = [toPhone EXCEPT ![p] = Tail(@)]
     /\ act' = NoAct
     /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, running, inFlight, posted, wire,
-                   toP2, held, used, lastShowing, typed, stops>>
+                   toP2, held, used, lastShowing, openSale, typed, stops>>
 
 \* Signal's server takes the send signal-cli works on. A send that shows no screen, such as an
 \* announcement, leaves the P1 looking at the same screen.
@@ -127,7 +129,7 @@ SignalTakesSend ==
                     /\ UNCHANGED toPhone
         /\ act' = NoAct
         /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, running, inFlight, wire,
-                       toP2, held, used, lastShowing, typed, stops>>
+                       toP2, held, used, lastShowing, openSale, typed, stops>>
 
 \* signal-cli writes its answer. A network failure can hide a send that reached Signal's server.
 \* An answer to a bot that stopped goes nowhere.
@@ -143,7 +145,7 @@ SignalCliAnswers(answer) ==
     /\ posted' = NoPost
     /\ act' = NoAct
     /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, running, inFlight, toPhone, toP2,
-                   phone, held, used, lastShowing, typed, stops>>
+                   phone, held, used, lastShowing, openSale, typed, stops>>
 
 \* Time passes, and some held sends fall due: an offer or announcement spaced 15 seconds apart,
 \* or a send kept 60 seconds after a network failure.
@@ -155,7 +157,7 @@ SendsFallDue(falling) ==
                         IF i \in falling THEN [outbound[i] EXCEPT !.due = TRUE] ELSE outbound[i]]
     /\ act' = NoAct
     /\ UNCHANGED <<screen, awaiting, lastId, inbox, running, inFlight, posted, wire, toPhone,
-                   toP2, phone, held, used, lastShowing, typed, stops>>
+                   toP2, phone, held, used, lastShowing, openSale, typed, stops>>
 
 ClockMoves == \E falling \in SUBSET HeldSends : SendsFallDue(falling)
 
@@ -199,9 +201,14 @@ AnswersOldestMessage ==
     /\ LET message == Head(inbox)
            p == message.from
            skipping == awaiting[p] # 0 /\ Broken # "BB skips nothing"
+           woken == CASE skipping /\ screen[p] # "none" -> screen[p]
+                      [] ~skipping /\ openSale[p] -> "sale"
+                      [] OTHER -> "menu"
+           \* The pay screen has no Back.
+           after == IF message.text = "back" /\ screen[p] # "sale" THEN "none" ELSE screen[p]
            acts == [typedOn |-> message.typedOn, held |-> held[p], again |-> used[p]]
        IN  CASE message.text = "wake" ->
-                    /\ OpenScreen(p, IF skipping /\ screen[p] # "none" THEN screen[p] ELSE "menu")
+                    /\ OpenScreen(p, woken)
                     /\ inbox' = Tail(inbox)
                     /\ act' = NoAct
                     /\ UNCHANGED <<running, inFlight, stops>>
@@ -211,7 +218,7 @@ AnswersOldestMessage ==
                     /\ UNCHANGED <<screen, outbound, awaiting, lastId, held, used, lastShowing,
                                    running, inFlight, stops>>
              [] OTHER ->
-                    \/ /\ OpenScreen(p, IF message.text = "back" THEN "none" ELSE screen[p])
+                    \/ /\ OpenScreen(p, after)
                        /\ inbox' = Tail(inbox)
                        /\ act' = acts
                        /\ UNCHANGED <<running, inFlight, stops>>
@@ -225,7 +232,7 @@ AnswersOldestMessage ==
                        /\ act' = acts
                        /\ UNCHANGED <<screen, outbound, awaiting, lastId, held, lastShowing,
                                       inbox>>
-    /\ UNCHANGED <<posted, wire, toPhone, toP2, phone, typed>>
+    /\ UNCHANGED <<posted, wire, toPhone, toP2, phone, openSale, typed>>
 
 \* src/application/outbound.rs, `release`: the oldest due send that no send before it to the same
 \* recipient holds back. src/bot.rs posts it, and posts no other until it has the answer.
@@ -245,7 +252,7 @@ ReleasesSend ==
     /\ posted' = [send |-> outbound[Min(Releasable)], delivered |-> FALSE, heard |-> TRUE]
     /\ act' = NoAct
     /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, running, wire, toPhone, toP2,
-                   phone, held, used, lastShowing, typed, stops>>
+                   phone, held, used, lastShowing, openSale, typed, stops>>
 
 \* src/application/mod.rs, `Bb::receive`: the message is stored in a write of its own, before
 \* `AnswersOldestMessage`.
@@ -258,7 +265,7 @@ ReadsMessage ==
     /\ wire' = Tail(wire)
     /\ act' = NoAct
     /\ UNCHANGED <<screen, awaiting, outbound, lastId, running, inFlight, posted, toPhone, toP2,
-                   phone, held, used, lastShowing, typed, stops>>
+                   phone, held, used, lastShowing, openSale, typed, stops>>
 
 \* src/application/mod.rs, `Bb::answered`, one write per answer.
 ReadsAnswer(answer) ==
@@ -295,36 +302,44 @@ ReadsAnswer(answer) ==
                                                THEN named ELSE {})
                     /\ UNCHANGED <<screen, held, used>>
         /\ act' = NoAct
-        /\ UNCHANGED <<lastId, inbox, running, posted, toPhone, toP2, phone, lastShowing, typed,
-                       stops>>
+        /\ UNCHANGED <<lastId, inbox, running, posted, toPhone, toP2, phone, lastShowing, openSale,
+                       typed, stops>>
 
-\* src/application/mod.rs, `send_offers`: P2 records an offered lot, and each P1 gets an offer in
-\* that write, the first at once and the next 15 seconds later.
+\* src/application/mod.rs, `send_offers`: P2 records an offered lot, and each P1 with no open sale
+\* gets an offer in that write, the first at once and the next 15 seconds later.
 SendsOffers ==
-    /\ running
-    /\ inbox = <<>>
-    /\ screen' = [p \in P1s |-> "offer"]
-    /\ outbound' = outbound \o [i \in 1..2 |->
-                        [id |-> FirstNewId + i - 1, to |-> InOrderAdded[i],
-                         showing |-> lastShowing + i, due |-> i = 1]]
-    /\ awaiting' = [p \in P1s |-> IF p = InOrderAdded[1] THEN FirstNewId ELSE FirstNewId + 1]
-    /\ lastId' = FirstNewId + 1
-    /\ held' = [p \in P1s |-> IF p = InOrderAdded[1] THEN lastShowing + 1 ELSE lastShowing + 2]
-    /\ used' = [p \in P1s |-> FALSE]
-    /\ lastShowing' = lastShowing + 2
-    /\ act' = NoAct
-    /\ UNCHANGED <<inbox, running, inFlight, posted, wire, toPhone, toP2, phone, typed, stops>>
+    LET offered == SelectSeq(InOrderAdded, LAMBDA p : ~openSale[p])
+        place(p) == CHOOSE i \in 1..Len(offered) : offered[i] = p
+    IN  /\ running
+        /\ inbox = <<>>
+        /\ offered # <<>>
+        /\ screen' = [p \in P1s |-> IF openSale[p] THEN screen[p] ELSE "offer"]
+        /\ outbound' = outbound \o [i \in 1..Len(offered) |->
+                            [id |-> FirstNewId + i - 1, to |-> offered[i],
+                             showing |-> lastShowing + i, due |-> i = 1]]
+        /\ awaiting' = [p \in P1s |-> IF openSale[p] THEN awaiting[p]
+                                      ELSE FirstNewId + place(p) - 1]
+        /\ lastId' = FirstNewId + Len(offered) - 1
+        /\ held' = [p \in P1s |-> IF openSale[p] THEN held[p] ELSE lastShowing + place(p)]
+        /\ used' = [p \in P1s |-> openSale[p] /\ used[p]]
+        /\ lastShowing' = lastShowing + Len(offered)
+        /\ act' = NoAct
+        /\ UNCHANGED <<inbox, running, inFlight, posted, wire, toPhone, toP2, phone, openSale,
+                       typed, stops>>
 
-\* src/application/sale.rs, `open_sale`: a sale that opens drops the offer BB holds for that P1, also
-\* while signal-cli has that offer's send.
+\* src/application/sale.rs, `open_sale`: a P1 has one open sale at most, and a sale that opens
+\* drops the offer BB holds for that P1, also while signal-cli has that offer's send.
 OpensSale(p) ==
     /\ running
     /\ inbox = <<>>
-    /\ screen[p] = "offer"
-    /\ CloseScreen(p, outbound)
+    /\ ~openSale[p]
+    /\ openSale' = [openSale EXCEPT ![p] = TRUE]
+    /\ IF screen[p] = "offer"
+       THEN CloseScreen(p, outbound)
+       ELSE UNCHANGED <<screen, outbound, awaiting, held, used>>
     /\ act' = NoAct
-    /\ UNCHANGED <<lastId, inbox, running, inFlight, posted, wire, toPhone, toP2, phone, lastShowing,
-                   typed, stops>>
+    /\ UNCHANGED <<lastId, inbox, running, inFlight, posted, wire, toPhone, toP2, phone,
+                   lastShowing, typed, stops>>
 
 \* src/application/mod.rs, `announce`: a send to each P1 that shows no screen.
 Announces ==
@@ -336,7 +351,7 @@ Announces ==
     /\ lastId' = FirstNewId + 1
     /\ act' = NoAct
     /\ UNCHANGED <<screen, awaiting, inbox, running, inFlight, posted, wire, toPhone, toP2, phone,
-                   held, used, lastShowing, typed, stops>>
+                   held, used, lastShowing, openSale, typed, stops>>
 
 \* Android stops BB between any two steps. Answers the bot had not read are gone. Messages it had
 \* not read are gone with the connection, or still wait at Signal.
@@ -352,7 +367,7 @@ Stops(keepsMessages) ==
                ELSE <<>>
     /\ act' = NoAct
     /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, toPhone, toP2, phone, held, used,
-                   lastShowing, typed>>
+                   lastShowing, openSale, typed>>
 
 \* The bot starts again and answers what it had read first: `inbox` blocks every other step of BB.
 \* signal-cli is done with the send it had before the stop.
@@ -362,7 +377,7 @@ Starts ==
     /\ running' = TRUE
     /\ act' = NoAct
     /\ UNCHANGED <<screen, awaiting, outbound, lastId, inbox, inFlight, posted, wire, toPhone,
-                   toP2, phone, held, used, lastShowing, typed, stops>>
+                   toP2, phone, held, used, lastShowing, openSale, typed, stops>>
 
 Next ==
     \/ \E p \in P1s, text \in Texts : P1Types(p, text)

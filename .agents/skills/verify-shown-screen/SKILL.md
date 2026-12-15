@@ -17,7 +17,7 @@ The rule is in [menu](../../../docs/spec/menu.md), under Restart, and in [ADR-00
 .agents/skills/verify-shown-screen/check.sh
 ```
 
-About a minute. It needs Java 11 or later and `cargo`. The first run downloads TLC 1.7.4, 2.3 MB, checks its SHA-256, and keeps it in `var/verify-shown-screen/`, which git ignores. `check.sh <part>` runs one part, and `check.sh help` lists them.
+About a minute. It needs Java 11 or later and `cargo`. The first run downloads TLC 1.7.4, 2.3 MB, checks its SHA-256, and keeps it in `var/verify-shown-screen/`, which git ignores. `check.sh <part>` runs one part, and `check.sh help` lists them. One check runs at a time in a checkout.
 
 | Part | What it does | Good result |
 |---|---|---|
@@ -26,7 +26,7 @@ About a minute. It needs Java 11 or later and `cargo`. The first run downloads T
 | `model` | Checks both rules in every order of steps, within the bounds | `ok` |
 | `breaks` | Breaks one part of the code in the model at a time | `ok`: each break is caught |
 | `lag` | Checks the rules when Signal is slow | `KNOWN`: the open finding below |
-| `deep` | As `model`, with 3 messages and 2 stops, in about 4 minutes. Not in the default run | `ok` |
+| `deep` | As `model`, with 3 messages and 2 stops, in about 11 minutes. Not in the default run | `ok` |
 
 `replay` is the part that reads your Rust. `model` reads only the TLA+. So after a change to the code, a pass of `model` alone says nothing about that change.
 
@@ -38,7 +38,7 @@ Read every result of `model`, `deep`, and `lag` with pstack's `statechart` skill
 
 ### `replay` differs
 
-It prints the steps so far, then the tables the model expects and the tables BB has. One P1 reads `screen:send`, where `send` is the id in `awaiting_screen`, or 0. Then come the `outbound` rows as `/id:recipient:due` or `held`, and the number of `inbox` rows. The last step is the one that differs.
+It prints the steps so far, then the tables the model expects and the tables BB has. One P1 reads `screen:send`, where `screen` is `none`, `offer`, `sale` for the pay screen, or `menu` for any other, and `send` is the id in `awaiting_screen`, or 0. Then come the `outbound` rows as `/id:recipient:due` or `held`, and the number of `inbox` rows. The last step is the one that differs.
 
 1. Find the function that step names in [Covered code](#covered-code), and read what it does with those rows.
 2. Find that behavior in the spec. If the spec says what the model does, the code has the bug. If the spec says what the code does, the model is out of date: go to [When covered code changed](#when-covered-code-changed).
@@ -73,8 +73,9 @@ The last commit at which someone confirmed that the model describes this code.
 | `src/application/mod.rs` | `answered` | `ReadsAnswer` |
 | `src/application/mod.rs` | `open_screen`, `send_offers`, `announce` | `OpenScreen`, `SendsOffers`, `Announces` |
 | `src/application/outbound.rs` | `release` | `Releasable`, `ReleasesSend` |
-| `src/application/menu.rs` | `answer`, `stays`, `drop_offer` | `AnswersOldestMessage`, `ReadsAnswer` |
+| `src/application/menu.rs` | `answer`, `p1`, `stays`, `drop_offer` | `AnswersOldestMessage`, `ReadsAnswer` |
 | `src/application/menu/offer.rs` | `answer` | `AnswersOldestMessage`, for a digit on an offer |
+| `src/application/menu/buy.rs` | `open_sale_screen`, and `answer` on the pay screen | `AnswersOldestMessage`, for a P1 with an open sale |
 | `src/application/sale.rs` | `open_sale`, where it drops the offer | `OpensSale` |
 | `src/adapters/sqlite.rs` | the tables, `AUTOINCREMENT` on `outbound.id`, `Immediate` writes | `FirstNewId`, and each action as one step |
 | `src/adapters/sqlite/outbound.rs` | all | `OpenScreen`, `CloseScreen`, `ReadsAnswer` |
@@ -109,7 +110,8 @@ Assumed, and not checked:
 
 Left out:
 
-- What a digit does on its screen: prices, sales, lots, and the wording. The seam tests cover those.
+- What a digit does on its screen: prices, I've paid, lots, and the wording. The seam tests cover those.
+- How a sale ends. No Code item on `main` ends one yet, so in the model an open sale stays open.
 - P2's `menu` and onboarding's `start`. They share `answer_read`, `open_screen`, and `answered` with a wake word, but the model and the replay have only P1s who finished onboarding.
 - A screen that changed under its sender with no new send, such as a list whose record changed. [Menu](../../../docs/spec/menu.md) has its own rule for that.
 - Restore, which empties all four tables in one write, two bots on one database (ISSUE.md 8), and disappearing messages.

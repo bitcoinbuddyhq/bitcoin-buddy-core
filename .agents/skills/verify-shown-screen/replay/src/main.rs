@@ -12,9 +12,9 @@ use bitcoin_buddy::adapters::signal_cli::{Answer, Reason};
 use bitcoin_buddy::application::{Bb, Due, Outbound, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Screenshot, Time};
-use bitcoin_buddy::domain::money::FiatPerBitcoin;
+use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
 use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension as _};
 
 const ADA: &str = "+910000000001";
 const BEA: &str = "+910000000002";
@@ -57,26 +57,26 @@ fn replay_all(folder: &Path) -> Result<BTreeMap<String, u32>, String> {
         fs::copy(&start, &path).expect("a copy of the database");
         let mut replay = Replay::new(path, sends_before);
         let mut done = vec![];
+        let mut last = "";
         for step in run.split(';') {
             let (label, expected) = step.split_once('|').expect("a label and a state");
             done.push(label);
+            last = expected;
             let found = replay.step(label);
-            let same = found
-                .as_ref()
-                .is_ok_and(|found| found.as_deref().is_none_or(|found| found == expected));
-            if !same {
-                return Err(format!(
-                    "The code and the model differ on run {runs}, after these steps:\n  {}\n\
-                     model: {expected}\ncode:  {}",
-                    done.join("\n  "),
-                    found.map_or_else(|why| why, Option::unwrap_or_default),
-                ));
+            if found.as_ref().is_ok_and(Option::is_none) {
+                continue;
             }
+            let found = found.map_or_else(|why| why, Option::unwrap_or_default);
+            compare(runs, &done, expected, &found)?;
             let name = match label.split_once(' ') {
-                Some((name @ ("read" | "release" | "sale"), _)) => name,
+                Some((name @ ("release" | "sale"), _)) => name,
                 _ => label,
             };
             *steps.entry(name.to_owned()).or_insert(0) += 1;
+        }
+        if replay.read.is_some() {
+            replay.stop();
+            compare(runs, &done, last, &replay.state())?;
         }
     }
     if runs == 0 {
@@ -84,6 +84,17 @@ fn replay_all(folder: &Path) -> Result<BTreeMap<String, u32>, String> {
     }
     steps.insert("runs".to_owned(), runs);
     Ok(steps)
+}
+
+fn compare(run: u32, done: &[&str], expected: &str, found: &str) -> Result<(), String> {
+    if found == expected {
+        return Ok(());
+    }
+    Err(format!(
+        "The code and the model differ on run {run}, after these steps:\n  {}\n\
+         model: {expected}\ncode:  {found}",
+        done.join("\n  "),
+    ))
 }
 
 struct Replay {
@@ -112,7 +123,8 @@ impl Replay {
     }
 
     /// The tables after the step, or none while a message is read and not answered: the model
-    /// stores it as it is read, and `Bb::receive` stores and answers it in one call.
+    /// stores it as it is read, and `Bb::receive` stores and answers it in one call. The step that
+    /// answers it, or the stop before that, is then compared.
     fn step(&mut self, label: &str) -> Result<Option<String>, String> {
         let words: Vec<_> = label.split(' ').collect();
         match words[..] {
@@ -140,6 +152,12 @@ impl Replay {
                 if send.to().as_str() != number(to) {
                     return Err(format!("BB releases a send to {}", send.to()));
                 }
+                if Some(send.body()) != self.body(id).as_deref() {
+                    return Err(format!(
+                        "BB releases a send that is not {id}: {}",
+                        send.body()
+                    ));
+                }
                 self.in_flight = Some(send);
             }
             ["offers"] => {
@@ -152,7 +170,7 @@ impl Replay {
             ["sale", p1] => {
                 let (now, p1) = (self.now, number(p1).parse().expect("a fixture number"));
                 let request = Request::Fiat(10_000.into());
-                let spot = FixedSpot::new(Some(price(8_000_000)));
+                let spot = FixedSpot::new(Some(price(8_000_000.into())));
                 let opened = self.running().open_sale(&p1, request, None, now, &spot);
                 let opened = opened.expect("it writes");
                 assert!(
@@ -208,21 +226,18 @@ impl Replay {
 
     /// As `Log` in Traces.tla writes it.
     fn state(&self) -> String {
-        let one = |sql: &str, number: &str| {
-            let row = self
-                .tables
-                .query_row(sql, (number,), |row| row.get::<_, String>(0));
-            row.ok()
-        };
         let sender = |number: &str| {
-            let screen = one("SELECT screen FROM screen WHERE sender = ?1", number);
+            let screen = self.one("SELECT screen FROM screen WHERE sender = ?1", number);
             let kind = match screen.as_deref() {
                 None => "none",
                 Some(screen) if screen.contains("\"screen\":\"Offer") => "offer",
+                Some(screen) if screen.contains("\"screen\":\"Buy: pay") => "sale",
                 Some(_) => "menu",
             };
             let awaiting = "SELECT CAST(send AS TEXT) FROM awaiting_screen WHERE sender = ?1";
-            let send = one(awaiting, number).map_or(0, |send| self.model_id(&send));
+            let send = self
+                .one(awaiting, number)
+                .map_or(0, |send| self.model_id(&send));
             format!("{kind}:{send}")
         };
         let mut queue = self
@@ -231,7 +246,12 @@ impl Replay {
             .expect("the outbound queue reads");
         let queue = queue.query_map((), |row| {
             let (id, to, not_before) = <(String, String, i64)>::try_from(row)?;
-            let name = if to == ADA { "ada" } else { "bea" };
+            // Any other number stays as it is, and differs from the model.
+            let name = match to.as_str() {
+                ADA => "ada",
+                BEA => "bea",
+                other => other,
+            };
             let due = if not_before <= self.now.0 {
                 "due"
             } else {
@@ -244,8 +264,21 @@ impl Replay {
             .collect::<Result<_, _>>()
             .expect("the outbound queue reads");
         let inbox = "SELECT CAST(count(*) AS TEXT) FROM inbox WHERE ?1 = ?1";
-        let inbox = one(inbox, "").expect("the inbox reads");
+        let inbox = self.one(inbox, "").expect("a count is one row");
         format!("{} {} {queue} {inbox}", sender(ADA), sender(BEA))
+    }
+
+    /// The one text `sql` reads for `value`, or none when no row has it.
+    fn one(&self, sql: &str, value: &str) -> Option<String> {
+        let row = self.tables.query_row(sql, (value,), |row| row.get(0));
+        row.optional().expect("the tables read")
+    }
+
+    /// The body of the send the model calls `id`.
+    fn body(&self, id: &str) -> Option<String> {
+        let id = id.parse::<i64>().expect("an id is a whole number") + self.sends_before;
+        let body = "SELECT body FROM outbound WHERE id = CAST(?1 AS INTEGER)";
+        self.one(body, &id.to_string())
     }
 
     fn model_id(&self, id: &str) -> i64 {
@@ -311,8 +344,8 @@ fn accept_every_send(bb: &mut Bb) {
     }
 }
 
-fn price(fiat: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat.into()).expect("a price")
+fn price(fiat: Fiat) -> FiatPerBitcoin {
+    FiatPerBitcoin::per_bitcoin(fiat).expect("a price")
 }
 
 fn offered() -> Offering {
@@ -328,8 +361,8 @@ fn lot(offering: Offering) -> Recorded {
     Recorded {
         net_sats: 1_066_666.into(),
         purchase_cost: 80_000.into(),
-        acquisition_price: price(7_500_000),
-        base_price: price(8_000_000),
+        acquisition_price: price(7_500_000.into()),
+        base_price: price(8_000_000.into()),
         fiat_account: "p2-lot@fixture".to_owned(),
         offering,
         comment: None,
@@ -348,8 +381,8 @@ fn number(name: &str) -> &'static str {
     if name == "ada" { ADA } else { BEA }
 }
 
-/// `3` is a row on the P1 main menu that leaves it open, and is not a row on an offer, which
-/// repeats the offer. `0` is Back on both, and leaves no screen.
+/// `3` is a row on the P1 main menu that leaves it open, and is no row on an offer or the pay
+/// screen, which repeat. `0` is Back on the first two, and leaves no screen. The pay screen repeats.
 fn message(from: &str, text: &str) -> Message {
     let typed = match text {
         "row" => "3",

@@ -54,15 +54,16 @@ need_tlc() {
 }
 
 # tlc <name> <config> <module> [TLC options]: its output goes to var/verify-shown-screen/<name>.txt.
+# Returns TLC's exit code, which is not 0 when a rule breaks.
 tlc() {
-    local name=$1 config=$2 module=$3
+    local name=$1 config=$2 module=$3 code=0
     shift 3
     rm -rf "$work/states"
     mkdir -p "$work/states"
-    # TLC exits nonzero on a broken rule, which each caller reads from the output.
     (cd "$model" && java -XX:+UseParallelGC -cp "$jar" tlc2.TLC "$@" \
-        -metadir "$work/states" -config "$config" "$module") >"$work/$name.txt" 2>&1 || true
+        -metadir "$work/states" -config "$config" "$module") >"$work/$name.txt" 2>&1 || code=$?
     rm -rf "$work/states"
+    return "$code"
 }
 
 passed() { grep -q 'Model checking completed. No error has been found.' "$work/$1.txt"; }
@@ -103,7 +104,7 @@ drift() {
 # both_rules_hold <model | deep> <config>
 both_rules_hold() {
     need_tlc
-    tlc "$1" "$2" ShownScreen.tla -workers auto
+    tlc "$1" "$2" ShownScreen.tla -workers auto || true
     if ! passed "$1"; then
         local rule
         rule=$(broken_rule "$1")
@@ -129,7 +130,7 @@ check_breaks() {
     for entry in "${breaks[@]}"; do
         name=${entry%|*} rule=${entry#*|}
         sed "s/Broken = \"nothing\"/Broken = \"$name\"/" "$model/ShownScreen.cfg" >"$work/break.cfg"
-        tlc break "$work/break.cfg" ShownScreen.tla -workers auto
+        tlc break "$work/break.cfg" ShownScreen.tla -workers auto || true
         got=$(broken_rule break)
         [ "$got" = "$rule" ] ||
             fail "breaks: with \"$name\", $rule should break, and ${got:-nothing} did"
@@ -140,7 +141,7 @@ check_breaks() {
 check_lag() {
     need_tlc
     sed 's/Lag = FALSE/Lag = TRUE/' "$model/ShownScreen.cfg" >"$work/lag.cfg"
-    tlc lag "$work/lag.cfg" ShownScreen.tla -workers auto
+    tlc lag "$work/lag.cfg" ShownScreen.tla -workers auto || true
     local rule
     rule=$(broken_rule lag)
     if [ -n "$rule" ]; then
@@ -154,13 +155,14 @@ check_lag() {
 
 check_replay() {
     need_tlc
-    local cargo
+    local cargo rule runs=${RUNS:-500} finished=yes
     cargo=$(command -v cargo || echo "$HOME/.cargo/bin/cargo")
     tlc traces Traces.cfg Traces.tla -workers 1 -seed "${SEED:-1}" \
-        -simulate "num=${RUNS:-500}" -depth 120
-    local rule
+        -simulate "num=$runs" -depth 120 || finished=no
     rule=$(broken_rule traces)
     [ -z "$rule" ] || fail "replay: $rule breaks in a random run. Read ${work#"$repo"/}/traces.txt"
+    [ "$finished" = yes ] && [ "$(grep -c '^"TRACE' "$work/traces.txt")" = "$runs" ] ||
+        fail "replay: TLC did not finish $runs runs. Read ${work#"$repo"/}/traces.txt"
     cp "$repo/Cargo.lock" "$here/replay/Cargo.lock"
     (cd "$repo" && CARGO_TARGET_DIR=$repo/target "$cargo" build -q \
         --manifest-path "$here/replay/Cargo.toml") || fail "replay: the code or replay/ does not build"
@@ -175,8 +177,27 @@ check_replay() {
     echo "ok    replay: the real Bb matches the model. $(cat "$work/replay.txt")"
 }
 
-mkdir -p "$work"
-case ${1:-all} in
+# The parts share files in $work, so one check runs at a time in a checkout.
+one_at_a_time() {
+    mkdir -p "$work"
+    mkdir "$work/running" 2>/dev/null ||
+        fail "another check.sh runs in this checkout. If none does, delete ${work#"$repo"/}/running"
+    trap 'rmdir "$work/running"' EXIT
+}
+
+part=${1:-all}
+case $part in
+    help)
+        usage
+        exit 0
+        ;;
+    all | drift | replay | model | breaks | lag | deep) one_at_a_time ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+esac
+case $part in
     all)
         drift
         check_replay
@@ -185,14 +206,5 @@ case ${1:-all} in
         check_lag
         ;;
     drift) drift ;;
-    model) check_model ;;
-    breaks) check_breaks ;;
-    lag) check_lag ;;
-    replay) check_replay ;;
-    deep) check_deep ;;
-    help) usage ;;
-    *)
-        usage >&2
-        exit 2
-        ;;
+    *) "check_$part" ;;
 esac

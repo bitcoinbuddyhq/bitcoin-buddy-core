@@ -11,3 +11,10 @@ publish = false
 [dependencies]
 bitcoin-buddy = { path = "../../../.." }
 rusqlite = { version = "0.40.2", features = ["bundled", "serialize"] }
+
+# A workspace of its own cannot inherit the repo's lint tables. These two are their core.
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
