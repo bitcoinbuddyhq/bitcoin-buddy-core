@@ -17,7 +17,7 @@ The rule is in [menu](../../../docs/spec/menu.md), under Restart, and in [ADR-00
 .agents/skills/verify-shown-screen/check.sh
 ```
 
-About a minute. It needs Java 11 or later and `cargo`. Where Java is missing, as it may be on Cursor Cloud, say in the pull request that this check did not run, and leave it for a local run. The first run downloads TLC 1.7.4, 2.3 MB, checks its SHA-256, and keeps it in `var/verify-shown-screen/`, which git ignores. `check.sh <part>` runs one part, and `check.sh help` lists them. One check runs at a time in a checkout.
+About two minutes. It needs Java 11 or later and `cargo`. Where Java is missing, as it may be on Cursor Cloud, say in the pull request that this check did not run, and leave it for a local run. The first run downloads TLC 1.7.4, 2.3 MB, checks its SHA-256, and keeps it in `var/verify-shown-screen/`, which git ignores. `check.sh <part>` runs one part, and `check.sh help` lists them. One check runs at a time in a checkout.
 
 | Part | What it does | Good result |
 |---|---|---|
@@ -26,7 +26,7 @@ About a minute. It needs Java 11 or later and `cargo`. Where Java is missing, as
 | `model` | Checks both rules in every order of steps, within the bounds | `ok` |
 | `breaks` | Breaks one part of the code in the model at a time | `ok`: each break is caught |
 | `lag` | Checks the rules when Signal is slow | `KNOWN`: the open finding below |
-| `deep` | As `model`, with 3 messages and 2 stops, in about 11 minutes. Not in the default run | `ok` |
+| `deep` | As `model`, with 3 messages and 2 stops, in about 40 minutes. Not in the default run | `ok` |
 
 `replay` is the part that reads your Rust. `model` reads only the TLA+. So after a change to the code, a pass of `model` alone says nothing about that change.
 
