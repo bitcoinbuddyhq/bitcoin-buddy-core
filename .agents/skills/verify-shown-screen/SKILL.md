@@ -90,10 +90,11 @@ The last commit at which someone confirmed that the model describes `src/bot.rs`
 2. Look for a new way to send, show, or drop a screen. No part notices one: `replay` takes only the steps the model has. These are the calls your change adds or removes:
 
    ```sh
-   git diff "$(git merge-base origin/main HEAD)" -- src | grep -E '^[+-].*(await_screen|stop_awaiting|close_screen|drop_offer|open_screen|dequeue|hold_until|\.screen|\.queue)\('
+   git add -N src # so that the diff has new files too
+   git diff "$(git merge-base origin/main HEAD)" -- src | grep -E '^[+-].*(await_screen|stop_awaiting|close_screen|drop_offer|open_screen|send_offers|record_lot|open_sale|dequeue|hold_until|\.screen|\.queue)\('
    ```
 
-   Each one needs an action in the model. A send that shows no screen, such as a backup or the notice in `mark_paid`, acts as `Announces` does, and needs none.
+   Each one needs an action in the model. A send that shows no screen, such as a backup or the notice in `mark_paid`, acts as `Announces` does, and needs none. If your change adds a function that sends, shows, or drops a screen, add its name to this command.
 3. If the change is intended and the model no longer says what the code does, change the model first: one action for one SQLite write, named for what BB does, with the function in its comment. Add its label to `model/Traces.tla` and its step to `replay/src/main.rs`.
 4. If the new code is what keeps the rule true, add its break to `Broken` in the model and to `breaks` in `check.sh`. A check nobody has seen fail proves nothing.
 5. Run `check.sh`, then `check.sh deep`.
