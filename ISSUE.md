@@ -182,6 +182,6 @@ Settle this before Code item `expire-offer`, which ends each offer that was not 
 
 BB holds an offer only as that P1's screen ([menu](docs/spec/menu.md)). Anything that shows that P1 another screen drops the offer, with hours of its 24 left: `0` on the offer, `trade` or `buy`, and an offer on a second offered lot. That P1 can no longer accept it, and no message says so. The offer's own message is still in their chat, and a `1` they send after reading it answers the screen they are on now.
 
-The menu spec says that with two offered lots, an offer on either lot still accepts. That holds only for the lot whose offer that P1 got last.
+The menu spec says that with two offered lots, an offer on either lot still accepts. That holds only for the lot whose offer that P1 got last. Every P1 who holds an offer on the first lot gets one on the second, so once P2 records the second, no P1 can accept on the first. When signal-cli rejects the second offer for a reason other than a network failure, that P1 has neither.
 
 Proposal: BB keeps each offer until it expires, and a wake word shows the latest one, as it shows an open sale's pay screen. `0` there shows the P1 main menu.
