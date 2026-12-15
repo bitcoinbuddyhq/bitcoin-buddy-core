@@ -30,6 +30,8 @@ Base premium 1%, completed purchases of 10,000 confirmed in the 30 days, P1 name
 
 BB keeps the last spot it fetched, with the time it fetched it, in its database ([backup](backup.md)). When a screen or a command needs spot, and none is kept or the kept one is at least 5 minutes old, BB fetches a new one. When that fetch gives none, BB uses the kept one until it is more than 65 minutes old. After that, or with none kept, the oracle has no spot. BB keeps a spot for those 5 minutes, because a spot that moved between every two replies would show a P1 the changed price without end ([menu](menu.md)). P2 carries a move only until BB fetches again. Outside the spot seam, the spot a case gives is the one BB keeps. In production, the price oracle asks CoinDCX for spot in rupees, and asks Zebpay when CoinDCX gives none. A fetch gives none only when both give none.
 
+CoinDCX gives the price of its latest BTCINR trade. Zebpay gives the `market` price of its BTC-INR ticker. Spot is that price to the nearest whole fiat, with a half rounded up, so a screen shows the spot that prices a sale. An exchange gives none when its whole answer has not arrived within 5 seconds, when that answer is a redirect, an error, or has no price, and when its price is outside the Rs. 1,00,000 to Rs. 10,00,00,000 per bitcoin that Record a lot takes ([menu](menu.md)). BB answers no message while it waits ([ADR-0080](../adr/0080-fetch-spot-inside-the-messages-write.md)), so a fetch takes at most 10 seconds.
+
 ## A worked lot
 
 The open, plugin-off lot in [inventory](inventory.md). One P1 has base premium 4% and custody mode self-custody. One P1C, introduced by that P1, has base premium 5%, referral share 50%, and custody mode custody. Neither has a completed purchase in the 30 days before these sales open. Each price is that sale's spot marked up by that P1's premium. The premium amount is the price minus the base price. Each sale keeps its fiat and its sats from when it opens. There is no price when the oracle has no spot. Outside this model: spot with no premium, which drops the premium P2 runs the desk to earn; the purchase cost as the sale rate, which folds the loss path into the price; a per-P1 base price. An offer is priced from the lot's base price, in [offer](offer.md).
@@ -129,6 +131,18 @@ A P1 opens Check bitcoin price ([menu](menu.md)). The price oracle fake gives th
 This runs with Code item `check-price` ([roadmap](../roadmap.md)).
 
 Given a price oracle at 8,000,000 per bitcoin, Check bitcoin price shows `Spot: Rs. 80,00,000 per bitcoin`, and the fake counts one fetch. The oracle moves to 10,000,000 per bitcoin. 4 minutes 59 seconds after that fetch, the screen shows `Spot: Rs. 80,00,000 per bitcoin`, and the fake counts one fetch. 5 minutes after it, the screen shows `Spot: Rs. 1,00,00,000 per bitcoin`, and the fake counts two. 4 minutes 59 seconds after that second fetch, the screen shows `Spot: Rs. 1,00,00,000 per bitcoin`, and the fake counts two. Standing alone, the oracle gives no spot after the first fetch. 65 minutes after it, the screen shows `Spot: Rs. 80,00,000 per bitcoin`. 65 minutes and 1 second after it, the screen says `There is no price now.` Standing alone, BB stops and starts again, and 1 minute after the first fetch the screen shows `Spot: Rs. 80,00,000 per bitcoin`, and the fake counts one fetch.
+
+### Message: spot from CoinDCX and Zebpay
+
+A P1 with base premium 4% opens Check bitcoin price ([menu](menu.md)), with no spot kept. The HTTP price oracle runs real, against a fake CoinDCX and a fake Zebpay on loopback. Each fake answers only the request that its exchange takes, with status 404 for any other, and counts the requests it reads.
+
+This runs with Code item `price-oracle` ([roadmap](../roadmap.md)).
+
+In each case, the fake Zebpay's market price is 10,000,000 per bitcoin unless the case says otherwise. Given the fake CoinDCX's latest trade at 8,000,000 per bitcoin, the screen shows `Spot: Rs. 80,00,000 per bitcoin`, and the fake Zebpay counts no request. Standing alone, that trade is at 8,000,049.5 per bitcoin, and the screen shows `Spot: Rs. 80,00,050 per bitcoin` and `Your price: Rs. 85,60,054 per bitcoin`. Standing alone, that trade is at 100,000 per bitcoin, and the screen shows `Spot: Rs. 1,00,000 per bitcoin`. Standing alone, it is at 100,000,000 per bitcoin, and the screen shows `Spot: Rs. 10,00,00,000 per bitcoin`.
+
+In each of these cases, standing alone, the fake CoinDCX gives none, and the screen shows `Spot: Rs. 1,00,00,000 per bitcoin`: it answers status 503; it answers status 200 with no trades; it answers status 200 with an HTML page; it redirects to a server whose latest trade is at 8,000,000 per bitcoin; its latest trade is at 99,999 per bitcoin; its latest trade is at 100,000,001 per bitcoin; its latest trade is at 10,000,000,000,000,000 per bitcoin. Standing alone, the fake CoinDCX reads the request and never answers, and the screen shows `Spot: Rs. 1,00,00,000 per bitcoin` no sooner than 5 seconds and within 7 seconds after the P1's message. Standing alone, it does the same when it answers status 200 and then sends one byte of its body every half second.
+
+Standing alone, the fake CoinDCX answers status 503 and the fake Zebpay's market price is 10,000,049.5 per bitcoin, and the screen shows `Spot: Rs. 1,00,00,050 per bitcoin`. Standing alone, both answer status 503, and the screen says `There is no price now.`
 
 ### Command: open a sale
 
