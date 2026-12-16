@@ -12,7 +12,7 @@ reviews:
       - "!docs/inputs/**"
   output:
     summary:
-      # The PR description holds the test evidence that AGENTS.md asks for.
+      # Keep the summary out of the PR description.
       placement: walkthrough
 fun:
   tone_instructions: "Say only what is needed. State each finding as the defect and what it breaks, in one or two sentences. No praise, and no recap of the change."
