@@ -4,7 +4,7 @@ use serde_json::{Map, Value, json};
 
 use super::{NOT_ACCEPTED, number, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
-use crate::application::{record_external_sale, record_lot};
+use crate::application::{enter_acquisition_fee, record_external_sale, record_lot};
 use crate::domain::lot::{self, Lot, LotId, LotSale, LotState, Offering, Recorded, Sending, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
 use crate::domain::pricing::{HIGHEST_PRICE, LOWEST_PRICE, is_in_price_range};
@@ -23,6 +23,10 @@ const LOT_ROWS: &str = "\
 3. Edit the base price
 4. Remove an external sale
 5. Remove lot
+";
+
+const ACQUISITION_FEE_PROMPT: &str = "\
+Enter the acquisition fee in sats.
 0. Go back";
 
 const FIAT_ACCOUNT_PROMPT: &str =
@@ -58,6 +62,7 @@ enum State {
     LotSales(LotId),
     RecordALot(Box<Step>),
     ExternalSale(LotId, Box<external_sale::Step>),
+    AcquisitionFee(LotId),
 }
 
 enum Above {
@@ -67,6 +72,7 @@ enum Above {
     Recorded(LotId),
     Rejected(Rejection),
     ExternalSaleRecorded,
+    AcquisitionFeeRecorded(Sats),
     /// The lot's `Current:` line as it is now.
     DoesNotFit(String),
 }
@@ -175,6 +181,11 @@ fn lot_screen(id: LotId, lot: &Lot) -> String {
     let recorded = lot.recorded();
     let comment = recorded.comment.as_ref();
     let comment = comment.map_or_else(String::new, |comment| format!("Comment: {comment}\n"));
+    let fee_row = if lot.awaits_acquisition_fee() {
+        "6. Acquisition fee\n"
+    } else {
+        ""
+    };
     format!(
         "{}\n\
          Base price: {}\n\
@@ -182,7 +193,7 @@ fn lot_screen(id: LotId, lot: &Lot) -> String {
          Fiat account:\n\
          {}\n\
          {comment}\n\
-         {LOT_ROWS}",
+         {LOT_ROWS}{fee_row}0. Go back",
         three_lines(id, lot),
         Rupees(whole(recorded.base_price)),
         Rupees(whole(recorded.acquisition_price)),
@@ -241,6 +252,7 @@ fn show(state: State, write: &Write<'_>) -> Result<(State, String), Error> {
         },
         State::RecordALot(step) => step.show(),
         State::ExternalSale(lot, step) => step.show(*lot),
+        State::AcquisitionFee(_) => ACQUISITION_FEE_PROMPT.to_owned(),
     };
     Ok((state, screen))
 }
@@ -282,7 +294,25 @@ impl Screen {
                 _ => (None, State::LotSales(lot)),
             },
             (State::Lot(lot), "3" | "4" | "5") => (Some(Above::ToBeImplemented), State::Lot(lot)),
-            (State::LotSales(lot), "0") => (None, State::Lot(lot)),
+            (State::Lot(lot), "6") => match write.lot(lot)? {
+                Some(held) if held.awaits_acquisition_fee() => (None, State::AcquisitionFee(lot)),
+                _ => (None, State::Lot(lot)),
+            },
+            (State::LotSales(lot) | State::AcquisitionFee(lot), "0") => (None, State::Lot(lot)),
+            (State::AcquisitionFee(lot), _) => match number(text) {
+                None | Some(0) => (
+                    Some(Above::Rejected(Rejection::NotAccepted)),
+                    State::AcquisitionFee(lot),
+                ),
+                Some(sats) => {
+                    let sats = sats.into();
+                    let above = match enter_acquisition_fee(write, lot, sats, now)? {
+                        Some(_) => Above::AcquisitionFeeRecorded(sats),
+                        None => Above::Rejected(Rejection::NotAccepted),
+                    };
+                    (Some(above), State::Lot(lot))
+                }
+            },
             (state @ (State::List | State::Lot(_) | State::LotSales(_)), _) => (None, state),
             (State::RecordALot(step), _) => match step.answer(text, files) {
                 Next::List => (None, State::List),
@@ -318,6 +348,9 @@ impl Screen {
                 Rupees(HIGHEST_PRICE.nearest_per_bitcoin()),
             ),
             Some(Above::ExternalSaleRecorded) => format!("External sale recorded.\n{screen}"),
+            Some(Above::AcquisitionFeeRecorded(sats)) => {
+                format!("Acquisition fee of {sats} sats recorded.\n{screen}")
+            }
             Some(Above::DoesNotFit(current)) => {
                 format!("The fiat or the sats do not fit.\n{current}\n{screen}")
             }
@@ -333,6 +366,7 @@ impl Screen {
             State::LotSales(lot) => format!("Lot sales {}", lot.0),
             State::RecordALot(step) => step.stored(),
             State::ExternalSale(lot, step) => step.stored(*lot),
+            State::AcquisitionFee(lot) => format!("Acquisition fee {}", lot.0),
         }
     }
 
@@ -344,6 +378,9 @@ impl Screen {
                 State::LotSales(LotId(lot.parse().ok()?))
             }
             (_, Some(lot)) => State::Lot(LotId(lot.parse().ok()?)),
+            _ if let Some(lot) = stored.strip_prefix("Acquisition fee ") => {
+                State::AcquisitionFee(LotId(lot.parse().ok()?))
+            }
             (_, None) => {
                 if let Some(step) = Step::from_stored(stored) {
                     State::RecordALot(Box::new(step))

@@ -104,6 +104,10 @@ sats = 1_000
 fiat = 0
 send = "later"
 
+[act.enter_acquisition_fee_of_0]
+kind = "enter the acquisition fee"
+sats = 0
+
 [act.low_remainder_external_sale]
 kind = "record an external sale"
 sats = 484_666
@@ -316,6 +320,7 @@ case = [
   { reach = "sent_out_with_fee", returns = "nothing", electrum = "not called" },
   { refuse = "enter_acquisition_fee", given = "loss_nofee_custody_reserve_payout_acknowledged", returns = "nothing" },
   { refuse = "enter_other_acquisition_fee", given = "both_open_with_fee" },
+  { refuse = "enter_acquisition_fee_of_0", given = "both_sales_open" },
 ]
 
 [[block]]
@@ -440,6 +445,7 @@ case = [
   { refuse = "confirm_p1", given = "p1_sale_expired" },
   { refuse = "p1_cancels_p1_sale", given = "p1_paid" },
   { refuse = "enter_acquisition_fee", given = "recorded" },
+  { refuse = "enter_acquisition_fee_of_0", given = "both_sales_open" },
   { refuse = "enter_other_acquisition_fee", given = "both_open_with_fee" },
   { refuse = "enter_acquisition_fee", given = "nofee_custody_reserve_payout_returned" },
   { refuse = "enter_acquisition_fee", given = "on_nofee_custody_reserve_payout_sent" },

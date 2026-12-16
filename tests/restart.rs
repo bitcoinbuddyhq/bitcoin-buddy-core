@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::domain::lot::{
-    CustodyMode, Lot, LotId, LotState, Offering, Recorded, Screenshot, Time,
+    CustodyMode, ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
@@ -82,6 +82,23 @@ const LOT_2_SCREEN: &str = "\
 Lot 2: open
 Lot Opening: 266,666 sats, Rs. 20,000 purchased
 Current: 266,666 sats left, Rs. 20,000 to recover
+Base price: Rs. 80,00,000
+Acquisition price: Rs. 75,00,000
+Fiat account:
+p2-lot@fixture
+
+1. External sale
+2. Lot sales
+3. Edit the base price
+4. Remove an external sale
+5. Remove lot
+0. Go back";
+
+const FEE_RECORDED_ON_LOT_2: &str = "\
+Acquisition fee of 30,000 sats recorded.
+Lot 2: settlement pending
+Lot Opening: 266,666 sats, Rs. 20,000 purchased
+Current: 166,666 sats left, Rs. 0 to recover
 Base price: Rs. 80,00,000
 Acquisition price: Rs. 75,00,000
 Fiat account:
@@ -505,6 +522,40 @@ fn p2_on_the_second_lots_screen_stays_on_it_after_a_restart() {
     let mut bb = restart(bb, &folder);
 
     assert_eq!(send(&mut bb, &p2, "9").as_deref(), Some(LOT_2_SCREEN));
+}
+
+#[test]
+fn p2_at_the_second_lots_acquisition_fee_prompt_records_30000_sats_on_it_and_none_on_the_first_after_a_restart()
+ {
+    let folder = Folder::fresh();
+    let p2 = Sender::P2(P2.parse().unwrap());
+    let mut bb = open(&folder);
+    let to_the_lot_number_prompt = [TO_THE_CONFIRM, A_SECOND_LOT_THEN_OPEN_A_LOT];
+    for text in to_the_lot_number_prompt
+        .iter()
+        .flat_map(|part| part.split(' '))
+    {
+        send(&mut bb, &p2, text);
+    }
+    let sale = ExternalSale {
+        fiat: 20_000.into(),
+        sats: 100_000.into(),
+        send: Sending::Later,
+        note: None,
+    };
+    bb.record_external_sale(LotId(2), sale).unwrap().unwrap();
+    send(&mut bb, &p2, "2");
+    send(&mut bb, &p2, "6");
+
+    let mut bb = restart(bb, &folder);
+
+    let reply = send(&mut bb, &p2, "30000");
+    let lots = bb.lots().unwrap();
+    let fees: Vec<_> = lots.iter().map(|(_, lot)| lot.acquisition_fee()).collect();
+    assert_eq!(
+        (reply.as_deref(), fees),
+        (Some(FEE_RECORDED_ON_LOT_2), vec![None, Some(30_000.into())])
+    );
 }
 
 #[test]

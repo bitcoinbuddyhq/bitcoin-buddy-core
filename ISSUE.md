@@ -4,12 +4,6 @@ Open questions to settle later.
 
 A settled item is removed. The others keep their numbers.
 
-## 2. What does an acquisition fee of 0 do?
-
-Settle this before Code item `acquisition-fee`.
-
-The lot ledger records it. When nothing else is owed, the lot then owes no custody-reserve payout, because that payout would move 0 sats. [Payouts](docs/spec/payouts.md) says an entered acquisition fee makes one owed, and does not say what 0 does.
-
 ## 3. Can P2 correct a reserve address?
 
 Settle this before Code item `custody-reserve-payout`, whose reserve address P2 gives.
