@@ -15,8 +15,8 @@ Work in a checkout of the pull request's branch, with no uncommitted changes. If
 |---|---|
 | `models` | Starts a round. Codex `gpt-6.2-sol` at xhigh and Cursor `grok-4.7-xhigh` review the whole diff, read-only. The reports are in `var/review-loop/<PR>/round-<n>/` |
 | `settle` | Records a verdict, or changes it: `settle <PR> <id> <severity> fix\|fixed\|noted\|dismissed\|asked "<why>"` |
-| `discuss` | Sends the round's verdicts to both reviewers, and prints each one they do not agree with |
-| `coderabbit` | Waits for CodeRabbit's review of the last commit, and asks for it if CodeRabbit skipped the commit |
+| `discuss` | Sends the round's verdicts to both reviewers, once every finding has one, and prints each one they do not agree with |
+| `coderabbit` | Waits for CodeRabbit's review of the last commit, and asks for it, once, if CodeRabbit skipped the commit |
 | `findings` | Prints CodeRabbit's findings that have no final verdict, worst first |
 | `settled` | Prints every verdict |
 

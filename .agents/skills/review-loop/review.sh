@@ -7,7 +7,7 @@
 #   review.sh findings PR     CodeRabbit's findings with no final verdict
 #   review.sh settled PR      every verdict
 # Exit 3: CodeRabbit's format changed. Exit 4: it did not review the commit. Exit 5: the wait ran out.
-# Exit 6: a reviewer disagrees with a verdict. Exit 7: the pull request got a newer commit during the review.
+# Exit 6: a reviewer disagrees with a verdict. Exit 7: the pull request got a newer commit during the round.
 set -eu
 
 usage() {
@@ -80,6 +80,8 @@ lane() {
 	fi
 }
 
+newer="The pull request got a newer commit than the one they read. Pull, and start a new round."
+
 # Both reviewers on the prompt $1, with their files in $out.
 both() {
 	{
@@ -94,7 +96,7 @@ both() {
 	dropped=0
 	wait "$codex" || dropped=1
 	wait "$grok" || dropped=1
-	at_pr_head || die 7 "The pull request got a newer commit than the one they read. Pull, and start a new round."
+	at_pr_head || die 7 "$newer"
 	return "$dropped"
 }
 
@@ -106,6 +108,7 @@ models() {
 	round=$dir/round-$(($(latest "$dir/round") + 1))
 	out=$round
 	mkdir "$out"
+	git rev-parse HEAD >"$out/commit"
 	git diff "origin/$base...HEAD" -- . ':!docs/inputs' >"$out/diff.patch"
 	[ -s "$out/diff.patch" ] || die 1 "The pull request has no diff to review."
 	gh pr view "$pr" --json title,body --jq '"# " + .title + "\n\n" + .body' >"$out/pull-request.md"
@@ -113,12 +116,33 @@ models() {
 	both review.md
 }
 
+# The ids of round $n's findings, from the count that ends each report.
+finding_ids() {
+	for name in codex grok; do
+		count=$(sed -n 's/.*FINDINGS: *\([0-9][0-9]*\).*/\1/p' "$round/$name.md" 2>/dev/null | tail -n 1)
+		i=0
+		while [ "$i" -lt "${count:-0}" ]; do
+			i=$((i + 1))
+			echo "$name-$n-$i"
+		done
+	done
+}
+
 discuss() {
 	ready
 	n=$(latest "$dir/round")
 	round=$dir/round-$n
+	[ "$(cat "$round/commit" 2>/dev/null)" = "$(git rev-parse HEAD)" ] || die 7 "$newer"
+	ids=$(finding_ids)
+	for id in $ids; do
+		cut -f1 "$settled" | grep -qx "$id" || die 1 "$id has no verdict. Settle every finding of round $n first."
+	done
+	if [ -z "$ids" ]; then
+		echo "aligned: round $n has no findings"
+		return
+	fi
 	out=$round/exchange-$(($(latest "$round/exchange") + 1))
-	verdicts=$(grep -E "^(codex|grok)-$n-" "$settled") || die 1 "Round $n has no verdict to discuss. Settle its findings first."
+	verdicts=$(grep -E "^(codex|grok)-$n-" "$settled")
 	mkdir "$out"
 	printf '%s\n' "$verdicts" >"$out/verdicts.tsv"
 	dropped=0
@@ -128,8 +152,8 @@ discuss() {
 	for name in codex grok; do
 		[ -s "$out/$name.md" ] || continue
 		for id in $(printf '%s\n' "$verdicts" | cut -f1); do
-			answer=$(tr -d '*`' <"$out/$name.md" | grep -E "^[-# ]*$id: (AGREE|DISAGREE)" | head -n 1)
-			case "$answer" in *"$id: AGREE"*) continue ;; esac
+			answer=$(tr -d '*`' <"$out/$name.md" | sed -n "s/^[-# ]*\($id: \)/\1/p" | head -n 1)
+			case "$answer" in "$id: AGREE"*) continue ;; esac
 			open=$((open + 1))
 			printf '%s\t%s\n' "$name" "${answer:-$id: no answer}"
 		done
@@ -166,8 +190,12 @@ reviewed() { case "$(printf '%s' "$run" | cut -f4)" in 'Result: Success'*) ;; *)
 coderabbit() {
 	wait_for_run none
 	if [ "$(printf '%s' "$run" | cut -f3)" = skipped ]; then
-		gh pr comment "$pr" --body '@coderabbitai review'
-		wait_for_run "$(printf '%s' "$run" | cut -f1)"
+		# The commit asked for, and the run that skipped it. Written first, so a stopped wait never asks twice.
+		if [ "$(cut -f1 "$dir/requested" 2>/dev/null)" != "$sha" ]; then
+			printf '%s\t%s\n' "$sha" "$(printf '%s' "$run" | cut -f1)" >"$dir/requested"
+			gh pr comment "$pr" --body '@coderabbitai review' || { rm "$dir/requested" && die 1 "GitHub did not take the request."; }
+		fi
+		wait_for_run "$(cut -f2 "$dir/requested")"
 	fi
 	result="$(printf '%s' "$sha" | cut -c1-7) $(printf '%s' "$run" | cut -f4)"
 	reviewed || die 4 "not reviewed: $result"
