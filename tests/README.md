@@ -30,7 +30,7 @@ CI runs this block, as written here, on every pull request and every push to `ma
 
 ## Conventions
 
-- Fakes exist only for the boundaries named in [`tdd.mdc`](../.cursor/rules/tdd.mdc): Signal transport, price oracle, clock, persistence, Electrum RPC. Everything else runs real. Ports live in `bitcoin_buddy::ports`. The Signal transport fake is the fake signal-cli in `bitcoin_buddy::dev`. It stands at the wire, so the signal-cli adapter runs real.
+- Fakes exist only for the boundaries named in [`tdd.mdc`](../.cursor/rules/tdd.mdc): Signal transport, price oracle, clock, persistence, Electrum RPC. Everything else runs real. Ports live in `bitcoin_buddy::ports`. The Signal transport fake is the fake signal-cli in `bitcoin_buddy::dev`. It stands at the wire, so the signal-cli adapter runs real. In `price_oracle.rs`, the fake CoinDCX and the fake Zebpay stand at the wire too, so the HTTP price oracle runs real.
 - Seeded data only. No live phone numbers, tokens, or live paths; seeded fixture numbers only ([`safety-privacy.mdc`](../.cursor/rules/safety-privacy.mdc)).
 - Expected values are literals from the spec, or read from its case file, never recomputed.
 - A property test runs next to the literals, replaces none, and does not recompute a figure the way the code does ([`tdd.mdc`](../.cursor/rules/tdd.mdc)). The project check runs it from fixed seeds. A stress test runs it from new seeds.
