@@ -35,7 +35,7 @@ def thread:
 
 def rank: {critical: 0, major: 1, unknown: 2, minor: 3}[.severity] // 4;
 
-($settled | split("\n") | map(split("\t")[0])) as $done
+($done | split("\n")) as $done
 | [$reviews[][] | select(.user.login == "coderabbitai[bot]" and .body != "")] as $bodies
 | ($bodies[] | select(.body | test("## Review comments|actionable comment") and (test("<!-- (actionable-architecture-row|cr-comment:v1|actionable-inline):") | not))
    | error("review \(.id) has no marker")),

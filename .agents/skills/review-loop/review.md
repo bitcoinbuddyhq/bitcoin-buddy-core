@@ -1,6 +1,6 @@
-Find the defects this pull request causes or makes worse. You only read: another agent proves each finding and fixes it.
+Find the defects this pull request causes or makes worse. You only read. Claude, who wrote it, checks each finding, gives it a verdict, and asks you whether you agree.
 
-Read `AGENTS.md`, then these files in the review folder named below:
+Read `AGENTS.md`, then these files in the round's folder named below:
 
 - `pull-request.md`: what the change is for.
 - `diff.patch`: the change. The checkout is at its last commit, so read the code around it too.

@@ -15,6 +15,6 @@ Project-specific overrides live in [`.cursor/rules/`](../../.cursor/rules/); whe
 
 [`verify-shown-screen/`](verify-shown-screen/SKILL.md) is this repo's own skill too, generated with pstack's `create-formal-verification-skill`. It checks with TLA+ that BB acts on a digit only on the screen its sender was shown, and replays the model's runs on the real `Bb`. `.claude/skills/verify-shown-screen` links to it.
 
-[`review-loop/`](review-loop/SKILL.md) is this repo's own skill. It takes an open pull request through CodeRabbit, then Codex and Grok, fixes the critical and major findings, and notes the rest in [`ISSUE.md`](../../ISSUE.md). `.claude/skills/review-loop` links to it.
+[`review-loop/`](review-loop/SKILL.md) is this repo's own skill. It takes an open pull request through Codex and Grok, then CodeRabbit, fixes the critical and major findings, and notes the rest in [`ISSUE.md`](../../ISSUE.md). `.claude/skills/review-loop` links to it.
 
 `tdd/SKILL.md` refers to `code-review`; it is not vendored. [`tdd.mdc`](../../.cursor/rules/tdd.mdc) does not replace pstack's TDD flow.
