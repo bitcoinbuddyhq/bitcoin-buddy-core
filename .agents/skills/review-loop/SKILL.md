@@ -59,7 +59,7 @@ A finding is a claim, and so is its severity. Read the code, and reproduce a cri
 
 | What you find | Verdict |
 |---|---|
-| Real, and critical or major. Fix it as the Check step in [`AGENTS.md`](../../../AGENTS.md) says, with each changed test's failing output | `fix`, then `fixed` once it is pushed |
+| Real, and critical or major. Fix it as the Check step in [`AGENTS.md`](../../../AGENTS.md) says | `fix`, then `fixed` once it is pushed |
 | Real, and critical or major, and the fix needs a choice the specs and ADRs do not state, or a change larger than this pull request. Put it to the user when the loop ends, with the options | `asked` |
 | Real, and minor or less. Leave the code, unless the next commit rewrites those lines for another reason. Then it is a `fix`, because a note would be wrong at once | `noted` |
 | Not real, or the same cause as another finding | `dismissed` |

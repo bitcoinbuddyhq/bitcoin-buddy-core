@@ -8,7 +8,7 @@ Run from the repo root:
 cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace
 ```
 
-One check. `cargo test --workspace` runs every test that is not ignored. Stress tests are `#[ignore]` and run only with `cargo test --workspace -- --ignored`. `cargo test` with no tests exits 0. That pass is not a finished slice. What the pull request includes is the Check step in [`AGENTS.md`](../AGENTS.md).
+One check. `cargo test --workspace` runs every test that is not ignored. Stress tests are `#[ignore]` and run only with `cargo test --workspace -- --ignored`. `cargo test` with no tests exits 0. That pass is not a finished slice. What finishes a slice is the Check step in [`AGENTS.md`](../AGENTS.md).
 
 CI runs this block, as written here, on every pull request and every push to `main` ([`ci.yml`](../.github/workflows/ci.yml)). A scheduled run adds the stress tests ([`stress.yml`](../.github/workflows/stress.yml)).
 
