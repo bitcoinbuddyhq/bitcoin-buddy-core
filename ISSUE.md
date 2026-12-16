@@ -189,3 +189,19 @@ Proposal: BB keeps each offer until it expires, and a wake word shows the latest
 # Review notes
 
 Minor findings that a review left on a pull request. [`review-loop`](.agents/skills/review-loop/SKILL.md) adds them under `## PR <number>`, one line each: the file and line, the defect, and the reviewer. A note is removed when it is fixed or no longer true.
+
+## PR 16
+
+- [`SKILL.md:11`](.agents/skills/review-loop/SKILL.md): The loop runs `review.sh` from the pull request's own checkout, with the user's GitHub login, so on someone else's branch it runs their script. Fix this before the loop runs on an outside contributor's pull request. CodeRabbit, which rated it major.
+- [`review.sh:66`](.agents/skills/review-loop/review.sh): Cursor runs a checkout's hooks outside its sandbox, so its read-only review still runs them. Codex.
+- [`review.sh:106`](.agents/skills/review-loop/review.sh): In a single-branch clone, the fetch leaves `origin/main` absent, and `models` stops with git's error. Codex.
+- [`review.sh:162`](.agents/skills/review-loop/review.sh): When one reviewer is down and the other agrees, `discuss` exits 1 and does not print `aligned`. Codex, Grok, and CodeRabbit.
+- [`review.sh:141`](.agents/skills/review-loop/review.sh): When both reviews of a round failed, `discuss` finds no ids and prints `aligned`. `models` prints `DROPPED` for both first. Grok and CodeRabbit.
+- [`review.sh:169`](.agents/skills/review-loop/review.sh): CodeRabbit posts its result as a commit status when it cannot create a check run. `coderabbit` reads only check runs, so it waits and exits 5. Codex.
+- [`review.sh:201`](.agents/skills/review-loop/review.sh): After a push during its wait, `coderabbit` exits 4 and does not ask for the new commit. A second run asks. Codex.
+- [`review.sh:195`](.agents/skills/review-loop/review.sh): `coderabbit` saves a request before it posts it, so a stop between the two leaves the request unsent, and the next run waits and exits 5. Codex and CodeRabbit.
+- [`findings.jq:11`](.agents/skills/review-loop/findings.jq): CodeRabbit's markdown severity badge, such as `_🟠 Major_`, prints as `unknown`. Codex.
+- [`findings.jq:6`](.agents/skills/review-loop/findings.jq): A type parameter in a finding's text is removed as if it were HTML, so `Option<String>` prints as `Option`. Codex.
+- [`discuss.md:15`](.agents/skills/review-loop/discuss.md): It does not say that `asked` also covers a fix larger than the pull request, as `SKILL.md` does. Codex.
+- [`review.md:7`](.agents/skills/review-loop/review.md): It tells reviewers not to report a settled finding again, so they can leave out a `fixed` one that a later commit brings back. CodeRabbit.
+- [`SKILL.md:45`](.agents/skills/review-loop/SKILL.md): "Repeat this step" can be read as item 3 alone, and not as the whole CodeRabbit step. CodeRabbit.
