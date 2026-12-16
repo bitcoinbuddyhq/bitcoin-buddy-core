@@ -128,6 +128,19 @@ impl Write<'_> {
         Ok(())
     }
 
+    /// Removes each send of `body` still queued to `recipient`.
+    pub(crate) fn dequeue_each(
+        &mut self,
+        recipient: &SignalNumber,
+        body: &str,
+    ) -> Result<(), Error> {
+        self.transaction.execute(
+            "DELETE FROM outbound WHERE recipient = ?1 AND body = ?2",
+            (recipient.as_str(), body),
+        )?;
+        Ok(())
+    }
+
     pub(crate) fn dequeue_all_but_a_backup(
         &mut self,
         recipient: &SignalNumber,

@@ -9,10 +9,11 @@ use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{
-    CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, OpenedBy, Recorded,
-    SaleOpened, SaleState, Screenshot, Sending, Time,
+    CancelledBy, CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, OpenedBy,
+    Recorded, SaleOpened, SaleState, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
+use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{File, NewP1, SignalNumber};
 use onboarded::add_onboarded;
 use support::Folder;
@@ -22,6 +23,20 @@ const FIXED_SEEDS: RangeInclusive<u64> = 0..=15;
 const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 
 const P1S: u64 = 12;
+
+type IsALotEvent = fn(&LotEvent) -> bool;
+
+/// What the fixed seeds record at least once, so that each rule meets it.
+const RECORDED: [(&str, IsALotEvent); 4] = [
+    ("offer acceptance", opens_by_offer_acceptance),
+    ("acquisition fee", is_acquisition_fee_above_0),
+    ("cancellation by a P1", |event| {
+        is_cancellation_by(CancelledBy::P1, event)
+    }),
+    ("cancellation by P2", |event| {
+        is_cancellation_by(CancelledBy::P2, event)
+    }),
+];
 
 type Lots = Vec<(LotId, Lot, Vec<(LotEventId, Time, LotEvent)>)>;
 
@@ -33,6 +48,8 @@ enum Step {
     RecordAnExternalSale,
     EnterTheAcquisitionFee,
     MarkPaid,
+    CancelOwnSale,
+    CancelASale,
     StopAndStart,
 }
 
@@ -40,17 +57,25 @@ enum Step {
 fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
     play(|step, before, after| match step {
         Step::RecordALot => after.starts_with(before),
-        Step::OpenASale => appends_at_most_one(before, after, |event| {
+        Step::OpenASale => appends_at_most_one(before, after, |_, event| {
             matches!(event, LotEvent::SaleOpened(_))
         }),
-        Step::AcceptAnOffer => appends_at_most_one(before, after, opens_by_offer_acceptance),
-        Step::RecordAnExternalSale => appends_at_most_one(before, after, |event| {
+        Step::AcceptAnOffer => {
+            appends_at_most_one(before, after, |_, event| opens_by_offer_acceptance(event))
+        }
+        Step::RecordAnExternalSale => appends_at_most_one(before, after, |_, event| {
             matches!(event, LotEvent::ExternalSale(_))
         }),
         Step::EnterTheAcquisitionFee => {
-            appends_at_most_one(before, after, is_acquisition_fee_above_0)
+            appends_at_most_one(before, after, |_, event| is_acquisition_fee_above_0(event))
         }
-        Step::MarkPaid => marks_at_most_one_open_sale_paid(before, after),
+        Step::MarkPaid => appends_at_most_one(before, after, marks_an_unpaid_sale),
+        Step::CancelOwnSale => appends_at_most_one(before, after, |was, event| {
+            cancels_an_open_sale(CancelledBy::P1, was, event)
+        }),
+        Step::CancelASale => appends_at_most_one(before, after, |was, event| {
+            cancels_an_open_sale(CancelledBy::P2, was, event)
+        }),
         Step::StopAndStart => true,
     });
 }
@@ -79,8 +104,9 @@ fn after_each_command_and_start_sale_allocations_stay_within_net_sats_and_recove
     });
 }
 
-/// Each lot keeps its lot events, and at most one lot gains one more, which `is`.
-fn appends_at_most_one(before: &Lots, after: &Lots, is: fn(&LotEvent) -> bool) -> bool {
+/// Each lot keeps its lot events, and at most one lot gains one more, which `is` on the lot before
+/// it.
+fn appends_at_most_one(before: &Lots, after: &Lots, is: fn(&Lot, &LotEvent) -> bool) -> bool {
     let pairs = before.iter().zip(after);
     let mut gained = vec![];
     for ((id, was, events), (same, now, now_events)) in pairs {
@@ -89,7 +115,7 @@ fn appends_at_most_one(before: &Lots, after: &Lots, is: fn(&LotEvent) -> bool) -
         }
         match &now_events[events.len()..] {
             [] if was == now => {}
-            [(_, _, event)] if is(event) => gained.push(id),
+            [(_, _, event)] if is(was, event) => gained.push(id),
             _ => return false,
         }
     }
@@ -110,24 +136,27 @@ fn is_acquisition_fee_above_0(event: &LotEvent) -> bool {
     matches!(event, LotEvent::AcquisitionFee { sats } if *sats > Sats::default())
 }
 
-fn marks_at_most_one_open_sale_paid(before: &Lots, after: &Lots) -> bool {
-    let pairs = before.iter().zip(after);
-    let mut marked = 0;
-    for ((id, was, events), (same, now, now_events)) in pairs {
-        if id != same || !now_events.starts_with(events) {
-            return false;
-        }
-        match &now_events[events.len()..] {
-            [] if was == now => {}
-            [(_, _, LotEvent::IvePaid { sale })]
-                if was.sale_state(*sale) == Some(SaleState::Open { marked_paid: false }) =>
-            {
-                marked += 1;
-            }
-            _ => return false,
-        }
-    }
-    before.len() == after.len() && marked <= 1
+fn marks_an_unpaid_sale(was: &Lot, event: &LotEvent) -> bool {
+    let LotEvent::IvePaid { sale } = event else {
+        return false;
+    };
+    was.sale_state(*sale) == Some(SaleState::Open { marked_paid: false })
+}
+
+fn is_cancellation_by(party: CancelledBy, event: &LotEvent) -> bool {
+    matches!(event, LotEvent::Cancellation { by, .. } if *by == party)
+}
+
+/// A cancellation by `party` of a sale that was open, and not marked I've paid when `party` is the
+/// P1.
+fn cancels_an_open_sale(party: CancelledBy, was: &Lot, event: &LotEvent) -> bool {
+    let LotEvent::Cancellation { sale, by } = event else {
+        return false;
+    };
+    let Some(SaleState::Open { marked_paid }) = was.sale_state(*sale) else {
+        return false;
+    };
+    *by == party && (party == CancelledBy::P2 || !marked_paid)
 }
 
 fn allocated(lot: &Lot, events: &[(LotEventId, Time, LotEvent)]) -> u128 {
@@ -144,7 +173,7 @@ fn allocated(lot: &Lot, events: &[(LotEventId, Time, LotEvent)]) -> u128 {
 
 fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
     let oracle = FixedSpot::new(Some(spot(8_000_000)));
-    let (mut acceptances, mut fees) = (0, 0);
+    let mut recorded = [0; RECORDED.len()];
     for seed in FIXED_SEEDS {
         let folder = Folder::fresh();
         let path = folder.path().join("bitcoin-buddy.db");
@@ -156,8 +185,8 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
         let mut state = seed;
         for nth in 0..60 {
             let bits = split_mix_64(&mut state);
-            let rest = bits / 13;
-            let step = match bits % 13 {
+            let rest = bits / 15;
+            let step = match bits % 15 {
                 0 => {
                     drop(bb);
                     bb = Bb::open(&path).unwrap();
@@ -192,6 +221,17 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                     bb.enter_acquisition_fee(lot, sats.into()).unwrap();
                     Step::EnterTheAcquisitionFee
                 }
+                11 => {
+                    bb.cancel_own_sale(&signal_number(rest % P1S), Time(0))
+                        .unwrap();
+                    Step::CancelOwnSale
+                }
+                12 => {
+                    if let Some(sale) = one_of_the_sales(&before, rest) {
+                        bb.cancel_sale(sale, Time(0)).unwrap();
+                    }
+                    Step::CancelASale
+                }
                 _ => {
                     let destination = Some(ADDRESS.parse().unwrap());
                     bb.accept_offer(&signal_number(rest % P1S), destination, Time(0))
@@ -206,21 +246,32 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
             );
             before = after;
         }
-        let count = |is: fn(&LotEvent) -> bool| {
-            let events = before.iter().flat_map(|(_, _, events)| events);
-            events.filter(|(_, _, event)| is(event)).count()
-        };
-        acceptances += count(opens_by_offer_acceptance);
-        fees += count(is_acquisition_fee_above_0);
+        let events = before.iter().flat_map(|(_, _, events)| events);
+        for (_, _, event) in events {
+            for ((_, is), count) in RECORDED.iter().zip(&mut recorded) {
+                *count += u32::from(is(event));
+            }
+        }
     }
-    assert!(
-        acceptances > 0,
-        "no acceptance opened a sale from the fixed seeds"
-    );
-    assert!(
-        fees > 0,
-        "no acquisition fee was recorded from the fixed seeds"
-    );
+    for ((what, _), count) in RECORDED.iter().zip(recorded) {
+        assert!(count > 0, "no {what} was recorded from the fixed seeds");
+    }
+}
+
+/// One of the sales opened on any lot, open or not.
+fn one_of_the_sales(lots: &Lots, bits: u64) -> Option<SaleRef> {
+    let sales = lots.iter().flat_map(|(lot, _, events)| {
+        let opened = events
+            .iter()
+            .filter(|(_, _, event)| matches!(event, LotEvent::SaleOpened(_)));
+        opened.map(|(sale, ..)| SaleRef {
+            lot: *lot,
+            sale: *sale,
+        })
+    });
+    let sales: Vec<_> = sales.collect();
+    let nth = bits.checked_rem(u64::try_from(sales.len()).unwrap())?;
+    Some(sales[usize::try_from(nth).unwrap()])
 }
 
 fn one_of_4_lots(bits: u64) -> LotId {

@@ -42,12 +42,6 @@ Pay Rs. 2,500 to p2-lot@fixture.
 1. I've paid
 2. Cancel";
 
-const TO_BE_IMPLEMENTED_ON_PAY_2500: &str = "\
-To be implemented.
-Pay Rs. 2,500 to p2-lot@fixture.
-1. I've paid
-2. Cancel";
-
 const PAY_46480: &str = "\
 Pay Rs. 46,480 to p2-lot@fixture.
 1. I've paid
@@ -532,15 +526,11 @@ fn the_address_prompt_takes_bc1qxy2k_and_opens_2500_for_29205_sats_with_that_des
 }
 
 #[test]
-fn two_on_the_pay_screen_answers_to_be_implemented_then_the_pay_screen_and_zero_repeats_it() {
+fn zero_on_the_pay_screen_repeats_it() {
     let folder = Folder::fresh();
     let mut chat = worked_lot_at_8000000(&folder, wren());
     chat.walk(&["1", "1", "1", ADDRESS]);
-    let replies = ["2", "0"].map(|text| chat.send(text));
-    assert_eq!(
-        replies.each_ref().map(Option::as_deref),
-        [Some(TO_BE_IMPLEMENTED_ON_PAY_2500), Some(PAY_2500)]
-    );
+    assert_eq!(chat.send("0").as_deref(), Some(PAY_2500));
 }
 
 #[test]

@@ -1,8 +1,9 @@
 use serde_json::{Value, json};
 
-use super::{TO_BE_IMPLEMENTED, row};
+use super::{NO_OPEN_SALE, P2Screen, TO_BE_IMPLEMENTED, p2_main_menu, row};
 use crate::adapters::sqlite::{Error, Write};
-use crate::domain::lot::{LotEventId, LotId};
+use crate::application::sale::{self, Cancelled};
+use crate::domain::lot::{LotEventId, LotId, Time};
 use crate::domain::money::Rupees;
 use crate::domain::sale::{OpenSale, SaleRef, open_sales};
 use crate::domain::{P1, P1Id};
@@ -21,33 +22,48 @@ enum State {
     Sale(SaleRef),
 }
 
-pub(super) fn open(write: &Write<'_>) -> Result<Option<(Screen, String)>, Error> {
-    if open_sales(&write.lots()?).next().is_none() {
-        return Ok(None);
-    }
-    let (state, list) = show(None, write)?;
-    Ok(Some((Screen(state), list)))
+/// Open sales, or that there is none above the P2 main menu.
+pub(super) fn open(write: &Write<'_>) -> Result<(P2Screen, String), Error> {
+    Ok(match list(write)? {
+        Some(listed) => listed,
+        None => (
+            P2Screen::Main,
+            format!("{NO_OPEN_SALE}\n{}", p2_main_menu(write)?),
+        ),
+    })
 }
 
 impl Screen {
     pub(super) fn answer(
         self,
         text: &str,
-        write: &Write<'_>,
-    ) -> Result<Option<(Self, String)>, Error> {
+        write: &mut Write<'_>,
+        now: Time,
+    ) -> Result<(P2Screen, String), Error> {
         let (above, sale) = match (self.0, text) {
-            (State::Shown(_), "0") => return Ok(None),
+            (State::Shown(_), "0") => return Ok((P2Screen::Main, p2_main_menu(write)?)),
             (State::Shown(rows), _) => (None, row(&rows, text).copied()),
             (State::Sale(_), "0") => (None, None),
-            (State::Sale(sale), "1" | "2") => (Some(TO_BE_IMPLEMENTED), Some(sale)),
+            (State::Sale(sale), "1") => (Some(TO_BE_IMPLEMENTED), Some(sale)),
+            (State::Sale(sale), "2") => match sale::cancel_sale(write, sale, now)? {
+                Some(cancelled) => return after_cancelling(&cancelled, write),
+                None => (None, None),
+            },
             (State::Sale(sale), _) => (None, Some(sale)),
         };
-        let (state, screen) = show(sale, write)?;
+        let lots = write.lots()?;
+        let named = sale.and_then(|sale| open_sales(&lots).find(|open| open.sale == sale));
+        let Some(open) = named else {
+            return self::open(write);
+        };
+        let heading = heading(open, &write.p1s()?);
+        let fiat_account = open.fiat_account;
+        let screen = format!("{heading}\nFiat account: {fiat_account}\n{SALE_ROWS}");
         let reply = match above {
             Some(line) => format!("{line}\n{screen}"),
             None => screen,
         };
-        Ok(Some((Self(state), reply)))
+        Ok((P2Screen::OpenSales(Self(State::Sale(open.sale))), reply))
     }
 
     pub(super) fn stored(&self) -> String {
@@ -85,27 +101,32 @@ impl Screen {
     }
 }
 
-fn show(sale: Option<SaleRef>, write: &Write<'_>) -> Result<(State, String), Error> {
+fn after_cancelling(cancelled: &Cancelled, write: &Write<'_>) -> Result<(P2Screen, String), Error> {
+    let (screen, below) = match list(write)? {
+        Some(listed) => listed,
+        None => (P2Screen::Main, p2_main_menu(write)?),
+    };
+    let (nickname, fiat) = (&cancelled.p1.nickname, Rupees(cancelled.fiat));
+    let reply = format!("{nickname}'s sale of {fiat} cancelled.\n{below}");
+    Ok((screen, reply))
+}
+
+/// Open sales. None when no sale is open.
+fn list(write: &Write<'_>) -> Result<Option<(P2Screen, String)>, Error> {
     let lots = write.lots()?;
     let p1s = write.p1s()?;
-    let named = sale.and_then(|sale| open_sales(&lots).find(|open| open.sale == sale));
-    if let Some(open) = named {
-        let heading = heading(open, &p1s);
-        let fiat_account = open.fiat_account;
-        let screen = format!("{heading}\nFiat account: {fiat_account}\n{SALE_ROWS}");
-        return Ok((State::Sale(open.sale), screen));
-    }
     let open: Vec<_> = open_sales(&lots).collect();
+    if open.is_empty() {
+        return Ok(None);
+    }
     let lines = open.iter().zip(1..);
     let lines = lines.map(|(open, number)| format!("\n{number}. {}", heading(*open, &p1s)));
     let list = format!(
         "Choose the sale to open.{}\n0. Go back",
         lines.collect::<String>()
     );
-    Ok((
-        State::Shown(open.iter().map(|open| open.sale).collect()),
-        list,
-    ))
+    let shown = State::Shown(open.iter().map(|open| open.sale).collect());
+    Ok(Some((P2Screen::OpenSales(Screen(shown)), list)))
 }
 
 fn heading(open: OpenSale<'_>, p1s: &[(P1Id, P1)]) -> String {

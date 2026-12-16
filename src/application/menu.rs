@@ -12,6 +12,7 @@ use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
 use crate::domain::lot::{LotId, Screenshot, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees};
 use crate::domain::pricing::Priced;
+use crate::domain::sale::OpenSale;
 use crate::domain::{File, Message, OnboardingStep, SignalNumber, pricing, sale};
 use crate::ports::{ElectrumRpc, PriceOracle};
 
@@ -274,6 +275,11 @@ pub(super) fn an_offer_waits(write: &Write<'_>, now: Time) -> Result<bool, Error
     Ok(false)
 }
 
+/// The text of each pay screen of `open` that BB queues.
+pub(super) fn pay_screen(open: OpenSale<'_>) -> String {
+    buy::Screen::Pay(open.into()).show()
+}
+
 impl P2Screen {
     fn stored(&self) -> String {
         match self {
@@ -367,13 +373,7 @@ fn p2(
         return main(write);
     }
     Ok(match (screen, text) {
-        (Some(P2Screen::Main), "1") => match open_sales::open(write)? {
-            Some((screen, reply)) => (P2Screen::OpenSales(screen), reply),
-            None => (
-                P2Screen::Main,
-                format!("{NO_OPEN_SALE}\n{}", p2_main_menu(write)?),
-            ),
-        },
+        (Some(P2Screen::Main), "1") => open_sales::open(write)?,
         (Some(P2Screen::Main), "3") => {
             let (screen, reply) = inventory::open(write)?;
             (P2Screen::Inventory(screen), reply)
@@ -404,10 +404,7 @@ fn p2(
             Some((screen, reply)) => (P2Screen::Desk(screen), reply),
             None => main(write)?,
         },
-        (Some(P2Screen::OpenSales(screen)), _) => match screen.answer(text, write)? {
-            Some((screen, reply)) => (P2Screen::OpenSales(screen), reply),
-            None => main(write)?,
-        },
+        (Some(P2Screen::OpenSales(screen)), _) => screen.answer(text, write, now)?,
     })
 }
 

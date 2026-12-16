@@ -333,6 +333,43 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(marked)
     }
 
+    /// A P1's cancel-a-sale command on that P1's open sale. BB drops each pay screen of that sale
+    /// still queued to that P1, and leaves that P1 no screen, in the same write. None, with
+    /// nothing recorded, for a Signal number with no open sale, or one marked I've paid.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The sale then stays open.
+    pub fn cancel_own_sale(
+        &mut self,
+        p1: &SignalNumber,
+        now: Time,
+    ) -> Result<Option<SaleRef>, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let cancelled = sale::cancel_own_sale(&mut write, p1, now)?;
+        write.commit()?;
+        Ok(cancelled.map(|cancelled| cancelled.sale))
+    }
+
+    /// P2's cancel-a-sale command on any open sale, before or after I've paid. It ends the sale as
+    /// [`Bb::cancel_own_sale`] does, and the message that tells that P1 not to pay goes on the
+    /// outbound queue in the same write. None, with nothing recorded and nothing queued, for a
+    /// sale that is not open.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The sale then stays open, and that P1 is not told.
+    pub fn cancel_sale(
+        &mut self,
+        sale: SaleRef,
+        now: Time,
+    ) -> Result<Option<SaleRef>, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let cancelled = sale::cancel_sale(&mut write, sale, now)?;
+        write.commit()?;
+        Ok(cancelled.map(|cancelled| cancelled.sale))
+    }
+
     /// P2's set-the-default-minimum-buy command. Nothing is recorded unless the outcome is
     /// [`DefaultMinimumBuyOutcome::Replaced`].
     ///

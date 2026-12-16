@@ -324,15 +324,14 @@ fn open_sales_1_shows_that_sale_with_its_fiat_account() {
 }
 
 #[test]
-fn confirm_fiat_and_cancel_on_that_sale_each_answer_to_be_implemented_then_that_sale() {
+fn confirm_fiat_on_that_sale_answers_to_be_implemented_then_that_sale() {
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_46480_pay_screen(&folder);
     chat.send("1");
     chat.p2_walk(&["1", "1"]);
-    let replies = ["1", "2"].map(|text| chat.p2_sends(text));
     assert_eq!(
-        replies.each_ref().map(Option::as_deref),
-        [Some(TO_BE_IMPLEMENTED_ON_WREN_S_SALE); 2]
+        chat.p2_sends("1").as_deref(),
+        Some(TO_BE_IMPLEMENTED_ON_WREN_S_SALE)
     );
 }
 
@@ -350,7 +349,7 @@ fn after_i_ve_paid_and_open_sales_the_sale_stays_open_and_reserved_fiat_stays_46
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_46480_pay_screen(&folder);
     chat.send("1");
-    chat.p2_walk(&["1", "1", "1", "2", "0"]);
+    chat.p2_walk(&["1", "1", "1", "0"]);
     assert_eq!(
         (chat.open_sale_states(), chat.reserved_fiat()),
         (vec![vec![MARKED_PAID]], vec![46_480])
