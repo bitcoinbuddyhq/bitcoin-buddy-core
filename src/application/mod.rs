@@ -206,6 +206,23 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(recorded)
     }
 
+    /// P2's enter-the-acquisition-fee command. None, and nothing recorded, when that lot's lot
+    /// ledger does not take it.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. No acquisition fee is then recorded.
+    pub fn enter_acquisition_fee(
+        &mut self,
+        lot: LotId,
+        sats: Sats,
+    ) -> Result<Option<LotEventId>, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let entered = enter_acquisition_fee(&mut write, lot, sats, clock::now())?;
+        write.commit()?;
+        Ok(entered)
+    }
+
     /// Each lot, in the order the lots were recorded, with its state and figures.
     ///
     /// # Errors
@@ -620,6 +637,20 @@ fn record_external_sale(
         return Ok(None);
     }
     let place = write.append(lot, now, LotEvent::ExternalSale(sale))?;
+    Ok(Some(place))
+}
+
+fn enter_acquisition_fee(
+    write: &mut Write<'_>,
+    lot: LotId,
+    sats: Sats,
+    now: Time,
+) -> Result<Option<LotEventId>, sqlite::Error> {
+    let held = write.lot(lot)?;
+    if !held.is_some_and(|held| held.takes_acquisition_fee(sats)) {
+        return Ok(None);
+    }
+    let place = write.append(lot, now, LotEvent::AcquisitionFee { sats })?;
     Ok(Some(place))
 }
 

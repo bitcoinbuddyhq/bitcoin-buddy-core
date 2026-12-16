@@ -380,7 +380,6 @@ impl Lot {
     }
 
     fn accept(&mut self, id: LotEventId, at: Time, event: LotEvent) -> Result<(), Refused> {
-        use LotState::{ClosedAtLoss, Closing, SettlementPending};
         match event {
             LotEvent::Recorded(_) => return Err(Refused),
             LotEvent::Restored => self.restored = true,
@@ -416,16 +415,12 @@ impl Lot {
                 self.on_offer_since = None;
             }
             LotEvent::AcquisitionFee { sats } => {
-                accept_if(
-                    self.is_in(&[Closing, SettlementPending, ClosedAtLoss])
-                        && self.acquisition_fee.is_none()
-                        && !self.custody_reserve_payout,
-                )?;
+                accept_if(self.takes_acquisition_fee(sats))?;
                 self.acquisition_fee = Some(sats);
             }
             LotEvent::ReserveAddress { address } => {
                 accept_if(
-                    self.is_in(&[SettlementPending, ClosedAtLoss])
+                    self.is_in(&[LotState::SettlementPending, LotState::ClosedAtLoss])
                         && self.reserve_address.is_none()
                         && self.owes_custody_reserve_payout(),
                 )?;
@@ -578,6 +573,21 @@ impl Lot {
         self.is_in(&[LotState::Offered, LotState::Open])
             && self.fits(fiat, sats)
             && price.is_none_or(|price| price.checked_nearest_per_bitcoin().is_some())
+    }
+
+    /// Whether P2 can still enter this lot's acquisition fee.
+    #[must_use]
+    pub fn awaits_acquisition_fee(&self) -> bool {
+        use LotState::{ClosedAtLoss, Closing, SettlementPending};
+        self.is_in(&[Closing, SettlementPending, ClosedAtLoss])
+            && self.acquisition_fee.is_none()
+            && !self.custody_reserve_payout
+    }
+
+    /// Whether this lot's lot ledger takes an acquisition fee of `sats`. A fee of 0 is refused.
+    #[must_use]
+    pub fn takes_acquisition_fee(&self, sats: Sats) -> bool {
+        Sats::default() < sats && self.awaits_acquisition_fee()
     }
 
     /// Each external sale of this lot, in the order P2 recorded them.
