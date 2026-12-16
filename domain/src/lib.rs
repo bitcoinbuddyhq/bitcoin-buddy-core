@@ -7,6 +7,7 @@ extern crate alloc;
 mod address;
 pub mod lot;
 mod message;
+pub mod minimum_buy;
 pub mod money;
 mod p1;
 pub mod pricing;

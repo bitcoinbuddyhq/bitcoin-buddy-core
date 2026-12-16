@@ -106,6 +106,8 @@ Standing alone, P2 adds Ada from Friends at 1 March 13:00, and Ada finishes onbo
 
 With Code item `deactivate-p1`, standing alone, P2 adds Ada from Friends at 1 March 13:00, and deactivates Ada from Friends at 1 March 15:00 instead of recording the worked lot. The backup-due command at 1 March 15:59 queues nothing. At 1 March 16:00, it queues one backup to `+910000000005`.
 
+With Code item `default-minimum-buy`, standing alone, P2 sets the default minimum buy to 2,500 from Desk at 1 March 15:00 instead of recording the worked lot. The backup-due command at 1 March 15:59 queues nothing. At 1 March 16:00, it queues one backup to `+910000000005`, and restored, that file gives the default minimum buy 2,500.
+
 Standing alone, P2 asks for a backup at 1 March 16:00 while the 16:00 backup waits for signal-cli's answer. A second backup-due command at 1 March 16:00 queues nothing. signal-cli then rejects the 16:00 send, and the command at 1 March 16:01 queues one backup.
 
 Standing alone, the fake holds its answer to the 16:00 send, and BB stops before the fake answers. With BB started again, the backup-due command at 1 March 16:30 queues one backup.

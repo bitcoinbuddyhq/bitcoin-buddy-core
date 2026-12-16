@@ -9,7 +9,7 @@ mod open_sales;
 
 use super::{START_LINE, SpotSource};
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
-use crate::domain::lot::{LotId, Screenshot};
+use crate::domain::lot::{LotId, Screenshot, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees};
 use crate::domain::pricing::Priced;
 use crate::domain::{File, Message, OnboardingStep, SignalNumber, pricing, sale};
@@ -259,6 +259,19 @@ pub(super) fn drop_shown_offer(write: &mut Write<'_>, p1: &SignalNumber) -> Resu
         write.close_screen(p1)?;
     }
     Ok(())
+}
+
+/// Whether any P1's screen is an offer that has not expired.
+pub(super) fn an_offer_waits(write: &Write<'_>, now: Time) -> Result<bool, Error> {
+    for (_, p1) in write.p1s()? {
+        if let Some((lot, _)) = stored_offer(write, &p1.signal_number)? {
+            let lot = write.lot(lot)?.expect("BB offers only a recorded lot");
+            if !lot.has_expired_offers(now) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }
 
 impl P2Screen {

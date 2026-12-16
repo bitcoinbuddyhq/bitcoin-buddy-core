@@ -3,8 +3,11 @@ use rusqlite::{Connection, OptionalExtension, Row};
 use super::lot_event::{custody_mode, decode_custody_mode};
 use super::{ActiveSender, Database, Error, Onboarding, Write};
 use crate::domain::lot::Time;
+use crate::domain::minimum_buy::DefaultMinimumBuy;
 use crate::domain::money::{Fiat, Percent};
-use crate::domain::{Introduction, OnboardingStep, P1, P1Id, P1Setting, Sender, SignalNumber};
+use crate::domain::{
+    DefaultTradeAmount, Introduction, OnboardingStep, P1, P1Id, P1Setting, Sender, SignalNumber,
+};
 
 /// The columns [`decode`] reads.
 const SELECT_P1: &str = "SELECT p1.id, p1.signal_number, p1.display_name, p1.nickname,
@@ -161,6 +164,7 @@ fn decode(row: &Row<'_>) -> rusqlite::Result<(P1Id, P1)> {
             .try_into()
             .expect(wrote),
     });
+    let amount = Fiat::from(amount.cast_unsigned());
     let p1 = P1 {
         signal_number: signal_number.parse().expect(wrote),
         display_name,
@@ -171,7 +175,8 @@ fn decode(row: &Row<'_>) -> rusqlite::Result<(P1Id, P1)> {
             .try_into()
             .expect(wrote),
         introduction,
-        default_trade_amount: Fiat::from(amount.cast_unsigned()).try_into().expect(wrote),
+        default_trade_amount: DefaultTradeAmount::new(amount, DefaultMinimumBuy::lowest())
+            .expect(wrote),
         custody_mode: decode_custody_mode(&mode).expect(wrote),
         deactivated: row.get(9)?,
     };

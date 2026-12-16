@@ -132,13 +132,6 @@ fn zero_or_menu_on_desk_shows_the_p2_main_menu() {
 }
 
 #[test]
-fn desk_default_minimum_buy_answers_to_be_implemented() {
-    let (_folder, mut bb) = bb_at(TO_DESK);
-    let to_be_implemented = above("To be implemented.", DESK);
-    walk(&mut bb, &[("2", &to_be_implemented)]);
-}
-
-#[test]
 fn desk_wallet_and_phone_answer_to_be_implemented() {
     let (_folder, mut bb) = bb_at(TO_DESK);
     let to_be_implemented = above("To be implemented.", DESK);
