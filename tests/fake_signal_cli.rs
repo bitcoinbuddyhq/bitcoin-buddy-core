@@ -712,7 +712,7 @@ async fn of_spot_png_and_rate_png_in_one_message_the_confirm_names_rate_png_the_
 }
 
 #[tokio::test]
-async fn an_image_signal_cli_gives_no_answer_for_repeats_the_screenshot_prompt_after_5_seconds_and_a_p1s_5_sent_meanwhile_is_answered()
+async fn two_images_signal_cli_gives_no_answer_for_repeat_the_screenshot_prompt_after_5_seconds_and_a_p1s_5_sent_meanwhile_is_answered()
 -> Result<(), Box<dyn Error>> {
     let p2: SignalNumber = P2.parse()?;
     let folder = Folder::fresh();
@@ -728,7 +728,10 @@ async fn an_image_signal_cli_gives_no_answer_for_repeats_the_screenshot_prompt_a
     next_body(&mut ada).await?;
 
     let delivered = Instant::now();
-    fake.send_file_in_note_to_self_from_p2s_phone("9bd8f2c1.png", Some("rate.png"), "image/png");
+    fake.send_files_in_note_to_self_from_p2s_phone(&[
+        ("3e6a90d4.png", Some("spot.png"), "image/png"),
+        ("9bd8f2c1.png", Some("rate.png"), "image/png"),
+    ]);
     fake.answer_held_sends();
     ada.send(&p2, "5").await?;
 
