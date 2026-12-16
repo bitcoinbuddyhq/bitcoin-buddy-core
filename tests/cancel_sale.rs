@@ -521,7 +521,7 @@ fn with_both_offers_accepted_a_cancellation_in_the_first_24_hours_returns_the_cl
 }
 
 #[test]
-fn two_on_the_pay_screen_cancels_wren_s_sale_and_replies_that_she_cancelled_it() {
+fn two_on_the_pay_screen_cancels_wren_s_sale_and_replies_that_it_is_cancelled() {
     let mut desk = Desk::with_wren_on_the_pay_screen_of("p1_sale_open");
     let reply = desk.wren("2");
     assert_eq!(
