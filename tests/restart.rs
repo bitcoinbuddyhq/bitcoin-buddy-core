@@ -94,6 +94,16 @@ p2-lot@fixture
 5. Remove lot
 0. Go back";
 
+const DEFAULT_MINIMUM_BUY_SET: &str = "\
+Default minimum buy set.
+1. Status
+2. Default minimum buy
+3. Wallet
+4. Phone
+5. Backups
+0. Go back";
+
+const TO_THE_DEFAULT_MINIMUM_BUY_PROMPT: &str = "menu 6 2";
 const TO_THE_ACQUISITION_PRICE_PROMPT: &str = "menu 3 1 1066666";
 const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
 const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";
@@ -523,6 +533,38 @@ fn p2_at_the_confirm_of_an_offered_lot_records_it_with_its_screenshot_after_a_re
         Some(rate_png()),
     );
     assert_eq!(offered_lots(&bb), [offered]);
+}
+
+#[test]
+fn p2_at_the_default_minimum_buy_prompt_sets_2500_after_a_restart() {
+    let folder = Folder::fresh();
+    let p2 = Sender::P2(P2.parse().unwrap());
+    let mut bb = open(&folder);
+    for text in TO_THE_DEFAULT_MINIMUM_BUY_PROMPT.split(' ') {
+        send(&mut bb, &p2, text);
+    }
+
+    let mut bb = restart(bb, &folder);
+
+    assert_eq!(
+        send(&mut bb, &p2, "2500").as_deref(),
+        Some(DEFAULT_MINIMUM_BUY_SET)
+    );
+}
+
+#[test]
+fn the_default_minimum_buy_p2_set_is_2500_after_a_restart() {
+    let folder = Folder::fresh();
+    let p2 = Sender::P2(P2.parse().unwrap());
+    let mut bb = open(&folder);
+    for text in TO_THE_DEFAULT_MINIMUM_BUY_PROMPT.split(' ') {
+        send(&mut bb, &p2, text);
+    }
+    send(&mut bb, &p2, "2500");
+
+    let bb = restart(bb, &folder);
+
+    assert_eq!(bb.default_minimum_buy().unwrap().get(), 2_500.into());
 }
 
 #[test]
