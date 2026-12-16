@@ -25,7 +25,7 @@ use sends::answer_sends;
 use support::Folder;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, duplex};
 use tokio::task::JoinHandle;
-use tokio::time::{sleep, timeout};
+use tokio::time::{Instant, sleep, timeout};
 
 const P2: &str = "+910000000000";
 const P1: &str = "+910000000001";
@@ -91,6 +91,16 @@ const COMMENT_MENU: &str = "\
 2. Skip
 0. Go back";
 
+const SCREENSHOT_PROMPT_AGAIN: &str = "\
+That was not accepted.
+5/7 Send a screenshot of the base price.
+0. Go back";
+
+const FILE_PROMPT_AGAIN: &str = "\
+That was not accepted.
+2/3 Send the file.
+0. Go back";
+
 const WELCOME: &str = "\
 Ada
 trade or buy opens the menu
@@ -126,6 +136,7 @@ const ADA_BEA_AND_CID_WITH_BEA_DEACTIVATED: &str = "menu 4 1 +910000000001 Ada N
     1 +910000000002 Bea East 5 2 5000 2 1 \
     1 +910000000003 Cid West 3 1 2 50% 10000 1 1 2 2 2 1";
 
+const RATE_PNG: &[u8] = b"\x89PNG\r\n\x1a\nrate";
 const NOTE_PNG: &[u8] = b"\x89PNG\r\n\x1a\nnote";
 const RATES_PDF: &[u8] = b"%PDF-1.7\nrates";
 
@@ -314,6 +325,16 @@ async fn stop(bot: Bot) {
 async fn next_body(signal: &mut SignalCli) -> Result<String, Box<dyn Error>> {
     let message = timeout(SCREEN_WAIT, signal.receive()).await??;
     Ok(message.text.unwrap_or_default())
+}
+
+/// The next message in Note to Self. P2's connection also receives what a P1 sends P2.
+async fn next_in_note_to_self(signal: &mut SignalCli) -> Result<Message, Box<dyn Error>> {
+    loop {
+        let message = signal.receive().await?;
+        if matches!(message.sender, Sender::P2(_)) {
+            return Ok(message);
+        }
+    }
 }
 
 async fn note_to_self_after(
@@ -609,6 +630,7 @@ async fn an_image_p2_sent_in_note_to_self_from_p2s_phone_at_the_screenshot_promp
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let _bot = start(&fake, &folder).await?;
     let mut note_to_self = note_to_self_at_the_screenshot_prompt(&fake, &p2).await?;
+    fake.hold_attachment("9bd8f2c1.png", RATE_PNG);
 
     fake.send_file_in_note_to_self_from_p2s_phone("9bd8f2c1.png", Some("rate.png"), "image/png");
 
@@ -636,6 +658,7 @@ async fn an_image_with_no_file_name_is_named_by_its_id_on_the_confirm() -> Resul
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let _bot = start(&fake, &folder).await?;
     let mut note_to_self = note_to_self_at_the_screenshot_prompt(&fake, &p2).await?;
+    fake.hold_attachment("9bd8f2c1.png", RATE_PNG);
     fake.send_file_in_note_to_self_from_p2s_phone("9bd8f2c1.png", None, "image/png");
     timeout(SCREEN_WAIT, note_to_self.receive()).await??;
     next_body(&mut note_to_self).await?;
@@ -645,6 +668,102 @@ async fn an_image_with_no_file_name_is_named_by_its_id_on_the_confirm() -> Resul
     let confirm = next_body(&mut note_to_self).await?;
     let screenshot = confirm.lines().find(|line| line.starts_with("Screenshot"));
     assert_eq!(screenshot, Some("Screenshot: 9bd8f2c1.png"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_image_signal_cli_holds_no_bytes_for_repeats_the_screenshot_prompt()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let mut note_to_self = note_to_self_at_the_screenshot_prompt(&fake, &p2).await?;
+
+    fake.send_file_in_note_to_self_from_p2s_phone("9bd8f2c1.png", Some("rate.png"), "image/png");
+
+    timeout(SCREEN_WAIT, note_to_self.receive()).await??;
+    assert_eq!(next_body(&mut note_to_self).await?, SCREENSHOT_PROMPT_AGAIN);
+    Ok(())
+}
+
+#[tokio::test]
+async fn of_spot_png_and_rate_png_in_one_message_the_confirm_names_rate_png_the_one_signal_cli_holds()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let mut note_to_self = note_to_self_at_the_screenshot_prompt(&fake, &p2).await?;
+    fake.hold_attachment("9bd8f2c1.png", RATE_PNG);
+    fake.send_files_in_note_to_self_from_p2s_phone(&[
+        ("3e6a90d4.png", Some("spot.png"), "image/png"),
+        ("9bd8f2c1.png", Some("rate.png"), "image/png"),
+    ]);
+    timeout(SCREEN_WAIT, note_to_self.receive()).await??;
+    next_body(&mut note_to_self).await?;
+
+    note_to_self.send(&p2, "2").await?;
+
+    let confirm = next_body(&mut note_to_self).await?;
+    let screenshot = confirm.lines().find(|line| line.starts_with("Screenshot"));
+    assert_eq!(screenshot, Some("Screenshot: rate.png"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_image_signal_cli_gives_no_answer_for_repeats_the_screenshot_prompt_after_5_seconds_and_a_p1s_5_sent_meanwhile_is_answered()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    p2_adds(&fake, &p2, ADD_ADA).await?;
+    let mut note_to_self = note_to_self_at_the_screenshot_prompt(&fake, &p2).await?;
+    let ada_number: SignalNumber = P1.parse()?;
+    let mut ada = SignalCli::connect_as(fake.url(), ada_number.clone()).await?;
+    fake.hold_answers_to_p2_sends_to(&ada_number);
+    fake.leave_get_attachment_unanswered();
+    ada.send(&p2, "trade").await?;
+    next_body(&mut ada).await?;
+
+    let delivered = Instant::now();
+    fake.send_file_in_note_to_self_from_p2s_phone("9bd8f2c1.png", Some("rate.png"), "image/png");
+    fake.answer_held_sends();
+    ada.send(&p2, "5").await?;
+
+    timeout(SCREEN_WAIT, next_in_note_to_self(&mut note_to_self)).await??;
+    let within = Duration::from_secs(9);
+    let prompt = timeout(within, next_in_note_to_self(&mut note_to_self)).await??;
+    let waited = delivered.elapsed();
+    let more = next_body(&mut ada).await?;
+    assert_eq!(
+        (
+            (Duration::from_secs(5)..=within).contains(&waited),
+            prompt.text.as_deref(),
+            more.as_str()
+        ),
+        (true, Some(SCREENSHOT_PROMPT_AGAIN), MORE_MENU)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_file_from_910000000009_signal_cli_gives_no_answer_for_does_not_delay_the_p1_menu()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    p2_adds(&fake, &p2, ADD_ADA).await?;
+    let mut ada = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
+    fake.leave_get_attachment_unanswered();
+
+    let neither = NEITHER_P2_NOR_A_P1.parse()?;
+    fake.send_file_to_p2(&neither, "9bd8f2c1.png", "rate.png", "image/png");
+    ada.send(&p2, "trade").await?;
+
+    assert_eq!(next_body(&mut ada).await?, P1_MENU);
     Ok(())
 }
 
@@ -1317,7 +1436,24 @@ async fn with_disappearing_messages_on_in_p2s_chats_with_910000000001_and_910000
 }
 
 #[tokio::test]
-async fn an_announcement_whose_file_signal_cli_holds_no_bytes_for_is_dropped_and_p2s_menu_and_910000000001_s_trade_still_get_their_menus()
+async fn announce_s_file_prompt_repeats_on_a_file_signal_cli_holds_no_bytes_for()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    ada_bea_and_cid_with_bea_deactivated(&folder, &p2)?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let mut note_to_self = note_to_self_at_announce_s_file_prompt(&fake, &p2).await?;
+
+    fake.send_file_in_note_to_self_from_p2s_phone("5c1e0b7a.png", Some("note.png"), "image/png");
+
+    timeout(SCREEN_WAIT, note_to_self.receive()).await??;
+    assert_eq!(next_body(&mut note_to_self).await?, FILE_PROMPT_AGAIN);
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_announcement_whose_file_signal_cli_no_longer_holds_bytes_for_is_dropped_and_p2s_menu_and_910000000001_s_trade_still_get_their_menus()
 -> Result<(), Box<dyn Error>> {
     let p2: SignalNumber = P2.parse()?;
     let folder = Folder::fresh();
@@ -1326,9 +1462,11 @@ async fn an_announcement_whose_file_signal_cli_holds_no_bytes_for_is_dropped_and
     let clock = FakeClock::new(Time(0));
     let _bot = start_on(&fake, &folder, clock.clone(), NoSpot).await?;
     let mut note_to_self = note_to_self_at_announce_s_file_prompt(&fake, &p2).await?;
+    fake.hold_attachment("5c1e0b7a.png", NOTE_PNG);
     fake.send_file_in_note_to_self_from_p2s_phone("5c1e0b7a.png", Some("note.png"), "image/png");
     timeout(SCREEN_WAIT, note_to_self.receive()).await??;
     next_body(&mut note_to_self).await?;
+    fake.remove_attachment("5c1e0b7a.png");
     note_to_self.send(&p2, "1").await?;
     let reply = next_body(&mut note_to_self).await?;
     clock.advance(Duration::from_secs(15));
