@@ -185,3 +185,7 @@ BB holds an offer only as that P1's screen ([menu](docs/spec/menu.md)). Anything
 Every P1 who holds an offer on one offered lot gets one on the next, so once P2 records a second offered lot, no P1 can accept on the first. When signal-cli rejects the second offer for a reason other than a network failure, that P1 has neither.
 
 Proposal: BB keeps each offer until it expires, and a wake word shows the latest one, as it shows an open sale's pay screen. `0` there shows the P1 main menu.
+
+# Review notes
+
+Minor findings that a review left on a pull request. [`review-loop`](.agents/skills/review-loop/SKILL.md) adds them under `## PR <number>`, one line each: the file and line, the defect, and the reviewer. A note is removed when it is fixed or no longer true.
