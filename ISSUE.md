@@ -18,16 +18,6 @@ Settle this before Code item `on-device-check`.
 
 A bot reads the sender's screen before it opens its write. Two bots on one database once answered one digit on two screens, and one confirm recorded two lots. A second bot on one data directory now exits ([messaging](docs/spec/messaging.md)), so no case seen since needs the read inside the write.
 
-## 12. Does BB check that signal-cli holds the screenshot?
-
-**Review severity** Medium
-
-Settle this before Code item `send-offers`, whose offers carry the screenshot.
-
-signal-cli logs a failed attachment download and carries on, and the message still gives that file an id (signal-cli 0.14.9, `AttachmentHelper.downloadAttachment`, `MessageEnvelope.Attachment.from`). BB keeps that id ([ADR-0077](docs/adr/0077-an-offered-lot-keeps-signal-clis-id-for-its-screenshot.md)), so P2 can confirm an offered lot whose screenshot signal-cli never saved. Each offer's send would then fail. An announcement's file has the same gap: BB drops each of its sends when signal-cli rejects reading the file ([messaging](docs/spec/messaging.md)).
-
-Proposal: the bot asks signal-cli for each file with `getAttachment` when the message arrives, and gives BB only the files it holds. A screenshot whose download failed then repeats the prompt.
-
 ## 13. How does BB restrict access to P2's Signal RPC?
 
 **Review severity** Critical
@@ -192,6 +182,14 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`pricing.rs:176`](domain/src/pricing.rs): No test fails when BB chooses between "there is no maximum available" and "sats are not available for sale now" by the default minimum buy's price in place of the named amount's price. Codex.
 - [`buy.rs:373`](src/application/menu/buy.rs): No test fails when an accepted address that no longer opens a sale shows the address prompt again in place of the reason. Codex.
 - [`pricing.rs:168`](domain/src/pricing.rs): Naming an amount below the default minimum buy computes the maximum available on every open lot, where one check that the minimum fits would decide the reply. Codex.
+
+## PR 19
+
+- [`signal_cli.rs:331`](src/adapters/signal_cli.rs): The bot asks for one file at a time, and stops at the first that gets no answer within 5 seconds. It never asks for the later files of that message. Write every request first, then wait for the answers under the one deadline. Codex and Grok.
+- [`fake_signal_cli.rs:729`](tests/fake_signal_cli.rs): No test fails when each file gets its own 5 seconds, because the bot stops at the first that times out. Codex.
+- [`signal_cli.rs:327`](src/adapters/signal_cli.rs): An answer that becomes readable between the 5-second deadline and the bot's one look at it still counts. Codex. Grok does not agree that this is a defect.
+- [`signal_cli.rs:326`](src/adapters/signal_cli.rs): Writing a `getAttachment` request is outside the 5 seconds, so the bot waits longer while signal-cli reads nothing. CodeRabbit.
+- [`bot.rs:46`](src/bot.rs): The loop sends what is due before it handles what it read while it checked P2's files. Code item `expire-sale` must handle an I've paid read then before it sends sale expiry, or a sale ends on an I've paid that arrived in time. Claude.
 
 ## PR 20
 

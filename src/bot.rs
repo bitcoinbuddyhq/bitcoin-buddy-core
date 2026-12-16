@@ -9,6 +9,7 @@ use tokio::select;
 use crate::adapters::signal_cli::{self, Answer, Event, SignalCli};
 use crate::adapters::sqlite;
 use crate::application::{Bb, Due, Outbound};
+use crate::domain::Sender;
 use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
 /// Give BB each message signal-cli delivers, run the backup-due clock command, and send what the
@@ -16,6 +17,9 @@ use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 ///
 /// One send waits for signal-cli's answer at a time, and the bot reads on meanwhile. It runs
 /// until the connection or a write fails.
+///
+/// BB gets only the files of P2's message that signal-cli holds. What the bot reads while it asks
+/// for them, it handles after that message.
 ///
 /// At start BB answers the messages it had read and not answered, then the due sends go, then
 /// new messages.
@@ -52,7 +56,12 @@ pub async fn serve(
         }
         select! {
             event = signal.next() => match event? {
-                Event::Message(message) => bb.receive(&message, clock.now(), &oracle)?,
+                Event::Message(mut message) => {
+                    if matches!(message.sender, Sender::P2(_)) {
+                        message.files = signal.held_files(message.files).await?;
+                    }
+                    bb.receive(&message, clock.now(), &oracle)?;
+                }
                 Event::SendReady => signal.post_ready_send().await?,
                 Event::Answered(answer) => {
                     let Some(InFlight::Send(send)) = in_flight.take() else {
