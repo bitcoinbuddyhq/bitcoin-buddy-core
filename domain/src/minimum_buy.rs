@@ -57,7 +57,7 @@ impl TryFrom<Fiat> for DefaultMinimumBuy {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Blocker {
     OpenSale,
-    /// An offer its P1 can still accept.
+    /// An offer that was not accepted and has not expired.
     Offer,
     OfferedLot,
     OpenLot,

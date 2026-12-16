@@ -23,6 +23,8 @@ const CID: &str = "+910000000003";
 const WREN: &str = "+910000000005";
 const DESTINATION: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 
+const TWENTY_FOUR_HOURS: Time = Time(24 * 60 * 60 * 1_000);
+
 const TO_THE_PROMPT: &str = "menu 6 2";
 const TO_ADD_S_DEFAULT_TRADE_AMOUNT_PROMPT: &str = "menu 4 1 +910000000001 Ada North 3 2";
 const TO_ADA_S_DEFAULT_TRADE_AMOUNT_PROMPT: &str = "menu 4 2 1 1";
@@ -336,6 +338,21 @@ fn with_an_offer_of_46480_sent_confirming_50000_leaves_the_default_minimum_buy_1
         (minimum(&bb), from_wren(&mut bb, "9")),
         (1_000, OFFER_TO_WREN.to_owned())
     );
+}
+
+#[test]
+fn with_an_offer_expired_24_hours_after_its_lot_was_offered_confirming_2500_replaces_the_default_minimum_buy()
+ {
+    let (_folder, mut bb) = fresh();
+    add_onboarded(&mut bb, wren());
+    records(&mut bb, offered_lot());
+    answer_sends(&mut bb);
+    records_an_external_sale(&mut bb, 1_000_000, 80_000);
+
+    bb.set_default_minimum_buy(2_500.into(), TWENTY_FOUR_HOURS)
+        .unwrap();
+
+    assert_eq!(minimum(&bb), 2_500);
 }
 
 #[test]

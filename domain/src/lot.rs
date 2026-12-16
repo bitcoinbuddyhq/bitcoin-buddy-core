@@ -542,6 +542,13 @@ impl Lot {
         self.is_in(&[LotState::Open]) && self.fits_sale(fiat, sats)
     }
 
+    /// Whether this lot was offered, and its offers have expired at `at`.
+    #[must_use]
+    pub fn has_expired_offers(&self, at: Time) -> bool {
+        let still_on_offer = self.on_offer_since.is_some() && !self.is_offer_expiry_due(at);
+        self.recorded.offering != Offering::NotOffered && !still_on_offer
+    }
+
     /// Whether this lot's lot ledger takes an offer acceptance of `fiat` for `sats` at `at`.
     ///
     /// # Errors
@@ -553,9 +560,7 @@ impl Lot {
         sats: Sats,
         at: Time,
     ) -> Result<(), NoAcceptance> {
-        let was_offered = self.recorded.offering != Offering::NotOffered;
-        let still_on_offer = self.on_offer_since.is_some() && !self.is_offer_expiry_due(at);
-        if was_offered && !still_on_offer {
+        if self.has_expired_offers(at) {
             return Err(NoAcceptance::OfferExpired);
         }
         match self.state() {

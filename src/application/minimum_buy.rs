@@ -22,7 +22,7 @@ pub(super) fn set_default(
         Ok(minimum) => minimum,
         Err(why) => return Ok(DefaultMinimumBuyOutcome::OutOfRange(why)),
     };
-    let blockers = blockers(&write.lots()?, menu::an_offer_waits(write)?);
+    let blockers = blockers(&write.lots()?, menu::an_offer_waits(write, now)?);
     if !blockers.is_empty() {
         return Ok(DefaultMinimumBuyOutcome::Blocked(blockers));
     }
