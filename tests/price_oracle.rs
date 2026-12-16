@@ -16,6 +16,7 @@ use sends::answer_sends;
 use support::Folder;
 
 const WREN: &str = "+910000000005";
+const ASKED: Time = Time(1_797_361_747_000);
 
 const COINDCX_TAKES: &str = "/market_data/trade_history?pair=I-BTC_INR&limit=1";
 const ZEBPAY_TAKES: &str = "/pro/v1/market/BTC-INR/ticker";
@@ -179,7 +180,7 @@ fn send(bb: &mut Bb, oracle: &HttpPriceOracle, text: &str) -> String {
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, Time(0), oracle).unwrap();
+    bb.receive(&message, ASKED, oracle).unwrap();
     answer_sends(bb).pop().unwrap()
 }
 
@@ -237,6 +238,22 @@ fn spot_is_coindcxs_price_at_100_000_000_per_bitcoin() {
 }
 
 #[test]
+fn spot_is_coindcxs_price_when_its_latest_trade_is_1_millisecond_under_5_minutes_old() {
+    let trade = coindcx_trade_at("8000000").replace("1797361747000", "1797361447001");
+    let coindcx = coindcx(Answer::ok(trade));
+    let reply = check_price(&coindcx, &zebpay_at_10_000_000());
+    assert_eq!(reply.lines[0], "Spot: Rs. 80,00,000 per bitcoin");
+}
+
+#[test]
+fn spot_is_coindcxs_price_when_its_latest_trade_is_made_while_bb_fetches() {
+    let trade = coindcx_trade_at("8000000").replace("1797361747000", "1797361748000");
+    let coindcx = coindcx(Answer::ok(trade));
+    let reply = check_price(&coindcx, &zebpay_at_10_000_000());
+    assert_eq!(reply.lines[0], "Spot: Rs. 80,00,000 per bitcoin");
+}
+
+#[test]
 fn spot_is_zebpays_price_when_coindcx_answers_status_503() {
     let coindcx = coindcx(Answer::status_503(coindcx_trade_at("8000000")));
     let reply = check_price(&coindcx, &zebpay_at_10_000_000());
@@ -269,6 +286,22 @@ fn spot_is_zebpays_price_when_coindcxs_answer_is_longer_than_64_kib() {
 fn spot_is_zebpays_price_when_coindcxs_latest_trade_is_in_another_market() {
     let trade_in_ethinr = coindcx_trade_at("300000").replace("BTCINR", "ETHINR");
     let coindcx = coindcx(Answer::ok(trade_in_ethinr));
+    let reply = check_price(&coindcx, &zebpay_at_10_000_000());
+    assert_eq!(reply.lines[0], "Spot: Rs. 1,00,00,000 per bitcoin");
+}
+
+#[test]
+fn spot_is_zebpays_price_when_coindcxs_latest_trade_is_5_minutes_old() {
+    let trade = coindcx_trade_at("8000000").replace("1797361747000", "1797361447000");
+    let coindcx = coindcx(Answer::ok(trade));
+    let reply = check_price(&coindcx, &zebpay_at_10_000_000());
+    assert_eq!(reply.lines[0], "Spot: Rs. 1,00,00,000 per bitcoin");
+}
+
+#[test]
+fn spot_is_zebpays_price_when_coindcxs_latest_trade_has_no_time() {
+    let trade = coindcx_trade_at("8000000").replace(r#""T":1797361747000,"#, "");
+    let coindcx = coindcx(Answer::ok(trade));
     let reply = check_price(&coindcx, &zebpay_at_10_000_000());
     assert_eq!(reply.lines[0], "Spot: Rs. 1,00,00,000 per bitcoin");
 }

@@ -5,12 +5,14 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 use ureq::Agent;
 
+use crate::domain::lot::Time;
 use crate::domain::money::{Fiat, FiatPerBitcoin};
 use crate::domain::pricing::is_in_price_range;
 use crate::ports::PriceOracle;
 
 const TIMEOUT: Duration = Duration::from_secs(5);
 const LONGEST_ANSWER: u64 = 64 * 1024;
+const OLD_TRADE_MILLIS: i64 = 5 * 60 * 1000;
 
 /// Spot in rupees, from the first of two exchanges that gives one.
 #[derive(Clone, Debug)]
@@ -36,7 +38,7 @@ impl HttpPriceOracle {
         }
     }
 
-    fn coindcx(&self) -> Option<FiatPerBitcoin> {
+    fn coindcx(&self, now: Time) -> Option<FiatPerBitcoin> {
         let origin = &self.coindcx;
         let answer = self.answer(&format!(
             "{origin}/market_data/trade_history?pair=I-BTC_INR&limit=1"
@@ -45,6 +47,10 @@ impl HttpPriceOracle {
         let trades: Vec<HashMap<String, Box<RawValue>>> = serde_json::from_slice(&answer).ok()?;
         let latest = trades.first()?;
         if latest.get("s")?.get() != r#""BTCINR""# {
+            return None;
+        }
+        let made = latest.get("T")?.get().parse::<i64>().ok()?;
+        if now.0.saturating_sub(made) >= OLD_TRADE_MILLIS {
             return None;
         }
         spot(latest.get("p")?.get())
@@ -78,8 +84,8 @@ impl Default for HttpPriceOracle {
 }
 
 impl PriceOracle for HttpPriceOracle {
-    fn spot(&self) -> Option<FiatPerBitcoin> {
-        self.coindcx().or_else(|| self.zebpay())
+    fn spot(&self, now: Time) -> Option<FiatPerBitcoin> {
+        self.coindcx(now).or_else(|| self.zebpay())
     }
 }
 
@@ -92,7 +98,7 @@ fn spot(price: &str) -> Option<FiatPerBitcoin> {
 pub struct NoSpot;
 
 impl PriceOracle for NoSpot {
-    fn spot(&self) -> Option<FiatPerBitcoin> {
+    fn spot(&self, _: Time) -> Option<FiatPerBitcoin> {
         None
     }
 }

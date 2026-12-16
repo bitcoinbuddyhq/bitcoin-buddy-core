@@ -541,7 +541,7 @@ impl<O: PriceOracle> SpotSource<'_, O> {
     fn spot(self, write: &mut Write<'_>) -> Result<Option<FiatPerBitcoin>, sqlite::Error> {
         Ok(match pricing::spot_need(write.kept_spot()?, self.now) {
             SpotNeed::Kept(spot) => Some(spot),
-            SpotNeed::Fetch { or_kept } => match self.oracle.spot() {
+            SpotNeed::Fetch { or_kept } => match self.oracle.spot(self.now) {
                 Some(spot) => {
                     write.keep_spot(KeptSpot {
                         spot,

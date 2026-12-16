@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use crate::domain::lot::Time;
 use crate::domain::money::FiatPerBitcoin;
 use crate::ports::PriceOracle;
 
@@ -39,7 +40,7 @@ impl FixedSpot {
 }
 
 impl PriceOracle for FixedSpot {
-    fn spot(&self) -> Option<FiatPerBitcoin> {
+    fn spot(&self, _: Time) -> Option<FiatPerBitcoin> {
         let mut fixed = self.fixed();
         fixed.fetches += 1;
         fixed.spot
