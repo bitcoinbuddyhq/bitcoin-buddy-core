@@ -357,7 +357,7 @@ fn after_ada_the_database_file_refuses_another_p1_row_with_nickname_north() {
     drop(bb);
     let bea_as_north = "INSERT INTO p1
         (signal_number, display_name, nickname, base_premium, default_trade_amount, custody_mode)
-        VALUES ('+910000000002', 'Bea', 'north', '5%', 5000, 'self-custody')";
+        VALUES ('+910000000002', 'Bea', 'north', 500, 5000, 'self-custody')";
     let connection = Connection::open(folder.path().join("bitcoin-buddy.db")).unwrap();
     let refused = connection
         .execute(bea_as_north, ())
@@ -366,6 +366,47 @@ fn after_ada_the_database_file_refuses_another_p1_row_with_nickname_north() {
         refused,
         Err("UNIQUE constraint failed: p1.nickname".to_owned())
     );
+}
+
+fn taken_after_ada(values: [&str; 5], insert: fn(&str) -> String) -> Vec<&str> {
+    let (folder, mut bb) = fresh();
+    bb.add_p1(ada()).unwrap().unwrap();
+    drop(bb);
+    let mut connection = Connection::open(folder.path().join("bitcoin-buddy.db")).unwrap();
+    let mut takes = |value: &str| {
+        let transaction = connection.transaction().unwrap();
+        let taken = transaction.execute(&insert(value), ()).is_ok();
+        transaction.rollback().unwrap();
+        taken
+    };
+    values.into_iter().filter(|value| takes(value)).collect()
+}
+
+#[test]
+fn after_ada_the_database_file_takes_base_premium_100_and_500_and_refuses_99_501_and_abc() {
+    let taken = taken_after_ada(["99", "100", "500", "501", "'abc'"], |base_premium| {
+        format!(
+            "INSERT INTO p1
+            (signal_number, display_name, nickname, base_premium, default_trade_amount,
+                custody_mode)
+            VALUES ('+910000000002', 'Bea', 'East', {base_premium}, 5000, 'self-custody')"
+        )
+    });
+    assert_eq!(taken, ["100", "500"]);
+}
+
+#[test]
+fn after_ada_the_database_file_takes_referral_share_0_and_10000_and_refuses_minus_1_10001_and_abc()
+{
+    let taken = taken_after_ada(["-1", "0", "10000", "10001", "'abc'"], |referral_share| {
+        format!(
+            "INSERT INTO p1
+            (signal_number, display_name, nickname, base_premium, referring_p1, referral_share,
+                default_trade_amount, custody_mode)
+            VALUES ('+910000000002', 'Bea', 'East', 500, 1, {referral_share}, 5000, 'self-custody')"
+        )
+    });
+    assert_eq!(taken, ["0", "10000"]);
 }
 
 #[test]

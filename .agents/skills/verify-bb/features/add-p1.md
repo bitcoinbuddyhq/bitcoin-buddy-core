@@ -33,7 +33,7 @@ Preconditions:
   - `10000`: `7/8 Choose the custody mode.`, then `1. Custody (You hold sats on their behalf)`, `2. Self-custody (You send to their wallet)`, `0. Go back`.
   - `2`: `8/8 Confirm this friend.`, then `Signal number: +910000000001`, `Display name: Asha`, `Nickname: Asha`, `Base premium: 2%`, `No introduction`, `Default trade amount: Rs. 10,000`, `Custody mode: self-custody`, `1. Confirm`, `0. Go back`.
 - **Confirm.** Run `$B say +910000000000 1`. P2 gets `Asha added.` and the Friends menu. `+910000000001` receives `Asha`, `trade or buy opens the menu`, `Anything else stays a chat with me`, and `Type start to begin your bitcoin journey.`.
-- **Check the record.** Run `$B db "select signal_number, display_name, nickname, base_premium, default_trade_amount, custody_mode, deactivated from p1;"`. It prints one row: `+910000000001|Asha|Asha|2%|10000|self-custody|0`.
+- **Check the record.** Run `$B db "select signal_number, display_name, nickname, base_premium, default_trade_amount, custody_mode, deactivated from p1;"`. It prints one row: `+910000000001|Asha|Asha|200|10000|self-custody|0`.
 - **Onboard.** Run `$B say +910000000001 start`. The P1 gets `Asha, welcome to bitcoin.` and `1/5 ...` ending `Reply: SIP`. Then send as the P1:
   - `SIP`: `2/5 ...`, `Reply: 4 years`
   - `4 years`: `3/5 ...`, `Reply: Bitcoin only`
