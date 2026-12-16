@@ -201,3 +201,10 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`pricing.rs:176`](domain/src/pricing.rs): No test fails when BB chooses between "there is no maximum available" and "sats are not available for sale now" by the default minimum buy's price in place of the named amount's price. Codex.
 - [`buy.rs:373`](src/application/menu/buy.rs): No test fails when an accepted address that no longer opens a sale shows the address prompt again in place of the reason. Codex.
 - [`pricing.rs:168`](domain/src/pricing.rs): Naming an amount below the default minimum buy computes the maximum available on every open lot, where one check that the minimum fits would decide the reply. Codex.
+
+## PR 19
+
+- [`signal_cli.rs:331`](src/adapters/signal_cli.rs): The bot asks for one file at a time, and stops at the first that gets no answer within 5 seconds. It never asks for the later files of that message. Write every request first, then wait for the answers under the one deadline. Codex and Grok.
+- [`fake_signal_cli.rs:729`](tests/fake_signal_cli.rs): No test fails when each file gets its own 5 seconds, because the bot stops at the first that times out. Codex.
+- [`signal_cli.rs:327`](src/adapters/signal_cli.rs): An answer that becomes readable between the 5-second deadline and the bot's one look at it still counts. Codex. Grok does not agree that this is a defect.
+- [`signal_cli.rs:326`](src/adapters/signal_cli.rs): Writing a `getAttachment` request is outside the 5 seconds, so the bot waits longer while signal-cli reads nothing. CodeRabbit.
