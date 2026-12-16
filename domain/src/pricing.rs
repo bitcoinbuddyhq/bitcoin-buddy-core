@@ -126,9 +126,9 @@ impl P1Price {
 ///
 /// # Errors
 ///
-/// [`NoSale::NoSpot`] without a spot, else [`NoSale::BelowDefaultMinimumBuy`], else
-/// [`NoSale::LotNotOpen`] or [`NoSale::OnlyOfferedLots`] when no lot is open, else, when `fiat`
-/// fits on no open lot, [`NoSale::OversizedRequest`] when it is above the maximum available, else
+/// [`NoSale::NoSpot`] without a spot, else [`NoSale::LotNotOpen`] or [`NoSale::OnlyOfferedLots`]
+/// when no lot is open, else [`NoSale::BelowDefaultMinimumBuy`], else, when `fiat` fits on no open
+/// lot, [`NoSale::OversizedRequest`] when it is above the maximum available, else
 /// [`NoSale::BelowBasePrice`] when its price is below the base price of every open lot, else
 /// [`NoSale::DoesNotFit`].
 pub fn opening(
@@ -139,10 +139,6 @@ pub fn opening(
     lots: &[(LotId, Lot)],
 ) -> Result<Opening, NoSale> {
     let spot = spot.ok_or(NoSale::NoSpot)?;
-    if let Some(OutsideBuyBounds::BelowDefaultMinimumBuy(least)) = outside_buy_bounds(fiat, minimum)
-    {
-        return Err(NoSale::BelowDefaultMinimumBuy(least));
-    }
     let is = |state| move |(_, lot): &&(LotId, Lot)| lot.state() == state;
     let open = || lots.iter().filter(is(LotState::Open));
     if open().next().is_none() {
@@ -151,6 +147,10 @@ pub fn opening(
             0 | 1 => NoSale::LotNotOpen,
             _ => NoSale::OnlyOfferedLots,
         });
+    }
+    if let Some(OutsideBuyBounds::BelowDefaultMinimumBuy(least)) = outside_buy_bounds(fiat, minimum)
+    {
+        return Err(NoSale::BelowDefaultMinimumBuy(least));
     }
     let p1_price = P1Price {
         base_premium,
