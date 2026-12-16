@@ -18,7 +18,7 @@ use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 /// One send waits for signal-cli's answer at a time, and the bot reads on meanwhile. It runs
 /// until the connection or a write fails.
 ///
-/// BB gets only the files signal-cli holds of a message from P2. What the bot reads while it asks
+/// BB gets only the files of P2's message that signal-cli holds. What the bot reads while it asks
 /// for them, it handles after that message.
 ///
 /// At start BB answers the messages it had read and not answered, then the due sends go, then

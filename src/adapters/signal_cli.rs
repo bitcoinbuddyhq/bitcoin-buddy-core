@@ -105,15 +105,12 @@ pub struct SignalCli {
     /// `None` for signal-cli started with `-a`, which takes no `account` in a request.
     account: Option<SignalNumber>,
     last_id: u64,
-    /// Each posted request that waits for signal-cli's answer, by its id.
     awaiting: HashMap<u64, Request>,
-    /// What was read while a call waited for its own answer, in the order read.
     read_during_call: VecDeque<Event>,
     /// The send whose file signal-cli read back, until it is posted.
     ready_send: Option<Map<String, Value>>,
 }
 
-/// A posted request. [`SignalCli::next`] gives its answer.
 #[derive(Debug)]
 enum Request {
     Send,
@@ -272,8 +269,7 @@ impl SignalCli {
             .await
     }
 
-    /// The next message to this connection's account, or the answer to the request posted last, in
-    /// the order read.
+    /// The next message to this connection's account, or the answer to the request posted last.
     ///
     /// Cancel-safe, so a `select!` can wait on it beside another source.
     ///
@@ -292,7 +288,6 @@ impl SignalCli {
         }
     }
 
-    /// `None` for a line BB does not read, such as the answer to a call that stopped waiting.
     fn event(&mut self, line: &Value) -> Option<Event> {
         if let Some(message) = message(line) {
             return Some(Event::Message(message));
@@ -318,7 +313,7 @@ impl SignalCli {
     /// It waits at most 5 seconds for them all, and a file with no answer by then is one
     /// signal-cli does not hold. [`SignalCli::next`] then gives what else was read meanwhile.
     ///
-    /// Not cancel-safe. Dropped during a write, it leaves half a line on the connection.
+    /// Not cancel-safe. Dropped during a write, it can leave part of a line on the connection.
     ///
     /// # Errors
     ///
@@ -341,7 +336,7 @@ impl SignalCli {
 
     /// Send `body` to `recipient`, and return once signal-cli has answered.
     ///
-    /// Not cancel-safe. A send dropped before its answer leaves that answer unread.
+    /// Not cancel-safe. Dropped during the write, it can leave part of a line on the connection.
     ///
     /// # Errors
     ///
@@ -373,11 +368,10 @@ impl SignalCli {
         self.result_of(id).await
     }
 
-    /// The `result` of the answer to the request whose id is `call`.
-    async fn result_of(&mut self, call: u64) -> Result<Value, Error> {
+    async fn result_of(&mut self, call_id: u64) -> Result<Value, Error> {
         loop {
             let mut line = self.read().await?;
-            if id(&line) == Some(call) {
+            if id(&line) == Some(call_id) {
                 return match answer(&line) {
                     Answer::Accepted => Ok(line["result"].take()),
                     Answer::Rejected { code, message, .. } => {
@@ -402,7 +396,6 @@ impl SignalCli {
         Ok(())
     }
 
-    /// Returns the request's id.
     async fn write_request(
         &mut self,
         method: &str,

@@ -327,7 +327,6 @@ async fn next_body(signal: &mut SignalCli) -> Result<String, Box<dyn Error>> {
     Ok(message.text.unwrap_or_default())
 }
 
-/// The next message in Note to Self. P2's connection also receives what a P1 sends P2.
 async fn next_in_note_to_self(signal: &mut SignalCli) -> Result<Message, Box<dyn Error>> {
     loop {
         let message = signal.receive().await?;

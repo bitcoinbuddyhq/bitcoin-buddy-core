@@ -166,12 +166,10 @@ impl FakeSignalCli {
         exchange.attachments.insert(id.to_owned(), bytes.to_vec());
     }
 
-    /// Remove the bytes under `id`.
     pub fn remove_attachment(&self, id: &str) {
         lock(&self.exchange).attachments.remove(id);
     }
 
-    /// Leave each `getAttachment` unanswered from now on.
     pub fn leave_get_attachment_unanswered(&self) {
         lock(&self.exchange).leaves_get_attachment_unanswered = true;
     }
@@ -556,7 +554,6 @@ impl Exchange {
     }
 }
 
-/// A received file, as signal-cli gives it in a message's `attachments`.
 fn received_file((id, filename, content_type): (&str, Option<&str>, &str)) -> Value {
     json!({"id": id, "filename": filename, "contentType": content_type})
 }
