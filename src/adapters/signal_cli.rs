@@ -1,18 +1,22 @@
 //! signal-cli's JSON-RPC over loopback TCP, one JSON object per line.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::fmt::{self, Write as _};
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::str::FromStr;
+use std::time::Duration;
 
 use base64::prelude::{BASE64_STANDARD, Engine as _};
 use serde_json::{Map, Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::time::{Instant, timeout_at};
 
 use crate::domain::{File, Message, SendFile, Sender, SignalNumber};
+
+const FILES_WAIT: Duration = Duration::from_secs(5);
 
 /// `tcp://`, a loopback IP, and a port. The default is `tcp://127.0.0.1:7583`.
 ///
@@ -101,17 +105,10 @@ pub struct SignalCli {
     /// `None` for signal-cli started with `-a`, which takes no `account` in a request.
     account: Option<SignalNumber>,
     last_id: u64,
-    awaiting: Option<Awaiting>,
-    read_during_call: VecDeque<Message>,
+    awaiting: HashMap<u64, Request>,
+    read_during_call: VecDeque<Event>,
     /// The send whose file signal-cli read back, until it is posted.
     ready_send: Option<Map<String, Value>>,
-}
-
-/// The request written last, while it waits for signal-cli's answer.
-#[derive(Debug)]
-struct Awaiting {
-    id: u64,
-    request: Request,
 }
 
 #[derive(Debug)]
@@ -123,7 +120,6 @@ enum Request {
         uri: String,
     },
     MessageTimer,
-    Call,
 }
 
 /// What signal-cli sent that BB reads.
@@ -152,12 +148,6 @@ pub enum Answer {
         message: String,
         reason: Reason,
     },
-}
-
-/// A message, or the answer to the request written last.
-enum Read {
-    Message(Message),
-    Answer(Request, Value),
 }
 
 /// What a rejection says about sending again.
@@ -205,7 +195,7 @@ impl SignalCli {
             writer,
             account,
             last_id: 0,
-            awaiting: None,
+            awaiting: HashMap::new(),
             read_during_call: VecDeque::new(),
             ready_send: None,
         };
@@ -287,17 +277,25 @@ impl SignalCli {
     ///
     /// Returns an error when the connection fails or carries a line that is not JSON.
     pub async fn next(&mut self) -> Result<Event, Error> {
-        if let Some(message) = self.read_during_call.pop_front() {
-            return Ok(Event::Message(message));
+        if let Some(event) = self.read_during_call.pop_front() {
+            return Ok(event);
         }
-        self.read_event().await
+        loop {
+            let line = self.read().await?;
+            if let Some(event) = self.event(&line) {
+                return Ok(event);
+            }
+        }
     }
 
-    async fn read_event(&mut self) -> Result<Event, Error> {
-        Ok(match self.read_message_or_answer().await? {
-            Read::Message(message) => Event::Message(message),
-            Read::Answer(Request::Send, line) => Event::Answered(answer(&line)),
-            Read::Answer(Request::FileFor { mut send, mut uri }, line) => match answer(&line) {
+    fn event(&mut self, line: &Value) -> Option<Event> {
+        if let Some(message) = message(line) {
+            return Some(Event::Message(message));
+        }
+        let request = self.awaiting.remove(&id(line)?)?;
+        Some(match request {
+            Request::Send => Event::Answered(answer(line)),
+            Request::FileFor { mut send, mut uri } => match answer(line) {
                 Answer::Accepted => {
                     uri.push_str(line["result"]["data"].as_str().unwrap_or_default());
                     send.insert("attachments".to_owned(), json!([uri]));
@@ -306,27 +304,39 @@ impl SignalCli {
                 }
                 rejected @ Answer::Rejected { .. } => Event::Answered(rejected),
             },
-            Read::Answer(Request::MessageTimer, line) => Event::MessageTimer(message_timer(&line)),
-            Read::Answer(Request::Call, _) => panic!("a call reads its own answer"),
+            Request::MessageTimer => Event::MessageTimer(message_timer(line)),
         })
     }
 
-    async fn read_message_or_answer(&mut self) -> Result<Read, Error> {
-        loop {
-            let line = self.read().await?;
-            if let Some(message) = message(&line) {
-                return Ok(Read::Message(message));
-            }
-            let id = line.get("id").and_then(Value::as_u64);
-            if let Some(awaiting) = self.awaiting.take_if(|awaiting| Some(awaiting.id) == id) {
-                return Ok(Read::Answer(awaiting.request, line));
+    /// Those of a message's `files` that signal-cli holds, in their order.
+    ///
+    /// It waits at most 5 seconds for them all, and a file with no answer by then is one
+    /// signal-cli does not hold. [`SignalCli::next`] then gives what else was read meanwhile.
+    ///
+    /// Not cancel-safe. Dropped during a write, it can leave part of a line on the connection.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the connection fails or carries a line that is not JSON.
+    pub async fn held_files(&mut self, files: Vec<File>) -> Result<Vec<File>, Error> {
+        let deadline = Instant::now() + FILES_WAIT;
+        let mut held = Vec::new();
+        for file in files {
+            let read = Map::from_iter([("id".to_owned(), Value::from(file.id.as_str()))]);
+            let id = self.write_request("getAttachment", read).await?;
+            match timeout_at(deadline, self.result_of(id)).await {
+                Ok(Ok(_)) => held.push(file),
+                Ok(Err(Error::Rejected { .. })) => {}
+                Ok(Err(err @ Error::Io(_))) => return Err(err),
+                Err(_) => break,
             }
         }
+        Ok(held)
     }
 
     /// Send `body` to `recipient`, and return once signal-cli has answered.
     ///
-    /// Not cancel-safe. A send dropped before its answer leaves that answer unread.
+    /// Not cancel-safe. Dropped during the write, it can leave part of a line on the connection.
     ///
     /// # Errors
     ///
@@ -354,18 +364,23 @@ impl SignalCli {
 
     /// The answer's `result`.
     async fn call(&mut self, method: &str, params: Map<String, Value>) -> Result<Value, Error> {
-        self.write(Request::Call, method, params).await?;
+        let id = self.write_request(method, params).await?;
+        self.result_of(id).await
+    }
+
+    async fn result_of(&mut self, call_id: u64) -> Result<Value, Error> {
         loop {
-            match self.read_message_or_answer().await? {
-                Read::Message(message) => self.read_during_call.push_back(message),
-                Read::Answer(_, mut line) => {
-                    return match answer(&line) {
-                        Answer::Accepted => Ok(line["result"].take()),
-                        Answer::Rejected { code, message, .. } => {
-                            Err(Error::Rejected { code, message })
-                        }
-                    };
-                }
+            let mut line = self.read().await?;
+            if id(&line) == Some(call_id) {
+                return match answer(&line) {
+                    Answer::Accepted => Ok(line["result"].take()),
+                    Answer::Rejected { code, message, .. } => {
+                        Err(Error::Rejected { code, message })
+                    }
+                };
+            }
+            if let Some(event) = self.event(&line) {
+                self.read_during_call.push_back(event);
             }
         }
     }
@@ -374,8 +389,18 @@ impl SignalCli {
         &mut self,
         request: Request,
         method: &str,
-        mut params: Map<String, Value>,
+        params: Map<String, Value>,
     ) -> Result<(), Error> {
+        let id = self.write_request(method, params).await?;
+        self.awaiting.insert(id, request);
+        Ok(())
+    }
+
+    async fn write_request(
+        &mut self,
+        method: &str,
+        mut params: Map<String, Value>,
+    ) -> Result<u64, Error> {
         if let Some(account) = &self.account {
             params.insert("account".to_owned(), Value::from(account.as_str()));
         }
@@ -388,8 +413,7 @@ impl SignalCli {
         self.writer
             .write_all(format!("{line}\n").as_bytes())
             .await?;
-        self.awaiting = Some(Awaiting { id, request });
-        Ok(())
+        Ok(id)
     }
 
     async fn read(&mut self) -> Result<Value, Error> {
@@ -424,6 +448,10 @@ fn data_uri_up_to_data(content_type: &str, name: &str) -> String {
     }
     uri.push_str(";base64,");
     uri
+}
+
+fn id(line: &Value) -> Option<u64> {
+    line.get("id")?.as_u64()
 }
 
 fn answer(line: &Value) -> Answer {

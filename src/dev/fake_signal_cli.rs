@@ -63,6 +63,7 @@ impl FakeSignalCli {
             message_timers: HashMap::new(),
             list_contacts: ListContacts::Answer,
             attachments: HashMap::new(),
+            leaves_get_attachment_unanswered: false,
         }));
         let accept = tokio::spawn(accept_loop(listener, Arc::clone(&exchange)));
         Ok(Self {
@@ -125,19 +126,52 @@ impl FakeSignalCli {
         filename: Option<&str>,
         content_type: &str,
     ) {
+        self.send_files_in_note_to_self_from_p2s_phone(&[(id, filename, content_type)]);
+    }
+
+    /// Deliver one message with no text and each of `files`, given as its `id`, `filename`, and
+    /// `contentType`.
+    pub fn send_files_in_note_to_self_from_p2s_phone(&self, files: &[(&str, Option<&str>, &str)]) {
         let mut exchange = lock(&self.exchange);
         exchange.timestamp += 1;
         let p2 = exchange.p2.clone();
         let mut sync_message = exchange.sent_message(&p2, None);
         sync_message["sentMessage"]["attachments"] =
-            json!([{"id": id, "filename": filename, "contentType": content_type}]);
+            files.iter().copied().map(received_file).collect();
         exchange.deliver(&p2, &p2, "syncMessage", &sync_message, None);
+    }
+
+    /// Deliver a file from `from` to P2 as a data message with no text.
+    pub fn send_file_to_p2(
+        &self,
+        from: &SignalNumber,
+        id: &str,
+        filename: &str,
+        content_type: &str,
+    ) {
+        let mut exchange = lock(&self.exchange);
+        exchange.timestamp += 1;
+        let data_message = json!({
+            "timestamp": exchange.timestamp,
+            "message": null,
+            "attachments": [received_file((id, Some(filename), content_type))],
+        });
+        let p2 = exchange.p2.clone();
+        exchange.deliver(from, &p2, "dataMessage", &data_message, None);
     }
 
     /// Keep `bytes` under `id`, as signal-cli keeps each file it receives.
     pub fn hold_attachment(&self, id: &str, bytes: &[u8]) {
         let mut exchange = lock(&self.exchange);
         exchange.attachments.insert(id.to_owned(), bytes.to_vec());
+    }
+
+    pub fn remove_attachment(&self, id: &str) {
+        lock(&self.exchange).attachments.remove(id);
+    }
+
+    pub fn leave_get_attachment_unanswered(&self) {
+        lock(&self.exchange).leaves_get_attachment_unanswered = true;
     }
 
     /// Deliver `body` to P2's connections as a data message from P2's own number. It is not
@@ -241,6 +275,7 @@ struct Exchange {
     list_contacts: ListContacts,
     /// Each file's bytes by its id, as signal-cli keeps them.
     attachments: HashMap<String, Vec<u8>>,
+    leaves_get_attachment_unanswered: bool,
 }
 
 #[derive(Debug, Default)]
@@ -337,6 +372,9 @@ impl Exchange {
             &mut self.list_contacts,
         ) {
             *held = true;
+            return;
+        }
+        if self.leaves_get_attachment_unanswered && request["method"] == "getAttachment" {
             return;
         }
         let params = &request["params"];
@@ -514,6 +552,10 @@ impl Exchange {
             account => number(account),
         }
     }
+}
+
+fn received_file((id, filename, content_type): (&str, Option<&str>, &str)) -> Value {
+    json!({"id": id, "filename": filename, "contentType": content_type})
 }
 
 fn recipients(params: &Value) -> Option<Vec<SignalNumber>> {
