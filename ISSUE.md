@@ -192,3 +192,7 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`pricing.rs:176`](domain/src/pricing.rs): No test fails when BB chooses between "there is no maximum available" and "sats are not available for sale now" by the default minimum buy's price in place of the named amount's price. Codex.
 - [`buy.rs:373`](src/application/menu/buy.rs): No test fails when an accepted address that no longer opens a sale shows the address prompt again in place of the reason. Codex.
 - [`pricing.rs:168`](domain/src/pricing.rs): Naming an amount below the default minimum buy computes the maximum available on every open lot, where one check that the minimum fits would decide the reply. Codex.
+
+## PR 20
+
+- [`p1.rs:62`](src/adapters/sqlite/p1.rs): No test fails when BB stores a percent as another number in its range and undoes it on read, so nothing pins that BB stores `5%` as `500`. Codex.
