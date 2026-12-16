@@ -119,7 +119,7 @@ BB skips a sender's messages until signal-cli answers the send that shows that s
 
 An offer opens its screen without that P1 asking, so one tap is enough there. A P1 types `1` for Buy on the P1 main menu, and an offer to that P1 goes out before the `1` reaches BB. Once signal-cli answers the offer's send, BB reads that `1` on the offer. In custody mode it accepts an offer that P1 has not seen, which opens a sale and reserves its fiat. In self-custody it shows the address prompt, and nothing is reserved.
 
-P2 can repeat a tap too. P2 taps `2` to open the second sale in Open sales, and taps it again before that sale's screen reaches the phone. The second `2` is Cancel there. It cancels a sale P2 only meant to open, and tells that P1 not to pay it.
+P2 can repeat a tap too. P2 taps `1` to open the first sale in Open sales, and taps it again before that sale's screen reaches the phone. The second `1` is Confirm fiat there. From Code item `confirm-fiat`, it confirms fiat for a sale P2 only meant to open. A repeated `2` cancels nothing, because Cancel shows a confirm ([menu](docs/spec/menu.md)). A `1` meant for Confirm fiat can still land on that confirm, if P2 sends it before the confirm reaches the phone.
 
 Proposal: BB reads that sender's messages once Signal's delivery receipt for that send arrives, in place of signal-cli's answer. That changes a rule that landed with `outbound-queue`, so it needs an ADR.
 
@@ -128,7 +128,7 @@ Not settled:
 - Whether a delivery receipt reaches the bot on P2's phone. signal-cli 0.14.9's `JsonReceiptMessage` has `isDelivery` and the `timestamps` of the sends it answers, so its JSON-RPC can carry one. No run has shown one.
 - Whether moving I've paid off `1` is enough instead. The row left on `1` takes the repeated tap, and Cancel there would cancel the sale the P1 just opened. It does not help with an offer.
 - Whether a digit the P1 typed before the offer arrived always reaches signal-cli before the offer's delivery receipt. If not, the proposal does not settle the offer.
-- Whether P2's Cancel gets a confirm step, which would stop that repeated tap without waiting for a receipt.
+- Whether Confirm fiat gets a confirm step, as Cancel has. Settle this one before Code item `confirm-fiat`.
 
 ## 25. Does Add take P2's own number as a P1?
 

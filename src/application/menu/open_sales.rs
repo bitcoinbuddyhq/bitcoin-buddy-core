@@ -4,7 +4,7 @@ use super::{NO_OPEN_SALE, P2Screen, TO_BE_IMPLEMENTED, p2_main_menu, row};
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::sale::{self, Cancelled};
 use crate::domain::lot::{LotEventId, LotId, Time};
-use crate::domain::money::Rupees;
+use crate::domain::money::{Fiat, Rupees};
 use crate::domain::sale::{OpenSale, SaleRef, open_sales};
 use crate::domain::{P1, P1Id};
 
@@ -20,6 +20,7 @@ pub(super) struct Screen(State);
 enum State {
     Shown(Vec<SaleRef>),
     Sale(SaleRef),
+    Cancel(SaleRef),
 }
 
 pub(super) fn open(write: &Write<'_>) -> Result<(P2Screen, String), Error> {
@@ -39,30 +40,41 @@ impl Screen {
         write: &mut Write<'_>,
         now: Time,
     ) -> Result<(P2Screen, String), Error> {
-        let (above, sale) = match (self.0, text) {
+        let (above, state) = match (self.0, text) {
             (State::Shown(_), "0") => return Ok((P2Screen::Main, p2_main_menu(write)?)),
-            (State::Shown(rows), _) => (None, row(&rows, text).copied()),
+            (State::Shown(rows), _) => (None, row(&rows, text).copied().map(State::Sale)),
             (State::Sale(_), "0") => (None, None),
-            (State::Sale(sale), "1") => (Some(TO_BE_IMPLEMENTED), Some(sale)),
-            (State::Sale(sale), "2") => match sale::cancel_sale(write, sale, now)? {
+            (State::Sale(sale), "1") => (Some(TO_BE_IMPLEMENTED), Some(State::Sale(sale))),
+            (State::Sale(sale), "2") => (None, Some(State::Cancel(sale))),
+            (State::Cancel(sale), "0") => (None, Some(State::Sale(sale))),
+            (State::Cancel(sale), "1") => match sale::cancel_sale(write, sale, now)? {
                 Some(cancelled) => return after_cancelling(&cancelled, write),
                 None => (None, None),
             },
-            (State::Sale(sale), _) => (None, Some(sale)),
+            (state @ (State::Sale(_) | State::Cancel(_)), _) => (None, Some(state)),
         };
         let lots = write.lots()?;
-        let named = sale.and_then(|sale| open_sales(&lots).find(|open| open.sale == sale));
-        let Some(open) = named else {
+        let p1s = write.p1s()?;
+        let named = |sale: &SaleRef| open_sales(&lots).find(|open| open.sale == *sale);
+        let screen = match &state {
+            Some(State::Sale(sale)) => named(sale).map(|open| {
+                let (heading, fiat_account) = (heading(open, &p1s), open.fiat_account);
+                format!("{heading}\nFiat account: {fiat_account}\n{SALE_ROWS}")
+            }),
+            Some(State::Cancel(sale)) => named(sale).map(|open| {
+                let sale = sale_of(p1_of(open, &p1s), open.opened.fiat);
+                format!("Cancel {sale}?\n1. Confirm\n0. Go back")
+            }),
+            Some(State::Shown(_)) | None => None,
+        };
+        let (Some(state), Some(screen)) = (state, screen) else {
             return self::open(write);
         };
-        let heading = heading(open, &write.p1s()?);
-        let fiat_account = open.fiat_account;
-        let screen = format!("{heading}\nFiat account: {fiat_account}\n{SALE_ROWS}");
         let reply = match above {
             Some(line) => format!("{line}\n{screen}"),
             None => screen,
         };
-        Ok((P2Screen::OpenSales(Self(State::Sale(open.sale))), reply))
+        Ok((P2Screen::OpenSales(Self(state)), reply))
     }
 
     pub(super) fn stored(&self) -> String {
@@ -71,9 +83,8 @@ impl Screen {
                 let rows = rows.iter().map(|sale| json!([sale.lot.0, sale.sale.0]));
                 json!({ "screen": "Open sales", "rows": rows.collect::<Vec<_>>() })
             }
-            State::Sale(sale) => {
-                json!({ "screen": "Open sale", "lot": sale.lot.0, "sale": sale.sale.0 })
-            }
+            State::Sale(sale) => stored_on("Open sale", *sale),
+            State::Cancel(sale) => stored_on("Cancel a sale", *sale),
         };
         stored.to_string()
     }
@@ -94,10 +105,15 @@ impl Screen {
                 State::Shown(rows.collect::<Option<_>>()?)
             }
             "Open sale" => State::Sale(sale(row.get("lot")?, row.get("sale")?)?),
+            "Cancel a sale" => State::Cancel(sale(row.get("lot")?, row.get("sale")?)?),
             _ => return None,
         };
         Some(Self(state))
     }
+}
+
+fn stored_on(screen: &str, sale: SaleRef) -> Value {
+    json!({ "screen": screen, "lot": sale.lot.0, "sale": sale.sale.0 })
 }
 
 fn after_cancelling(cancelled: &Cancelled, write: &Write<'_>) -> Result<(P2Screen, String), Error> {
@@ -105,8 +121,8 @@ fn after_cancelling(cancelled: &Cancelled, write: &Write<'_>) -> Result<(P2Scree
         Some(listed) => listed,
         None => (P2Screen::Main, p2_main_menu(write)?),
     };
-    let (nickname, fiat) = (&cancelled.p1.nickname, Rupees(cancelled.fiat));
-    let reply = format!("{nickname}'s sale of {fiat} cancelled.\n{below}");
+    let sale = sale_of(&cancelled.p1, cancelled.fiat);
+    let reply = format!("{sale} cancelled.\n{below}");
     Ok((screen, reply))
 }
 
@@ -128,7 +144,16 @@ fn list(write: &Write<'_>) -> Result<Option<(P2Screen, String)>, Error> {
 }
 
 fn heading(open: OpenSale<'_>, p1s: &[(P1Id, P1)]) -> String {
+    let nickname = &p1_of(open, p1s).nickname;
+    format!("{nickname} — {}", Rupees(open.opened.fiat))
+}
+
+fn sale_of(p1: &P1, fiat: Fiat) -> String {
+    format!("{}'s sale of {}", p1.nickname, Rupees(fiat))
+}
+
+fn p1_of<'a>(open: OpenSale<'_>, p1s: &'a [(P1Id, P1)]) -> &'a P1 {
     let p1 = p1s.iter().find(|(id, _)| *id == open.opened.p1);
     let (_, p1) = p1.expect("an open sale's P1 is recorded");
-    format!("{} — {}", p1.nickname, Rupees(open.opened.fiat))
+    p1
 }

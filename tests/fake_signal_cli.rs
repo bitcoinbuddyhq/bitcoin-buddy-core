@@ -1340,10 +1340,10 @@ async fn after_p2_cancels_a_sale_whose_pay_screens_failed_on_the_network_ada_is_
     for text in ["1", "trade"] {
         ada.send(&p2, text).await?;
     }
-    let mut note_to_self = note_to_self_after(&fake, &p2, "menu 1 1").await?;
+    let mut note_to_self = note_to_self_after(&fake, &p2, "menu 1 1 2").await?;
     let before_the_cancel = pay_screens();
 
-    note_to_self.send(&p2, "2").await?;
+    note_to_self.send(&p2, "1").await?;
     next_body(&mut note_to_self).await?;
     fake.stop_failing_p2_sends();
     clock.advance(Duration::from_secs(60));
