@@ -42,6 +42,18 @@ const PROMPT: &str = "\
 Enter the acquisition fee in sats.
 0. Go back";
 
+const CONFIRM: &str = "\
+Confirm this acquisition fee on lot 1.
+Sats: 30,000
+1. Confirm
+0. Go back";
+
+const CONFIRM_6_SATS: &str = "\
+Confirm this acquisition fee on lot 1.
+Sats: 6
+1. Confirm
+0. Go back";
+
 struct Desk {
     cases: Table,
     bb: Bb,
@@ -112,6 +124,17 @@ impl Desk {
     fn enters(&mut self, sats: u64) -> bool {
         let entered = self.bb.enter_acquisition_fee(LotId(1), sats.into());
         entered.unwrap().is_some()
+    }
+
+    fn sells_externally(&mut self, send: Sending) {
+        let sale = ExternalSale {
+            fiat: 80_000.into(),
+            sats: 1_000_000.into(),
+            send,
+            note: None,
+        };
+        let recorded = self.bb.record_external_sale(LotId(1), sale).unwrap();
+        assert!(recorded.is_some(), "the external sale did not record");
     }
 
     fn worked_lot(&self) -> Recorded {
@@ -229,14 +252,7 @@ fn the_offered_lot() -> Desk {
 
 fn the_settlement_pending_lot(send: Sending) -> Desk {
     let mut desk = the_offered_lot();
-    let sale = ExternalSale {
-        fiat: 80_000.into(),
-        sats: 1_000_000.into(),
-        send,
-        note: None,
-    };
-    let recorded = desk.bb.record_external_sale(LotId(1), sale).unwrap();
-    assert!(recorded.is_some(), "the external sale did not record");
+    desk.sells_externally(send);
     desk
 }
 
@@ -244,6 +260,12 @@ fn at_the_prompt() -> Desk {
     let mut desk = Desk::at("both_sales_open");
     desk.open_the_lots_screen();
     desk.send("6");
+    desk
+}
+
+fn on_the_confirm(sats: &str) -> Desk {
+    let mut desk = at_the_prompt();
+    desk.send(sats);
     desk
 }
 
@@ -322,33 +344,55 @@ fn acquisition_fee_on_the_lots_screen_prompts_for_the_sats() {
 }
 
 #[test]
-fn at_the_prompt_30000_records_an_acquisition_fee_of_30000_sats() {
+fn when_30000_sats_is_entered_while_p2_is_on_the_lots_screen_6_shows_it_without_its_acquisition_fee_row()
+ {
+    let mut desk = Desk::at("both_sales_open");
+    desk.open_the_lots_screen();
+    desk.enters(30_000);
+    assert_eq!(desk.send("6"), Some(without_its_row(CLOSING_SCREEN)));
+}
+
+#[test]
+fn at_the_prompt_30000_shows_the_confirm_and_records_no_fee() {
     let mut desk = at_the_prompt();
-    desk.send("30000");
+    let reply = desk.send("30000");
+    assert_eq!((reply.as_deref(), desk.fee()), (Some(CONFIRM), None));
+}
+
+#[test]
+fn at_the_prompt_30000_with_a_comma_shows_the_same_confirm() {
+    let mut desk = at_the_prompt();
+    assert_eq!(desk.send("30,000").as_deref(), Some(CONFIRM));
+}
+
+#[test]
+fn on_the_confirm_1_records_an_acquisition_fee_of_30000_sats() {
+    let mut desk = on_the_confirm("30000");
+    desk.send("1");
     assert_eq!(desk.fee(), Some(30_000.into()));
 }
 
 #[test]
-fn at_the_prompt_30000_replies_recorded_above_the_lots_screen_without_its_acquisition_fee_row() {
-    let mut desk = at_the_prompt();
+fn on_the_confirm_1_replies_recorded_above_the_lots_screen_without_its_acquisition_fee_row() {
+    let mut desk = on_the_confirm("30000");
     assert_eq!(
-        desk.send("30000"),
+        desk.send("1"),
         Some(recorded(&without_its_row(CLOSING_SCREEN)))
     );
 }
 
 #[test]
 fn once_the_fee_is_recorded_6_repeats_the_lots_screen_without_its_acquisition_fee_row() {
-    let mut desk = at_the_prompt();
-    desk.send("30000");
+    let mut desk = on_the_confirm("30000");
+    desk.send("1");
     assert_eq!(desk.send("6"), Some(without_its_row(CLOSING_SCREEN)));
 }
 
 #[test]
-fn at_the_prompt_30000_with_a_comma_records_the_same_fee() {
-    let mut desk = at_the_prompt();
-    desk.send("30,000");
-    assert_eq!(desk.fee(), Some(30_000.into()));
+fn zero_on_the_confirm_shows_the_prompt_and_records_no_fee() {
+    let mut desk = on_the_confirm("30000");
+    let reply = desk.send("0");
+    assert_eq!((reply.as_deref(), desk.fee()), (Some(PROMPT), None));
 }
 
 #[test]
@@ -356,6 +400,23 @@ fn zero_at_the_prompt_shows_the_lots_screen_with_its_acquisition_fee_row_and_rec
     let mut desk = at_the_prompt();
     let reply = desk.send("0");
     assert_eq!((reply.as_deref(), desk.fee()), (Some(CLOSING_SCREEN), None));
+}
+
+#[test]
+fn a_second_6_sent_on_the_lots_screen_shows_the_confirm_for_6_sats_and_records_no_fee() {
+    let mut desk = at_the_prompt();
+    let reply = desk.send("6");
+    assert_eq!((reply.as_deref(), desk.fee()), (Some(CONFIRM_6_SATS), None));
+}
+
+#[test]
+fn on_the_confirm_for_6_sats_30000_and_9_each_repeat_it_and_record_no_fee() {
+    let mut desk = on_the_confirm("6");
+    let replies = ["30000", "9"].map(|text| desk.send(text));
+    assert_eq!(
+        (replies.each_ref().map(Option::as_deref), desk.fee()),
+        ([Some(CONFIRM_6_SATS); 2], None)
+    );
 }
 
 #[test]
@@ -371,11 +432,11 @@ fn the_prompt_repeats_on_a_sign_a_period_text_and_00_with_that_was_not_accepted_
 }
 
 #[test]
-fn when_30000_sats_is_entered_while_p2_is_at_the_prompt_140000_is_not_accepted_and_the_fee_stays_30000_sats()
+fn when_30000_sats_is_entered_while_p2_is_on_the_confirm_for_140000_sats_1_is_not_accepted_and_the_fee_stays_30000_sats()
  {
-    let mut desk = at_the_prompt();
+    let mut desk = on_the_confirm("140000");
     desk.enters(30_000);
-    let reply = desk.send("140000");
+    let reply = desk.send("1");
     assert_eq!(
         (reply, desk.fee()),
         (
@@ -396,11 +457,12 @@ fn a_settlement_pending_lots_screen_has_the_acquisition_fee_row() {
 }
 
 #[test]
-fn on_a_settlement_pending_lot_30000_at_the_prompt_records_30000_sats_with_that_reply() {
+fn on_a_settlement_pending_lot_1_on_the_confirm_for_30000_records_30000_sats_with_that_reply() {
     let mut desk = the_settlement_pending_lot(Sending::Later);
     let screen = desk.open_the_lots_screen();
     desk.send("6");
-    let reply = desk.send("30000");
+    desk.send("30000");
+    let reply = desk.send("1");
     assert_eq!(
         (reply, desk.fee()),
         (
@@ -425,4 +487,26 @@ fn on_an_offered_lots_screen_6_repeats_it() {
     let mut desk = the_offered_lot();
     let screen = desk.open_the_lots_screen();
     assert_eq!(desk.send("6"), Some(screen));
+}
+
+#[test]
+fn when_a_sale_is_recorded_while_p2_is_on_the_offered_lots_screen_6_shows_it_as_it_is_now_with_its_acquisition_fee_row()
+ {
+    let mut desk = the_offered_lot();
+    desk.open_the_lots_screen();
+    desk.sells_externally(Sending::Later);
+    let screen = desk.send("6").unwrap();
+    assert_eq!(
+        (screen.lines().next(), screen.contains(ROW)),
+        (Some("Lot 1: settlement pending"), true)
+    );
+}
+
+#[test]
+fn once_6_shows_the_lots_screen_as_it_is_now_with_its_acquisition_fee_row_6_prompts() {
+    let mut desk = the_offered_lot();
+    desk.open_the_lots_screen();
+    desk.sells_externally(Sending::Later);
+    desk.send("6");
+    assert_eq!(desk.send("6").as_deref(), Some(PROMPT));
 }

@@ -94,6 +94,16 @@ p2-lot@fixture
 5. Remove lot
 0. Go back";
 
+const ACQUISITION_FEE_PROMPT: &str = "\
+Enter the acquisition fee in sats.
+0. Go back";
+
+const CONFIRM_30000_SATS_ON_LOT_2: &str = "\
+Confirm this acquisition fee on lot 2.
+Sats: 30,000
+1. Confirm
+0. Go back";
+
 const FEE_RECORDED_ON_LOT_2: &str = "\
 Acquisition fee of 30,000 sats recorded.
 Lot 2: settlement pending
@@ -525,7 +535,7 @@ fn p2_on_the_second_lots_screen_stays_on_it_after_a_restart() {
 }
 
 #[test]
-fn p2_at_the_second_lots_acquisition_fee_prompt_records_30000_sats_on_it_and_none_on_the_first_after_a_restart()
+fn a_restart_on_lot_2s_screen_at_its_acquisition_fee_prompt_and_on_its_confirm_changes_no_reply_and_records_30000_sats_on_lot_2_only()
  {
     let folder = Folder::fresh();
     let p2 = Sender::P2(P2.parse().unwrap());
@@ -545,16 +555,26 @@ fn p2_at_the_second_lots_acquisition_fee_prompt_records_30000_sats_on_it_and_non
     };
     bb.record_external_sale(LotId(2), sale).unwrap().unwrap();
     send(&mut bb, &p2, "2");
-    send(&mut bb, &p2, "6");
 
-    let mut bb = restart(bb, &folder);
+    let mut replies = vec![];
+    for text in ["6", "30000", "1"] {
+        bb = restart(bb, &folder);
+        replies.extend(send(&mut bb, &p2, text));
+    }
 
-    let reply = send(&mut bb, &p2, "30000");
     let lots = bb.lots().unwrap();
     let fees: Vec<_> = lots.iter().map(|(_, lot)| lot.acquisition_fee()).collect();
+    let expected = [
+        ACQUISITION_FEE_PROMPT,
+        CONFIRM_30000_SATS_ON_LOT_2,
+        FEE_RECORDED_ON_LOT_2,
+    ];
     assert_eq!(
-        (reply.as_deref(), fees),
-        (Some(FEE_RECORDED_ON_LOT_2), vec![None, Some(30_000.into())])
+        (replies, fees),
+        (
+            expected.map(str::to_owned).to_vec(),
+            vec![None, Some(30_000.into())]
+        )
     );
 }
 
