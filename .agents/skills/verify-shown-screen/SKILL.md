@@ -17,7 +17,7 @@ The rule is in [menu](../../../docs/spec/menu.md), under Restart, and in [ADR-00
 .agents/skills/verify-shown-screen/check.sh
 ```
 
-About a minute. It needs Java 11 or later and `cargo`. Where Java is missing, as it may be on Cursor Cloud, say in the pull request that this check did not run, and leave it for a local run. The first run downloads TLC 1.7.4, 2.3 MB, checks its SHA-256, and keeps it in `var/verify-shown-screen/`, which git ignores. `check.sh <part>` runs one part, and `check.sh help` lists them. One check runs at a time in a checkout.
+About two minutes. It needs Java 11 or later and `cargo`. Where Java is missing, as it may be on Cursor Cloud, say in the pull request that this check did not run, and leave it for a local run. The first run downloads TLC 1.7.4, 2.3 MB, checks its SHA-256, and keeps it in `var/verify-shown-screen/`, which git ignores. `check.sh <part>` runs one part, and `check.sh help` lists them. One check runs at a time in a checkout.
 
 | Part | What it does | Good result |
 |---|---|---|
@@ -26,7 +26,7 @@ About a minute. It needs Java 11 or later and `cargo`. Where Java is missing, as
 | `model` | Checks both rules in every order of steps, within the bounds | `ok` |
 | `breaks` | Breaks one part of the code in the model at a time | `ok`: each break is caught |
 | `lag` | Checks the rules when Signal is slow | `KNOWN`: the open finding below |
-| `deep` | As `model`, with 3 messages and 2 stops, in about 11 minutes. Not in the default run | `ok` |
+| `deep` | As `model`, with 3 messages and 2 stops, in about 40 minutes. Not in the default run | `ok` |
 
 `replay` is the part that reads your Rust. `model` reads only the TLA+. So after a change to the code, a pass of `model` alone says nothing about that change.
 
@@ -38,7 +38,7 @@ Read every result of `model`, `deep`, and `lag` with pstack's `statechart` skill
 
 ### `replay` differs
 
-It prints the steps so far, then the tables the model expects and the tables BB has. One P1 reads `screen:send`, where `screen` is `none`, `offer`, `sale` for the pay screen, or `menu` for any other, and `send` is the id in `awaiting_screen`, or 0. BB shows `offer-of-another-lot` for an offer that is not of the lot offered last. Then come the `outbound` rows as `/id:recipient:due` or `held`, the number of `inbox` rows, and the id of the send BB releases next: 0 while it waits, or `stopped`. The last step is the one that differs.
+It prints the steps so far, then the tables the model expects and the tables BB has. One P1 reads `screen:send`, where `screen` is `none`, `offer`, `prompt` for an offer's address prompt, `sale` for the pay screen, or `menu` for any other, and `send` is the id in `awaiting_screen`, or 0. BB shows `offer-of-another-lot` for an offer that is not of the lot offered last. Then come the `outbound` rows as `/id:recipient:due` or `held`, the number of `inbox` rows, and the id of the send BB releases next: 0 while it waits, or `stopped`. The last step is the one that differs.
 
 1. Find the function that step names in [Covered code](#covered-code), and read what it does with those rows.
 2. Find that behavior in the spec. If the spec says what the model does, the code has the bug. If the spec says what the code does, the model is out of date: go to [When covered code changed](#when-covered-code-changed).
@@ -54,10 +54,10 @@ Never weaken a rule, narrow an action, or drop a break to get a pass. A finding 
 
 ## Known finding
 
-When Signal is slow, BB can act on a digit typed on an earlier screen. signal-cli answers a send once Signal's server takes it. The phone can get it later, and a digit typed before that reaches BB after the answer. BB then takes it as a digit on the new screen. This is [`ISSUE.md`](../../../ISSUE.md) 24, to settle before `accept-offer`. It tells both ways to it:
+When Signal is slow, BB can act on a digit typed on an earlier screen. signal-cli answers a send once Signal's server takes it. The phone can get it later, and a digit typed before that reaches BB after the answer. BB then takes it as a digit on the new screen. This is [`ISSUE.md`](../../../ISSUE.md) 24, to settle before `on-device-check`. It tells both ways to it:
 
-- **A repeated tap.** A custody P1 taps Confirm `1` twice. The second arrives after signal-cli answers the pay screen, and counts as I've paid.
-- **An offer nobody asked for.** A P1 types a digit, and an offer goes out before it arrives. BB takes the digit as an answer to the offer. Until `accept-offer` lands, `1` there only repeats the offer. After it, `1` accepts an offer the P1 had not seen.
+- **A repeated tap.** A custody P1 taps `1` twice, on Buy's Confirm or on an offer. The second arrives after signal-cli answers the pay screen, and counts as I've paid.
+- **An offer nobody asked for.** A P1 types a digit, and an offer goes out before it arrives. BB takes the digit as an answer to the offer, and `1` accepts an offer the P1 had not seen. In self-custody, `1` only shows the address prompt.
 
 `lag` stops at the first break, so it says nothing about the second rule, that a screen takes one digit. If that rule is the one it stops at, `lag` fails. It also fails if the rules start to hold there. Then ISSUE.md 24 is settled: make `lag` a part that must pass, and update this section.
 
@@ -70,13 +70,15 @@ The last commit at which someone confirmed that the model describes `src/bot.rs`
 | File | Functions | In `model/ShownScreen.tla` |
 |---|---|---|
 | `src/application/mod.rs` | `receive`, `answer_read` | `ReadsMessage`, `AnswersOldestMessage` |
+| `src/application/mod.rs` | `deactivate_p1` | `Deactivates` |
 | `src/application/mod.rs` | `answered` | `ReadsAnswer` |
 | `src/application/mod.rs` | `open_screen`, `send_offers`, `announce` | `OpenScreen`, `SendsOffers`, `Announces` |
 | `src/application/outbound.rs` | `release` | `Releasable`, `ReleasesSend` |
-| `src/application/menu.rs` | `answer`, `p1`, `stays`, `drop_offer` | `AnswersOldestMessage`, `ReadsAnswer` |
-| `src/application/menu/offer.rs` | `answer` | `AnswersOldestMessage`, for a digit on an offer |
+| `src/application/menu.rs` | `answer`, `p1`, `stays`, `drop_offer`, `drop_shown_offer` | `AnswersOldestMessage`, `ReadsAnswer` |
+| `src/application/menu/offer.rs` | `answer` | `AnswersOldestMessage`, for a digit on an offer or its address prompt |
 | `src/application/menu/buy.rs` | `open_sale_screen`, and `answer` on the pay screen | `AnswersOldestMessage`, for a P1 with an open sale |
 | `src/application/sale.rs` | `open_sale`, where it drops the offer | `OpensSale` |
+| `src/application/sale.rs` | `accept_offer` | `AnswersOldestMessage`, for `1` on an offer |
 | `src/adapters/sqlite.rs` | the tables, `AUTOINCREMENT` on `outbound.id`, `Immediate` writes | `FirstNewId`, and each action as one step |
 | `src/adapters/sqlite/outbound.rs` | all | `OpenScreen`, `CloseScreen`, `ReadsAnswer` |
 | `src/bot.rs` | `serve` | `ReleasesSend` (one send in flight), `Stops`, `Starts` |
@@ -91,7 +93,7 @@ The last commit at which someone confirmed that the model describes `src/bot.rs`
 
    ```sh
    git add -N src # so that the diff has new files too
-   git diff "$(git merge-base origin/main HEAD)" -- src | grep -E '^[+-].*(await_screen|stop_awaiting|close_screen|drop_offer|open_screen|send_offers|record_lot|open_sale|dequeue|hold_until|\.screen|\.queue)\('
+   git diff "$(git merge-base origin/main HEAD)" -- src | grep -E '^[+-].*(await_screen|stop_awaiting|close_screen|drop_offer|drop_shown_offer|open_screen|send_offers|record_lot|open_sale|accept_offer|deactivate_p1|dequeue|dequeue_all_but_a_backup|hold_until|\.screen|\.queue)\('
    ```
 
    Each one needs an action in the model. A send that shows no screen, such as a backup or the notice in `mark_paid`, acts as `Announces` does, and needs none. If your change adds a function that sends, shows, or drops a screen, add its name to this command.
@@ -112,7 +114,8 @@ Assumed, and not checked:
 
 Left out:
 
-- What a digit does on its screen: prices, I've paid, lots, and the wording. The seam tests cover those.
+- What a digit does on its screen, other than `1` on an offer: prices, I've paid, lots, and the wording. The seam tests cover those.
+- The bitcoin address that opens a self-custody sale from an offer. It is one write, as `1` is for a custody P1. The seam tests cover it.
 - How a sale ends. No Code item on `main` ends one yet, so in the model an open sale stays open.
 - P2's `menu` and onboarding's `start`. They share `answer_read`, `open_screen`, and `answered` with a wake word, but the model and the replay have only P1s who finished onboarding.
 - A screen that changed under its sender with no new send, such as a list whose record changed. [Menu](../../../docs/spec/menu.md) has its own rule for that.

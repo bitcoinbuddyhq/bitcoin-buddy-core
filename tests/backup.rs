@@ -23,6 +23,7 @@ use tokio::time::{sleep, timeout};
 
 const P2: &str = "+910000000000";
 const P1: &str = "+910000000001";
+const BEA: &str = "+910000000002";
 const HOLDER: &str = "+910000000005";
 const NEW_HOLDER: &str = "+910000000006";
 const WORKED_LOT_RECORDED: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2 1";
@@ -857,6 +858,24 @@ fn deactivating_a_p1_from_friends_makes_a_backup_fall_due_one_hour_later() {
     let at_1559 = queued_at(&mut bb, at(15, 59));
     let at_1600 = queued_at(&mut bb, at(16, 0));
     assert_eq!((at_1559, at_1600), (vec![], vec![backup_to(HOLDER)]));
+}
+
+#[test]
+fn deactivating_910000000002_the_backup_holder_removes_the_welcome_queued_to_them_and_the_backup_is_sent()
+ {
+    let (_folder, mut bb) = bb_p2_wrote_menu();
+    let bea = NewP1 {
+        signal_number: BEA.parse().unwrap(),
+        display_name: "Bea".to_owned(),
+        nickname: "East".to_owned(),
+        ..ada()
+    };
+    bb.set_backup_key(&key_pair().1).unwrap();
+    bb.set_backup_holder(&holder(BEA)).unwrap();
+    bb.add_p1(bea).unwrap().unwrap();
+    bb.backup_due(at(14, 0)).unwrap();
+    bb.deactivate_p1(&BEA.parse().unwrap()).unwrap().unwrap();
+    assert_eq!(answer_sends(&mut bb, None).0, [backup_to(BEA)]);
 }
 
 #[test]

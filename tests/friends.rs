@@ -1014,6 +1014,17 @@ fn given_ada_s_open_sale_2_then_1_on_ada_s_screen_says_north_has_an_open_sale_an
 }
 
 #[test]
+fn confirming_bea_s_deactivation_removes_desk_note_queued_to_bea_and_ada_and_cid_get_theirs() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 2 2");
+    bb.announce("Desk note", None, Time(0)).unwrap();
+    bb.receive(&message("1"), Time(0), &NoSpot).unwrap();
+    let sent = answer_sends_until(&mut bb, None, Time(30_000)).into_iter();
+    let desk_notes = sent.filter(|(_, _, body, _)| body == "Desk note");
+    let recipients: Vec<_> = desk_notes.map(|(_, to, ..)| to).collect();
+    assert_eq!(recipients, [ADA, CID]);
+}
+
+#[test]
 fn a_restart_on_bea_s_deactivate_confirm_then_1_deactivates_910000000002() {
     let folder = Folder::fresh();
     send_all(

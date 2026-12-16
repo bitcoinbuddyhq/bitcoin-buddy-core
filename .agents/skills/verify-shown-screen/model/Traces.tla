@@ -32,6 +32,7 @@ Rarely == typed % 4 = 0
 
 TraceNext ==
     \/ \E p \in P1s : typed > 12 /\ typed % 12 = 5 /\ OpensSale(p) /\ Log("sale " \o p)
+    \/ \E p \in P1s : typed > 20 /\ typed % 12 = 7 /\ Deactivates(p) /\ Log("deactivate " \o p)
     \/ \E p \in P1s, text \in Texts :
             /\ Len(wire) < 2
             /\ text = "wake" => Len(outbound) < 2
@@ -43,9 +44,13 @@ TraceNext ==
             /\ SignalCliAnswers(answer)
             /\ UNCHANGED log
     \/ SendsFallDue(HeldSends) /\ Log("clock")
-    \/ AnswersOldestMessage /\ Log(IF act' = NoAct THEN "answer" ELSE "act")
+    \/ AnswersOldestMessage /\ Log(CASE act' = NoAct -> "answer"
+                                    [] openSale' # openSale -> "accept"
+                                    [] OTHER -> "act")
     \/ ReleasesSend /\ Log("release " \o ToString(inFlight'.id) \o " " \o inFlight'.to)
-    \/ ReadsMessage /\ Log("read " \o inbox'[1].from \o " " \o inbox'[1].text)
+    \/ LET message == Head(wire).message
+       IN  ReadsMessage /\ Log((IF inbox' = <<>> THEN "ignore " ELSE "read ")
+                                   \o message.from \o " " \o message.text)
     \/ \E answer \in Answers : ReadsAnswer(answer) /\ Log(answer)
     \/ Len(outbound) < 2 /\ SendsOffers /\ Log("offers")
     \/ Len(outbound) < 2 /\ Announces /\ Log("announce")

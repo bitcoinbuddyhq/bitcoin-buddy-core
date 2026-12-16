@@ -56,6 +56,11 @@ const P1_MENU: &str = "\
 4. FAQ
 5. More
 0. Back to chat";
+
+const ADDRESS_PROMPT: &str = "\
+Enter your bitcoin address.
+0. Go back";
+
 const PAY_46480: &str = "\
 Pay Rs. 46,480 to p2-lot@fixture.
 1. I've paid
@@ -424,16 +429,12 @@ fn other_text_on_the_offer_gets_no_reply_and_the_offer_stays() {
 }
 
 #[test]
-fn one_on_the_offer_answers_to_be_implemented_above_it_and_reserves_nothing() {
+fn one_on_the_offer_prompts_for_one_bitcoin_address_and_reserves_nothing() {
     let folder = Folder::fresh();
     let mut bb = wren_on_her_offer(&folder);
-    let reply = reply_to(&mut bb, WREN, "1").map(|(body, _)| body);
     assert_eq!(
-        (reply, reserved_fiat(&bb)),
-        (
-            Some(format!("To be implemented.\n{OFFER_TO_WREN}")),
-            vec![0]
-        )
+        (reply_to(&mut bb, WREN, "1"), reserved_fiat(&bb)),
+        (Some((ADDRESS_PROMPT.to_owned(), None)), vec![0])
     );
 }
 
@@ -447,6 +448,30 @@ fn when_signal_cli_rejects_wren_s_offer_bb_drops_it_and_her_trade_shows_the_p1_m
     assert_eq!(
         reply_to(&mut bb, WREN, "trade"),
         Some((P1_MENU.to_owned(), None))
+    );
+}
+
+#[test]
+fn when_signal_cli_rejects_the_offer_s_address_prompt_the_offer_stays_and_wren_s_trade_shows_the_prompt_again()
+ {
+    let folder = Folder::fresh();
+    let mut bb = wren_on_her_offer(&folder);
+    let one = Message {
+        sender: Sender::Other(WREN.parse().unwrap()),
+        text: Some("1".to_owned()),
+        files: vec![],
+    };
+    bb.receive(&one, Time(0), &NoSpot).unwrap();
+    reject_the_next_send(&mut bb, WREN);
+    assert_eq!(
+        (
+            reply_to(&mut bb, WREN, "trade"),
+            reply_to(&mut bb, WREN, "0")
+        ),
+        (
+            Some((ADDRESS_PROMPT.to_owned(), None)),
+            Some((OFFER_TO_WREN.to_owned(), Some(held_rate_png())))
+        )
     );
 }
 

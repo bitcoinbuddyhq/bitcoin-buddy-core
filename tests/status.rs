@@ -8,13 +8,15 @@ use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, Offering, Recorded, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
-use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
+use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, Sender};
 use onboarded::add_onboarded;
-use sends::{answer_sends, answer_sends_with_recipients};
+use sends::{answer_sends, answer_sends_until, answer_sends_with_recipients};
 use support::Folder;
 
 const P2: &str = "+910000000000";
 const WREN: &str = "+910000000005";
+const CID: &str = "+910000000003";
+const ADA: &str = "+910000000001";
 const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 
 const STATUS_OF_THE_WORKED_LOT_AT_8000000: &str = "\
@@ -44,6 +46,30 @@ fn wren() -> NewP1 {
         introduction: None,
         default_trade_amount: 46_480.into(),
         custody_mode: CustodyMode::SelfCustody,
+    }
+}
+
+fn cid() -> NewP1 {
+    NewP1 {
+        signal_number: CID.parse().unwrap(),
+        display_name: "Cid".to_owned(),
+        nickname: "West".to_owned(),
+        base_premium: "5%".parse().unwrap(),
+        introduction: Some(NewIntroduction {
+            referring_p1: WREN.parse().unwrap(),
+            referral_share: Some("50%".parse().unwrap()),
+        }),
+        default_trade_amount: 33_520.into(),
+        custody_mode: CustodyMode::Custody,
+    }
+}
+
+fn ada() -> NewP1 {
+    NewP1 {
+        signal_number: ADA.parse().unwrap(),
+        display_name: "Ada".to_owned(),
+        nickname: "North".to_owned(),
+        ..wren()
     }
 }
 
@@ -95,6 +121,29 @@ fn recovers_78000_on_the_worked_lot(bb: &mut Bb) {
         note: None,
     };
     bb.record_external_sale(LotId(1), sale).unwrap().unwrap();
+}
+
+fn wren_opens_a_sale_of(bb: &mut Bb, oracle: &FixedSpot, fiat: u64) {
+    let destination = Some(ADDRESS.parse().unwrap());
+    let request = Request::Fiat(fiat.into());
+    bb.open_sale(
+        &WREN.parse().unwrap(),
+        request,
+        destination,
+        Time(0),
+        oracle,
+    )
+    .unwrap();
+}
+
+fn record_an_offered_lot_accepted_by(bb: &mut Bb, p1s: &[&str]) {
+    bb.record_lot(offered_lot(), Time(0)).unwrap();
+    answer_sends_until(bb, None, Time(15_000));
+    for p1 in p1s {
+        let destination = Some(ADDRESS.parse().unwrap());
+        bb.accept_offer(&p1.parse().unwrap(), destination, Time(0))
+            .unwrap();
+    }
 }
 
 fn desk_with(folder: &Folder, lots: &[Recorded]) -> (Bb, FixedSpot) {
@@ -204,11 +253,7 @@ fn with_the_open_sale_of_46480_on_the_worked_lot_status_shows_saleable_sats_5066
     let folder = Folder::fresh();
     let (mut bb, oracle) = desk_with(&folder, &[worked_lot()]);
     bb.add_p1(wren()).unwrap().unwrap();
-    let destination = Some(ADDRESS.parse().unwrap());
-    let request = Request::Fiat(46_480.into());
-    let wren = WREN.parse().unwrap();
-    bb.open_sale(&wren, request, destination, Time(0), &oracle)
-        .unwrap();
+    wren_opens_a_sale_of(&mut bb, &oracle, 46_480);
     assert_eq!(
         status(&mut bb, &oracle),
         Some(status_at_8000000(
@@ -239,11 +284,7 @@ fn with_a_sale_of_10000_on_the_newer_lot_beside_recovered_fiat_78000_on_the_work
     let (mut bb, oracle) = desk_with(&folder, &[worked_lot(), newer_lot()]);
     recovers_78000_on_the_worked_lot(&mut bb);
     bb.add_p1(wren()).unwrap().unwrap();
-    let destination = Some(ADDRESS.parse().unwrap());
-    let request = Request::Fiat(10_000.into());
-    let wren = WREN.parse().unwrap();
-    bb.open_sale(&wren, request, destination, Time(0), &oracle)
-        .unwrap();
+    wren_opens_a_sale_of(&mut bb, &oracle, 10_000);
     assert_eq!(
         status(&mut bb, &oracle),
         Some(status_at_8000000(
@@ -292,5 +333,111 @@ fn with_two_offered_lots_and_no_acceptance_status_shows_saleable_sats_2133332_an
     assert_eq!(
         status(&mut bb, &oracle),
         Some(status_at_8000000("2,133,332", "0", "Rs. 0", "Rs. 0"))
+    );
+}
+
+#[test]
+fn with_the_worked_lot_offered_and_wren_s_offer_accepted_status_shows_saleable_sats_506666_one_open_sale_reserved_fiat_46480_and_purchase_cost_left_0()
+ {
+    let folder = Folder::fresh();
+    let (mut bb, oracle) = desk_with(&folder, &[]);
+    add_onboarded(&mut bb, wren());
+    record_an_offered_lot_accepted_by(&mut bb, &[WREN]);
+    assert_eq!(
+        status(&mut bb, &oracle),
+        Some(status_at_8000000("506,666", "1", "Rs. 46,480", "Rs. 0"))
+    );
+}
+
+#[test]
+fn with_both_worked_offers_accepted_status_shows_saleable_sats_106666_two_open_sales_reserved_fiat_80000_and_purchase_cost_left_0()
+ {
+    let folder = Folder::fresh();
+    let (mut bb, oracle) = desk_with(&folder, &[]);
+    add_onboarded(&mut bb, wren());
+    add_onboarded(&mut bb, cid());
+    record_an_offered_lot_accepted_by(&mut bb, &[WREN, CID]);
+    assert_eq!(
+        status(&mut bb, &oracle),
+        Some(status_at_8000000("106,666", "2", "Rs. 80,000", "Rs. 0"))
+    );
+}
+
+#[test]
+fn with_the_worked_lot_open_and_a_newer_offered_lot_whose_offer_wren_accepted_status_shows_saleable_sats_1573332_one_open_sale_reserved_fiat_46480_and_purchase_cost_left_80000()
+ {
+    let folder = Folder::fresh();
+    let (mut bb, oracle) = desk_with(&folder, &[worked_lot()]);
+    add_onboarded(&mut bb, wren());
+    record_an_offered_lot_accepted_by(&mut bb, &[WREN]);
+    assert_eq!(
+        status(&mut bb, &oracle),
+        Some(status_at_8000000(
+            "1,573,332",
+            "1",
+            "Rs. 46,480",
+            "Rs. 80,000"
+        ))
+    );
+}
+
+#[test]
+fn with_a_sale_of_10000_on_the_newer_of_two_open_lots_and_a_third_offered_lot_whose_offer_ada_accepted_status_shows_saleable_sats_744806_two_open_sales_reserved_fiat_56480_and_purchase_cost_left_12000()
+ {
+    let folder = Folder::fresh();
+    let (mut bb, oracle) = desk_with(&folder, &[worked_lot(), newer_lot()]);
+    recovers_78000_on_the_worked_lot(&mut bb);
+    add_onboarded(&mut bb, wren());
+    add_onboarded(&mut bb, ada());
+    wren_opens_a_sale_of(&mut bb, &oracle, 10_000);
+    record_an_offered_lot_accepted_by(&mut bb, &[ADA]);
+    assert_eq!(
+        status(&mut bb, &oracle),
+        Some(status_at_8000000(
+            "744,806",
+            "2",
+            "Rs. 56,480",
+            "Rs. 12,000"
+        ))
+    );
+}
+
+#[test]
+fn with_both_worked_offers_accepted_and_a_newer_open_lot_status_shows_saleable_sats_373332_two_open_sales_reserved_fiat_80000_and_purchase_cost_left_20000()
+ {
+    let folder = Folder::fresh();
+    let (mut bb, oracle) = desk_with(&folder, &[]);
+    add_onboarded(&mut bb, wren());
+    add_onboarded(&mut bb, cid());
+    record_an_offered_lot_accepted_by(&mut bb, &[WREN, CID]);
+    bb.record_lot(newer_lot(), Time(0)).unwrap();
+    assert_eq!(
+        status(&mut bb, &oracle),
+        Some(status_at_8000000(
+            "373,332",
+            "2",
+            "Rs. 80,000",
+            "Rs. 20,000"
+        ))
+    );
+}
+
+#[test]
+fn with_wren_s_sale_of_46480_on_the_worked_lot_and_a_newer_offered_lot_whose_offer_ada_accepted_status_shows_saleable_sats_1013332_two_open_sales_reserved_fiat_92960_and_purchase_cost_left_33520()
+ {
+    let folder = Folder::fresh();
+    let (mut bb, oracle) = desk_with(&folder, &[worked_lot()]);
+    add_onboarded(&mut bb, wren());
+    add_onboarded(&mut bb, ada());
+    wren_opens_a_sale_of(&mut bb, &oracle, 46_480);
+    record_an_offered_lot_accepted_by(&mut bb, &[ADA]);
+    assert_eq!(
+        status(&mut bb, &oracle),
+        Some(status_at_8000000(
+            "1,013,332",
+            "2",
+            "Rs. 92,960",
+            "Rs. 33,520"
+        ))
     );
 }
