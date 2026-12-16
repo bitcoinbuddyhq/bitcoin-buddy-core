@@ -24,16 +24,6 @@ Settle this before Code item `on-device-check`.
 
 A bot reads the sender's screen before it opens its write. Two bots on one database once answered one digit on two screens, and one confirm recorded two lots. A second bot on one data directory now exits ([messaging](docs/spec/messaging.md)), so no case seen since needs the read inside the write.
 
-## 12. Does BB check that signal-cli holds the screenshot?
-
-**Review severity** Medium
-
-Settle this before Code item `send-offers`, whose offers carry the screenshot.
-
-signal-cli logs a failed attachment download and carries on, and the message still gives that file an id (signal-cli 0.14.9, `AttachmentHelper.downloadAttachment`, `MessageEnvelope.Attachment.from`). BB keeps that id ([ADR-0077](docs/adr/0077-an-offered-lot-keeps-signal-clis-id-for-its-screenshot.md)), so P2 can confirm an offered lot whose screenshot signal-cli never saved. Each offer's send would then fail. An announcement's file has the same gap: BB drops each of its sends when signal-cli rejects reading the file ([messaging](docs/spec/messaging.md)).
-
-Proposal: the bot asks signal-cli for each file with `getAttachment` when the message arrives, and gives BB only the files it holds. A screenshot whose download failed then repeats the prompt.
-
 ## 13. How does BB restrict access to P2's Signal RPC?
 
 **Review severity** Critical
