@@ -147,7 +147,7 @@ impl Screen {
             },
             (Self::Pay(_), "1") => {
                 sale::mark_paid(write, sender, oracle.now)?;
-                shows_open_sale(sender, write)?
+                shows_open_sale_or_main(sender, write)?
             }
             (Self::Pay(_), "2") => match sale::cancel_own_sale(write, sender, oracle.now)? {
                 Some(cancelled) => {
@@ -156,7 +156,7 @@ impl Screen {
                         format!("You cancelled your sale of {fiat}.\ntrade or buy opens the menu");
                     P1Answer::replies(None, reply)
                 }
-                None => shows_open_sale(sender, write)?,
+                None => shows_open_sale_or_main(sender, write)?,
             },
             _ if is_digit(text) => shows(self.clone()),
             _ => P1Answer::stays(open()),
@@ -337,8 +337,10 @@ fn shows(screen: Screen) -> P1Answer<'static> {
     P1Answer::shows(P1Screen::Buy(screen))
 }
 
-/// The screen of the sender's open sale, or the P1 main menu when no sale is open.
-fn shows_open_sale(sender: &SignalNumber, write: &Write<'_>) -> Result<P1Answer<'static>, Error> {
+fn shows_open_sale_or_main(
+    sender: &SignalNumber,
+    write: &Write<'_>,
+) -> Result<P1Answer<'static>, Error> {
     Ok(match open_sale_screen(sender, write)? {
         Some(screen) => shows(screen),
         None => P1Answer::shows(P1Screen::Main),

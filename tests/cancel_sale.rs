@@ -25,7 +25,6 @@ use support::Folder;
 use toml::{Table, Value};
 
 const P2: &str = "+910000000000";
-/// The worked P1, as the case file numbers them.
 const WREN: &str = "+910000000011";
 
 const YOU_CANCELLED: &str = "\
@@ -157,7 +156,7 @@ impl Desk {
                 return self.bb.record_lot(lot, self.now).unwrap().is_some();
             }
             "add a P1" => {
-                self.add(text(&act["party"]));
+                self.add_after_the_referring_p1(text(&act["party"]));
                 return true;
             }
             "release the next queued send" => {
@@ -238,8 +237,7 @@ impl Desk {
         (signal_number(party), destination)
     }
 
-    /// Adds the P1 who introduced `name` first, because a P1C's introduction names a recorded P1.
-    fn add(&mut self, name: &str) {
+    fn add_after_the_referring_p1(&mut self, name: &str) {
         let party = self.cases["party"][name].clone();
         let signal_number = signal_number(&party);
         let p1s = self.bb.p1s().unwrap();
@@ -248,7 +246,7 @@ impl Desk {
         }
         let introduced_by = party.get("introduced_by").map(text);
         if let Some(referring) = introduced_by {
-            self.add(referring);
+            self.add_after_the_referring_p1(referring);
         }
         let nickname = match name {
             "p1" => "Wren",
@@ -335,7 +333,6 @@ impl Desk {
         self.bb.receive(&message, self.now, &NoSpot).unwrap();
     }
 
-    /// Each send after `text` from `from`, as its recipient and its body.
     fn sends(&mut self, from: &str, text: &str) -> Vec<(String, String)> {
         self.receive(from, text);
         answer_sends_with_recipients(&mut self.bb)

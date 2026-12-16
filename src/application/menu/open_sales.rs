@@ -22,7 +22,6 @@ enum State {
     Sale(SaleRef),
 }
 
-/// Open sales, or that there is none above the P2 main menu.
 pub(super) fn open(write: &Write<'_>) -> Result<(P2Screen, String), Error> {
     Ok(match list(write)? {
         Some(listed) => listed,
@@ -111,7 +110,6 @@ fn after_cancelling(cancelled: &Cancelled, write: &Write<'_>) -> Result<(P2Scree
     Ok((screen, reply))
 }
 
-/// Open sales. None when no sale is open.
 fn list(write: &Write<'_>) -> Result<Option<(P2Screen, String)>, Error> {
     let lots = write.lots()?;
     let p1s = write.p1s()?;

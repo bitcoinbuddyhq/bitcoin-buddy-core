@@ -26,8 +26,7 @@ const P1S: u64 = 12;
 
 type IsALotEvent = fn(&LotEvent) -> bool;
 
-/// What the fixed seeds record at least once, so that each rule meets it.
-const RECORDED: [(&str, IsALotEvent); 4] = [
+const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 4] = [
     ("offer acceptance", opens_by_offer_acceptance),
     ("acquisition fee", is_acquisition_fee_above_0),
     ("cancellation by a P1", |event| {
@@ -71,10 +70,10 @@ fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
         }
         Step::MarkPaid => appends_at_most_one(before, after, marks_an_unpaid_sale),
         Step::CancelOwnSale => appends_at_most_one(before, after, |was, event| {
-            cancels_an_open_sale(CancelledBy::P1, was, event)
+            cancels_a_sale_this_party_may_cancel(CancelledBy::P1, was, event)
         }),
         Step::CancelASale => appends_at_most_one(before, after, |was, event| {
-            cancels_an_open_sale(CancelledBy::P2, was, event)
+            cancels_a_sale_this_party_may_cancel(CancelledBy::P2, was, event)
         }),
         Step::StopAndStart => true,
     });
@@ -104,8 +103,6 @@ fn after_each_command_and_start_sale_allocations_stay_within_net_sats_and_recove
     });
 }
 
-/// Each lot keeps its lot events, and at most one lot gains one more, which `is` on the lot before
-/// it.
 fn appends_at_most_one(before: &Lots, after: &Lots, is: fn(&Lot, &LotEvent) -> bool) -> bool {
     let pairs = before.iter().zip(after);
     let mut gained = vec![];
@@ -147,9 +144,7 @@ fn is_cancellation_by(party: CancelledBy, event: &LotEvent) -> bool {
     matches!(event, LotEvent::Cancellation { by, .. } if *by == party)
 }
 
-/// A cancellation by `party` of a sale that was open, and not marked I've paid when `party` is the
-/// P1.
-fn cancels_an_open_sale(party: CancelledBy, was: &Lot, event: &LotEvent) -> bool {
+fn cancels_a_sale_this_party_may_cancel(party: CancelledBy, was: &Lot, event: &LotEvent) -> bool {
     let LotEvent::Cancellation { sale, by } = event else {
         return false;
     };
@@ -173,7 +168,7 @@ fn allocated(lot: &Lot, events: &[(LotEventId, Time, LotEvent)]) -> u128 {
 
 fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
     let oracle = FixedSpot::new(Some(spot(8_000_000)));
-    let mut recorded = [0; RECORDED.len()];
+    let mut recorded = [0; EACH_MUST_BE_RECORDED.len()];
     for seed in FIXED_SEEDS {
         let folder = Folder::fresh();
         let path = folder.path().join("bitcoin-buddy.db");
@@ -227,7 +222,7 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                     Step::CancelOwnSale
                 }
                 12 => {
-                    if let Some(sale) = one_of_the_sales(&before, rest) {
+                    if let Some(sale) = one_of_the_opened_sales(&before, rest) {
                         bb.cancel_sale(sale, Time(0)).unwrap();
                     }
                     Step::CancelASale
@@ -248,18 +243,17 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
         }
         let events = before.iter().flat_map(|(_, _, events)| events);
         for (_, _, event) in events {
-            for ((_, is), count) in RECORDED.iter().zip(&mut recorded) {
+            for ((_, is), count) in EACH_MUST_BE_RECORDED.iter().zip(&mut recorded) {
                 *count += u32::from(is(event));
             }
         }
     }
-    for ((what, _), count) in RECORDED.iter().zip(recorded) {
+    for ((what, _), count) in EACH_MUST_BE_RECORDED.iter().zip(recorded) {
         assert!(count > 0, "no {what} was recorded from the fixed seeds");
     }
 }
 
-/// One of the sales opened on any lot, open or not.
-fn one_of_the_sales(lots: &Lots, bits: u64) -> Option<SaleRef> {
+fn one_of_the_opened_sales(lots: &Lots, bits: u64) -> Option<SaleRef> {
     let sales = lots.iter().flat_map(|(lot, _, events)| {
         let opened = events
             .iter()

@@ -67,7 +67,6 @@ pub enum AcceptanceOutcome {
     NoSale(NoAcceptance),
 }
 
-/// The sale a cancellation ended, with the fiat and the P1 that BB's reply names.
 #[derive(Debug)]
 pub(super) struct Cancelled {
     pub(super) sale: SaleRef,
@@ -239,8 +238,6 @@ pub(super) fn cancel_sale(
     Ok(Some(cancelled))
 }
 
-/// Leaves that P1 no screen, and drops each pay screen of the sale still queued to them. A wake
-/// word sends that screen again while a first one waits to go, so there can be more than one.
 fn cancel(
     write: &mut Write<'_>,
     open: OpenSale<'_>,
@@ -256,7 +253,7 @@ fn cancel(
         by,
     };
     write.append(sale.lot, now, cancellation)?;
-    write.dequeue_each(&p1.signal_number, &menu::pay_screen(open))?;
+    write.dequeue_each(&p1.signal_number, &menu::pay_screen_text(open))?;
     write.screen(&p1.signal_number, None)?;
     Ok(Cancelled {
         sale,

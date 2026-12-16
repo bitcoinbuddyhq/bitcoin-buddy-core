@@ -128,7 +128,6 @@ impl Write<'_> {
         Ok(())
     }
 
-    /// Removes each send of `body` still queued to `recipient`.
     pub(crate) fn dequeue_each(
         &mut self,
         recipient: &SignalNumber,

@@ -275,8 +275,7 @@ pub(super) fn an_offer_waits(write: &Write<'_>, now: Time) -> Result<bool, Error
     Ok(false)
 }
 
-/// The text of each pay screen of `open` that BB queues.
-pub(super) fn pay_screen(open: OpenSale<'_>) -> String {
+pub(super) fn pay_screen_text(open: OpenSale<'_>) -> String {
     buy::Screen::Pay(open.into()).show()
 }
 
