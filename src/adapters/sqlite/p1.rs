@@ -59,9 +59,9 @@ impl Write<'_> {
                 p1.signal_number.as_str(),
                 &p1.display_name,
                 &p1.nickname,
-                p1.base_premium.get().to_string(),
+                p1.base_premium.get().to_hundredths(),
                 introduction.map(|introduction| introduction.referring_p1.as_str()),
-                introduction.map(|introduction| introduction.referral_share.get().to_string()),
+                introduction.map(|introduction| introduction.referral_share.get().to_hundredths()),
                 p1.default_trade_amount.get().get().cast_signed(),
                 custody_mode(p1.custody_mode),
                 p1.deactivated,
@@ -88,7 +88,7 @@ impl Write<'_> {
             )?,
             P1Setting::BasePremium(premium) => self.transaction.execute(
                 "UPDATE p1 SET base_premium = ?2 WHERE id = ?1 AND deactivated = 0",
-                (p1.0, premium.get().to_string()),
+                (p1.0, premium.get().to_hundredths()),
             )?,
         };
         let set = rows == 1;
@@ -153,27 +153,19 @@ fn p1s(connection: &Connection) -> Result<Vec<(P1Id, P1)>, Error> {
 
 fn decode(row: &Row<'_>) -> rusqlite::Result<(P1Id, P1)> {
     let (id, signal_number, display_name, nickname, base_premium, amount, mode) =
-        <(u32, String, String, String, String, i64, String)>::try_from(row)?;
-    let (referring_p1, share): (Option<String>, Option<String>) = (row.get(7)?, row.get(8)?);
+        <(u32, String, String, String, u32, i64, String)>::try_from(row)?;
+    let (referring_p1, share): (Option<String>, Option<u32>) = (row.get(7)?, row.get(8)?);
     let wrote = "BB reads only the P1s it wrote";
     let introduction = referring_p1.zip(share).map(|(number, share)| Introduction {
         referring_p1: number.parse().expect(wrote),
-        referral_share: share
-            .parse::<Percent>()
-            .expect(wrote)
-            .try_into()
-            .expect(wrote),
+        referral_share: Percent::hundredths(share).try_into().expect(wrote),
     });
     let amount = Fiat::from(amount.cast_unsigned());
     let p1 = P1 {
         signal_number: signal_number.parse().expect(wrote),
         display_name,
         nickname,
-        base_premium: base_premium
-            .parse::<Percent>()
-            .expect(wrote)
-            .try_into()
-            .expect(wrote),
+        base_premium: Percent::hundredths(base_premium).try_into().expect(wrote),
         introduction,
         default_trade_amount: DefaultTradeAmount::new(amount, DefaultMinimumBuy::lowest())
             .expect(wrote),

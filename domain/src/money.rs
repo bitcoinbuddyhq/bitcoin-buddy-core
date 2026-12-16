@@ -283,6 +283,16 @@ impl Percent {
         Self(percent * 100)
     }
 
+    #[must_use]
+    pub const fn hundredths(hundredths: u32) -> Self {
+        Self(hundredths)
+    }
+
+    #[must_use]
+    pub const fn to_hundredths(self) -> u32 {
+        self.0
+    }
+
     /// This percent moved by `by`, and 0% when `by` would take it below 0%.
     #[must_use]
     pub const fn saturating_add_signed(self, by: SignedPercent) -> Self {
