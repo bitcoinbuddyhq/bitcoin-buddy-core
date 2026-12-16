@@ -199,3 +199,9 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`discuss.md:15`](.agents/skills/review-loop/discuss.md): It does not say that `asked` also covers a fix larger than the pull request, as `SKILL.md` does. Codex.
 - [`review.md:7`](.agents/skills/review-loop/review.md): It tells reviewers not to report a settled finding again, so they can leave out a `fixed` one that a later commit brings back. CodeRabbit.
 - [`SKILL.md:45`](.agents/skills/review-loop/SKILL.md): "Repeat this step" can be read as item 3 alone, and not as the whole CodeRabbit step. CodeRabbit.
+
+## PR 17
+
+- [`pricing.rs:176`](domain/src/pricing.rs): No test fails when BB chooses between "there is no maximum available" and "sats are not available for sale now" by the default minimum buy's price in place of the named amount's price. Codex.
+- [`buy.rs:373`](src/application/menu/buy.rs): No test fails when an accepted address that no longer opens a sale shows the address prompt again in place of the reason. Codex.
+- [`pricing.rs:168`](domain/src/pricing.rs): Naming an amount below the default minimum buy computes the maximum available on every open lot, where one check that the minimum fits would decide the reply. Codex.

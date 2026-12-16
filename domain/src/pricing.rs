@@ -3,7 +3,7 @@
 use crate::lot::{Lot, LotId, LotState, Time};
 use crate::minimum_buy::DefaultMinimumBuy;
 use crate::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedPercent};
-use crate::p1::{MAXIMUM_BUY, OutsideBuyBounds, outside_buy_bounds};
+use crate::p1::{MAXIMUM_BUY, outside_buy_bounds};
 use crate::{BasePremium, P1};
 
 pub const LOWEST_PRICE: FiatPerBitcoin = FiatPerBitcoin::whole(100_000);
@@ -82,8 +82,9 @@ pub enum NoSale {
     LotNotOpen,
     /// No lot is open, and at least two are offered.
     OnlyOfferedLots,
-    /// A lot is open at this price, the amount fits on none, and there is no maximum available.
-    DoesNotFit,
+    /// A lot is open at this price, and the greatest amount that fits on any open lot is below the
+    /// default minimum buy.
+    NoMaximumAvailable,
 }
 
 /// A sale a named fiat amount opens: its price, and the lot it opens on.
@@ -135,10 +136,10 @@ impl P1Price {
 /// # Errors
 ///
 /// [`NoSale::NoSpot`] without a spot, else [`NoSale::LotNotOpen`] or [`NoSale::OnlyOfferedLots`]
-/// when no lot is open, else [`NoSale::BelowDefaultMinimumBuy`], else, when `fiat` fits on no open
-/// lot, [`NoSale::OversizedRequest`] when it is above the maximum available, else
-/// [`NoSale::BelowBasePrice`] when its price is below the base price of every open lot, else
-/// [`NoSale::DoesNotFit`].
+/// when no lot is open. Else, when `fiat` fits on no open lot: with a maximum available,
+/// [`NoSale::OversizedRequest`] above it and [`NoSale::BelowDefaultMinimumBuy`] otherwise; without
+/// one, [`NoSale::BelowBasePrice`] when its price is below the base price of every open lot, else
+/// [`NoSale::NoMaximumAvailable`].
 pub fn opening(
     base_premium: BasePremium,
     fiat: Fiat,
@@ -156,10 +157,6 @@ pub fn opening(
             _ => NoSale::OnlyOfferedLots,
         });
     }
-    if let Some(OutsideBuyBounds::BelowDefaultMinimumBuy(least)) = outside_buy_bounds(fiat, minimum)
-    {
-        return Err(NoSale::BelowDefaultMinimumBuy(least));
-    }
     let p1_price = P1Price {
         base_premium,
         rate: spot,
@@ -175,10 +172,11 @@ pub fn opening(
         Some(maximum_available) if maximum_available < fiat => {
             NoSale::OversizedRequest { maximum_available }
         }
-        _ if is_below_every_base_price(priced.price, open().map(|(_, lot)| lot)) => {
+        Some(_) => NoSale::BelowDefaultMinimumBuy(minimum.get()),
+        None if is_below_every_base_price(priced.price, open().map(|(_, lot)| lot)) => {
             NoSale::BelowBasePrice
         }
-        _ => NoSale::DoesNotFit,
+        None => NoSale::NoMaximumAvailable,
     })
 }
 

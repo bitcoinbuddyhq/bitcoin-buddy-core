@@ -10,6 +10,7 @@ P2 records fiat and sats sold on a lot with no P1, from the lot screen's Externa
 - `ext-closing`: recovering the cost while P1 sales are open: `closing`.
 - `ext-settlement-pending`: recovering the cost with no open sale: `settlement pending`.
 - `ext-loss`: selling every sat below the cost: `closed at a loss`.
+- `ext-final-sale`: recording the last Rs. 428, below the default minimum buy.
 
 ## How to get to it (user POV)
 
@@ -30,6 +31,7 @@ Preconditions:
 - **Check the lot ledger.** `$B db "select kind, fields from lot_event where kind = 'external sale';"` shows `{"fiat":4000,"note":"cash at the meetup","sats":50000,"send":{"now":"bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"}}` and `{"fiat":8000,"sats":100000,"send":"later"}`. Lot sales lists both as `External sale` rows.
 - **Closing (`ext-closing`).** Run `cleanup`, then `launch --spot 9000000`, so lot 1 has no external sale. Play [baselines/p1-asha.txt](../baselines/p1-asha.txt) and [baselines/lot-1.txt](../baselines/lot-1.txt), and open Asha's Rs. 10,000 sale ([buy.md](./buy.md) up to the pay screen). Then as P2, record a send-later external sale on lot 1 of `500000` sats for `75000`. The lot screen starts `Lot 1: closing`, with `Rs. 0 to recover`.
 - **Settlement pending (`ext-settlement-pending`).** On a lot like lot 1 with no sale, record `850000` sats for `85000`. The lot screen starts `Lot <n>: settlement pending`, with `Current: 150,000 sats left, Rs. 0 to recover`.
+- **Final sale (`ext-final-sale`).** On a lot like lot 1 with no sale, record `850000` sats for `84572`. The lot screen starts `Lot <n>: open`, with `Current: 150,000 sats left, Rs. 428 to recover`. Then `1`, `4280`, `429` gets `The fiat or the sats do not fit.`. `428`, `2`, `2`, `1` gets `External sale recorded.`, and the lot screen starts `Lot <n>: settlement pending`.
 - **Closed at a loss (`ext-loss`).** On a lot like lot 1 with no sale, record `1000000` sats for `50000`. The lot screen starts `Lot <n>: closed at a loss`, with `Current: 0 sats left, Rs. 35,000 to recover`.
 
 ## Gotchas
