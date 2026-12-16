@@ -28,7 +28,7 @@ About five minutes on 12 cores. It needs Java 11 or later and `cargo`. Where Jav
 | `model` | Checks every rule in every order of steps, within the bounds | `ok` |
 | `breaks` | Breaks one part of the code in the model at a time | `ok`: each break is caught |
 | `lag` | Checks the rules when Signal is slow | `KNOWN`: the open finding below |
-| `deep` | As `model`, with 3 messages and 2 stops, in about 40 minutes. Not in the default run | `ok` |
+| `deep` | As `model`, with 3 messages, 2 stops, and no cancel by P2, in about 70 minutes and 30 GB of disk. Not in the default run | `ok` |
 
 `replay` is the part that reads your Rust. `model` reads only the TLA+. So after a change to the code, a pass of `model` alone says nothing about that change.
 
@@ -108,7 +108,7 @@ The last commit at which someone confirmed that the model describes `src/bot.rs`
 
 ## Bounds and assumptions
 
-Checked: 2 P1s, 2 messages, 4 sends that BB queues, or 3 once P2 cancels a sale, 1 cancel by P2, and 1 stop, in every order, with every answer signal-cli gives. `deep` takes 3 messages and 2 stops. A longer run can still hold a bug that none of these reach.
+Checked: 2 P1s, 2 messages, 4 sends that BB queues, or 3 once P2 cancels a sale, 1 cancel by P2, and 1 stop, in every order, with every answer signal-cli gives. `deep` takes 3 messages and 2 stops, and P2 cancels nothing there. A longer run can still hold a bug that none of these reach.
 
 Assumed, and not checked:
 

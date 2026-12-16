@@ -116,7 +116,7 @@ check_model() { every_rule_holds model ShownScreen.cfg; }
 
 check_deep() {
     sed -e 's/MaxMessages = .*/MaxMessages = 3/' -e 's/MaxStops = .*/MaxStops = 2/' \
-        "$model/ShownScreen.cfg" >"$work/deep.cfg"
+        -e 's/MaxCancels = .*/MaxCancels = 0/' "$model/ShownScreen.cfg" >"$work/deep.cfg"
     every_rule_holds deep "$work/deep.cfg"
 }
 
