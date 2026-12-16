@@ -1,3 +1,5 @@
+mod onboarded;
+mod sends;
 mod support;
 
 use std::ops::RangeInclusive;
@@ -7,11 +9,12 @@ use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{
-    CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, Recorded, SaleState,
-    Sending, Time,
+    CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, OpenedBy, Recorded,
+    SaleOpened, SaleState, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
-use bitcoin_buddy::domain::{NewP1, SignalNumber};
+use bitcoin_buddy::domain::{File, NewP1, SignalNumber};
+use onboarded::add_onboarded;
 use support::Folder;
 
 const FIXED_SEEDS: RangeInclusive<u64> = 0..=15;
@@ -26,6 +29,7 @@ type Lots = Vec<(LotId, Lot, Vec<(LotEventId, Time, LotEvent)>)>;
 enum Step {
     RecordALot,
     OpenASale,
+    AcceptAnOffer,
     RecordAnExternalSale,
     MarkPaid,
     StopAndStart,
@@ -38,6 +42,7 @@ fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
         Step::OpenASale => appends_at_most_one(before, after, |event| {
             matches!(event, LotEvent::SaleOpened(_))
         }),
+        Step::AcceptAnOffer => appends_at_most_one(before, after, opens_by_offer_acceptance),
         Step::RecordAnExternalSale => appends_at_most_one(before, after, |event| {
             matches!(event, LotEvent::ExternalSale(_))
         }),
@@ -87,6 +92,16 @@ fn appends_at_most_one(before: &Lots, after: &Lots, is: fn(&LotEvent) -> bool) -
     before.len() == after.len() && gained.len() <= 1
 }
 
+const fn opens_by_offer_acceptance(event: &LotEvent) -> bool {
+    matches!(
+        event,
+        LotEvent::SaleOpened(SaleOpened {
+            opened_by: OpenedBy::OfferAcceptance,
+            ..
+        })
+    )
+}
+
 fn marks_at_most_one_open_sale_paid(before: &Lots, after: &Lots) -> bool {
     let pairs = before.iter().zip(after);
     let mut marked = 0;
@@ -121,19 +136,20 @@ fn allocated(lot: &Lot, events: &[(LotEventId, Time, LotEvent)]) -> u128 {
 
 fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
     let oracle = FixedSpot::new(Some(spot(8_000_000)));
+    let mut acceptances = 0;
     for seed in FIXED_SEEDS {
         let folder = Folder::fresh();
         let path = folder.path().join("bitcoin-buddy.db");
         let mut bb = Bb::open(&path).unwrap();
         for nth in 0..P1S {
-            bb.add_p1(p1(nth)).unwrap().unwrap();
+            add_onboarded(&mut bb, p1(nth));
         }
         let mut before = lots(&bb, &path);
         let mut state = seed;
         for nth in 0..40 {
             let bits = split_mix_64(&mut state);
-            let rest = bits / 9;
-            let step = match bits % 9 {
+            let rest = bits / 11;
+            let step = match bits % 11 {
                 0 => {
                     drop(bb);
                     bb = Bb::open(&path).unwrap();
@@ -156,11 +172,17 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                     bb.record_lot(lot(rest), Time(0)).unwrap();
                     Step::RecordALot
                 }
-                _ => {
+                7..=8 => {
                     let lot = LotId(u32::try_from(1 + rest % 4).unwrap());
                     bb.record_external_sale(lot, external_sale(rest / 4))
                         .unwrap();
                     Step::RecordAnExternalSale
+                }
+                _ => {
+                    let destination = Some(ADDRESS.parse().unwrap());
+                    bb.accept_offer(&signal_number(rest % P1S), destination, Time(0))
+                        .unwrap();
+                    Step::AcceptAnOffer
                 }
             };
             let after = lots(&bb, &path);
@@ -170,7 +192,15 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
             );
             before = after;
         }
+        let events = before.iter().flat_map(|(_, _, events)| events);
+        acceptances += events
+            .filter(|(_, _, event)| opens_by_offer_acceptance(event))
+            .count();
     }
+    assert!(
+        acceptances > 0,
+        "no acceptance opened a sale from the fixed seeds"
+    );
 }
 
 fn lots(bb: &Bb, path: &Path) -> Lots {
@@ -190,9 +220,22 @@ fn lot(bits: u64) -> Recorded {
         acquisition_price: spot(7_500_000),
         base_price: spot(8_000_000),
         fiat_account: "p2-lot@fixture".to_owned(),
-        offering: Offering::NotOffered,
+        offering: if (bits / 1_000_000).is_multiple_of(2) {
+            Offering::NotOffered
+        } else {
+            Offering::Offered(screenshot())
+        },
         comment: bits.is_multiple_of(2).then(|| "March buy".to_owned()),
     }
+}
+
+fn screenshot() -> Screenshot {
+    let file = File {
+        id: "9bd8f2c1.png".to_owned(),
+        name: "rate.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    };
+    Screenshot::try_from(&file).unwrap()
 }
 
 /// Up to 100,000 sats for up to 10,000 fiat, 0 included, so some fit a lot and some do not.

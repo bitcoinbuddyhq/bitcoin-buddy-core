@@ -128,6 +128,18 @@ impl Write<'_> {
         Ok(())
     }
 
+    pub(crate) fn dequeue_all_but_a_backup(
+        &mut self,
+        recipient: &SignalNumber,
+    ) -> Result<(), Error> {
+        self.transaction.execute(
+            "DELETE FROM outbound
+            WHERE recipient = ?1 AND id NOT IN (SELECT send FROM backup WHERE send IS NOT NULL)",
+            (recipient.as_str(),),
+        )?;
+        Ok(())
+    }
+
     /// The queue does not release `send` before `time`.
     pub(crate) fn hold_until(&mut self, send: SendId, time: Time) -> Result<(), Error> {
         self.transaction.execute(

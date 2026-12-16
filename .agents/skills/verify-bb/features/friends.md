@@ -10,6 +10,7 @@ P2 opens a P1 from Friends, then Open a friend. The friend's screen shows that P
 - `friend-sip`: SIP. Not built: `To be implemented.`.
 - `friend-deactivate`: Deactivate, its confirm, and the refusal while the P1 has an open sale.
 - `friend-deactivated`: the deactivated P1's screen and rows, and no reply to their messages.
+- `friend-queued`: deactivation removes what is still queued to that P1.
 
 ## How to get to it (user POV)
 
@@ -31,6 +32,7 @@ Preconditions:
 - **Deactivation (`friend-deactivate`).** Add `+910000000004` Mira as in [add-p1.md](./add-p1.md), with `listen +910000000004` first. Open her screen and send `2`, then `1`. P2 gets `Mira deactivated.` and the screen with `Status: deactivated` under `Custody mode: self-custody`.
 - **Deactivated screen (`friend-deactivated`).** `2` gets `Mira is already deactivated.` above the screen. `1` gets `Mira is deactivated.` above the screen, with no prompt. `0` shows the list with `Mira, base premium 2%, deactivated`.
 - **No reply (`friend-deactivated`).** As Mira: `start` and `trade` each end with `(no reply to +910000000004)`. `$B db "select nickname, deactivated from p1;"` shows `Mira|1`.
+- **Nothing queued arrives (`friend-queued`).** Add `+910000000005` Tara as in [add-p1.md](./add-p1.md), with `listen +910000000005` first. As P2, announce `Desk opens at 10.` with no file, as in [announce.md](./announce.md). Within 15 seconds of `Announced.`, open Tara's screen and deactivate her: `2`, her row, `2`, `1`. `$B db "select recipient, body from outbound;"` prints nothing. Wait 15 seconds. `$B show +910000000005` has no `Desk opens at 10.`, and Asha's transcript has it.
 
 ## Gotchas
 
