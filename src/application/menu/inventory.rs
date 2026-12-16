@@ -7,7 +7,7 @@ use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::{record_external_sale, record_lot};
 use crate::domain::lot::{self, Lot, LotId, LotSale, LotState, Offering, Recorded, Sending, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
-use crate::domain::pricing::PRICES;
+use crate::domain::pricing::{HIGHEST_PRICE, LOWEST_PRICE, is_in_price_range};
 use crate::domain::{File, MainnetAddress, P1, P1Id};
 use crate::ports::ElectrumRpc;
 
@@ -314,8 +314,8 @@ impl Screen {
             Some(Above::Rejected(Rejection::NotAccepted)) => format!("{NOT_ACCEPTED}\n{screen}"),
             Some(Above::Rejected(Rejection::OutsidePriceRange)) => format!(
                 "A price is from {} to {} per bitcoin.\n{screen}",
-                Rupees(Fiat::from(*PRICES.start())),
-                Rupees(Fiat::from(*PRICES.end())),
+                Rupees(LOWEST_PRICE.nearest_per_bitcoin()),
+                Rupees(HIGHEST_PRICE.nearest_per_bitcoin()),
             ),
             Some(Above::ExternalSaleRecorded) => format!("External sale recorded.\n{screen}"),
             Some(Above::DoesNotFit(current)) => {
@@ -605,7 +605,7 @@ impl Step {
 fn price(text: &str) -> Result<FiatPerBitcoin, Rejection> {
     let fiat = number(text).ok_or(Rejection::NotAccepted)?;
     let price = FiatPerBitcoin::per_bitcoin(fiat.into()).or(Err(Rejection::NotAccepted))?;
-    if PRICES.contains(&fiat) {
+    if is_in_price_range(price) {
         Ok(price)
     } else {
         Err(Rejection::OutsidePriceRange)

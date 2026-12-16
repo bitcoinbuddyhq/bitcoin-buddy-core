@@ -6,7 +6,7 @@ use serde_json::value::RawValue;
 use ureq::Agent;
 
 use crate::domain::money::{Fiat, FiatPerBitcoin};
-use crate::domain::pricing::PRICES;
+use crate::domain::pricing::is_in_price_range;
 use crate::ports::PriceOracle;
 
 const TIMEOUT: Duration = Duration::from_secs(5);
@@ -84,8 +84,8 @@ impl PriceOracle for HttpPriceOracle {
 }
 
 fn spot(price: &str) -> Option<FiatPerBitcoin> {
-    let fiat = Fiat::nearest_to(price).filter(|fiat| PRICES.contains(&fiat.get()))?;
-    FiatPerBitcoin::per_bitcoin(fiat).ok()
+    let spot = FiatPerBitcoin::per_bitcoin(Fiat::nearest_to(price)?).ok()?;
+    is_in_price_range(spot).then_some(spot)
 }
 
 #[derive(Clone, Copy, Debug)]

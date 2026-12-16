@@ -190,6 +190,14 @@ impl FiatPerBitcoin {
         })
     }
 
+    pub(crate) const fn whole(fiat: u64) -> Self {
+        let not_zero = "a price and a bitcoin's sats are not zero";
+        Self {
+            fiat: NonZeroU64::new(fiat).expect(not_zero),
+            sats: NonZeroU64::new(SATS_PER_BITCOIN).expect(not_zero),
+        }
+    }
+
     /// # Errors
     ///
     /// The fiat is zero.
