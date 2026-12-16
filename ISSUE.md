@@ -202,3 +202,4 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`fake_signal_cli.rs:729`](tests/fake_signal_cli.rs): No test fails when each file gets its own 5 seconds, because the bot stops at the first that times out. Codex.
 - [`signal_cli.rs:327`](src/adapters/signal_cli.rs): An answer that becomes readable between the 5-second deadline and the bot's one look at it still counts. Codex. Grok does not agree that this is a defect.
 - [`signal_cli.rs:326`](src/adapters/signal_cli.rs): Writing a `getAttachment` request is outside the 5 seconds, so the bot waits longer while signal-cli reads nothing. CodeRabbit.
+- [`bot.rs:46`](src/bot.rs): The loop sends what is due before it handles what it read while it checked P2's files. Code item `expire-sale` must handle an I've paid read then before it sends sale expiry, or a sale ends on an I've paid that arrived in time. Claude.
