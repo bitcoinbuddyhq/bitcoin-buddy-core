@@ -158,17 +158,13 @@ Friends → Add accepts P2's own number, because a Signal number that is not alr
 
 Proposal: Add's Signal-number prompt refuses P2's own number and repeats, as Backup holder does. The rule that deactivating that P1 removes nothing queued to P2 ([p1](docs/spec/p1.md)) then goes too.
 
-## 27. What does a P1 get when their sale is cancelled or confirmed?
+## 27. What does a P1 get when their fiat is confirmed?
 
-Settle this before Code item `cancel-sale`, and the confirm before Code item `confirm-fiat`.
+Settle this before Code item `confirm-fiat`.
 
-Open sales → Cancel sends the cancel-a-sale command, and Confirm fiat sends the confirm-fiat command ([menu](docs/spec/menu.md), [lot](docs/spec/lot.md)). No spec says what that P1 receives, or which screen they have after. A sale expiry sends that P1 a message that shows the P1 main menu ([menu](docs/spec/menu.md)), and after a restart, the pay screen of a sale that ended another way is no screen.
+Confirm fiat sends the confirm-fiat command ([menu](docs/spec/menu.md), [lot](docs/spec/lot.md)). No spec says what that P1 receives, or which screen they have after. A sale expiry sends that P1 a message that shows the P1 main menu, and a cancellation leaves them no screen ([menu](docs/spec/menu.md)). After a restart, the pay screen of a sale that ended another way is no screen.
 
-Not settled:
-
-- Whether P2's Cancel sends that P1 a message, and which screen it shows.
-- Whether Confirm fiat sends that P1 a message, and which screen it shows.
-- The reply to the P1's own Cancel on the pay screen.
+Not settled: whether Confirm fiat sends that P1 a message, and which screen it shows.
 
 ## 28. Can a P1 go back to an offer they left?
 
