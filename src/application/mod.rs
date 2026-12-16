@@ -29,7 +29,7 @@ pub use backup::{BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber, R
 pub use minimum_buy::DefaultMinimumBuyOutcome;
 pub use outbound::{Due, Outbound};
 pub use restore::{NotRestored, restore};
-pub use sale::{Request, SaleOutcome};
+pub use sale::{AcceptanceOutcome, Request, SaleOutcome};
 
 const RETRY_AFTER_MILLIS: i64 = 60_000;
 const ONE_P1_AT_A_TIME_MILLIS: i64 = 15_000;
@@ -232,8 +232,10 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(added)
     }
 
-    /// P2's deactivate-a-P1 command. The P1 stays recorded, introduction included. None for a
-    /// Signal number that is no P1's, and for a P1 with an open sale, who stays active.
+    /// P2's deactivate-a-P1 command. The P1 stays recorded, introduction included. BB drops their
+    /// screen, an offer included, and each send still queued to them, except a backup. For P2's own
+    /// number, it drops neither. None for a Signal number that is no P1's, and for a P1 with an
+    /// open sale, who stays active.
     ///
     /// # Errors
     ///
@@ -243,7 +245,7 @@ impl<E: ElectrumRpc> Bb<E> {
         let Some(id) = write.p1_id(number)? else {
             return Ok(None);
         };
-        let deactivation = deactivate_p1(&mut write, id, clock::now())?;
+        let deactivation = deactivate_p1(&mut write, id, number, clock::now())?;
         write.commit()?;
         Ok((deactivation == Deactivation::Deactivated).then_some(id))
     }
@@ -270,6 +272,28 @@ impl<E: ElectrumRpc> Bb<E> {
         let mut write = self.database.write()?;
         let spot = SpotSource { oracle, now };
         let outcome = sale::open_sale(&mut write, spot, p1, request, destination)?;
+        write.commit()?;
+        Ok(outcome)
+    }
+
+    /// A P1's accept-an-offer command. A sale opens on the offered lot at the fiat and the sats of
+    /// the offer BB holds for that P1. None for a Signal number that is no P1's, or a deactivated
+    /// P1.
+    ///
+    /// A self-custody P1's sale is paid to `destination`. A custody P1's sale has none, and one
+    /// given is not kept.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. No sale is then opened, and the offer stays.
+    pub fn accept_offer(
+        &mut self,
+        p1: &SignalNumber,
+        destination: Option<MainnetAddress>,
+        now: Time,
+    ) -> Result<Option<AcceptanceOutcome>, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let outcome = sale::accept_offer(&mut write, p1, destination, now)?;
         write.commit()?;
         Ok(outcome)
     }
@@ -399,9 +423,9 @@ impl<E: ElectrumRpc> Bb<E> {
     }
 
     /// signal-cli answered `send`. A timestamp removes it. A network failure keeps it for 60
-    /// seconds from `now`, and any other rejection drops it, with the offer it shows. A rejected
-    /// backup or reminder falls due again an hour after BB made it, and a rejected backup gets P2
-    /// a note.
+    /// seconds from `now`, and any other rejection drops it, with the offer it shows. An offer
+    /// whose address prompt was rejected stays. A rejected backup or reminder falls due again an
+    /// hour after BB made it, and a rejected backup gets P2 a note.
     ///
     /// # Errors
     ///
@@ -432,7 +456,7 @@ impl<E: ElectrumRpc> Bb<E> {
             } => {
                 write.dequeue(id)?;
                 if write.awaits(id)? {
-                    menu::drop_offer(&mut write, &to)?;
+                    menu::drop_shown_offer(&mut write, &to)?;
                 }
                 backup::rejected(&mut write, id)?;
             }
@@ -633,12 +657,17 @@ enum Deactivation {
 fn deactivate_p1(
     write: &mut Write<'_>,
     p1: P1Id,
+    number: &SignalNumber,
     now: Time,
 ) -> Result<Deactivation, sqlite::Error> {
     if open_sale_of(p1, &write.lots()?).is_some() {
         return Ok(Deactivation::HasOpenSale);
     }
     write.deactivate(p1, now)?;
+    if write.p2()?.as_ref() != Some(number) {
+        write.close_screen(number)?;
+        write.dequeue_all_but_a_backup(number)?;
+    }
     Ok(Deactivation::Deactivated)
 }
 

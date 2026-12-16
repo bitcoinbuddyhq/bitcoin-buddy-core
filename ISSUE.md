@@ -142,17 +142,17 @@ Proposal: External sale refuses send now below 546 sats, the highest of those li
 
 **Review severity** Medium
 
-Settle this before Code item `accept-offer`, whose custody acceptance shows the pay screen in reply to `1`, as custody Buy's Confirm does now.
+Settle this before Code item `on-device-check`, the first item that runs BB on a real phone, where how late a screen arrives can be measured.
 
-BB skips a sender's messages until signal-cli answers the send that shows that sender's screen, so that a repeated `1` never counts as I've paid ([menu](docs/spec/menu.md)). signal-cli answers once Signal's server accepts the send, and the P1's phone can get it later. A custody P1 who taps Confirm `1` again before the pay screen arrives then marks I've paid. P2 gets a false alert, the sale no longer expires, and the P1 cannot cancel it. No bitcoin moves, because P2 confirms fiat only after it arrives.
+BB skips a sender's messages until signal-cli answers the send that shows that sender's screen, so that a repeated `1` never counts as I've paid ([menu](docs/spec/menu.md)). signal-cli answers once Signal's server accepts the send, and the P1's phone can get it later. A custody P1 who taps `1` again on Buy's Confirm or on an offer before the pay screen arrives then marks I've paid. P2 gets a false alert, the sale no longer expires, and the P1 cannot cancel it. No bitcoin moves, because P2 confirms fiat only after it arrives.
 
-An offer opens its screen without that P1 asking, so one tap is enough there. A P1 types `1` for Buy on the P1 main menu, and an offer to that P1 goes out before the `1` reaches BB. Once signal-cli answers the offer's send, BB reads that `1` on the offer. Today it repeats the offer. From `accept-offer` it accepts an offer that P1 has not seen, which opens a sale and reserves its fiat.
+An offer opens its screen without that P1 asking, so one tap is enough there. A P1 types `1` for Buy on the P1 main menu, and an offer to that P1 goes out before the `1` reaches BB. Once signal-cli answers the offer's send, BB reads that `1` on the offer. In custody mode it accepts an offer that P1 has not seen, which opens a sale and reserves its fiat. In self-custody it shows the address prompt, and nothing is reserved.
 
 Proposal: BB reads that sender's messages once Signal's delivery receipt for that send arrives, in place of signal-cli's answer. That changes a rule that landed with `outbound-queue`, so it needs an ADR.
 
 Not settled:
 
-- Whether `subscribeReceive` gives the bot each delivery receipt with the timestamp signal-cli gave that send.
+- Whether a delivery receipt reaches the bot on P2's phone. signal-cli 0.14.9's `JsonReceiptMessage` has `isDelivery` and the `timestamps` of the sends it answers, so its JSON-RPC can carry one. No run has shown one.
 - Whether moving I've paid off `1` is enough instead. The row left on `1` takes the repeated tap, and Cancel there would cancel the sale the P1 just opened. It does not help with an offer.
 - Whether a digit the P1 typed before the offer arrived always reaches signal-cli before the offer's delivery receipt. If not, the proposal does not settle the offer.
 
@@ -162,15 +162,7 @@ Settle this before Code item `on-device-check`, the first item that runs BB on P
 
 Friends → Add accepts P2's own number, because a Signal number that is not already a P1 needs only the shape in [messaging](docs/spec/messaging.md) ([menu](docs/spec/menu.md)). BB reads every message from that number as P2's, so that P1 never finishes onboarding or opens a sale, and its welcome and each announcement go to P2's Note to Self. Backups → Backup holder already refuses P2's own number ([backup](docs/spec/backup.md)).
 
-Proposal: Add's Signal-number prompt refuses P2's own number and repeats, as Backup holder does.
-
-## 26. Does deactivating a P1 drop an announcement queued to them?
-
-Settle this before Code item `accept-offer`, which removes an offer queued to a P1 when that P1 is deactivated ([p1](docs/spec/p1.md)).
-
-An announcement leaves one P1 at a time, 15 seconds apart, so its last copy can wait minutes ([p1](docs/spec/p1.md)). A P1 whom P2 deactivates in that time still gets it, because neither deactivation nor the outbound queue removes it ([messaging](docs/spec/messaging.md)). The P1 spec says what deactivation does to a queued offer, and not to a queued announcement.
-
-Proposal: deactivating a P1 removes each announcement queued to them, as it removes a queued offer.
+Proposal: Add's Signal-number prompt refuses P2's own number and repeats, as Backup holder does. The rule that deactivating that P1 removes nothing queued to P2 ([p1](docs/spec/p1.md)) then goes too.
 
 ## 27. What does a P1 get when their sale is cancelled or confirmed?
 
@@ -183,3 +175,13 @@ Not settled:
 - Whether P2's Cancel sends that P1 a message, and which screen it shows.
 - Whether Confirm fiat sends that P1 a message, and which screen it shows.
 - The reply to the P1's own Cancel on the pay screen.
+
+## 28. Can a P1 go back to an offer they left?
+
+Settle this before Code item `expire-offer`, which ends each offer that was not accepted.
+
+BB holds an offer only as that P1's screen ([menu](docs/spec/menu.md)). Anything that shows that P1 another screen drops the offer, with hours of its 24 left: `0` on the offer, `trade` or `buy`, and an offer on a second offered lot. That P1 can no longer accept it, and no message says so. The offer's own message is still in their chat, and a `1` they send after reading it answers the screen they are on now.
+
+Every P1 who holds an offer on one offered lot gets one on the next, so once P2 records a second offered lot, no P1 can accept on the first. When signal-cli rejects the second offer for a reason other than a network failure, that P1 has neither.
+
+Proposal: BB keeps each offer until it expires, and a wake word shows the latest one, as it shows an open sale's pay screen. `0` there shows the P1 main menu.

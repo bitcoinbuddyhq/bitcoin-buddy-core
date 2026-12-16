@@ -6,8 +6,10 @@ use std::path::{Path, PathBuf};
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::domain::lot::{CustodyMode, Lot, LotId, LotState, Offering, Time};
-use bitcoin_buddy::domain::money::{Fiat, Sats};
+use bitcoin_buddy::domain::lot::{
+    CustodyMode, Lot, LotId, LotState, Offering, Recorded, Screenshot, Time,
+};
+use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
 use onboarded::add_onboarded;
 use rusqlite::Connection;
@@ -17,6 +19,7 @@ use support::Folder;
 const P2: &str = "+910000000000";
 const P1: &str = "+910000000001";
 const BEA: &str = "+910000000002";
+const WREN: &str = "+910000000005";
 const NEITHER_P2_NOR_A_P1: &str = "+910000000007";
 const CHAT: &str = "hello from a friend";
 
@@ -24,6 +27,15 @@ const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
 To be implemented.
 1. Refer a friend
 0. Go back";
+
+const ADDRESS_PROMPT: &str = "\
+Enter your bitcoin address.
+0. Go back";
+
+const PAY_46480: &str = "\
+Pay Rs. 46,480 to p2-lot@fixture.
+1. I've paid
+2. Cancel";
 
 const THIRD_STEP: &str = "\
 3/5 Bitcoin, not crypto. Other coins are gambling. Retiring early is a long-term hope, not a promise.
@@ -178,6 +190,33 @@ fn bea() -> NewP1 {
     }
 }
 
+fn wren_on_her_offer(folder: &Folder) -> Bb {
+    let wren = NewP1 {
+        signal_number: WREN.parse().unwrap(),
+        display_name: "Wren".to_owned(),
+        nickname: "Wren".to_owned(),
+        base_premium: "4%".parse().unwrap(),
+        default_trade_amount: 46_480.into(),
+        custody_mode: CustodyMode::SelfCustody,
+        ..ada()
+    };
+    let rate = |fiat: u64| FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap();
+    let offered_lot = Recorded {
+        net_sats: 1_066_666.into(),
+        acquisition_price: rate(7_500_000),
+        purchase_cost: 80_000.into(),
+        base_price: rate(8_000_000),
+        fiat_account: "p2-lot@fixture".to_owned(),
+        offering: Offering::Offered(Screenshot::try_from(&rate_png()).unwrap()),
+        comment: None,
+    };
+    let mut bb = open(folder);
+    add_onboarded(&mut bb, wren);
+    bb.record_lot(offered_lot, Time(0)).unwrap();
+    answer_sends(&mut bb);
+    bb
+}
+
 fn files_holding(folder: &Path, text: &str) -> Vec<PathBuf> {
     let files = std::fs::read_dir(folder).unwrap();
     let holds = |path: &PathBuf| {
@@ -231,6 +270,30 @@ fn ada_on_the_second_onboarding_step_sees_the_third_for_4_years_after_a_restart(
     let mut bb = restart(bb, &folder);
 
     assert_eq!(send(&mut bb, &p1, "4 years").as_deref(), Some(THIRD_STEP));
+}
+
+#[test]
+fn the_worked_p1_on_their_offer_is_prompted_for_the_address_for_1_after_a_restart() {
+    let folder = Folder::fresh();
+    let bb = wren_on_her_offer(&folder);
+
+    let mut bb = restart(bb, &folder);
+
+    let wren = Sender::Other(WREN.parse().unwrap());
+    assert_eq!(send(&mut bb, &wren, "1").as_deref(), Some(ADDRESS_PROMPT));
+}
+
+#[test]
+fn a_bitcoin_address_at_an_offer_s_address_prompt_gets_the_pay_screen_after_a_restart() {
+    let folder = Folder::fresh();
+    let wren = Sender::Other(WREN.parse().unwrap());
+    let mut bb = wren_on_her_offer(&folder);
+    send(&mut bb, &wren, "1");
+
+    let mut bb = restart(bb, &folder);
+
+    let address = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
+    assert_eq!(send(&mut bb, &wren, address).as_deref(), Some(PAY_46480));
 }
 
 #[test]

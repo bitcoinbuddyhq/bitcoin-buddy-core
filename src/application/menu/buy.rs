@@ -31,7 +31,7 @@ const NO_SALE_ROWS: &str = "\
 
 const GO_BACK: &str = "0. Go back";
 
-const ADDRESS_PROMPT: &str = "\
+pub(super) const ADDRESS_PROMPT: &str = "\
 Enter your bitcoin address.
 0. Go back";
 

@@ -178,7 +178,7 @@ impl<'a> P1Screen<'a> {
 
     const fn file(&self) -> Option<&File> {
         match self {
-            Self::Offer(screen) => Some(screen.screenshot()),
+            Self::Offer(screen) => screen.file(),
             Self::Main | Self::More | Self::Step(_) | Self::Buy(_) | Self::Faq => None,
         }
     }
@@ -234,13 +234,28 @@ pub(super) fn offer(
     P1Answer::shows(P1Screen::Offer(screen)).into()
 }
 
-pub(super) fn drop_offer(write: &mut Write<'_>, p1: &SignalNumber) -> Result<(), Error> {
+fn offer_screen(write: &Write<'_>, p1: &SignalNumber) -> Result<Option<offer::Screen>, Error> {
     let stored = write.stored_screen(p1)?;
-    if stored
-        .as_deref()
-        .and_then(offer::Screen::from_stored)
-        .is_some()
-    {
+    Ok(stored.as_deref().and_then(offer::Screen::from_stored))
+}
+
+pub(super) fn stored_offer(
+    write: &Write<'_>,
+    p1: &SignalNumber,
+) -> Result<Option<(LotId, Priced)>, Error> {
+    let screen = offer_screen(write, p1)?;
+    Ok(screen.map(|screen| screen.lot_and_priced()))
+}
+
+pub(super) fn drop_offer(write: &mut Write<'_>, p1: &SignalNumber) -> Result<(), Error> {
+    if offer_screen(write, p1)?.is_some() {
+        write.close_screen(p1)?;
+    }
+    Ok(())
+}
+
+pub(super) fn drop_shown_offer(write: &mut Write<'_>, p1: &SignalNumber) -> Result<(), Error> {
+    if offer_screen(write, p1)?.is_some_and(|screen| !screen.is_at_the_address_prompt()) {
         write.close_screen(p1)?;
     }
     Ok(())
@@ -249,12 +264,7 @@ pub(super) fn drop_offer(write: &mut Write<'_>, p1: &SignalNumber) -> Result<(),
 /// Whether any P1's screen is an offer.
 pub(super) fn an_offer_waits(write: &Write<'_>) -> Result<bool, Error> {
     for (_, p1) in write.p1s()? {
-        let stored = write.stored_screen(&p1.signal_number)?;
-        if stored
-            .as_deref()
-            .and_then(offer::Screen::from_stored)
-            .is_some()
-        {
+        if offer_screen(write, &p1.signal_number)?.is_some() {
             return Ok(true);
         }
     }
@@ -449,7 +459,7 @@ fn p1<'a>(
         (Some(P1Screen::More), _) if is_digit(text) => P1Answer::replies(screen, MORE_MENU),
         (Some(P1Screen::Buy(buy)), _) => buy.answer(text, number, write, oracle)?,
         (Some(P1Screen::Faq), _) => faq::answer(text),
-        (Some(P1Screen::Offer(offer)), _) => offer.answer(text),
+        (Some(P1Screen::Offer(offer)), _) => offer.answer(text, number, write, oracle.now)?,
         (Some(P1Screen::Main | P1Screen::More | P1Screen::Step(_)) | None, _) => {
             P1Answer::stays(screen)
         }

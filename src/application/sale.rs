@@ -1,6 +1,8 @@
-use super::SpotSource;
+use super::{SpotSource, menu};
 use crate::adapters::sqlite::{Error, Write};
-use crate::domain::lot::{CustodyMode, LotEvent, OpenedBy, SaleCustody, SaleOpened, Time};
+use crate::domain::lot::{
+    CustodyMode, LotEvent, LotId, NoAcceptance, OpenedBy, SaleCustody, SaleOpened, Time,
+};
 use crate::domain::money::{Fiat, Rupees};
 use crate::domain::pricing::{self, NoSale, Priced};
 use crate::domain::sale::{self, SaleRef};
@@ -51,6 +53,19 @@ pub enum SaleOutcome {
     NoSale(NoSale),
 }
 
+/// What the accept-an-offer command did. Only `Opened` changes the lot ledger and drops the offer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AcceptanceOutcome {
+    /// A sale opened on the offered lot, at the offer's fiat and sats.
+    Opened(SaleRef),
+    /// The P1 is in self-custody and gave no destination.
+    AddressNeeded,
+    /// This P1 already has an open sale, on this lot or another.
+    HasOpenSale(SaleRef),
+    NoOffer,
+    NoSale(NoAcceptance),
+}
+
 pub(super) fn open_sale(
     write: &mut Write<'_>,
     spot: SpotSource<'_, impl PriceOracle>,
@@ -77,10 +92,8 @@ pub(super) fn open_sale(
     if !request.is_at(priced) {
         return Ok(Some(SaleOutcome::PriceMoved(priced)));
     }
-    let custody = match (p1.custody_mode, destination) {
-        (CustodyMode::Custody, _) => SaleCustody::Custody,
-        (CustodyMode::SelfCustody, Some(destination)) => SaleCustody::SelfCustody { destination },
-        (CustodyMode::SelfCustody, None) => return Ok(Some(SaleOutcome::AddressNeeded)),
+    let Some(custody) = custody(p1.custody_mode, destination) else {
+        return Ok(Some(SaleOutcome::AddressNeeded));
     };
     let opened = SaleOpened {
         opened_by: OpenedBy::P1,
@@ -90,13 +103,65 @@ pub(super) fn open_sale(
         sats: priced.sats(),
         price: priced.price,
     };
-    let place = write.append(opening.lot, now, LotEvent::SaleOpened(opened))?;
-    super::menu::drop_offer(write, number)?;
-    let sale = SaleRef {
-        lot: opening.lot,
-        sale: place,
-    };
+    let sale = append_sale_and_drop_offer(write, number, opening.lot, opened, now)?;
     Ok(Some(SaleOutcome::Opened { sale, priced }))
+}
+
+pub(super) fn accept_offer(
+    write: &mut Write<'_>,
+    number: &SignalNumber,
+    destination: Option<MainnetAddress>,
+    now: Time,
+) -> Result<Option<AcceptanceOutcome>, Error> {
+    let Some(p1) = write.p1(number)?.filter(|p1| !p1.deactivated) else {
+        return Ok(None);
+    };
+    let id = write.p1_id(number)?.expect("a recorded P1 has an id");
+    if let Some(open) = sale::open_sale_of(id, &write.lots()?) {
+        return Ok(Some(AcceptanceOutcome::HasOpenSale(open.sale)));
+    }
+    let Some((lot, priced)) = menu::stored_offer(write, number)? else {
+        return Ok(Some(AcceptanceOutcome::NoOffer));
+    };
+    let (fiat, sats) = (priced.fiat, priced.sats());
+    let offered = write.lot(lot)?.expect("BB offers only a recorded lot");
+    if let Err(why) = offered.takes_offer_acceptance(fiat, sats, now) {
+        return Ok(Some(AcceptanceOutcome::NoSale(why)));
+    }
+    let Some(custody) = custody(p1.custody_mode, destination) else {
+        return Ok(Some(AcceptanceOutcome::AddressNeeded));
+    };
+    let opened = SaleOpened {
+        opened_by: OpenedBy::OfferAcceptance,
+        p1: id,
+        custody,
+        fiat,
+        sats,
+        price: priced.price,
+    };
+    let sale = append_sale_and_drop_offer(write, number, lot, opened, now)?;
+    Ok(Some(AcceptanceOutcome::Opened(sale)))
+}
+
+fn custody(mode: CustodyMode, destination: Option<MainnetAddress>) -> Option<SaleCustody> {
+    match mode {
+        CustodyMode::Custody => Some(SaleCustody::Custody),
+        CustodyMode::SelfCustody => {
+            destination.map(|destination| SaleCustody::SelfCustody { destination })
+        }
+    }
+}
+
+fn append_sale_and_drop_offer(
+    write: &mut Write<'_>,
+    number: &SignalNumber,
+    lot: LotId,
+    opened: SaleOpened,
+    now: Time,
+) -> Result<SaleRef, Error> {
+    let sale = write.append(lot, now, LotEvent::SaleOpened(opened))?;
+    menu::drop_offer(write, number)?;
+    Ok(SaleRef { lot, sale })
 }
 
 pub(super) fn mark_paid(

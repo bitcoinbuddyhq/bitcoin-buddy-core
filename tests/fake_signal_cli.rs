@@ -1,3 +1,4 @@
+mod onboarded;
 mod sends;
 mod support;
 
@@ -9,13 +10,17 @@ use age::secrecy::ExposeSecret;
 use bitcoin_buddy::adapters::clock::SystemClock;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::SignalCli;
+use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{BackupHolder, BackupKey, Bb, restore};
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, FixedSpot, Sent, terminal};
-use bitcoin_buddy::domain::lot::{CustodyMode, Time};
+use bitcoin_buddy::domain::lot::{
+    CustodyMode, LotId, Offering, Recorded, SaleState, Screenshot, Time,
+};
 use bitcoin_buddy::domain::money::{FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::{Attachment, File, Message, NewP1, Sender, SignalNumber};
 use bitcoin_buddy::ports::{Clock, PriceOracle};
+use onboarded::add_onboarded;
 use sends::answer_sends;
 use support::Folder;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, duplex};
@@ -94,6 +99,14 @@ Type start to begin your bitcoin journey.";
 
 const MARKED_I_VE_PAID_46480: &str =
     "You marked I've paid Rs. 46,480 to p2-lot@fixture. I'll confirm once it arrives.";
+
+const PAY_10000: &str = "\
+Pay Rs. 10,000 to p2-lot@fixture.
+1. I've paid
+2. Cancel";
+
+const MARKED_I_VE_PAID_10000: &str =
+    "You marked I've paid Rs. 10,000 to p2-lot@fixture. I'll confirm once it arrives.";
 
 const ANNOUNCED: &str = "\
 Announced.
@@ -235,6 +248,54 @@ fn wren_on_the_pay_screen_of_46480(
         answer_sends(&mut bb);
     }
     Ok(())
+}
+
+/// Ada, in custody mode, on an offer of fiat 10,000, with BB stopped. P2 has written to BB, so an
+/// I've-paid notice has a recipient.
+fn ada_on_an_offer_of_10000(folder: &Folder, p2: &SignalNumber) -> Result<(), Box<dyn Error>> {
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    p2_wrote_at(&mut bb, p2, "menu", Time(0))?;
+    let ada = NewP1 {
+        signal_number: P1.parse()?,
+        display_name: "Ada".to_owned(),
+        nickname: "North".to_owned(),
+        base_premium: "3%".parse().unwrap(),
+        default_trade_amount: 10_000.into(),
+        custody_mode: CustodyMode::Custody,
+        ..wren()
+    };
+    add_onboarded(&mut bb, ada);
+    let rate_png = File {
+        id: "9bd8f2c1.png".to_owned(),
+        name: "rate.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    };
+    let offered_lot = Recorded {
+        net_sats: 1_066_666.into(),
+        acquisition_price: FiatPerBitcoin::per_bitcoin(7_500_000.into())?,
+        purchase_cost: 80_000.into(),
+        base_price: FiatPerBitcoin::per_bitcoin(8_000_000.into())?,
+        fiat_account: "p2-lot@fixture".to_owned(),
+        offering: Offering::Offered(Screenshot::try_from(&rate_png).unwrap()),
+        comment: None,
+    };
+    bb.record_lot(offered_lot, Time(0))?;
+    answer_sends(&mut bb);
+    Ok(())
+}
+
+fn open_sales_and_sends_to_p2(
+    folder: &Folder,
+    fake: &FakeSignalCli,
+    p2: &SignalNumber,
+) -> Result<(Vec<SaleState>, Vec<String>), Box<dyn Error>> {
+    let file = Database::open(&folder.path().join("bitcoin-buddy.db"))?;
+    let lot = file.lot(LotId(1))?.ok_or("lot 1 is recorded")?;
+    let open = lot.open_sales();
+    let states = open.filter_map(|(id, _)| lot.sale_state(id)).collect();
+    let sent = fake.sent().into_iter();
+    let to_p2 = sent.filter(|sent| sent.from == *p2 && sent.to == *p2);
+    Ok((states, to_p2.map(|sent| sent.body).collect()))
 }
 
 fn ada_bea_and_cid_with_bea_deactivated(
@@ -1034,6 +1095,103 @@ async fn an_announcement_failed_on_the_network_is_kept_and_the_self_custody_p1s_
     assert_eq!(
         (announcement.as_str(), reply.as_str()),
         ("Desk note", MARKED_I_VE_PAID_46480)
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_second_1_after_ada_accepts_an_offer_whose_pay_screen_failed_on_the_network_marks_no_i_ve_paid()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let ada_number: SignalNumber = P1.parse()?;
+    let folder = Folder::fresh();
+    ada_on_an_offer_of_10000(&folder, &p2)?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let mut ada = SignalCli::connect_as(fake.url(), ada_number.clone()).await?;
+    fake.fail_p2_sends_on_the_network(&ada_number);
+    let _bot = start_on(&fake, &folder, FakeClock::new(Time(0)), NoSpot).await?;
+
+    ada.send(&p2, "1").await?;
+    ada.send(&p2, "1").await?;
+
+    let no_reply = nothing_within_quiet(&mut ada).await;
+    assert_eq!(
+        (no_reply, open_sales_and_sends_to_p2(&folder, &fake, &p2)?),
+        (true, (vec![SaleState::Open { marked_paid: false }], vec![]))
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_second_1_after_ada_accepts_an_offer_marks_i_ve_paid_only_once_signal_cli_answers_the_pay_screen()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let ada_number: SignalNumber = P1.parse()?;
+    let folder = Folder::fresh();
+    ada_on_an_offer_of_10000(&folder, &p2)?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let mut ada = SignalCli::connect_as(fake.url(), ada_number.clone()).await?;
+    fake.hold_answers_to_p2_sends_to(&ada_number);
+    let _bot = start_on(&fake, &folder, FakeClock::new(Time(0)), NoSpot).await?;
+
+    ada.send(&p2, "1").await?;
+    let pay = next_body(&mut ada).await.ok();
+    ada.send(&p2, "1").await?;
+    let no_reply = nothing_within_quiet(&mut ada).await;
+    let while_held = open_sales_and_sends_to_p2(&folder, &fake, &p2)?;
+    fake.answer_held_sends();
+    ada.send(&p2, "1").await?;
+    let marked = next_body(&mut ada).await.ok();
+
+    assert_eq!(
+        (pay.as_deref(), no_reply, while_held, marked.as_deref()),
+        (
+            Some(PAY_10000),
+            true,
+            (vec![SaleState::Open { marked_paid: false }], vec![]),
+            Some(MARKED_I_VE_PAID_10000)
+        )
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn after_signal_cli_rejects_the_pay_screen_of_an_offer_ada_accepted_1_marks_no_i_ve_paid_until_trade_shows_it()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let ada_number: SignalNumber = P1.parse()?;
+    let folder = Folder::fresh();
+    ada_on_an_offer_of_10000(&folder, &p2)?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let mut ada = SignalCli::connect_as(fake.url(), ada_number.clone()).await?;
+    fake.leave_signal(&ada_number);
+    let _bot = start_on(&fake, &folder, FakeClock::new(Time(0)), NoSpot).await?;
+
+    ada.send(&p2, "1").await?;
+    sleep(QUIET).await;
+    ada.send(&p2, "1").await?;
+    sleep(QUIET).await;
+    fake.put_back_on_signal(&ada_number);
+    ada.send(&p2, "1").await?;
+    let no_reply = nothing_within_quiet(&mut ada).await;
+    let before_trade = open_sales_and_sends_to_p2(&folder, &fake, &p2)?;
+    ada.send(&p2, "trade").await?;
+    let pay = next_body(&mut ada).await?;
+    ada.send(&p2, "1").await?;
+
+    assert_eq!(
+        (
+            no_reply,
+            before_trade,
+            pay.as_str(),
+            next_body(&mut ada).await?.as_str()
+        ),
+        (
+            true,
+            (vec![SaleState::Open { marked_paid: false }], vec![]),
+            PAY_10000,
+            MARKED_I_VE_PAID_10000
+        )
     );
     Ok(())
 }
