@@ -18,8 +18,8 @@ pub trait Clock: Send + Sync {
 /// The price oracle port. BB fetches spot through it inside the write of the message whose screen
 /// needs spot (ADR-0080).
 pub trait PriceOracle: Send + Sync {
-    /// Spot now, or none when the oracle has no spot.
-    fn spot(&self) -> Option<FiatPerBitcoin>;
+    /// Spot at `now`, or none when the oracle has no spot.
+    fn spot(&self, now: Time) -> Option<FiatPerBitcoin>;
 }
 
 /// The Electrum RPC port. BB asks the local Electrum daemon through it inside the write of the

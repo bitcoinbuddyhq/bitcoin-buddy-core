@@ -6,11 +6,19 @@ use crate::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedPercent};
 use crate::p1::{MAXIMUM_BUY, OutsideBuyBounds, outside_buy_bounds};
 use crate::{BasePremium, P1};
 
+pub const LOWEST_PRICE: FiatPerBitcoin = FiatPerBitcoin::whole(100_000);
+pub const HIGHEST_PRICE: FiatPerBitcoin = FiatPerBitcoin::whole(100_000_000);
 const MINIMUM_PREMIUM: Percent = Percent::whole(1);
 /// A kept spot this old is fetched again.
 const FETCH_AT_MILLIS: i64 = 5 * 60 * 1000;
 /// When a fetch gives no spot, a kept spot up to this old stands in.
 const KEEP_FOR_MILLIS: i64 = 65 * 60 * 1000;
+
+/// Whether BB takes `price` at Record a lot and from an exchange.
+#[must_use]
+pub fn is_in_price_range(price: FiatPerBitcoin) -> bool {
+    !price.is_below(LOWEST_PRICE) && !HIGHEST_PRICE.is_below(price)
+}
 
 /// The last spot BB fetched, and when it fetched it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

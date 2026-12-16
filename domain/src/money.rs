@@ -93,6 +93,20 @@ impl SignedSats {
 pub struct Fiat(u64);
 
 impl Fiat {
+    /// The fiat nearest to a decimal text such as `4596084.8`, with a half rounded up. `None` when
+    /// the text is not digits with at most one point between digits, or a [`Fiat`] does not hold it.
+    #[must_use]
+    pub fn nearest_to(decimal: &str) -> Option<Self> {
+        let (whole, fraction) = decimal.split_once('.').unwrap_or((decimal, "0"));
+        let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+        if !digits(whole) || !digits(fraction) {
+            return None;
+        }
+        let half_or_more = *fraction.as_bytes().first()? >= b'5';
+        let whole = whole.parse::<u64>().ok()?;
+        whole.checked_add(half_or_more.into()).map(Self)
+    }
+
     #[must_use]
     pub const fn get(self) -> u64 {
         self.0
@@ -174,6 +188,14 @@ impl FiatPerBitcoin {
             fiat: fiat.0.try_into()?,
             sats,
         })
+    }
+
+    pub(crate) const fn whole(fiat: u64) -> Self {
+        let not_zero = "a price and a bitcoin's sats are not zero";
+        Self {
+            fiat: NonZeroU64::new(fiat).expect(not_zero),
+            sats: NonZeroU64::new(SATS_PER_BITCOIN).expect(not_zero),
+        }
     }
 
     /// # Errors
