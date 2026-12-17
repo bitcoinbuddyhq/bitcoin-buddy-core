@@ -118,6 +118,10 @@ Pay Rs. 10,000 to p2-lot@fixture.
 const MARKED_I_VE_PAID_10000: &str =
     "You marked I've paid Rs. 10,000 to p2-lot@fixture. I'll confirm once it arrives.";
 
+const I_CANCELLED_10000: &str = "\
+I cancelled your sale of Rs. 10,000. Do not pay it. If you already paid, message me.
+trade or buy opens the menu";
+
 const ANNOUNCED: &str = "\
 Announced.
 1. Add
@@ -1313,6 +1317,47 @@ async fn after_signal_cli_rejects_the_pay_screen_of_an_offer_ada_accepted_1_mark
             PAY_10000,
             MARKED_I_VE_PAID_10000
         )
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn after_p2_cancels_a_sale_whose_pay_screens_failed_on_the_network_ada_is_told_that_first_and_no_pay_screen_goes()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let ada_number: SignalNumber = P1.parse()?;
+    let folder = Folder::fresh();
+    ada_on_an_offer_of_10000(&folder, &p2)?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let mut ada = SignalCli::connect_as(fake.url(), ada_number.clone()).await?;
+    fake.fail_p2_sends_on_the_network(&ada_number);
+    let clock = FakeClock::new(Time(0));
+    let _bot = start_on(&fake, &folder, clock.clone(), NoSpot).await?;
+    let pay_screens = || {
+        let sent = fake.sent();
+        sent.iter().filter(|sent| sent.body == PAY_10000).count()
+    };
+    for text in ["1", "trade"] {
+        ada.send(&p2, text).await?;
+    }
+    let mut note_to_self = note_to_self_after(&fake, &p2, "menu 1 1 2").await?;
+    let before_the_cancel = pay_screens();
+
+    note_to_self.send(&p2, "1").await?;
+    next_body(&mut note_to_self).await?;
+    fake.stop_failing_p2_sends();
+    clock.advance(Duration::from_secs(60));
+
+    let first = next_body(&mut ada).await?;
+    let nothing_after = nothing_within_quiet(&mut ada).await;
+    assert_eq!(
+        (
+            before_the_cancel,
+            first.as_str(),
+            nothing_after,
+            pay_screens()
+        ),
+        (1, I_CANCELLED_10000, true, 1)
     );
     Ok(())
 }

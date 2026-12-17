@@ -30,12 +30,17 @@ Log(label) ==
 \* gets no offer. So a run reaches many digits that act.
 Rarely == typed % 4 = 0
 
+\* BB takes a digit from this P1. Fewer digits that it skips are typed, so that more digits act.
+Shown(p) == screen[p] # "none" /\ awaiting[p] = 0
+
 TraceNext ==
     \/ \E p \in P1s : typed > 12 /\ typed % 12 = 5 /\ OpensSale(p) /\ Log("sale " \o p)
-    \/ \E p \in P1s : typed > 20 /\ typed % 12 = 7 /\ Deactivates(p) /\ Log("deactivate " \o p)
+    \/ \E p \in P1s : typed > 12 /\ typed % 12 = 9 /\ CancelsSale(p) /\ Log("p2-cancel " \o p)
+    \/ \E p \in P1s : typed > 12 /\ typed % 12 = 7 /\ Deactivates(p) /\ Log("deactivate " \o p)
     \/ \E p \in P1s, text \in Texts :
             /\ Len(wire) < 2
-            /\ text = "wake" => Len(outbound) < 2
+            /\ text = "wake" => Len(outbound) < 2 /\ (screen[p] = "sale" => Rarely)
+            /\ ~(text # "wake" /\ ~Shown(p) /\ typed % 4 = 2)
             /\ P1Types(p, text)
             /\ UNCHANGED log
     \/ SignalTakesSend /\ UNCHANGED log
@@ -45,8 +50,10 @@ TraceNext ==
             /\ UNCHANGED log
     \/ SendsFallDue(HeldSends) /\ Log("clock")
     \/ AnswersOldestMessage /\ Log(CASE act' = NoAct -> "answer"
-                                    [] openSale' # openSale -> "accept"
-                                    [] OTHER -> "act")
+                                    [] openSale' = openSale -> "act"
+                                    [] \E p \in P1s : openSale[p] = "no" /\ openSale'[p] # "no" -> "accept"
+                                    [] \E p \in P1s : openSale[p] # "no" /\ openSale'[p] = "no" -> "cancel"
+                                    [] OTHER -> "ive-paid")
     \/ ReleasesSend /\ Log("release " \o ToString(inFlight'.id) \o " " \o inFlight'.to)
     \/ LET message == Head(wire).message
        IN  ReadsMessage /\ Log((IF inbox' = <<>> THEN "ignore " ELSE "read ")

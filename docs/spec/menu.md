@@ -82,7 +82,7 @@ P1 main `1` prices the default minimum buy before it shows Buy, because no amoun
 
 Buy `1` through Buy `4` each reach the next screen for that fiat amount. Buy `5` prompts for another fiat amount. A value that is not a fiat amount repeats that prompt.
 
-A fiat amount that the open-a-sale command in [sale](sale.md) would open shows the fiat, the sats, the price, and the premium. The word quote is the avoided name for a sale and for an offer ([GLOSSARY](../../GLOSSARY.md)). This screen is neither. On this screen, `1` is Confirm and `2` is Change amount. Change amount prompts for another fiat amount, and `0` shows Buy. Confirm in self-custody prompts for one mainnet address ([GLOSSARY](../../GLOSSARY.md)). The accepted address is the purchase's destination. The open-a-sale command opens the sale from the fiat amount ([sale](sale.md)) and carries that destination, which the sale opened keeps ([lot](lot.md)). The payout batch pays the sale allocation to that destination ([payouts](payouts.md)). A Lightning invoice, or any other text that is not a mainnet address, is refused and the address prompt repeats. Custody mode asks for no address and records no destination. The pay screen shows the sale's fiat account and the amount. `1` I've paid sends the I've-paid command, which tells P2. The sale stays open. The 24 hours are the time for the P1 to mark I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. A clock 24 hours after the sale opened, with no I've paid, expires it ([lot](lot.md)). Before I've paid, the pay screen shows `2` Cancel. That sends the cancel-a-sale command. The release is the same as P2's cancellation ([lot](lot.md)). After I've paid, Cancel is not on the screen, and the P1's cancel does not end the sale. P2's Cancel sends the cancel-a-sale command.
+A fiat amount that the open-a-sale command in [sale](sale.md) would open shows the fiat, the sats, the price, and the premium. The word quote is the avoided name for a sale and for an offer ([GLOSSARY](../../GLOSSARY.md)). This screen is neither. On this screen, `1` is Confirm and `2` is Change amount. Change amount prompts for another fiat amount, and `0` shows Buy. Confirm in self-custody prompts for one mainnet address ([GLOSSARY](../../GLOSSARY.md)). The accepted address is the purchase's destination. The open-a-sale command opens the sale from the fiat amount ([sale](sale.md)) and carries that destination, which the sale opened keeps ([lot](lot.md)). The payout batch pays the sale allocation to that destination ([payouts](payouts.md)). A Lightning invoice, or any other text that is not a mainnet address, is refused and the address prompt repeats. Custody mode asks for no address and records no destination. The pay screen shows the sale's fiat account and the amount. `1` I've paid sends the I've-paid command, which tells P2. The sale stays open. The 24 hours are the time for the P1 to mark I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. A clock 24 hours after the sale opened, with no I've paid, expires it ([lot](lot.md)). Before I've paid, the pay screen shows `2` Cancel. That sends the cancel-a-sale command. The release is the same as P2's cancellation ([lot](lot.md)). It leaves that P1 no screen. After I've paid, Cancel is not on the screen, and the P1's cancel does not end the sale. P2's Cancel shows a confirm, whose Confirm sends the cancel-a-sale command, before or after I've paid. BB then tells that P1 not to pay, and leaves them no screen.
 
 A sale opens only at the price the P1 last saw. Its price is fixed when it opens, after Confirm and the address, and spot can move before that, by hours when BB was stopped. If the sale opened at the new price, the P1 would not see that price, because the pay screen shows the fiat account and the amount. If BB held the shown price, P2 would take the whole move, because a screen never times out. When the price has changed since the screen showed it, Confirm, or an accepted address, shows that screen again with the new price and sats, and no sale opens. Confirm on it does not ask again for an address BB accepted. When the amount would no longer open a sale, BB says why, as below.
 
@@ -129,6 +129,8 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
       the sale's fiat account
       1. Confirm fiat
       2. Cancel
+         1. Confirm
+         0. Go back
       0. Go back
    0. Go back
 2. Payouts (n)
@@ -236,7 +238,7 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
 
 `(n)` on Open sales is the count of open sales. `(n)` on Payouts is the count of payout batches returned or sent and not yet acknowledged, one for each batch, and of custody-reserve payouts not yet acknowledged. A custody-reserve payout with no reserve address is in that count. Both rows stay when the count is 0.
 
-Open sales lists each open sale by nickname and fiat. Opening one shows that sale's fiat account above Confirm fiat ([fiat account](fiat-account.md)). There is no comment row. Confirm fiat sends the confirm-fiat command. Cancel sends the cancel-a-sale command. The Note to Self alert for that sale is a notice that names its fiat account. It leaves P2's screen as it is, so one digit never confirms fiat P2 did not open.
+Open sales lists each open sale by nickname and fiat. Opening one shows that sale's fiat account above Confirm fiat ([fiat account](fiat-account.md)). There is no comment row. Confirm fiat sends the confirm-fiat command. Cancel shows a confirm, so a repeated `2` never cancels a sale P2 only meant to open. Confirm there sends the cancel-a-sale command, then shows Open sales, or the P2 main menu when no sale is open. BB does not tell P2 when a P1 cancels. The Note to Self alert for that sale is a notice that names its fiat account. It leaves P2's screen as it is, so one digit never confirms fiat P2 did not open.
 
 Payouts `1` lists each payout batch already returned or sent and not yet acknowledged. A returned batch is the one the payout-batch-due command returns ([payouts](payouts.md)). A sent batch is the one BB tells the daemon to send ([electrum plugin](electrum-plugin.md)). A lot with two such batches has two rows. The row shows each destination and its sats. The row of a restored lot says that the lot was restored and to check the inventory wallet before paying, and its returned batch asks for the on-chain fee with the plugin on too ([payouts](payouts.md#restored-lot)). Acknowledge sends the acknowledge-a-payout command for that batch. The on-chain fee argument is optional. With the plugin off, the command includes the fee P2 entered. For a sent batch, the command omits it, the fee is the one Electrum reports, and the screen does not ask. An omitted fee does not record zero. Acknowledging that batch leaves an offered lot offered, an open lot open, and a closing lot closing. An offered lot's offers are not expired, and the 24 hours do not move. Mark one paid and Payment failed answer `To be implemented.`.
 
@@ -573,7 +575,7 @@ Pay Rs. 2,500 to p2-lot@fixture.
 You marked I've paid Rs. 2,500 to p2-lot@fixture. I'll confirm once it arrives.
 ```
 
-That screen has no rows, and any digit repeats it. Until Code item `cancel-sale`, `2` on the pay screen replies `To be implemented.`, then the pay screen. `0` repeats the pay screen. During that sale, `buy` and `trade` each show the pay screen, and after I've paid, the screen I've paid replied. The P2 main menu's first row is `1. Open sales (1)`.
+That screen has no rows, and any digit repeats it. `0` on the pay screen repeats it. During that sale, `buy` and `trade` each show the pay screen, and after I've paid, the screen I've paid replied. The P2 main menu's first row is `1. Open sales (1)`.
 
 Standing alone, the address prompt also accepts `bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0`, `1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2`, and `3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy`. Each opens the sale of fiat 2,500 with that address as its destination. Standing alone, it refuses `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlj` and `1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN3`, whose checksums fail, the segwit version 2 address `bc1z0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vq2tdauy`, the testnet address `tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx`, and the Lightning invoice `lnbc2500u1pvjluezpp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypq`. Each refusal repeats the prompt with `That was not accepted.` on the line above it. No sale opens. Reserved fiat stays 0.
 
@@ -597,7 +599,7 @@ Fiat account: p2-lot@fixture
 0. Go back
 ```
 
-Until Code items `confirm-fiat` and `cancel-sale`, its `1` and `2` each reply `To be implemented.`, then that sale. Its `0` shows Open sales. The sale stays open. Reserved fiat stays 46,480. Standing alone, P2 is at Record a lot's confirm when that alert arrives. `1` then records the lot. The sale stays open.
+Until Code item `confirm-fiat`, its `1` replies `To be implemented.`, then that sale. Its `0` shows Open sales. The sale stays open. Reserved fiat stays 46,480. Standing alone, P2 is at Record a lot's confirm when that alert arrives. `1` then records the lot. The sale stays open.
 
 On that lot, Buy shows at spot 8,000,000 per bitcoin, and the oracle then gives no spot. 65 minutes and 1 second after that spot was fetched, Other amount `46480` says `There is no price now.`, with `2. Change amount` and `0. Go back` on the lines below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0.
 
@@ -1441,6 +1443,40 @@ This runs with Code item `mark-paid`. The clock 24 hours after that sale opened 
 
 Given the worked self-custody P1's open sale of fiat 46,480, I've paid notifies P2 `+910000000000` of that sale. The sale stays open. Reserved fiat stays 46,480. A clock 24 hours after that sale opened leaves it open. Reserved fiat stays 46,480.
 
+### Message: Cancel
+
+A P1 sends `2` on the pay screen, or P2 sends `2` on a sale in Open sales, then a digit on the confirm.
+
+This runs with Code item `cancel-sale` ([roadmap](../roadmap.md)). The sale is the worked self-custody P1's open sale of fiat 46,480 on the worked lot. That P1's nickname is `Wren`.
+
+Wren's `2` on the pay screen cancels that sale and replies:
+
+```
+You cancelled your sale of Rs. 46,480.
+trade or buy opens the menu
+```
+
+Reserved fiat is 0. P2 gets no message. Wren then has no screen, so `1` gets no reply, and `buy` shows the P1 menu. Standing alone, the I've-paid command marks that sale while Wren is on the pay screen. `2` there cancels nothing, and shows the screen I've paid replied. Reserved fiat stays 46,480.
+
+P2's `2` on that sale shows the confirm:
+
+```
+Cancel Wren's sale of Rs. 46,480?
+1. Confirm
+0. Go back
+```
+
+The sale stays open, reserved fiat stays 46,480, and Wren gets no message. `2`, `9`, and `abc` each repeat it. `0` shows that sale. `1` cancels it and replies `Wren's sale of Rs. 46,480 cancelled.`, then the P2 main menu, whose first row is `1. Open sales (0)`. Reserved fiat is 0. BB sends Wren:
+
+```
+I cancelled your sale of Rs. 46,480. Do not pay it. If you already paid, message me.
+trade or buy opens the menu
+```
+
+Wren then has no screen, so `1` gets no reply and P2 is not told of an I've paid, and `buy` shows the P1 menu. Standing alone, Wren has marked I've paid, and P2's `1` on that confirm does the same and sends Wren that same message. Standing alone, the worked P1C, nickname `Cid`, has an open sale of fiat 33,520 too. `1` on that confirm replies that line, then Open sales with `1. Cid — Rs. 33,520` as its one row, and sends Cid nothing. Standing alone, with both sales open, P2 sends `2` twice on Open sales. The first shows Cid's sale, and the second shows `Cancel Cid's sale of Rs. 33,520?` with those two rows. Reserved fiat stays 80,000.
+
+Standing alone, Wren cancels that sale while P2 is on it, or on that confirm. Each of `1`, `2`, `0`, and `9` there records nothing and replies `There is no open sale.`, then the P2 main menu. Standing alone, Cid's sale is open too, and `2` on Wren's sale and `1` on that confirm each cancel nothing and show Open sales with Cid's sale as its one row. Reserved fiat stays 33,520.
+
 ### Command: sale expiry — the P1 and P2 are told
 
 The clock expires each open sale that is due at its time.
@@ -1513,7 +1549,7 @@ Given that P1 at the address prompt, with spot still 8,000,000 per bitcoin, `bc1
 
 With Code item `reserve-fiat`, and no restart, spot moving to 10,000,000 per bitcoin while that price screen, or that address prompt, is open gives those same replies.
 
-Given that P1's open sale of fiat 46,480, the pay screen's `1` tells P2. The sale stays open. Reserved fiat stays 46,480. The next two cases run with Code item `expire-sale`. Given that pay screen, and that sale then expired, `1` shows Buy. Given the worked lot's Open sales, with the P1 sale of 46,480 on row `1` and the P1C sale of 33,520 on row `2`, and the P1 sale then expired, `2` opens the P1C sale, and Confirm fiat there leaves recovered fiat 33,520 and reserved fiat 0. Standing alone, `1` records nothing and shows Open sales with the P1C sale as its one row. Reserved fiat stays 33,520.
+Given that P1's open sale of fiat 46,480, the pay screen's `1` tells P2. The sale stays open. Reserved fiat stays 46,480. The next cases run with Code item `cancel-sale`. Given that pay screen, `2` cancels the sale, with the reply of [Cancel](#message-cancel). Standing alone, P2 cancels that sale, BB restarts, and that P1's `1` gets no reply. Standing alone, P2 is on Cancel's confirm for that sale, BB restarts, and `1` cancels it. Standing alone, given Open sales with the P1 sale of 46,480 on row `1` and the P1C sale of 33,520 on row `2`, and the P1 sale then cancelled, `2` opens the P1C sale. Standing alone, `1` records nothing and shows Open sales with the P1C sale as its one row. Reserved fiat stays 33,520. The next two cases run with Code item `expire-sale`. Given that pay screen, and that sale then expired, `1` shows Buy. Given the worked lot's Open sales, with the P1 sale of 46,480 on row `1` and the P1C sale of 33,520 on row `2`, and the P1 sale then expired, `2` opens the P1C sale, and Confirm fiat there leaves recovered fiat 33,520 and reserved fiat 0. Standing alone, `1` records nothing and shows Open sales with the P1C sale as its one row. Reserved fiat stays 33,520.
 
 This runs with Code item `accept-offer`. Given the worked P1's offer, `1` prompts for the address. These two run with Code item `expire-offer`. Given that offer, and then offer expiry, `1` says the offer has expired. Given that offer's address prompt, and then offer expiry, `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` says the offer has expired. Neither opens a sale.
 

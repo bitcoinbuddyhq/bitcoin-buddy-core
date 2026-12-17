@@ -9,7 +9,8 @@ The other paths through Buy: another amount, Change amount, a refused address, a
 - `buy-address-refused`: a Lightning invoice repeats the address prompt; `0` there shows the price screen.
 - `buy-custody`: a custody P1's Confirm goes straight to the pay screen.
 - `buy-during-sale`: `trade` shows the open sale's pay screen.
-- `buy-cancel`: the P1's pay-screen Cancel. Not built: `To be implemented.`.
+- `buy-cancel`: the P1's Cancel on the pay screen ends the sale.
+- `buy-cancel-seen-by-p2`: P2's row on a sale the P1 has cancelled says there is no open sale.
 - `buy-not-onboarded`: Buy before `start` asks the P1 to type start.
 - `no-sale-price`: no spot: `There is no price now.`.
 - `no-sale-lot`: no open lot: `The lot is not open.`.
@@ -28,14 +29,15 @@ Preconditions:
 
 - A launch with `--spot 9000000`, unless a step names another.
 - [baselines/p1-asha.txt](../baselines/p1-asha.txt) and [baselines/lot-1.txt](../baselines/lot-1.txt) played, except for the three no-sale steps that start with no lot.
-- Each P1 can have only one open sale, and no sale can end in dev. Use a P1 with no open sale for each step that opens one.
+- Each P1 can have only one open sale. Use a P1 with no open sale for each step that opens one, or cancel the open one first.
 
 - **Other amount (`buy-other`).** As Asha: `trade`, `1`, `5`. She gets `Enter the amount, like 10,000.` and `0. Go back`. `abc` gets `That was not accepted.` above that prompt. `20000` gets `Rs. 20,000 — 217,864 sats at Rs. 91,80,000 per bitcoin`, `Your premium: 2%`, `1. Confirm`, `2. Change amount`, `0. Go back`.
 - **Change amount (`buy-change`).** On that screen, `2` gets the amount prompt again. `0` there gets Buy's six rows.
 - **Refused address (`buy-address-refused`).** `3`, then `1` gets `Enter your bitcoin address.`. `lnbc1qfixture` gets `That was not accepted.` above that prompt. `0` gets the Rs. 10,000 price screen again.
 - **Open the sale.** `1`, then `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` gets `Pay Rs. 10,000 to p2@upi.`, `1. I've paid`, `2. Cancel`.
 - **During the sale (`buy-during-sale`).** `trade` gets the same pay screen.
-- **Cancel (`buy-cancel`).** `2` gets `To be implemented.` above the pay screen. `$B db "select count(*) from lot_event where kind = 'sale opened';"` still prints `1`.
+- **Cancel (`buy-cancel`).** `2` gets `You cancelled your sale of Rs. 10,000.` and `trade or buy opens the menu`. P2 receives nothing but the `2` itself. `1` then gets no reply, and `trade` gets the P1 menu. `$B db "select fields from lot_event where kind = 'cancellation';"` prints `{"by":"P1","sale":1}`.
+- **A sale cancelled under P2 (`buy-cancel-seen-by-p2`).** Open the sale again. As P2: `menu`, `1`, `1` gets `Asha — Rs. 10,000`. As Asha, `2` cancels it. P2's `2` gets `There is no open sale.` above the main menu, and records nothing. With P2 on Cancel's confirm instead, P2's `1` gets the same.
 - **Custody (`buy-custody`).** Add `+910000000003` Ravi as in [add-p1c.md](./add-p1c.md) (custody, base premium 3) and onboard him. As Ravi: `buy`, `1`, `2` gets `Rs. 5,000 — 53,418 sats at Rs. 93,60,000 per bitcoin` and `Your premium: 4%`. `1` gets `Pay Rs. 5,000 to p2@upi.` with no address prompt. `$B db "select fields from lot_event where kind = 'sale opened';"` shows his row with `"custody_mode":"custody"` and no `destination`.
 - **Not onboarded (`buy-not-onboarded`).** Add a P1 and, before `start`, send `trade`, then `1`. The P1 gets `Type start to begin your bitcoin journey.` above the P1 menu.
 - **No open lot (`no-sale-lot`).** On a launch with only [baselines/p1-asha.txt](../baselines/p1-asha.txt) played, so no lot is recorded: as Asha, `trade`, `1`, `3`. She gets `The lot is not open.`, `2. Change amount`, `0. Go back`.

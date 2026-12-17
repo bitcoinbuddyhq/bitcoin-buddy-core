@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use super::{
     NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, below_default_minimum_buy, is_digit,
-    number, priced_line, to_be_implemented,
+    number, priced_line,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::SpotSource;
@@ -10,7 +10,7 @@ use crate::application::sale::{self, Request, SaleOutcome};
 use crate::domain::lot::{LotEventId, LotId};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees};
 use crate::domain::pricing::{self, NoSale, Priced};
-use crate::domain::sale::{SaleRef, open_sale_of};
+use crate::domain::sale::{OpenSale, SaleRef, open_sale_of};
 use crate::domain::{MainnetAddress, SignalNumber};
 use crate::ports::PriceOracle;
 
@@ -109,15 +109,10 @@ pub(super) fn open_sale_screen(
     };
     let lots = write.lots()?;
     Ok(open_sale_of(p1, &lots).map(|open| {
-        let paying = Paying {
-            sale: open.sale,
-            fiat: open.opened.fiat,
-            account: open.fiat_account.to_owned(),
-        };
         if open.marked_paid {
-            Screen::Paid(paying)
+            Screen::Paid(open.into())
         } else {
-            Screen::Pay(paying)
+            Screen::Pay(open.into())
         }
     }))
 }
@@ -152,12 +147,17 @@ impl Screen {
             },
             (Self::Pay(_), "1") => {
                 sale::mark_paid(write, sender, oracle.now)?;
-                match open_sale_screen(sender, write)? {
-                    Some(screen) => shows(screen),
-                    None => P1Answer::shows(P1Screen::Main),
-                }
+                shows_open_sale_or_main(sender, write)?
             }
-            (Self::Pay(_), "2") => P1Answer::replies(open(), to_be_implemented(&self.show())),
+            (Self::Pay(_), "2") => match sale::cancel_own_sale(write, sender, oracle.now)? {
+                Some(cancelled) => {
+                    let fiat = Rupees(cancelled.fiat);
+                    let reply =
+                        format!("You cancelled your sale of {fiat}.\ntrade or buy opens the menu");
+                    P1Answer::replies(None, reply)
+                }
+                None => shows_open_sale_or_main(sender, write)?,
+            },
             _ if is_digit(text) => shows(self.clone()),
             _ => P1Answer::stays(open()),
         })
@@ -310,6 +310,16 @@ impl Screen {
     }
 }
 
+impl From<OpenSale<'_>> for Paying {
+    fn from(open: OpenSale<'_>) -> Self {
+        Self {
+            sale: open.sale,
+            fiat: open.opened.fiat,
+            account: open.fiat_account.to_owned(),
+        }
+    }
+}
+
 impl Paying {
     fn stored(&self, screen: &str) -> String {
         let stored = json!({
@@ -325,6 +335,16 @@ impl Paying {
 
 fn shows(screen: Screen) -> P1Answer<'static> {
     P1Answer::shows(P1Screen::Buy(screen))
+}
+
+fn shows_open_sale_or_main(
+    sender: &SignalNumber,
+    write: &Write<'_>,
+) -> Result<P1Answer<'static>, Error> {
+    Ok(match open_sale_screen(sender, write)? {
+        Some(screen) => shows(screen),
+        None => P1Answer::shows(P1Screen::Main),
+    })
 }
 
 pub(super) fn encode_priced(priced: Priced) -> Value {

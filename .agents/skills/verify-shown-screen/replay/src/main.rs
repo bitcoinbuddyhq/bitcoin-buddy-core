@@ -13,6 +13,7 @@ use bitcoin_buddy::application::{Bb, Due, Outbound, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{CustodyMode, LotId, Offering, Recorded, Screenshot, Time};
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
+use bitcoin_buddy::domain::sale::{SaleRef, open_sale_of};
 use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
 use rusqlite::{Connection, OptionalExtension as _};
 
@@ -70,7 +71,9 @@ fn replay_all(folder: &Path) -> Result<BTreeMap<String, u32>, String> {
             let found = found.map_or_else(|why| why, Option::unwrap_or_default);
             compare(runs, &done, expected, &found)?;
             let name = match label.split_once(' ') {
-                Some((name @ ("release" | "sale" | "deactivate" | "ignore"), _)) => name,
+                Some((name @ ("release" | "sale" | "p2-cancel" | "deactivate" | "ignore"), _)) => {
+                    name
+                }
                 _ => label,
             };
             *steps.entry(name.to_owned()).or_insert(0) += 1;
@@ -146,7 +149,7 @@ impl Replay {
                 let ignored = self.running().receive(&message, now, &NoSpot);
                 ignored.map_err(|err| format!("BB did not read it: {err}"))?;
             }
-            ["answer" | "act" | "accept"] => {
+            ["answer" | "act" | "accept" | "ive-paid" | "cancel"] => {
                 let (now, read) = (self.now, self.read.take());
                 let bb = self.running();
                 match read {
@@ -190,10 +193,18 @@ impl Replay {
                 let forget = self.tables.execute("DELETE FROM kept_spot", ());
                 forget.expect("it writes");
             }
+            ["p2-cancel", p1] => {
+                let (now, sale) = (self.now, self.open_sale_of(number(p1)));
+                let cancelled = self.running().cancel_sale(sale, now).expect("it writes");
+                assert!(cancelled.is_some(), "P2 cancels an open sale");
+            }
             ["deactivate", p1] => {
                 let p1 = number(p1).parse().expect("a fixture number");
                 let deactivated = self.running().deactivate_p1(&p1).expect("it writes");
-                assert!(deactivated.is_some(), "a P1 with no open sale is deactivated");
+                assert!(
+                    deactivated.is_some(),
+                    "a P1 with no open sale is deactivated"
+                );
             }
             ["announce"] => {
                 let now = self.now;
@@ -213,6 +224,18 @@ impl Replay {
         self.bb
             .as_mut()
             .expect("the model steps BB only while it runs")
+    }
+
+    fn open_sale_of(&mut self, number: &str) -> SaleRef {
+        let bb = self.running();
+        let p1s = bb.p1s().expect("the P1s read");
+        let p1 = p1s
+            .iter()
+            .find(|(_, p1)| p1.signal_number.as_str() == number);
+        let (id, _) = p1.expect("a P1 of this run");
+        let lots = bb.lots().expect("the lots read");
+        let open = open_sale_of(*id, &lots);
+        open.expect("the model cancels only an open sale").sale
     }
 
     fn answered(&mut self, answer: &Answer) {
@@ -257,8 +280,8 @@ impl Replay {
                         "offer"
                     }
                 }
-                // The pay screen, before I've paid and after it.
-                Some(screen) if screen.contains("\"screen\":\"Buy: pa") => "sale",
+                Some(screen) if screen.contains("\"screen\":\"Buy: pay\"") => "sale",
+                Some(screen) if screen.contains("\"screen\":\"Buy: paid\"") => "paid",
                 Some(_) => "menu",
             };
             let awaiting = "SELECT CAST(send AS TEXT) FROM awaiting_screen WHERE sender = ?1";
@@ -420,12 +443,13 @@ fn number(name: &str) -> &'static str {
     if name == "ada" { ADA } else { BEA }
 }
 
-/// `1` accepts an offer. On the P1 main menu, with no spot, it shows that menu again. On the pay
-/// screen it is I've paid, which shows the pay screen again, and an address prompt refuses it. `0` is
+/// `1` accepts an offer, and `2` repeats it. On the P1 main menu, with no spot, each shows that menu
+/// again. On the pay screen `1` is I've paid and `2` is Cancel. An address prompt refuses both. `0` is
 /// Back, which the pay screen has not.
 fn message(from: &str, text: &str) -> Message {
     let typed = match text {
         "one" => "1",
+        "two" => "2",
         "back" => "0",
         _ => "trade",
     };

@@ -20,6 +20,7 @@ breaks=(
     "outbound reuses an id|DigitActsOnTheShownScreen"
     "a kept send holds back no other|DigitActsOnTheShownScreen"
     "the screen has its own write|AScreenActsOnce"
+    "a cancel leaves a pay screen queued|NoPayScreenOfAnEndedSale"
 )
 
 usage() {
@@ -96,8 +97,8 @@ drift() {
     fi
 }
 
-# both_rules_hold <model | deep> <config>
-both_rules_hold() {
+# every_rule_holds <model | deep> <config>
+every_rule_holds() {
     need_tlc
     tlc "$1" "$2" ShownScreen.tla -workers auto || true
     if ! passed "$1"; then
@@ -107,16 +108,16 @@ both_rules_hold() {
         steps "$1"
         fail "$1: $rule breaks in these steps. Full states: ${work#"$repo"/}/$1.txt"
     fi
-    echo "ok    $1: both rules hold in $(sed -nE 's/^.* generated, ([0-9]+) distinct.*/\1/p' \
+    echo "ok    $1: every rule holds in $(sed -nE 's/^.* generated, ([0-9]+) distinct.*/\1/p' \
         "$work/$1.txt" | tail -1) states"
 }
 
-check_model() { both_rules_hold model ShownScreen.cfg; }
+check_model() { every_rule_holds model ShownScreen.cfg; }
 
 check_deep() {
     sed -e 's/MaxMessages = .*/MaxMessages = 3/' -e 's/MaxStops = .*/MaxStops = 2/' \
-        "$model/ShownScreen.cfg" >"$work/deep.cfg"
-    both_rules_hold deep "$work/deep.cfg"
+        -e 's/MaxCancels = .*/MaxCancels = 0/' "$model/ShownScreen.cfg" >"$work/deep.cfg"
+    every_rule_holds deep "$work/deep.cfg"
 }
 
 check_breaks() {
@@ -156,7 +157,7 @@ check_replay() {
     local cargo rule runs=${RUNS:-500} finished=yes
     cargo=$(command -v cargo || echo "$HOME/.cargo/bin/cargo")
     tlc traces Traces.cfg Traces.tla -workers 1 -seed "${SEED:-1}" \
-        -simulate "num=$runs" -depth 120 || finished=no
+        -simulate "num=$runs" -depth 160 || finished=no
     rule=$(broken_rule traces)
     [ -z "$rule" ] || fail "replay: $rule breaks in a random run. Read ${work#"$repo"/}/traces.txt"
     [ "$finished" = yes ] && [ "$(grep -c '^"TRACE' "$work/traces.txt")" = "$runs" ] ||

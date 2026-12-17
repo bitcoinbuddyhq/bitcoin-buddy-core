@@ -119,6 +119,8 @@ BB skips a sender's messages until signal-cli answers the send that shows that s
 
 An offer opens its screen without that P1 asking, so one tap is enough there. A P1 types `1` for Buy on the P1 main menu, and an offer to that P1 goes out before the `1` reaches BB. Once signal-cli answers the offer's send, BB reads that `1` on the offer. In custody mode it accepts an offer that P1 has not seen, which opens a sale and reserves its fiat. In self-custody it shows the address prompt, and nothing is reserved.
 
+P2 can repeat a tap too. P2 taps `1` to open the first sale in Open sales, and taps it again before that sale's screen reaches the phone. The second `1` is Confirm fiat there. From Code item `confirm-fiat`, it confirms fiat for a sale P2 only meant to open. A repeated `2` cancels nothing, because Cancel shows a confirm ([menu](docs/spec/menu.md)). A `1` meant for Confirm fiat can still land on that confirm, if P2 sends it before the confirm reaches the phone.
+
 Proposal: BB reads that sender's messages once Signal's delivery receipt for that send arrives, in place of signal-cli's answer. That changes a rule that landed with `outbound-queue`, so it needs an ADR.
 
 Not settled:
@@ -126,6 +128,7 @@ Not settled:
 - Whether a delivery receipt reaches the bot on P2's phone. signal-cli 0.14.9's `JsonReceiptMessage` has `isDelivery` and the `timestamps` of the sends it answers, so its JSON-RPC can carry one. No run has shown one.
 - Whether moving I've paid off `1` is enough instead. The row left on `1` takes the repeated tap, and Cancel there would cancel the sale the P1 just opened. It does not help with an offer.
 - Whether a digit the P1 typed before the offer arrived always reaches signal-cli before the offer's delivery receipt. If not, the proposal does not settle the offer.
+- Whether Confirm fiat gets a confirm step, as Cancel has. Settle this one before Code item `confirm-fiat`.
 
 ## 25. Does Add take P2's own number as a P1?
 
@@ -135,17 +138,13 @@ Friends → Add accepts P2's own number, because a Signal number that is not alr
 
 Proposal: Add's Signal-number prompt refuses P2's own number and repeats, as Backup holder does. The rule that deactivating that P1 removes nothing queued to P2 ([p1](docs/spec/p1.md)) then goes too.
 
-## 27. What does a P1 get when their sale is cancelled or confirmed?
+## 27. What does a P1 get when their fiat is confirmed?
 
-Settle this before Code item `cancel-sale`, and the confirm before Code item `confirm-fiat`.
+Settle this before Code item `confirm-fiat`.
 
-Open sales → Cancel sends the cancel-a-sale command, and Confirm fiat sends the confirm-fiat command ([menu](docs/spec/menu.md), [lot](docs/spec/lot.md)). No spec says what that P1 receives, or which screen they have after. A sale expiry sends that P1 a message that shows the P1 main menu ([menu](docs/spec/menu.md)), and after a restart, the pay screen of a sale that ended another way is no screen.
+Confirm fiat sends the confirm-fiat command ([menu](docs/spec/menu.md), [lot](docs/spec/lot.md)). No spec says what that P1 receives, or which screen they have after. A sale expiry sends that P1 a message that shows the P1 main menu, and a cancellation leaves them no screen ([menu](docs/spec/menu.md)). After a restart, the pay screen of a sale that ended another way is no screen.
 
-Not settled:
-
-- Whether P2's Cancel sends that P1 a message, and which screen it shows.
-- Whether Confirm fiat sends that P1 a message, and which screen it shows.
-- The reply to the P1's own Cancel on the pay screen.
+Not settled: whether Confirm fiat sends that P1 a message, and which screen it shows.
 
 ## 28. Can a P1 go back to an offer they left?
 
@@ -194,3 +193,9 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 ## PR 20
 
 - [`p1.rs:62`](src/adapters/sqlite/p1.rs): No test fails when BB stores a percent as another number in its range and undoes it on read, so nothing pins that BB stores `5%` as `500`. Codex.
+
+## PR 21
+
+- [`outbound.rs:131`](src/adapters/sqlite/outbound.rs): A cancel finds that P1's unsent pay screens by recipient and text, so it also drops an unsent announcement whose text is exactly that pay screen. A column on `outbound` that names the screen a send shows would tell them apart. Codex.
+- [`messaging.md:13`](docs/spec/messaging.md): "A P1 never gets payment instructions for a sale P2 cannot confirm" says too much. Signal can still deliver a pay screen it accepted before the cancel. Codex.
+- [`buy.rs:148`](src/application/menu/buy.rs): A `1` or `2` that a P1 sent on a cancelled sale's pay screen can arrive after the pay screen of that P1's next sale. It then marks I've paid on the next sale, or cancels it. BB reads a digit on the screen its sender has now, and `Message` carries no time. The delivery receipt that 24 proposes does not stop it. CodeRabbit.
