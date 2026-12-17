@@ -1009,3 +1009,14 @@ fn after_that_p1c_sale_another_p1_naming_2500_opens_no_sale_and_the_lot_stays_op
         (vec![vec![(10_101, 120_250, None)]], vec![LotState::Open])
     );
 }
+
+#[test]
+fn confirming_the_fiat_of_that_p1c_sale_leaves_recovered_fiat_69252() {
+    let folder = Folder::fresh();
+    let mut chat = after_a_send_later_external_sale_of_946416_for_59151(&folder);
+    let Some(SaleOutcome::Opened { sale, .. }) = chat.cid_opens_a_sale(10_101) else {
+        panic!("the P1C's sale opens");
+    };
+    chat.bb.confirm_fiat(sale, Time(0)).unwrap();
+    assert_eq!(chat.recovered_fiat(), vec![69_252]);
+}

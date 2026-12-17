@@ -26,7 +26,7 @@ const P1S: u64 = 12;
 
 type IsALotEvent = fn(&LotEvent) -> bool;
 
-const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 4] = [
+const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 5] = [
     ("offer acceptance", opens_by_offer_acceptance),
     ("acquisition fee", is_acquisition_fee_above_0),
     ("cancellation by a P1", |event| {
@@ -34,6 +34,9 @@ const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 4] = [
     }),
     ("cancellation by P2", |event| {
         is_cancellation_by(CancelledBy::P2, event)
+    }),
+    ("fiat confirmation", |event| {
+        matches!(event, LotEvent::FiatConfirmation { .. })
     }),
 ];
 
@@ -49,6 +52,7 @@ enum Step {
     MarkPaid,
     CancelOwnSale,
     CancelASale,
+    ConfirmFiat,
     StopAndStart,
 }
 
@@ -75,6 +79,7 @@ fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
         Step::CancelASale => appends_at_most_one(before, after, |was, event| {
             cancels_a_sale_this_party_may_cancel(CancelledBy::P2, was, event)
         }),
+        Step::ConfirmFiat => appends_at_most_one(before, after, confirms_an_open_sale),
         Step::StopAndStart => true,
     });
 }
@@ -154,6 +159,13 @@ fn cancels_a_sale_this_party_may_cancel(party: CancelledBy, was: &Lot, event: &L
     *by == party && (party == CancelledBy::P2 || !marked_paid)
 }
 
+fn confirms_an_open_sale(was: &Lot, event: &LotEvent) -> bool {
+    let LotEvent::FiatConfirmation { sale } = event else {
+        return false;
+    };
+    matches!(was.sale_state(*sale), Some(SaleState::Open { .. }))
+}
+
 fn allocated(lot: &Lot, events: &[(LotEventId, Time, LotEvent)]) -> u128 {
     let sats = |(id, _, event): &(LotEventId, Time, LotEvent)| match event {
         LotEvent::SaleOpened(sale) => match lot.sale_state(*id) {
@@ -180,8 +192,8 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
         let mut state = seed;
         for nth in 0..60 {
             let bits = split_mix_64(&mut state);
-            let rest = bits / 15;
-            let step = match bits % 15 {
+            let rest = bits / 16;
+            let step = match bits % 16 {
                 0 => {
                     drop(bb);
                     bb = Bb::open(&path).unwrap();
@@ -226,6 +238,12 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                         bb.cancel_sale(sale, Time(0)).unwrap();
                     }
                     Step::CancelASale
+                }
+                13 => {
+                    if let Some(sale) = one_of_the_opened_sales(&before, rest) {
+                        bb.confirm_fiat(sale, Time(0)).unwrap();
+                    }
+                    Step::ConfirmFiat
                 }
                 _ => {
                     let destination = Some(ADDRESS.parse().unwrap());

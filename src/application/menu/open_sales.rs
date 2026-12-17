@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 
-use super::{NO_OPEN_SALE, P2Screen, TO_BE_IMPLEMENTED, p2_main_menu, row};
+use super::{NO_OPEN_SALE, P2Screen, p2_main_menu, row};
 use crate::adapters::sqlite::{Error, Write};
-use crate::application::sale::{self, Cancelled};
+use crate::application::sale::{self, EndedSale};
 use crate::domain::lot::{LotEventId, LotId, Time};
 use crate::domain::money::{Fiat, Rupees};
 use crate::domain::sale::{OpenSale, SaleRef, open_sales};
@@ -40,18 +40,21 @@ impl Screen {
         write: &mut Write<'_>,
         now: Time,
     ) -> Result<(P2Screen, String), Error> {
-        let (above, state) = match (self.0, text) {
+        let state = match (self.0, text) {
             (State::Shown(_), "0") => return Ok((P2Screen::Main, p2_main_menu(write)?)),
-            (State::Shown(rows), _) => (None, row(&rows, text).copied().map(State::Sale)),
-            (State::Sale(_), "0") => (None, None),
-            (State::Sale(sale), "1") => (Some(TO_BE_IMPLEMENTED), Some(State::Sale(sale))),
-            (State::Sale(sale), "2") => (None, Some(State::Cancel(sale))),
-            (State::Cancel(sale), "0") => (None, Some(State::Sale(sale))),
-            (State::Cancel(sale), "1") => match sale::cancel_sale(write, sale, now)? {
-                Some(cancelled) => return after_cancelling(&cancelled, write),
-                None => (None, None),
+            (State::Shown(rows), _) => row(&rows, text).copied().map(State::Sale),
+            (State::Sale(_), "0") => None,
+            (State::Sale(sale), "1") => match sale::confirm_fiat(write, sale, now)? {
+                Some(confirmed) => return after_ending(&confirmed, "confirmed", write),
+                None => None,
             },
-            (state @ (State::Sale(_) | State::Cancel(_)), _) => (None, Some(state)),
+            (State::Sale(sale), "2") => Some(State::Cancel(sale)),
+            (State::Cancel(sale), "0") => Some(State::Sale(sale)),
+            (State::Cancel(sale), "1") => match sale::cancel_sale(write, sale, now)? {
+                Some(cancelled) => return after_ending(&cancelled, "cancelled", write),
+                None => None,
+            },
+            (state @ (State::Sale(_) | State::Cancel(_)), _) => Some(state),
         };
         let lots = write.lots()?;
         let p1s = write.p1s()?;
@@ -70,11 +73,7 @@ impl Screen {
         let (Some(state), Some(screen)) = (state, screen) else {
             return self::open(write);
         };
-        let reply = match above {
-            Some(line) => format!("{line}\n{screen}"),
-            None => screen,
-        };
-        Ok((P2Screen::OpenSales(Self(state)), reply))
+        Ok((P2Screen::OpenSales(Self(state)), screen))
     }
 
     pub(super) fn stored(&self) -> String {
@@ -116,13 +115,17 @@ fn stored_on(screen: &str, sale: SaleRef) -> Value {
     json!({ "screen": screen, "lot": sale.lot.0, "sale": sale.sale.0 })
 }
 
-fn after_cancelling(cancelled: &Cancelled, write: &Write<'_>) -> Result<(P2Screen, String), Error> {
+fn after_ending(
+    ended: &EndedSale,
+    how: &str,
+    write: &Write<'_>,
+) -> Result<(P2Screen, String), Error> {
     let (screen, below) = match list(write)? {
         Some(listed) => listed,
         None => (P2Screen::Main, p2_main_menu(write)?),
     };
-    let sale = sale_of(&cancelled.p1, cancelled.fiat);
-    let reply = format!("{sale} cancelled.\n{below}");
+    let sale = sale_of(&ended.p1, ended.fiat);
+    let reply = format!("{sale} {how}.\n{below}");
     Ok((screen, reply))
 }
 

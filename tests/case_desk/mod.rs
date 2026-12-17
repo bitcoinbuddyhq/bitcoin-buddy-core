@@ -122,6 +122,7 @@ impl Desk {
                 return self.bb.mark_paid(&p1, self.now).unwrap().is_some();
             }
             "cancel a sale" => return self.cancels(&act),
+            "confirm fiat" => return self.confirms(text(&act["sale"])).is_some(),
             "open a sale" => {
                 let (p1, destination) = self.buyer(&act);
                 let request = Request::Fiat(number(&act["fiat"]).into());
@@ -155,10 +156,20 @@ impl Desk {
                 let p1 = self.p1_of(sale);
                 self.bb.cancel_own_sale(&p1, self.now)
             }
-            "P2" => self.bb.cancel_sale(self.sales[sale], self.now),
+            "P2" => self.bb.cancel_sale(self.sale(sale), self.now),
             by => panic!("{by}"),
         };
         cancelled.unwrap().is_some()
+    }
+
+    pub fn confirms(&mut self, sale: &str) -> Option<SaleRef> {
+        let sale = self.sale(sale);
+        self.bb.confirm_fiat(sale, self.now).unwrap()
+    }
+
+    /// The sale that the act named `act` opened.
+    pub fn sale(&self, act: &str) -> SaleRef {
+        self.sales[act]
     }
 
     fn p1_of(&self, sale: &str) -> SignalNumber {
@@ -233,7 +244,7 @@ impl Desk {
     }
 
     pub fn state_of(&self, sale: &str) -> SaleState {
-        self.lot().sale_state(self.sales[sale].sale).unwrap()
+        self.lot().sale_state(self.sale(sale).sale).unwrap()
     }
 
     pub fn reads(&self, given: &str) -> (Table, Table) {
@@ -333,12 +344,15 @@ fn figure(lot: &Lot, read: &str) -> Value {
             return match lot.state() {
                 LotState::Offered => "offered".into(),
                 LotState::Open => "open".into(),
+                LotState::Closing => "closing".into(),
+                LotState::SettlementPending => "settlement pending".into(),
                 state => format!("{state:?}").into(),
             };
         }
         "acquisition_fee" => lot.acquisition_fee().unwrap().get(),
         "net_sats" => lot.net_sats().get(),
         "saleable_sats" => lot.saleable_sats().get(),
+        "custodial_sats" => lot.custodial_sats().get(),
         "reserved_fiat" => lot.reserved_fiat().get().into(),
         "recovered_fiat" => lot.recovered_fiat().get().into(),
         _ => panic!("{read}"),

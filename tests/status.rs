@@ -8,6 +8,7 @@ use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, Offering, Recorded, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
+use bitcoin_buddy::domain::sale::open_sales;
 use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, Sender};
 use onboarded::add_onboarded;
 use sends::{answer_sends, answer_sends_until, answer_sends_with_recipients};
@@ -34,6 +35,8 @@ const DESK: &str = "\
 4. Phone
 5. Backups
 0. Go back";
+
+const DAY: i64 = 24 * 60 * 60 * 1_000;
 
 const SPOT_8000000: &str = "Spot: Rs. 80,00,000 per bitcoin";
 
@@ -137,12 +140,22 @@ fn wren_opens_a_sale_of(bb: &mut Bb, oracle: &FixedSpot, fiat: u64) {
 }
 
 fn record_an_offered_lot_accepted_by(bb: &mut Bb, p1s: &[&str]) {
-    bb.record_lot(offered_lot(), Time(0)).unwrap();
-    answer_sends_until(bb, None, Time(15_000));
+    record_an_offered_lot_accepted_at(bb, Time(0), p1s);
+}
+
+fn record_an_offered_lot_accepted_at(bb: &mut Bb, now: Time, p1s: &[&str]) {
+    bb.record_lot(offered_lot(), now).unwrap();
+    answer_sends_until(bb, None, Time(now.0 + 15_000));
     for p1 in p1s {
         let destination = Some(ADDRESS.parse().unwrap());
-        bb.accept_offer(&p1.parse().unwrap(), destination, Time(0))
+        bb.accept_offer(&p1.parse().unwrap(), destination, now)
             .unwrap();
+    }
+}
+
+fn p2_confirms_the_fiat_of_every_open_sale(bb: &mut Bb, now: Time) {
+    for open in open_sales(&bb.lots().unwrap()) {
+        bb.confirm_fiat(open.sale, now).unwrap();
     }
 }
 
@@ -439,5 +452,53 @@ fn with_wren_s_sale_of_46480_on_the_worked_lot_and_a_newer_offered_lot_whose_off
             "Rs. 92,960",
             "Rs. 33,520"
         ))
+    );
+}
+
+#[test]
+fn with_both_worked_offers_accepted_and_both_receipts_confirmed_status_shows_saleable_sats_106666_no_open_sale_reserved_fiat_0_and_purchase_cost_left_0()
+ {
+    let folder = Folder::fresh();
+    let (mut bb, oracle) = desk_with(&folder, &[]);
+    add_onboarded(&mut bb, wren());
+    add_onboarded(&mut bb, cid());
+    record_an_offered_lot_accepted_by(&mut bb, &[WREN, CID]);
+    p2_confirms_the_fiat_of_every_open_sale(&mut bb, Time(0));
+    assert_eq!(
+        status(&mut bb, &oracle),
+        Some(status_at_8000000("106,666", "0", "Rs. 0", "Rs. 0"))
+    );
+}
+
+#[test]
+fn with_the_worked_lot_open_and_a_newer_offered_lot_whose_accepted_sale_is_confirmed_status_shows_saleable_sats_1066666_no_open_sale_reserved_fiat_0_and_purchase_cost_left_80000()
+ {
+    let folder = Folder::fresh();
+    let (mut bb, oracle) = desk_with(&folder, &[worked_lot()]);
+    add_onboarded(&mut bb, wren());
+    record_an_offered_lot_accepted_by(&mut bb, &[WREN]);
+    p2_confirms_the_fiat_of_every_open_sale(&mut bb, Time(0));
+    assert_eq!(
+        status(&mut bb, &oracle),
+        Some(status_at_8000000("1,066,666", "0", "Rs. 0", "Rs. 80,000"))
+    );
+}
+
+/// The second lot is offered once the first lot's purchases are outside the P1s' 30 days, so its
+/// offers are 560,000 and 400,000 sats too.
+#[test]
+fn with_two_settlement_pending_lots_whose_receipts_are_all_confirmed_status_shows_saleable_sats_213332_no_open_sale_reserved_fiat_0_and_purchase_cost_left_0()
+ {
+    let folder = Folder::fresh();
+    let (mut bb, oracle) = desk_with(&folder, &[]);
+    add_onboarded(&mut bb, wren());
+    add_onboarded(&mut bb, cid());
+    for now in [Time(0), Time(31 * DAY)] {
+        record_an_offered_lot_accepted_at(&mut bb, now, &[WREN, CID]);
+        p2_confirms_the_fiat_of_every_open_sale(&mut bb, now);
+    }
+    assert_eq!(
+        status(&mut bb, &oracle),
+        Some(status_at_8000000("213,332", "0", "Rs. 0", "Rs. 0"))
     );
 }

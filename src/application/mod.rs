@@ -370,6 +370,25 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(cancelled.map(|cancelled| cancelled.sale))
     }
 
+    /// P2's confirm-fiat command on any open sale, before or after I've paid. The sale becomes a
+    /// completed purchase. Its P1's pay screens and screen go as [`Bb::cancel_own_sale`] leaves
+    /// them, and the message that tells that P1 the fiat arrived goes on the outbound queue in the
+    /// same write. None, with nothing recorded and nothing queued, for a sale that is not open.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The sale then stays open, and that P1 is not told.
+    pub fn confirm_fiat(
+        &mut self,
+        sale: SaleRef,
+        now: Time,
+    ) -> Result<Option<SaleRef>, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let confirmed = sale::confirm_fiat(&mut write, sale, now)?;
+        write.commit()?;
+        Ok(confirmed.map(|confirmed| confirmed.sale))
+    }
+
     /// P2's set-the-default-minimum-buy command. Nothing is recorded unless the outcome is
     /// [`DefaultMinimumBuyOutcome::Replaced`].
     ///
