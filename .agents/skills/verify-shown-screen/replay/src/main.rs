@@ -71,9 +71,11 @@ fn replay_all(folder: &Path) -> Result<BTreeMap<String, u32>, String> {
             let found = found.map_or_else(|why| why, Option::unwrap_or_default);
             compare(runs, &done, expected, &found)?;
             let name = match label.split_once(' ') {
-                Some((name @ ("release" | "sale" | "p2-cancel" | "deactivate" | "ignore"), _)) => {
-                    name
-                }
+                Some((
+                    name @ ("release" | "sale" | "p2-cancel" | "confirm-fiat" | "deactivate"
+                    | "ignore"),
+                    _,
+                )) => name,
                 _ => label,
             };
             *steps.entry(name.to_owned()).or_insert(0) += 1;
@@ -198,6 +200,11 @@ impl Replay {
                 let cancelled = self.running().cancel_sale(sale, now).expect("it writes");
                 assert!(cancelled.is_some(), "P2 cancels an open sale");
             }
+            ["confirm-fiat", p1] => {
+                let (now, sale) = (self.now, self.open_sale_of(number(p1)));
+                let confirmed = self.running().confirm_fiat(sale, now).expect("it writes");
+                assert!(confirmed.is_some(), "P2 confirms the fiat of an open sale");
+            }
             ["deactivate", p1] => {
                 let p1 = number(p1).parse().expect("a fixture number");
                 let deactivated = self.running().deactivate_p1(&p1).expect("it writes");
@@ -235,7 +242,7 @@ impl Replay {
         let (id, _) = p1.expect("a P1 of this run");
         let lots = bb.lots().expect("the lots read");
         let open = open_sale_of(*id, &lots);
-        open.expect("the model cancels only an open sale").sale
+        open.expect("in the model, P2 ends only an open sale").sale
     }
 
     fn answered(&mut self, answer: &Answer) {
