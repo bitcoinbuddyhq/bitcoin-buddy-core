@@ -198,3 +198,4 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`outbound.rs:131`](src/adapters/sqlite/outbound.rs): A cancel finds that P1's unsent pay screens by recipient and text, so it also drops an unsent announcement whose text is exactly that pay screen. A column on `outbound` that names the screen a send shows would tell them apart. Codex.
 - [`messaging.md:13`](docs/spec/messaging.md): "A P1 never gets payment instructions for a sale P2 cannot confirm" says too much. Signal can still deliver a pay screen it accepted before the cancel. Codex.
+- [`buy.rs:148`](src/application/menu/buy.rs): A `1` or `2` that a P1 sent on a cancelled sale's pay screen can arrive after the pay screen of that P1's next sale. It then marks I've paid on the next sale, or cancels it. BB reads a digit on the screen its sender has now, and `Message` carries no time. The delivery receipt that 24 proposes does not stop it. CodeRabbit.
