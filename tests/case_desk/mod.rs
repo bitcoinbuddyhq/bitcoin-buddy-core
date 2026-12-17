@@ -1,0 +1,363 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use bitcoin_buddy::adapters::price_oracle::NoSpot;
+use bitcoin_buddy::adapters::sqlite::Database;
+use bitcoin_buddy::application::{AcceptanceOutcome, Bb, Request, SaleOutcome};
+use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::domain::lot::{
+    ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, Recorded, SaleState,
+    Screenshot, Sending, Time,
+};
+use bitcoin_buddy::domain::money::FiatPerBitcoin;
+use bitcoin_buddy::domain::sale::SaleRef;
+use bitcoin_buddy::domain::{
+    File, MainnetAddress, Message, NewIntroduction, NewP1, Sender, SignalNumber,
+};
+use toml::{Table, Value};
+
+use crate::onboarded::add_onboarded;
+use crate::sends::{answer_sends_until, answer_sends_with_recipients};
+use crate::support::Folder;
+
+pub const P2: &str = "+910000000000";
+pub const WREN: &str = "+910000000011";
+
+pub struct Desk {
+    pub cases: Table,
+    pub bb: Bb,
+    pub now: Time,
+    ran: BTreeMap<String, Time>,
+    sales: BTreeMap<String, SaleRef>,
+    folder: Folder,
+}
+
+impl Desk {
+    fn new() -> Self {
+        let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/spec/cases");
+        let read = |name| fs::read_to_string(cases.join(name)).unwrap();
+        let folder = Folder::fresh();
+        Self {
+            cases: (read("worked-lot.toml") + &read("lot.toml"))
+                .parse()
+                .unwrap(),
+            bb: Bb::open(&database_file(&folder)).unwrap(),
+            now: Time(0),
+            ran: BTreeMap::new(),
+            sales: BTreeMap::new(),
+            folder,
+        }
+    }
+
+    pub fn at(given: &str) -> Self {
+        let mut desk = Self::new();
+        desk.reach(given);
+        desk
+    }
+
+    pub fn with_wren_on_the_pay_screen_of(given: &str) -> Self {
+        let mut desk = Self::at(given);
+        desk.p2("menu");
+        desk.wren("buy");
+        desk
+    }
+
+    pub fn with_p2_on_wren_s_sale_of(given: &str) -> Self {
+        let mut desk = Self::with_wren_on_the_pay_screen_of(given);
+        desk.p2("1");
+        desk.p2("1");
+        desk
+    }
+
+    fn reach(&mut self, given: &str) {
+        let Some(given) = self.cases["given"].get(given).cloned() else {
+            return;
+        };
+        self.reach(text(&given["from"]));
+        for act in given["acts"].as_array().unwrap().iter().map(text) {
+            assert!(self.records(act), "{act} did not record");
+        }
+    }
+
+    pub fn records(&mut self, name: &str) -> bool {
+        let act = self.cases["act"][name].clone();
+        if let Some(at) = act.get("at") {
+            let (after, earlier) = text(at).split_once(" after ").unwrap();
+            self.now = Time(self.ran[earlier].0 + millis(after));
+        }
+        self.ran.insert(name.to_owned(), self.now);
+        let opened = match text(&act["kind"]) {
+            "record an inventory lot" => {
+                let lot = self.lot_terms(&act);
+                return self.bb.record_lot(lot, self.now).unwrap().is_some();
+            }
+            "add a P1" => {
+                self.add_after_the_referring_p1(text(&act["party"]));
+                return true;
+            }
+            "release the next queued send" => {
+                return !answer_sends_until(&mut self.bb, None, self.now).is_empty();
+            }
+            "enter the acquisition fee" => {
+                let sats = number(&act["sats"]).into();
+                let entered = self.bb.enter_acquisition_fee(LotId(1), sats);
+                return entered.unwrap().is_some();
+            }
+            "record an external sale" => {
+                let sale = ExternalSale {
+                    fiat: number(&act["fiat"]).into(),
+                    sats: number(&act["sats"]).into(),
+                    send: match text(&act["send"]) {
+                        "later" => Sending::Later,
+                        send => panic!("{send}"),
+                    },
+                    note: None,
+                };
+                let recorded = self.bb.record_external_sale(LotId(1), sale);
+                return recorded.unwrap().is_some();
+            }
+            "I've paid" => {
+                let p1 = self.p1_of(text(&act["sale"]));
+                return self.bb.mark_paid(&p1, self.now).unwrap().is_some();
+            }
+            "cancel a sale" => return self.cancels(&act),
+            "open a sale" => {
+                let (p1, destination) = self.buyer(&act);
+                let request = Request::Fiat(number(&act["fiat"]).into());
+                let oracle = FixedSpot::new(Some(per_bitcoin(&act["spot"])));
+                let outcome = self
+                    .bb
+                    .open_sale(&p1, request, destination, self.now, &oracle);
+                match outcome.unwrap() {
+                    Some(SaleOutcome::Opened { sale, .. }) => sale,
+                    _ => return false,
+                }
+            }
+            "accept an offer" => {
+                let (p1, destination) = self.buyer(&act);
+                let outcome = self.bb.accept_offer(&p1, destination, self.now);
+                match outcome.unwrap() {
+                    Some(AcceptanceOutcome::Opened(sale)) => sale,
+                    _ => return false,
+                }
+            }
+            kind => panic!("{kind}"),
+        };
+        self.sales.insert(name.to_owned(), opened);
+        true
+    }
+
+    fn cancels(&mut self, act: &Value) -> bool {
+        let sale = text(&act["sale"]);
+        let cancelled = match text(&act["by"]) {
+            "P1" => {
+                let p1 = self.p1_of(sale);
+                self.bb.cancel_own_sale(&p1, self.now)
+            }
+            "P2" => self.bb.cancel_sale(self.sales[sale], self.now),
+            by => panic!("{by}"),
+        };
+        cancelled.unwrap().is_some()
+    }
+
+    fn p1_of(&self, sale: &str) -> SignalNumber {
+        let p1 = text(&self.cases["act"][sale]["p1"]);
+        signal_number(&self.cases["party"][p1])
+    }
+
+    fn buyer(&self, act: &Value) -> (SignalNumber, Option<MainnetAddress>) {
+        let party = &self.cases["party"][text(&act["p1"])];
+        let address = party.get("payout_address");
+        let address = address.map(|name| &self.cases["address"][text(name)]);
+        let destination = address.map(|address| text(address).parse().unwrap());
+        (signal_number(party), destination)
+    }
+
+    fn add_after_the_referring_p1(&mut self, name: &str) {
+        let party = self.cases["party"][name].clone();
+        let signal_number = signal_number(&party);
+        let p1s = self.bb.p1s().unwrap();
+        if p1s.iter().any(|(_, p1)| p1.signal_number == signal_number) {
+            return;
+        }
+        let introduced_by = party.get("introduced_by").map(text);
+        if let Some(referring) = introduced_by {
+            self.add_after_the_referring_p1(referring);
+        }
+        let nickname = match name {
+            "p1" => "Wren",
+            "p1c" => "Cid",
+            _ => panic!("{name}"),
+        };
+        let p1 = NewP1 {
+            signal_number,
+            display_name: nickname.to_owned(),
+            nickname: nickname.to_owned(),
+            base_premium: text(&party["base_premium"]).parse().unwrap(),
+            introduction: introduced_by.map(|referring| NewIntroduction {
+                referring_p1: self::signal_number(&self.cases["party"][referring]),
+                referral_share: Some(text(&party["referral_share"]).parse().unwrap()),
+            }),
+            default_trade_amount: number(&party["default_trade_amount"]).into(),
+            custody_mode: text(&party["custody_mode"]).parse().unwrap(),
+        };
+        add_onboarded(&mut self.bb, p1);
+    }
+
+    fn lot_terms(&self, act: &Value) -> Recorded {
+        let terms = &self.cases["terms"][text(&act["terms"])];
+        let offered = act.get("offered").is_some();
+        Recorded {
+            net_sats: number(&terms["net_sats"]).into(),
+            acquisition_price: per_bitcoin(&terms["acquisition_price"]),
+            purchase_cost: number(&terms["purchase_cost"]).into(),
+            base_price: per_bitcoin(&terms["base_price"]),
+            fiat_account: text(&terms["fiat_account"]).to_owned(),
+            offering: if offered {
+                Offering::Offered(screenshot())
+            } else {
+                Offering::NotOffered
+            },
+            comment: None,
+        }
+    }
+
+    pub fn lot(&self) -> Lot {
+        self.bb.lots().unwrap().swap_remove(0).1
+    }
+
+    pub fn lot_events(&self) -> Vec<(LotEventId, Time, LotEvent)> {
+        let file = Database::open(&database_file(&self.folder)).unwrap();
+        file.lot_events(LotId(1)).unwrap()
+    }
+
+    pub fn state_of(&self, sale: &str) -> SaleState {
+        self.lot().sale_state(self.sales[sale].sale).unwrap()
+    }
+
+    pub fn reads(&self, given: &str) -> (Table, Table) {
+        let expected = self.cases["given"][given]["read"].as_table().unwrap();
+        let lot = self.lot();
+        let read = |(read, value): (&String, &Value)| {
+            let now = match value.as_table() {
+                Some(sales) => {
+                    let state = |sale: &String| (sale.clone(), sale_state(self.state_of(sale)));
+                    Value::Table(sales.keys().map(state).collect())
+                }
+                None => figure(&lot, read),
+            };
+            (read.clone(), now)
+        };
+        (expected.iter().map(read).collect(), expected.clone())
+    }
+
+    pub fn receive(&mut self, from: &str, text: &str) {
+        let number = from.parse().unwrap();
+        let message = Message {
+            sender: if from == P2 {
+                Sender::P2(number)
+            } else {
+                Sender::Other(number)
+            },
+            text: Some(text.to_owned()),
+            files: vec![],
+        };
+        self.bb.receive(&message, self.now, &NoSpot).unwrap();
+    }
+
+    pub fn sends(&mut self, from: &str, text: &str) -> Vec<(String, String)> {
+        self.receive(from, text);
+        answer_sends_with_recipients(&mut self.bb)
+    }
+
+    pub fn wren(&mut self, text: &str) -> Option<String> {
+        last_to(WREN, self.sends(WREN, text))
+    }
+
+    pub fn p2(&mut self, text: &str) -> Option<String> {
+        last_to(P2, self.sends(P2, text))
+    }
+
+    pub fn restart(self) -> Self {
+        drop(self.bb);
+        Self {
+            bb: Bb::open(&database_file(&self.folder)).unwrap(),
+            ..self
+        }
+    }
+}
+
+fn database_file(folder: &Folder) -> PathBuf {
+    folder.path().join("bitcoin-buddy.db")
+}
+
+fn text(value: &Value) -> &str {
+    value.as_str().unwrap()
+}
+
+fn number(value: &Value) -> u64 {
+    value.as_integer().unwrap().try_into().unwrap()
+}
+
+fn per_bitcoin(value: &Value) -> FiatPerBitcoin {
+    FiatPerBitcoin::per_bitcoin(number(value).into()).unwrap()
+}
+
+fn signal_number(party: &Value) -> SignalNumber {
+    text(&party["signal_number"]).parse().unwrap()
+}
+
+fn millis(after: &str) -> i64 {
+    let (count, unit) = after.split_at(after.len() - 1);
+    let seconds = match unit {
+        "s" => 1,
+        "h" => 60 * 60,
+        _ => panic!("{after}"),
+    };
+    count.parse::<i64>().unwrap() * seconds * 1_000
+}
+
+fn screenshot() -> Screenshot {
+    let file = File {
+        id: "9bd8f2c1.png".to_owned(),
+        name: "rate.png".to_owned(),
+        content_type: "image/png".to_owned(),
+    };
+    Screenshot::try_from(&file).unwrap()
+}
+
+fn figure(lot: &Lot, read: &str) -> Value {
+    let figure = match read {
+        "lot" => {
+            return match lot.state() {
+                LotState::Offered => "offered".into(),
+                LotState::Open => "open".into(),
+                state => format!("{state:?}").into(),
+            };
+        }
+        "acquisition_fee" => lot.acquisition_fee().unwrap().get(),
+        "net_sats" => lot.net_sats().get(),
+        "saleable_sats" => lot.saleable_sats().get(),
+        "reserved_fiat" => lot.reserved_fiat().get().into(),
+        "recovered_fiat" => lot.recovered_fiat().get().into(),
+        _ => panic!("{read}"),
+    };
+    i64::try_from(figure).unwrap().into()
+}
+
+fn sale_state(state: SaleState) -> Value {
+    match state {
+        SaleState::Open { .. } => "open".into(),
+        state => format!("{state:?}").into(),
+    }
+}
+
+pub fn last_to(recipient: &str, sends: Vec<(String, String)>) -> Option<String> {
+    let mut sends = sends.into_iter().rev();
+    sends.find_map(|(to, body)| (to == recipient).then_some(body))
+}
+
+pub fn sent(to: &str, body: &str) -> (String, String) {
+    (to.to_owned(), body.to_owned())
+}

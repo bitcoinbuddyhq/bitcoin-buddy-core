@@ -23,6 +23,7 @@ CI runs this block, as written here, on every pull request and every push to `ma
 | `tests/support/` | A new folder for a seam test's database file, removed when the test ends. A `bitcoin-buddy` binary that a test runs gets one as its home folder. |
 | `tests/sends/` | For a seam test that calls `Bb` with no bot. It answers each queued send with a timestamp, as signal-cli would. |
 | `tests/onboarded/` | For a seam test that starts from a P1 who has finished onboarding. It adds that P1 and answers the five steps. |
+| `tests/case_desk/` | For a seam test that runs cases from [`docs/spec/cases/`](../docs/spec/cases/) on `Bb`. It records the acts of a `given`, and reads the figures that `given` names. |
 | `src/` | The library. |
 | `domain/` | The `bitcoin_buddy::domain` crate. It has no I/O. |
 
