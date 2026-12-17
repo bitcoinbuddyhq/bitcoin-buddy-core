@@ -26,15 +26,6 @@ const MORE_MENU: &str = "\
 1. Refer a friend
 0. Go back";
 
-const TO_BE_IMPLEMENTED_ON_MAIN: &str = "\
-To be implemented.
-1. Buy
-2. Check bitcoin price
-3. Purchases
-4. FAQ
-5. More
-0. Back to chat";
-
 const BUY: &str = "\
 1. Rs. 2,500
 2. Rs. 5,000
@@ -131,16 +122,6 @@ fn back_on_more_shows_the_p1_main_menu() {
     assert_eq!(
         replies.each_ref().map(Option::as_deref),
         [Some(MAIN_MENU), Some(BUY)]
-    );
-}
-
-#[test]
-fn purchases_on_the_p1_main_menu_answers_to_be_implemented() {
-    let (_folder, mut bb) = ada_onboarded();
-    send(&mut bb, "trade");
-    assert_eq!(
-        send(&mut bb, "3").as_deref(),
-        Some(TO_BE_IMPLEMENTED_ON_MAIN)
     );
 }
 

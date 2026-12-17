@@ -67,7 +67,7 @@ impl Screen {
         match self.step {
             Step::Offer => format!(
                 "{}\nBase price: {} per bitcoin\n{ROWS}",
-                priced_line(self.priced),
+                priced_line(self.priced.fiat, self.priced.sats(), self.priced.price),
                 Rupees(self.base_price.nearest_per_bitcoin()),
             ),
             Step::Address => ADDRESS_PROMPT.to_owned(),

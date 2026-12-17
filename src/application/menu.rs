@@ -6,11 +6,12 @@ mod inventory;
 mod offer;
 mod onboarding;
 mod open_sales;
+mod purchases;
 
 use super::{START_LINE, SpotSource};
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
 use crate::domain::lot::{Lot, LotId, Screenshot, Time};
-use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees};
+use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
 use crate::domain::pricing::{P1Premium, Priced};
 use crate::domain::sale::OpenSale;
 use crate::domain::{File, Message, OnboardingStep, SignalNumber, sale};
@@ -24,6 +25,7 @@ enum P1Screen<'a> {
     Step(&'a Onboarding),
     Buy(buy::Screen),
     Offer(offer::Screen),
+    Purchases(purchases::Screen),
     Faq,
 }
 
@@ -62,15 +64,6 @@ const P1_MAIN_MENU: &str = "\
 const MORE_MENU: &str = "\
 1. Refer a friend
 0. Go back";
-
-const TO_BE_IMPLEMENTED_ON_P1_MAIN: &str = "\
-To be implemented.
-1. Buy
-2. Check bitcoin price
-3. Purchases
-4. FAQ
-5. More
-0. Back to chat";
 
 const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
 To be implemented.
@@ -130,12 +123,11 @@ fn above_maximum_buy(most: Fiat) -> String {
     format!("That is above the maximum buy of {}.", Rupees(most))
 }
 
-fn priced_line(priced: Priced) -> String {
+fn priced_line(fiat: Fiat, sats: Sats, price: FiatPerBitcoin) -> String {
     format!(
-        "{} — {} sats at {} per bitcoin",
-        Rupees(priced.fiat),
-        priced.sats(),
-        Rupees(priced.price.nearest_per_bitcoin()),
+        "{} — {sats} sats at {} per bitcoin",
+        Rupees(fiat),
+        Rupees(price.nearest_per_bitcoin()),
     )
 }
 
@@ -147,6 +139,7 @@ impl<'a> P1Screen<'a> {
             Self::Step(_) => "Onboarding".to_owned(),
             Self::Buy(screen) => screen.stored(),
             Self::Offer(screen) => screen.stored(),
+            Self::Purchases(screen) => screen.stored(),
             Self::Faq => "FAQ".to_owned(),
         }
     }
@@ -161,7 +154,8 @@ impl<'a> P1Screen<'a> {
             "FAQ" => Some(Self::Faq),
             _ => buy::Screen::from_stored(stored)
                 .map(Self::Buy)
-                .or_else(|| offer::Screen::from_stored(stored).map(Self::Offer)),
+                .or_else(|| offer::Screen::from_stored(stored).map(Self::Offer))
+                .or_else(|| purchases::Screen::from_stored(stored).map(Self::Purchases)),
         }
     }
 
@@ -173,6 +167,7 @@ impl<'a> P1Screen<'a> {
             Self::Step(onboarding) => onboarding::step(onboarding, onboarding.step),
             Self::Buy(screen) => screen.show(),
             Self::Offer(screen) => screen.show(),
+            Self::Purchases(screen) => screen.show(),
             Self::Faq => faq::MENU.to_owned(),
         }
     }
@@ -180,7 +175,12 @@ impl<'a> P1Screen<'a> {
     const fn file(&self) -> Option<&File> {
         match self {
             Self::Offer(screen) => screen.file(),
-            Self::Main | Self::More | Self::Step(_) | Self::Buy(_) | Self::Faq => None,
+            Self::Main
+            | Self::More
+            | Self::Step(_)
+            | Self::Buy(_)
+            | Self::Purchases(_)
+            | Self::Faq => None,
         }
     }
 }
@@ -446,7 +446,7 @@ fn p1<'a>(
         (Some(P1Screen::Main), "2") => {
             P1Answer::replies(screen, check_price(number, write, oracle)?)
         }
-        (Some(P1Screen::Main), "3") => P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_P1_MAIN),
+        (Some(P1Screen::Main), "3") => purchases::open(number, write)?,
         (Some(P1Screen::Main), "4") => P1Answer::shows(P1Screen::Faq),
         (Some(P1Screen::Main), "5") => P1Answer::shows(P1Screen::More),
         (Some(P1Screen::Main), "6" | "7" | "8" | "9") => P1Answer::replies(screen, P1_MAIN_MENU),
@@ -454,6 +454,7 @@ fn p1<'a>(
         (Some(P1Screen::More), "1") => P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_MORE),
         (Some(P1Screen::More), _) if is_digit(text) => P1Answer::replies(screen, MORE_MENU),
         (Some(P1Screen::Buy(buy)), _) => buy.answer(text, number, write, oracle)?,
+        (Some(P1Screen::Purchases(purchases)), _) => purchases.answer(text, number, write)?,
         (Some(P1Screen::Faq), _) => faq::answer(text),
         (Some(P1Screen::Offer(offer)), _) => offer.answer(text, number, write, oracle.now)?,
         (Some(P1Screen::Main | P1Screen::More | P1Screen::Step(_)) | None, _) => {

@@ -181,7 +181,7 @@ impl Screen {
             Self::OtherAmount => OTHER_AMOUNT.to_owned(),
             Self::Price(Ok(PriceShown { priced, .. })) => format!(
                 "{}\nYour premium: {}\n{PRICE_ROWS}",
-                priced_line(*priced),
+                priced_line(priced.fiat, priced.sats(), priced.price),
                 priced.premium,
             ),
             Self::Address(_) => ADDRESS_PROMPT.to_owned(),
