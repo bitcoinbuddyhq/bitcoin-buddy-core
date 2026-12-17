@@ -14,7 +14,6 @@ const MINIMUM_PREMIUM: Percent = Percent::whole(1);
 const FETCH_AT_MILLIS: i64 = 5 * 60 * 1000;
 /// When a fetch gives no spot, a kept spot up to this old stands in.
 const KEEP_FOR_MILLIS: i64 = 65 * 60 * 1000;
-/// A purchase confirmed this long before a sale opens is outside its trailing buy volume.
 const THIRTY_DAYS_MILLIS: i64 = 720 * 60 * 60 * 1000;
 
 /// Whether BB takes `price` at Record a lot and from an exchange.
@@ -97,12 +96,10 @@ pub struct Opening {
     pub lot: LotId,
 }
 
-/// One P1's premium at one time.
 #[derive(Clone, Copy, Debug)]
 pub struct P1Premium {
     base_premium: BasePremium,
-    /// The fiat of that P1's completed purchases in the 30 days before that time.
-    purchased: Fiat,
+    purchased_in_the_30_days: Fiat,
 }
 
 impl P1Premium {
@@ -115,7 +112,7 @@ impl P1Premium {
             .filter(|purchase| now.0.saturating_sub(purchase.confirmed.0) < THIRTY_DAYS_MILLIS);
         Self {
             base_premium,
-            purchased: in_the_30_days.map(|purchase| purchase.opened.fiat).sum(),
+            purchased_in_the_30_days: in_the_30_days.map(|purchase| purchase.opened.fiat).sum(),
         }
     }
 
@@ -123,7 +120,7 @@ impl P1Premium {
     /// volume, and at least 1%.
     #[must_use]
     pub fn on(self, fiat: Fiat) -> Percent {
-        let trailing_buy_volume = [self.purchased, fiat].into_iter().sum();
+        let trailing_buy_volume = [self.purchased_in_the_30_days, fiat].into_iter().sum();
         let adjusted = self
             .base_premium
             .get()

@@ -167,7 +167,6 @@ impl Desk {
         self.bb.confirm_fiat(sale, self.now).unwrap()
     }
 
-    /// The sale that the act named `act` opened.
     pub fn sale(&self, act: &str) -> SaleRef {
         self.sales[act]
     }

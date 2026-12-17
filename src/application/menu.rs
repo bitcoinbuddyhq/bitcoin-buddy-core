@@ -480,7 +480,6 @@ fn check_price(
     ))
 }
 
-/// The premium at `now` of the P1 the menu answers, whose sales are on `lots`.
 fn p1_premium(
     number: &SignalNumber,
     write: &Write<'_>,

@@ -71,7 +71,6 @@ pub(super) struct Paying {
     account: String,
 }
 
-/// Buy, or why no amount opens a sale then the P1 main menu.
 pub(super) fn open(
     number: &SignalNumber,
     write: &mut Write<'_>,

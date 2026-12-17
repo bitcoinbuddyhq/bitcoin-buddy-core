@@ -36,7 +36,7 @@ const DESK: &str = "\
 5. Backups
 0. Go back";
 
-const DAY: i64 = 24 * 60 * 60 * 1_000;
+const AFTER_THE_30_DAYS: Time = Time(31 * 24 * 60 * 60 * 1_000);
 
 const SPOT_8000000: &str = "Spot: Rs. 80,00,000 per bitcoin";
 
@@ -484,8 +484,6 @@ fn with_the_worked_lot_open_and_a_newer_offered_lot_whose_accepted_sale_is_confi
     );
 }
 
-/// The second lot is offered once the first lot's purchases are outside the P1s' 30 days, so its
-/// offers are 560,000 and 400,000 sats too.
 #[test]
 fn with_two_settlement_pending_lots_whose_receipts_are_all_confirmed_status_shows_saleable_sats_213332_no_open_sale_reserved_fiat_0_and_purchase_cost_left_0()
  {
@@ -493,7 +491,7 @@ fn with_two_settlement_pending_lots_whose_receipts_are_all_confirmed_status_show
     let (mut bb, oracle) = desk_with(&folder, &[]);
     add_onboarded(&mut bb, wren());
     add_onboarded(&mut bb, cid());
-    for now in [Time(0), Time(31 * DAY)] {
+    for now in [Time(0), AFTER_THE_30_DAYS] {
         record_an_offered_lot_accepted_at(&mut bb, now, &[WREN, CID]);
         p2_confirms_the_fiat_of_every_open_sale(&mut bb, now);
     }

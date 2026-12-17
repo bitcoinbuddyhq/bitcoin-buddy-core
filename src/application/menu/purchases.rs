@@ -21,14 +21,12 @@ const NO_MORE: &str = "There are no more purchases.";
 const DAY_MILLIS: i64 = 24 * 60 * 60 * 1000;
 const INDIA_STANDARD_TIME_MILLIS: i64 = (5 * 60 + 30) * 60 * 1000;
 
-/// One page, with the rows it showed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Screen {
     page: usize,
     rows: String,
 }
 
-/// The first page, or that there are no purchases yet then the P1 main menu.
 pub(super) fn open(number: &SignalNumber, write: &Write<'_>) -> Result<P1Answer<'static>, Error> {
     Ok(match Screen::at(0, number, write)? {
         Some(first) => P1Answer::shows(P1Screen::Purchases(first)),
@@ -37,7 +35,6 @@ pub(super) fn open(number: &SignalNumber, write: &Write<'_>) -> Result<P1Answer<
 }
 
 impl Screen {
-    /// The page at `page`, counted from 0. None past the last one.
     fn at(page: usize, number: &SignalNumber, write: &Write<'_>) -> Result<Option<Self>, Error> {
         let id = write.p1_id(number)?;
         let id = id.expect("the menu answers only a recorded P1");
@@ -99,7 +96,6 @@ fn row(purchase: &CompletedPurchase<'_>) -> String {
     format!("{figures}, {}", date(purchase.confirmed))
 }
 
-/// The date at `time` in India Standard Time, like `2 Nov 2026`.
 fn date(time: Time) -> String {
     let mut day = (time.0 + INDIA_STANDARD_TIME_MILLIS) / DAY_MILLIS;
     for (year, month, days) in months_from_january_1970() {
@@ -111,7 +107,6 @@ fn date(time: Time) -> String {
     unreachable!("the months do not end")
 }
 
-/// Each month as its year, its name, and how many days it has.
 fn months_from_january_1970() -> impl Iterator<Item = (i64, &'static str, i64)> {
     (1970..).flat_map(|year| {
         let is_leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);

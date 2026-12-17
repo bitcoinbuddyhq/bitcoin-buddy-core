@@ -356,8 +356,6 @@ fn an_offer_to_a_p1_at_5_percent_with_default_trade_amount_10000_is_119047_sats_
     );
 }
 
-/// The first line of each P1's offer, once that P1 purchased `fiat` at time 0 and P2 then confirmed
-/// the offered lot at `now`.
 fn offers_after_a_completed_purchase(p1: &str, fiat: u64, now: i64) -> Vec<(String, i64)> {
     let folder = Folder::fresh();
     let mut bb = open(&folder);

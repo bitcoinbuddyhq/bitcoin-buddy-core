@@ -18,11 +18,10 @@ const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 const SECOND: i64 = 1_000;
 const DAY: i64 = 24 * 60 * 60 * SECOND;
 
-/// Each at UTC+05:30.
-const AT_1500_ON_1_SEPTEMBER_2026: i64 = 1_788_255_000_000;
-const AT_1500_ON_2_NOVEMBER_2026: i64 = 1_793_611_800_000;
-const AT_235959_ON_31_DECEMBER_2026: i64 = 1_798_741_799_000;
-const AT_1200_ON_29_FEBRUARY_2028: i64 = 1_835_418_600_000;
+const AT_1500_IST_ON_1_SEPTEMBER_2026: i64 = 1_788_255_000_000;
+const AT_1500_IST_ON_2_NOVEMBER_2026: i64 = 1_793_611_800_000;
+const AT_235959_IST_ON_31_DECEMBER_2026: i64 = 1_798_741_799_000;
+const AT_1200_IST_ON_29_FEBRUARY_2028: i64 = 1_835_418_600_000;
 
 const P1_MENU: &str = "\
 1. Buy
@@ -64,7 +63,6 @@ const MENU_ROWS: [&str; 4] = [
     "0. Go back",
 ];
 
-/// The worked self-custody P1.
 fn wren() -> NewP1 {
     NewP1 {
         signal_number: WREN.parse().unwrap(),
@@ -97,7 +95,6 @@ struct Desk {
 }
 
 impl Desk {
-    /// The worked lot, and Wren and Cid onboarded.
     fn new() -> Self {
         let folder = Folder::fresh();
         let mut bb = open(&folder);
@@ -127,16 +124,16 @@ impl Desk {
     }
 
     fn with_one_purchase() -> Self {
-        Self::with_the_purchase_of_46480_confirmed_at(AT_1500_ON_2_NOVEMBER_2026)
+        Self::with_the_purchase_of_46480_confirmed_at(AT_1500_IST_ON_2_NOVEMBER_2026)
     }
 
     fn with_eleven_purchases() -> Self {
         let mut desk = Self::new();
         for (fiat, day) in (1_001..=1_010).zip(0..) {
-            let confirmed = AT_1500_ON_1_SEPTEMBER_2026 + day * DAY;
+            let confirmed = AT_1500_IST_ON_1_SEPTEMBER_2026 + day * DAY;
             desk.completes_a_purchase(WREN, fiat, confirmed);
         }
-        desk.completes_a_purchase(WREN, 46_480, AT_1500_ON_2_NOVEMBER_2026);
+        desk.completes_a_purchase(WREN, 46_480, AT_1500_IST_ON_2_NOVEMBER_2026);
         desk
     }
 
@@ -195,7 +192,7 @@ fn with_no_completed_purchase_purchases_says_there_are_none_yet_then_the_p1_main
 #[test]
 fn another_p1_s_completed_purchase_is_not_among_wren_s() {
     let mut desk = Desk::new();
-    desk.completes_a_purchase(CID, 10_000, AT_1500_ON_2_NOVEMBER_2026);
+    desk.completes_a_purchase(CID, 10_000, AT_1500_IST_ON_2_NOVEMBER_2026);
     assert_eq!(desk.opens_purchases().as_deref(), Some(NO_PURCHASES_YET));
 }
 
@@ -259,19 +256,19 @@ fn first_row_of_the_purchase_confirmed_at(confirmed: i64) -> String {
 
 #[test]
 fn a_purchase_confirmed_on_31_december_2026_at_23_59_59_ends_in_31_dec_2026() {
-    let row = first_row_of_the_purchase_confirmed_at(AT_235959_ON_31_DECEMBER_2026);
+    let row = first_row_of_the_purchase_confirmed_at(AT_235959_IST_ON_31_DECEMBER_2026);
     assert!(row.ends_with(", 31 Dec 2026"), "{row}");
 }
 
 #[test]
 fn a_purchase_confirmed_one_second_later_ends_in_1_jan_2027() {
-    let row = first_row_of_the_purchase_confirmed_at(AT_235959_ON_31_DECEMBER_2026 + SECOND);
+    let row = first_row_of_the_purchase_confirmed_at(AT_235959_IST_ON_31_DECEMBER_2026 + SECOND);
     assert!(row.ends_with(", 1 Jan 2027"), "{row}");
 }
 
 #[test]
 fn a_purchase_confirmed_on_29_february_2028_ends_in_29_feb_2028() {
-    let row = first_row_of_the_purchase_confirmed_at(AT_1200_ON_29_FEBRUARY_2028);
+    let row = first_row_of_the_purchase_confirmed_at(AT_1200_IST_ON_29_FEBRUARY_2028);
     assert!(row.ends_with(", 29 Feb 2028"), "{row}");
 }
 

@@ -67,7 +67,6 @@ pub enum AcceptanceOutcome {
     NoSale(NoAcceptance),
 }
 
-/// A sale that a cancellation or a fiat confirmation ended.
 #[derive(Debug)]
 pub(super) struct EndedSale {
     pub(super) sale: SaleRef,
@@ -265,7 +264,6 @@ pub(super) fn confirm_fiat(
     Ok(Some(confirmed))
 }
 
-/// Sends `p1` what P2 did to their sale, with no screen open after it.
 fn tell(write: &mut Write<'_>, p1: &P1, told: &str) -> Result<(), Error> {
     let answer = menu::Answer {
         screen: None,
@@ -276,7 +274,6 @@ fn tell(write: &mut Write<'_>, p1: &P1, told: &str) -> Result<(), Error> {
     Ok(())
 }
 
-/// Appends `ending`, drops that sale's unsent pay screens, and leaves its P1 no screen.
 fn end(
     write: &mut Write<'_>,
     open: OpenSale<'_>,
