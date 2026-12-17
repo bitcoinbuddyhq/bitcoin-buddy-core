@@ -187,6 +187,12 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 ## PR 21
 
-- [`outbound.rs:131`](src/adapters/sqlite/outbound.rs): A cancel finds that P1's unsent pay screens by recipient and text, so it also drops an unsent announcement whose text is exactly that pay screen. A column on `outbound` that names the screen a send shows would tell them apart. Codex.
+- [`outbound.rs:131`](src/adapters/sqlite/outbound.rs): A cancel or a fiat confirmation finds that P1's unsent pay screens by recipient and text, so it also drops an unsent announcement whose text is exactly that pay screen. A column on `outbound` that names the screen a send shows would tell them apart. Codex.
 - [`messaging.md:13`](docs/spec/messaging.md): "A P1 never gets payment instructions for a sale P2 cannot confirm" says too much. Signal can still deliver a pay screen it accepted before the cancel. Codex.
 - [`buy.rs:148`](src/application/menu/buy.rs): A `1` or `2` that a P1 sent on a cancelled sale's pay screen can arrive after the pay screen of that P1's next sale. It then marks I've paid on the next sale, or cancels it. BB reads a digit on the screen its sender has now, and `Message` carries no time. The delivery receipt that 24 proposes does not stop it. CodeRabbit.
+
+## PR 24
+
+- [`purchases.rs:140`](tests/purchases.rs): No test fails when a row in Purchases ends in the date its sale opened, because the helper opens each sale and confirms its fiat at one time. Codex.
+- [`purchases.rs:332`](tests/purchases.rs): No test fails when a restart takes a P1 from the second page of Purchases back to the first. Codex.
+- [`inventory.md:28`](.agents/skills/verify-bb/features/inventory.md): The Acquisition fee step expects `Lot 1: closing`, but the Lot sales step before it now confirms Asha's sale, so the lot is settlement pending. Open another sale first, or run this step before P2 confirms. Codex.
