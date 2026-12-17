@@ -9,11 +9,11 @@ mod open_sales;
 
 use super::{START_LINE, SpotSource};
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
-use crate::domain::lot::{LotId, Screenshot, Time};
+use crate::domain::lot::{Lot, LotId, Screenshot, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees};
-use crate::domain::pricing::Priced;
+use crate::domain::pricing::{P1Premium, Priced};
 use crate::domain::sale::OpenSale;
-use crate::domain::{File, Message, OnboardingStep, SignalNumber, pricing, sale};
+use crate::domain::{File, Message, OnboardingStep, SignalNumber, sale};
 use crate::ports::{ElectrumRpc, PriceOracle};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -442,10 +442,7 @@ fn p1<'a>(
             P1Answer::replies(screen, format!("{START_LINE}\n{P1_MAIN_MENU}"))
         }
         (Some(P1Screen::Main), "0") => P1Answer::replies(None, BACK_REPLY),
-        (Some(P1Screen::Main), "1") => match buy::open(number, write, oracle)? {
-            Some(answer) => answer,
-            None => P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_P1_MAIN),
-        },
+        (Some(P1Screen::Main), "1") => buy::open(number, write, oracle)?,
         (Some(P1Screen::Main), "2") => {
             P1Answer::replies(screen, check_price(number, write, oracle)?)
         }
@@ -471,19 +468,28 @@ fn check_price(
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
 ) -> Result<String, Error> {
-    let p1 = write
-        .p1(number)?
-        .expect("the menu answers only a recorded P1");
+    let premium = p1_premium(number, write, &write.lots()?, oracle.now)?.on(Fiat::default());
     let Some(spot) = oracle.spot(write)? else {
         return Ok(format!("{NO_PRICE}\n{P1_MAIN_MENU}"));
     };
-    let trailing_buy_volume = Fiat::default();
-    let premium = pricing::premium(p1.base_premium, trailing_buy_volume);
     Ok(format!(
         "{}\nYour price: {} per bitcoin\nYour premium: {premium}\n{P1_MAIN_MENU}",
         spot_line(spot),
         Rupees(spot.marked_up(premium).nearest_per_bitcoin()),
     ))
+}
+
+/// The premium at `now` of the P1 the menu answers, whose sales are on `lots`.
+fn p1_premium(
+    number: &SignalNumber,
+    write: &Write<'_>,
+    lots: &[(LotId, Lot)],
+    now: Time,
+) -> Result<P1Premium, Error> {
+    let p1 = write.p1(number)?;
+    let p1 = p1.expect("the menu answers only a recorded P1");
+    let id = write.p1_id(number)?.expect("a recorded P1 has an id");
+    Ok(P1Premium::new(p1.base_premium, id, lots, now))
 }
 
 fn spot_line(spot: FiatPerBitcoin) -> String {

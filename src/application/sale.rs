@@ -5,7 +5,7 @@ use crate::domain::lot::{
     Time,
 };
 use crate::domain::money::{Fiat, Rupees};
-use crate::domain::pricing::{self, NoSale, Priced};
+use crate::domain::pricing::{self, NoSale, P1Premium, Priced};
 use crate::domain::sale::{self, OpenSale, SaleRef};
 use crate::domain::{MainnetAddress, P1, SignalNumber};
 use crate::ports::PriceOracle;
@@ -93,7 +93,8 @@ pub(super) fn open_sale(
     let now = spot.now;
     let spot = spot.spot(write)?;
     let minimum = write.default_minimum_buy()?;
-    let opening = match pricing::opening(p1.base_premium, request.fiat(), minimum, spot, &lots) {
+    let premium = P1Premium::new(p1.base_premium, id, &lots, now);
+    let opening = match pricing::opening(premium, request.fiat(), minimum, spot, &lots) {
         Ok(opening) => opening,
         Err(why) => return Ok(Some(SaleOutcome::NoSale(why))),
     };

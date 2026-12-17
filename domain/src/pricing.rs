@@ -4,7 +4,8 @@ use crate::lot::{Lot, LotId, LotState, Time};
 use crate::minimum_buy::DefaultMinimumBuy;
 use crate::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedPercent};
 use crate::p1::{MAXIMUM_BUY, outside_buy_bounds};
-use crate::{BasePremium, P1};
+use crate::sale::completed_purchases_of;
+use crate::{BasePremium, P1Id};
 
 pub const LOWEST_PRICE: FiatPerBitcoin = FiatPerBitcoin::whole(100_000);
 pub const HIGHEST_PRICE: FiatPerBitcoin = FiatPerBitcoin::whole(100_000_000);
@@ -13,6 +14,8 @@ const MINIMUM_PREMIUM: Percent = Percent::whole(1);
 const FETCH_AT_MILLIS: i64 = 5 * 60 * 1000;
 /// When a fetch gives no spot, a kept spot up to this old stands in.
 const KEEP_FOR_MILLIS: i64 = 65 * 60 * 1000;
+/// A purchase confirmed this long before a sale opens is outside its trailing buy volume.
+const THIRTY_DAYS_MILLIS: i64 = 720 * 60 * 60 * 1000;
 
 /// Whether BB takes `price` at Record a lot and from an exchange.
 #[must_use]
@@ -94,16 +97,50 @@ pub struct Opening {
     pub lot: LotId,
 }
 
+/// One P1's premium at one time.
+#[derive(Clone, Copy, Debug)]
+pub struct P1Premium {
+    base_premium: BasePremium,
+    /// The fiat of that P1's completed purchases in the 30 days before that time.
+    purchased: Fiat,
+}
+
+impl P1Premium {
+    /// The premium at `now` of `p1`, whose base premium is `base_premium` and whose sales are on
+    /// `lots`.
+    #[must_use]
+    pub fn new(base_premium: BasePremium, p1: P1Id, lots: &[(LotId, Lot)], now: Time) -> Self {
+        let purchases = completed_purchases_of(p1, lots).into_iter();
+        let in_the_30_days = purchases
+            .filter(|purchase| now.0.saturating_sub(purchase.confirmed.0) < THIRTY_DAYS_MILLIS);
+        Self {
+            base_premium,
+            purchased: in_the_30_days.map(|purchase| purchase.opened.fiat).sum(),
+        }
+    }
+
+    /// The premium on `fiat`: the base premium plus the volume adjustment for the trailing buy
+    /// volume, and at least 1%.
+    #[must_use]
+    pub fn on(self, fiat: Fiat) -> Percent {
+        let trailing_buy_volume = [self.purchased, fiat].into_iter().sum();
+        let adjusted = self
+            .base_premium
+            .get()
+            .saturating_add_signed(volume_adjustment(trailing_buy_volume));
+        adjusted.max(MINIMUM_PREMIUM)
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct P1Price {
-    base_premium: BasePremium,
+    premium: P1Premium,
     rate: FiatPerBitcoin,
 }
 
 impl P1Price {
     fn of(self, fiat: Fiat) -> Priced {
-        let trailing_buy_volume = fiat;
-        let premium = premium(self.base_premium, trailing_buy_volume);
+        let premium = self.premium.on(fiat);
         Priced {
             fiat,
             premium,
@@ -131,7 +168,7 @@ impl P1Price {
     }
 }
 
-/// The sale `fiat` opens for a P1 with `base_premium` at `spot`, on the oldest of `lots` it fits.
+/// The sale `fiat` opens for a P1 with `premium` at `spot`, on the oldest of `lots` it fits.
 ///
 /// # Errors
 ///
@@ -141,7 +178,7 @@ impl P1Price {
 /// one, [`NoSale::BelowBasePrice`] when its price is below the base price of every open lot, else
 /// [`NoSale::NoMaximumAvailable`].
 pub fn opening(
-    base_premium: BasePremium,
+    premium: P1Premium,
     fiat: Fiat,
     minimum: DefaultMinimumBuy,
     spot: Option<FiatPerBitcoin>,
@@ -158,7 +195,7 @@ pub fn opening(
         });
     }
     let p1_price = P1Price {
-        base_premium,
+        premium,
         rate: spot,
     };
     let priced = p1_price.of(fiat);
@@ -195,33 +232,33 @@ fn is_below_every_base_price<'l>(
     open.peek().is_some() && open.all(|lot| price.is_below(lot.recorded().base_price))
 }
 
-/// `p1`'s offer on a lot with `base_price`: that P1's default trade amount, priced from the base
+/// The offer of `fiat` on a lot with `base_price` to a P1 with `premium`, priced from the base
 /// price, never from spot.
 #[must_use]
-pub fn price_offer(p1: &P1, base_price: FiatPerBitcoin) -> Priced {
+pub fn price_offer(premium: P1Premium, fiat: Fiat, base_price: FiatPerBitcoin) -> Priced {
     P1Price {
-        base_premium: p1.base_premium,
+        premium,
         rate: base_price,
     }
-    .of(p1.default_trade_amount.get())
+    .of(fiat)
 }
 
 /// Prices the default minimum buy, which has the highest price a P1 can get, for a P1 with
-/// `base_premium` at `spot`, against `lots`.
+/// `premium` at `spot`, against `lots`.
 ///
 /// # Errors
 ///
 /// [`NoSale::NoSpot`] without a spot, else [`NoSale::BelowBasePrice`] when at least one lot is open
 /// and the price is below the base price of every open lot.
 pub fn price_default_minimum_buy<'l>(
-    base_premium: BasePremium,
+    premium: P1Premium,
     minimum: DefaultMinimumBuy,
     spot: Option<FiatPerBitcoin>,
     lots: impl IntoIterator<Item = &'l Lot>,
 ) -> Result<Priced, NoSale> {
     let spot = spot.ok_or(NoSale::NoSpot)?;
     let priced = P1Price {
-        base_premium,
+        premium,
         rate: spot,
     }
     .of(minimum.get());
@@ -230,15 +267,6 @@ pub fn price_default_minimum_buy<'l>(
         return Err(NoSale::BelowBasePrice);
     }
     Ok(priced)
-}
-
-/// That P1's base premium plus the volume adjustment for `trailing_buy_volume`, and at least 1%.
-#[must_use]
-pub fn premium(base_premium: BasePremium, trailing_buy_volume: Fiat) -> Percent {
-    let adjusted = base_premium
-        .get()
-        .saturating_add_signed(volume_adjustment(trailing_buy_volume));
-    adjusted.max(MINIMUM_PREMIUM)
 }
 
 fn volume_adjustment(trailing_buy_volume: Fiat) -> SignedPercent {

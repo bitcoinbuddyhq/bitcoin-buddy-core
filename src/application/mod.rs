@@ -17,7 +17,7 @@ use crate::domain::lot::{
 };
 use crate::domain::minimum_buy::DefaultMinimumBuy;
 use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats};
-use crate::domain::pricing::{self, KeptSpot, SpotNeed};
+use crate::domain::pricing::{self, KeptSpot, P1Premium, SpotNeed};
 use crate::domain::sale::{SaleRef, open_sale_of};
 use crate::domain::{
     Attachment, BasePremium, DefaultTradeAmount, File, MainnetAddress, Message, NewP1, P1, P1Id,
@@ -657,7 +657,8 @@ fn send_offers(
         if !active_and_onboarded || open_sale_of(id, &lots).is_some() {
             continue;
         }
-        let priced = pricing::price_offer(&p1, base_price);
+        let premium = P1Premium::new(p1.base_premium, id, &lots, at);
+        let priced = pricing::price_offer(premium, p1.default_trade_amount.get(), base_price);
         let offer = menu::offer(lot, base_price, priced, screenshot.clone());
         let send = open_screen(write, &p1.signal_number, &offer)?;
         write.hold_until(send.expect("an offer is a message"), at)?;

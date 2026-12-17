@@ -243,7 +243,7 @@ pub struct Refused;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SaleState {
     Open { marked_paid: bool },
-    CompletedPurchase,
+    CompletedPurchase { confirmed: Time },
     Cancelled,
     Expired,
 }
@@ -272,7 +272,7 @@ impl Sale {
     }
 
     fn is_completed_purchase(&self) -> bool {
-        self.state == SaleState::CompletedPurchase
+        matches!(self.state, SaleState::CompletedPurchase { .. })
     }
 
     fn is_purchase_in(&self, mode: CustodyMode) -> bool {
@@ -404,7 +404,7 @@ impl Lot {
             LotEvent::Cancellation { sale, by } => self.open_sale(sale)?.cancel(by)?,
             LotEvent::SaleExpiry { sale } => self.open_sale(sale)?.expire(at)?,
             LotEvent::FiatConfirmation { sale } => {
-                self.open_sale(sale)?.state = SaleState::CompletedPurchase;
+                self.open_sale(sale)?.state = SaleState::CompletedPurchase { confirmed: at };
             }
             LotEvent::ExternalSale(sale) => {
                 accept_if(self.takes_external_sale(sale.fiat, sale.sats))?;
@@ -605,7 +605,7 @@ impl Lot {
                     opened,
                     marked_paid,
                 },
-                SaleState::CompletedPurchase => LotSale::CompletedPurchase(opened),
+                SaleState::CompletedPurchase { .. } => LotSale::CompletedPurchase(opened),
                 SaleState::Cancelled | SaleState::Expired => return None,
             };
             Some((*id, listed))
@@ -620,6 +620,15 @@ impl Lot {
     pub fn open_sales(&self) -> impl Iterator<Item = (LotEventId, &SaleOpened)> {
         let open = self.sales.iter().filter(|(_, sale)| sale.is_open());
         open.map(|(id, sale)| (*id, &sale.opened))
+    }
+
+    /// Each completed purchase of this lot and when P2 confirmed its fiat, in the order the sales
+    /// opened.
+    pub fn completed_purchases(&self) -> impl Iterator<Item = (LotEventId, &SaleOpened, Time)> {
+        self.sales.iter().filter_map(|(id, sale)| match sale.state {
+            SaleState::CompletedPurchase { confirmed } => Some((*id, &sale.opened, confirmed)),
+            SaleState::Open { .. } | SaleState::Cancelled | SaleState::Expired => None,
+        })
     }
 
     #[must_use]

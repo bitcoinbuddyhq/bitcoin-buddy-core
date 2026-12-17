@@ -119,7 +119,7 @@ fn sale_allocations_within_net_sats(ledger: &Ledger) -> Held {
     let allocations = ledger.appended.iter();
     let allocations = allocations.filter_map(|(place, _, event)| match event {
         LotEvent::SaleOpened(opened) => match lot.sale_state(*place)? {
-            SaleState::Open { .. } | SaleState::CompletedPurchase => Some(opened.sats.get()),
+            SaleState::Open { .. } | SaleState::CompletedPurchase { .. } => Some(opened.sats.get()),
             SaleState::Cancelled | SaleState::Expired => None,
         },
         LotEvent::ExternalSale(sale) => Some(sale.sats.get()),
@@ -445,7 +445,10 @@ fn is_open_sale(lot: &Lot, place: LotEventId, _: &LotEvent) -> bool {
 
 fn takes_sats_for_good(lot: &Lot, place: LotEventId, event: &LotEvent) -> bool {
     matches!(event, LotEvent::ExternalSale(_))
-        || lot.sale_state(place) == Some(SaleState::CompletedPurchase)
+        || matches!(
+            lot.sale_state(place),
+            Some(SaleState::CompletedPurchase { .. })
+        )
 }
 
 fn is_payout(lot: &Lot, place: LotEventId, _: &LotEvent) -> bool {

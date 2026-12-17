@@ -20,6 +20,8 @@ const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 
 const SECOND: i64 = 1_000;
 const MINUTE: i64 = 60 * SECOND;
+const AT_1500_ON_2_OCTOBER_2026: i64 = 1_790_933_400_000;
+const AT_1500_ON_1_NOVEMBER_2026: i64 = 1_793_525_400_000;
 
 const BUY_1: &str = "\
 Rs. 2,500 — 29,205 sats at Rs. 85,60,000 per bitcoin
@@ -62,6 +64,13 @@ Your premium: 3.75%
 const OTHER_AMOUNT_46480: &str = "\
 Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 Your premium: 3.75%
+1. Confirm
+2. Change amount
+0. Go back";
+
+const OTHER_AMOUNT_46480_AFTER_A_PURCHASE_OF_10000: &str = "\
+Rs. 46,480 — 561,352 sats at Rs. 82,80,000 per bitcoin
+Your premium: 3.5%
 1. Confirm
 2. Change amount
 0. Go back";
@@ -273,11 +282,23 @@ impl<O: PriceOracle> Chat<O> {
     }
 
     fn wren_opens_a_sale(&mut self, fiat: u64) -> Option<SaleOutcome> {
+        self.opens_a_sale_at(Time(0), WREN, fiat)
+    }
+
+    fn opens_a_sale_at(&mut self, now: Time, p1: &str, fiat: u64) -> Option<SaleOutcome> {
         let destination = Some(ADDRESS.parse().unwrap());
         let request = Request::Fiat(fiat.into());
         let bb = &mut self.bb;
-        bb.open_sale(&number(WREN), request, destination, Time(0), &self.oracle)
+        bb.open_sale(&number(p1), request, destination, now, &self.oracle)
             .unwrap()
+    }
+
+    fn completes_a_purchase_at(&mut self, now: Time, p1: &str, fiat: u64) {
+        let Some(SaleOutcome::Opened { sale, .. }) = self.opens_a_sale_at(now, p1, fiat) else {
+            panic!("no sale of {fiat} opened");
+        };
+        self.bb.confirm_fiat(sale, now).unwrap();
+        answer_sends(&mut self.bb);
     }
 
     fn cid_opens_a_sale(&mut self, fiat: u64) -> Option<SaleOutcome> {
@@ -452,6 +473,91 @@ fn naming_1000_the_default_minimum_buy_opens_11682_sats_at_premium_7_percent_and
             vec![vec![(1_000, 11_682, Some(ADDRESS.to_owned()))]],
             vec![1_000],
             vec![LotState::Open]
+        )
+    );
+}
+
+#[test]
+fn at_base_premium_1_percent_with_a_completed_purchase_of_10000_in_the_30_days_naming_40400_opens_500000_sats_at_premium_1_percent_and_price_8080000_and_reserves_40400()
+ {
+    let folder = Folder::fresh();
+    let p1 = NewP1 {
+        base_premium: "1%".parse().unwrap(),
+        ..wren()
+    };
+    let mut chat = worked_lot_at_8000000(&folder, p1);
+    chat.completes_a_purchase_at(Time(0), WREN, 10_000);
+    let opened = premium_and_price(chat.wren_opens_a_sale(40_400).as_ref());
+    assert_eq!(
+        (opened, chat.open_sales(), chat.reserved_fiat()),
+        (
+            ("1%".to_owned(), Some(8_080_000)),
+            vec![vec![(40_400, 500_000, Some(ADDRESS.to_owned()))]],
+            vec![40_400]
+        )
+    );
+}
+
+#[test]
+fn a_completed_purchase_of_10000_confirmed_on_2_october_at_1500_is_outside_a_sale_of_46480_that_opens_on_1_november_at_1500()
+ {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.completes_a_purchase_at(Time(AT_1500_ON_2_OCTOBER_2026), WREN, 10_000);
+    let opened = chat.opens_a_sale_at(Time(AT_1500_ON_1_NOVEMBER_2026), WREN, 46_480);
+    assert_eq!(
+        (premium_and_price(opened.as_ref()), chat.open_sales()),
+        (
+            ("3.75%".to_owned(), Some(8_300_000)),
+            vec![vec![(46_480, 560_000, Some(ADDRESS.to_owned()))]]
+        )
+    );
+}
+
+#[test]
+fn a_completed_purchase_of_10000_confirmed_on_2_october_at_1501_is_inside_that_sale_so_its_premium_is_3_5_percent_and_its_price_8280000()
+ {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    let at_1501 = Time(AT_1500_ON_2_OCTOBER_2026 + MINUTE);
+    chat.completes_a_purchase_at(at_1501, WREN, 10_000);
+    let opened = chat.opens_a_sale_at(Time(AT_1500_ON_1_NOVEMBER_2026), WREN, 46_480);
+    assert_eq!(
+        (premium_and_price(opened.as_ref()), chat.open_sales()),
+        (
+            ("3.5%".to_owned(), Some(8_280_000)),
+            vec![vec![(46_480, 561_352, Some(ADDRESS.to_owned()))]]
+        )
+    );
+}
+
+#[test]
+fn a_p1c_s_completed_purchase_is_outside_the_trailing_buy_volume_of_its_referring_p1() {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.bb.add_p1(cid()).unwrap().unwrap();
+    chat.completes_a_purchase_at(Time(0), CID, 10_000);
+    let opened = premium_and_price(chat.wren_opens_a_sale(46_480).as_ref());
+    assert_eq!(opened, ("3.75%".to_owned(), Some(8_300_000)));
+}
+
+#[test]
+fn with_a_completed_purchase_of_10000_in_the_30_days_confirm_on_the_price_screen_of_46480_opens_the_561352_sats_it_shows()
+ {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder, wren());
+    chat.completes_a_purchase_at(Time(0), WREN, 10_000);
+    chat.walk(&["buy", "1", "5"]);
+    let replies = ["46480", "1", ADDRESS].map(|text| chat.send(text));
+    assert_eq!(
+        (replies.each_ref().map(Option::as_deref), chat.open_sales()),
+        (
+            [
+                Some(OTHER_AMOUNT_46480_AFTER_A_PURCHASE_OF_10000),
+                Some(ADDRESS_PROMPT),
+                Some(PAY_46480)
+            ],
+            vec![vec![(46_480, 561_352, Some(ADDRESS.to_owned()))]]
         )
     );
 }

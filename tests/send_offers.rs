@@ -4,10 +4,11 @@ mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{Answer, Reason};
-use bitcoin_buddy::application::{Bb, Due, Request};
+use bitcoin_buddy::application::{Bb, Due, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Screenshot, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
+use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, SendFile, Sender};
 use bitcoin_buddy::ports::PriceOracle;
 use onboarded::add_onboarded;
@@ -169,12 +170,18 @@ fn reserved_fiat(bb: &Bb) -> Vec<u64> {
 }
 
 fn opens_a_sale_of_46480(bb: &mut Bb, p1: &str) {
-    let request = Request::Fiat(46_480.into());
+    opens_a_sale_of(bb, p1, 46_480);
+}
+
+fn opens_a_sale_of(bb: &mut Bb, p1: &str, fiat: u64) -> SaleRef {
+    let request = Request::Fiat(fiat.into());
     let oracle = FixedSpot::new(Some(spot(8_000_000)));
     let destination = Some(ADDRESS.parse().unwrap());
-    bb.open_sale(&p1.parse().unwrap(), request, destination, Time(0), &oracle)
-        .unwrap()
-        .unwrap();
+    let outcome = bb.open_sale(&p1.parse().unwrap(), request, destination, Time(0), &oracle);
+    let Some(SaleOutcome::Opened { sale, .. }) = outcome.unwrap() else {
+        panic!("no sale of {fiat} opened");
+    };
+    sale
 }
 
 fn reply_to(bb: &mut Bb, p1: &str, text: &str) -> Option<(String, Option<SendFile>)> {
@@ -347,6 +354,43 @@ fn an_offer_to_a_p1_at_5_percent_with_default_trade_amount_10000_is_119047_sats_
             vec![0]
         )
     );
+}
+
+/// The first line of each P1's offer, once that P1 purchased `fiat` at time 0 and P2 then confirmed
+/// the offered lot at `now`.
+fn offers_after_a_completed_purchase(p1: &str, fiat: u64, now: i64) -> Vec<(String, i64)> {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    add_onboarded(&mut bb, wren());
+    add_onboarded(&mut bb, cid());
+    bb.record_lot(worked_lot(), Time(0)).unwrap();
+    let sale = opens_a_sale_of(&mut bb, p1, fiat);
+    bb.confirm_fiat(sale, Time(0)).unwrap();
+    answer_sends(&mut bb);
+    bb.record_lot(offered_lot(), Time(now)).unwrap();
+    let sent = answer_sends_until(&mut bb, None, Time(now + 15_000)).into_iter();
+    let first_line = |body: String| body.lines().next().unwrap().to_owned();
+    sent.map(|(at, _, body, _)| (first_line(body), at.0 - now))
+        .collect()
+}
+
+#[test]
+fn with_a_completed_purchase_of_10000_in_the_30_days_wren_s_offer_of_46480_is_561352_sats_at_8280000()
+ {
+    let offers = offers_after_a_completed_purchase(WREN, 10_000, 0);
+    assert_eq!(
+        offers[0].0,
+        "Rs. 46,480 — 561,352 sats at Rs. 82,80,000 per bitcoin"
+    );
+}
+
+#[test]
+fn a_completed_purchase_of_20000_confirmed_719_hours_59_minutes_50_seconds_before_the_lot_is_outside_the_30_days_of_cid_s_offer_due_15_seconds_after_it()
+ {
+    let now = ((719 * 60 + 59) * 60 + 50) * 1_000;
+    let offers = offers_after_a_completed_purchase(CID, 20_000, now);
+    let first_line = "Rs. 33,520 — 400,000 sats at Rs. 83,80,000 per bitcoin";
+    assert_eq!(offers[1], (first_line.to_owned(), 15_000));
 }
 
 #[test]
