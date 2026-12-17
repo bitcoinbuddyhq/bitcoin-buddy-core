@@ -173,6 +173,14 @@ impl<O: PriceOracle> Chat<O> {
         self.opens_a_sale(WREN, fiat)
     }
 
+    fn wren_completes_a_purchase(&mut self, fiat: u64) {
+        let Some(SaleOutcome::Opened { sale, .. }) = self.wren_opens_a_sale(fiat) else {
+            panic!("no sale of {fiat} opened");
+        };
+        self.bb.confirm_fiat(sale, Time(0)).unwrap();
+        answer_sends(&mut self.bb);
+    }
+
     fn records_a_send_later_external_sale(&mut self, lot: u32, sats: u64, fiat: u64) {
         let sale = send_later(sats, fiat);
         self.bb.record_external_sale(LotId(lot), sale).unwrap();
@@ -216,6 +224,20 @@ fn worked_and_newer_lot_at_base_price_5000000_at_6000000(folder: &Folder) -> Cha
         .record_lot(newer_lot_at_base_price_5000000(), Time(0))
         .unwrap();
     chat
+}
+
+#[test]
+fn with_a_completed_purchase_of_10000_in_the_30_days_naming_the_greatest_amount_bb_reads_opens_no_sale_and_shows_the_maximum_available_50000()
+ {
+    let folder = Folder::fresh();
+    let mut chat = worked_lot_at_8000000(&folder);
+    chat.wren_completes_a_purchase(10_000);
+    chat.walk(&["buy", "1", "5"]);
+    let reply = chat.send("18446744073709551615");
+    assert_eq!(
+        (reply.as_deref(), chat.reserved_fiat(), chat.states()),
+        (Some(OTHER_AMOUNT_50001), vec![0], vec![LotState::Open])
+    );
 }
 
 #[test]

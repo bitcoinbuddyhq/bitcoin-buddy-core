@@ -120,7 +120,7 @@ impl P1Premium {
     /// volume, and at least 1%.
     #[must_use]
     pub fn on(self, fiat: Fiat) -> Percent {
-        let trailing_buy_volume = [self.purchased_in_the_30_days, fiat].into_iter().sum();
+        let trailing_buy_volume = self.purchased_in_the_30_days.saturating_add(fiat);
         let adjusted = self
             .base_premium
             .get()
