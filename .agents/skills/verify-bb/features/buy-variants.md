@@ -49,7 +49,7 @@ Preconditions:
 
 ## Gotchas
 
-- The figures above hold only for spot 90,00,000 and a P1 with no earlier sale. The premium carries a volume adjustment that depends on the amount: at base premium 2 it is 5% for 2,500, 3% for 5,000, and 2% for 10,000.
+- The figures above hold only for spot 90,00,000 and a P1 with no completed purchase. The premium carries a volume adjustment that depends on the amount: at base premium 2 it is 5% for 2,500, 3% for 5,000, and 2% for 10,000.
 - `0` on Change amount's prompt shows Buy, not the price screen it came from.
 - The lot-not-open reply also comes when every lot is closing, settlement pending, or closed at a loss ([external-sale.md](./external-sale.md)).
 - No free payment slot has no reply at all until `slot-lot`.

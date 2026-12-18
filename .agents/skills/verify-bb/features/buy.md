@@ -1,6 +1,6 @@
 # Buy
 
-A P1 opens Buy, names an amount, sees the sats, the price, and their premium, confirms, gives a mainnet address (self-custody), and gets the pay screen. `I've paid` tells P2. P2 then sees the sale in Open sales, and can cancel it.
+A P1 opens Buy, names an amount, sees the sats, the price, and their premium, confirms, gives a mainnet address (self-custody), and gets the pay screen. `I've paid` tells P2. P2 then sees the sale in Open sales, and can cancel it or confirm its fiat. A confirmed sale is in that P1's Purchases.
 
 ## Sub-features
 
@@ -8,9 +8,10 @@ A P1 opens Buy, names an amount, sees the sats, the price, and their premium, co
 - `buy-address`: Confirm asks for a mainnet address, and the address opens the sale.
 - `buy-paid`: `I've paid` replies to the P1 and tells P2.
 - `open-sales`: P2's Open sales lists the sale and opens it.
-- `confirm-fiat`: P2's Confirm fiat. Not built: `To be implemented.`.
 - `p2-cancel-confirm`: P2's Cancel asks first, and `2` there repeats the question.
 - `p2-cancel`: Confirm there ends the sale and tells the P1 not to pay.
+- `confirm-fiat`: P2's Confirm fiat ends the sale at once, with no question, and tells the P1 that the fiat arrived.
+- `purchases`: the P1's Purchases lists the confirmed sale, and their premium counts it.
 
 ## How to get to it (user POV)
 
@@ -33,14 +34,16 @@ Preconditions:
 - **Mark I've paid.** Run `$B say +910000000001 1`. The P1 gets `You marked I've paid Rs. 10,000 to p2@upi. I'll confirm once it arrives.`. P2 receives `Asha marked I've paid on a sale of Rs. 10,000. Check p2@upi, then confirm the fiat in Open sales.`.
 - **Check the lot ledger.** Run `$B db "select place, kind, fields from lot_event where place > 0;"`. It prints a `sale opened` row with `"fiat":10000`, `"sats":108932`, and `"destination":"bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"`, then `I've paid` with `{"sale":1}`.
 - **Open the sale as P2.** Run `$B say +910000000000 menu`. The main menu shows `1. Open sales (1)`. Then `1` gets `Choose the sale to open.` and `1. Asha — Rs. 10,000`. Then `1` gets `Asha — Rs. 10,000`, `Fiat account: p2@upi`, `1. Confirm fiat`, `2. Cancel`, `0. Go back`.
-- **Confirm fiat (`confirm-fiat`).** Run `$B say +910000000000 1`. It answers `To be implemented.` and shows the sale again. Report it as not built until Code item `confirm-fiat` lands.
 - **Cancel's confirm (`p2-cancel-confirm`).** Run `$B say +910000000001 2` first. After I've paid, the P1's `2` repeats `You marked I've paid Rs. 10,000 to p2@upi. I'll confirm once it arrives.`. Then run `$B say +910000000000 2`. P2 gets `Cancel Asha's sale of Rs. 10,000?`, `1. Confirm`, `0. Go back`, and the P1 receives nothing. `2` again gets the same screen. `0` gets the sale, and `2` there gets the confirm again.
 - **Cancel (`p2-cancel`).** Run `$B say +910000000000 1`. P2 gets `Asha's sale of Rs. 10,000 cancelled.` above the main menu, which shows `1. Open sales (0)`. The P1 receives `I cancelled your sale of Rs. 10,000. Do not pay it. If you already paid, message me.` and `trade or buy opens the menu`. The P1's `1` then gets no reply, and `trade` gets the P1 menu.
 - **Check the cancellation.** Run `$B db "select place, kind, fields from lot_event where kind = 'cancellation';"`. It prints one row with `{"by":"P2","sale":1}`.
+- **Confirm fiat (`confirm-fiat`).** Open the sale again: as the P1, `trade`, `1`, `3`, `1`, then the address above. As P2, `menu`, `1`, `1`, then `1`. P2 gets `Asha's sale of Rs. 10,000 confirmed.` above the main menu, which shows `1. Open sales (0)`. The P1 receives `I received your Rs. 10,000. Your 108,932 sats go to your address in my next payout.` and `trade or buy opens the menu`. The P1's `1` then gets no reply. `$B db "select fields from lot_event where kind = 'fiat confirmation';"` prints one row.
+- **Purchases (`purchases`).** As the P1, `trade`, then `3` gets `Rs. 10,000 — 108,932 sats at Rs. 91,80,000 per bitcoin, ` and today's date, such as `2 Nov 2026`, then `1. Next page`, `2. Add from CSV`, `3. Export to CSV`, `0. Go back`. `1` gets `There are no more purchases.` above that screen. `2` gets `To be implemented.` above it. `0` gets the P1 menu, and `2` there gets `Your price: Rs. 91,80,000 per bitcoin` and `Your premium: 2%`, because the purchase counts toward the volume.
 
 ## Gotchas
 
-- In dev a sale ends only by a cancel: Confirm fiat is not built, and expiry takes 24 hours on the system clock. After I've paid, only P2's Cancel ends it.
+- In dev a sale ends only by a cancel or by P2's Confirm fiat: expiry takes 24 hours on the system clock. After I've paid, only P2 ends it.
+- P2's `1` on a sale confirms its fiat at once, and no command undoes it. To leave the sale open, send `0`.
 - Without `--spot`, there is no price, and Buy doesn't open a sale.
 - The figures above hold only for spot 90,00,000, base premium 2, and no earlier purchase. The premium carries a volume adjustment that depends on the amount, so another amount shows another premium.
 - A Lightning invoice, or any text that is not a mainnet address, repeats the address prompt.

@@ -35,7 +35,8 @@ Shown(p) == screen[p] # "none" /\ awaiting[p] = 0
 
 TraceNext ==
     \/ \E p \in P1s : typed > 12 /\ typed % 12 = 5 /\ OpensSale(p) /\ Log("sale " \o p)
-    \/ \E p \in P1s : typed > 12 /\ typed % 12 = 9 /\ CancelsSale(p) /\ Log("p2-cancel " \o p)
+    \/ \E p \in P1s, how \in {"p2-cancel ", "confirm-fiat "} :
+            typed > 12 /\ typed % 12 = 9 /\ P2EndsSale(p) /\ Log(how \o p)
     \/ \E p \in P1s : typed > 12 /\ typed % 12 = 7 /\ Deactivates(p) /\ Log("deactivate " \o p)
     \/ \E p \in P1s, text \in Texts :
             /\ Len(wire) < 2

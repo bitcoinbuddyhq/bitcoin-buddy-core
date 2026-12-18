@@ -9,6 +9,7 @@ use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
+use bitcoin_buddy::domain::sale::open_sales;
 use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
 use onboarded::add_onboarded;
 use sends::answer_sends;
@@ -968,6 +969,18 @@ fn after_wren_s_i_ve_paid_wren_s_row_ends_in_i_ve_paid() {
     });
     let marked_paid = LOT_SALES.replace("560,000 sats, open", "560,000 sats, I've paid");
     assert_eq!(send(&mut bb, "2"), Some(marked_paid));
+}
+
+#[test]
+fn after_p2_confirms_its_fiat_wren_s_row_ends_in_completed() {
+    let (_folder, mut bb, _) = on_the_lots_screen_after(|bb| {
+        the_open_p1_sale_then_a_send_now_external_sale(bb);
+        let sale = open_sales(&bb.lots().unwrap()).next().unwrap().sale;
+        bb.confirm_fiat(sale, Time(0)).unwrap();
+        answer_sends(bb);
+    });
+    let completed = LOT_SALES.replace("560,000 sats, open", "560,000 sats, completed");
+    assert_eq!(send(&mut bb, "2"), Some(completed));
 }
 
 #[test]

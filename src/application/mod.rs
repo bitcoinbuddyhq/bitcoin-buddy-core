@@ -17,7 +17,7 @@ use crate::domain::lot::{
 };
 use crate::domain::minimum_buy::DefaultMinimumBuy;
 use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats};
-use crate::domain::pricing::{self, KeptSpot, SpotNeed};
+use crate::domain::pricing::{self, KeptSpot, P1Premium, SpotNeed};
 use crate::domain::sale::{SaleRef, open_sale_of};
 use crate::domain::{
     Attachment, BasePremium, DefaultTradeAmount, File, MainnetAddress, Message, NewP1, P1, P1Id,
@@ -370,6 +370,25 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(cancelled.map(|cancelled| cancelled.sale))
     }
 
+    /// P2's confirm-fiat command on any open sale, before or after I've paid. The sale becomes a
+    /// completed purchase. Its P1's pay screens and screen go as [`Bb::cancel_own_sale`] leaves
+    /// them, and the message that tells that P1 the fiat arrived goes on the outbound queue in the
+    /// same write. None, with nothing recorded and nothing queued, for a sale that is not open.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The sale then stays open, and that P1 is not told.
+    pub fn confirm_fiat(
+        &mut self,
+        sale: SaleRef,
+        now: Time,
+    ) -> Result<Option<SaleRef>, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let confirmed = sale::confirm_fiat(&mut write, sale, now)?;
+        write.commit()?;
+        Ok(confirmed.map(|confirmed| confirmed.sale))
+    }
+
     /// P2's set-the-default-minimum-buy command. Nothing is recorded unless the outcome is
     /// [`DefaultMinimumBuyOutcome::Replaced`].
     ///
@@ -638,7 +657,8 @@ fn send_offers(
         if !active_and_onboarded || open_sale_of(id, &lots).is_some() {
             continue;
         }
-        let priced = pricing::price_offer(&p1, base_price);
+        let premium = P1Premium::new(p1.base_premium, id, &lots, at);
+        let priced = pricing::price_offer(premium, p1.default_trade_amount.get(), base_price);
         let offer = menu::offer(lot, base_price, priced, screenshot.clone());
         let send = open_screen(write, &p1.signal_number, &offer)?;
         write.hold_until(send.expect("an offer is a message"), at)?;

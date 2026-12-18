@@ -5,7 +5,7 @@ use crate::domain::lot::{
     Time,
 };
 use crate::domain::money::{Fiat, Rupees};
-use crate::domain::pricing::{self, NoSale, Priced};
+use crate::domain::pricing::{self, NoSale, P1Premium, Priced};
 use crate::domain::sale::{self, OpenSale, SaleRef};
 use crate::domain::{MainnetAddress, P1, SignalNumber};
 use crate::ports::PriceOracle;
@@ -68,7 +68,7 @@ pub enum AcceptanceOutcome {
 }
 
 #[derive(Debug)]
-pub(super) struct Cancelled {
+pub(super) struct EndedSale {
     pub(super) sale: SaleRef,
     pub(super) fiat: Fiat,
     pub(super) p1: P1,
@@ -92,7 +92,8 @@ pub(super) fn open_sale(
     let now = spot.now;
     let spot = spot.spot(write)?;
     let minimum = write.default_minimum_buy()?;
-    let opening = match pricing::opening(p1.base_premium, request.fiat(), minimum, spot, &lots) {
+    let premium = P1Premium::new(p1.base_premium, id, &lots, now);
+    let opening = match pricing::opening(premium, request.fiat(), minimum, spot, &lots) {
         Ok(opening) => opening,
         Err(why) => return Ok(Some(SaleOutcome::NoSale(why))),
     };
@@ -203,7 +204,7 @@ pub(super) fn cancel_own_sale(
     write: &mut Write<'_>,
     number: &SignalNumber,
     now: Time,
-) -> Result<Option<Cancelled>, Error> {
+) -> Result<Option<EndedSale>, Error> {
     let Some(id) = write.p1_id(number)? else {
         return Ok(None);
     };
@@ -211,51 +212,82 @@ pub(super) fn cancel_own_sale(
     let Some(open) = sale::open_sale_of(id, &lots).filter(|open| !open.marked_paid) else {
         return Ok(None);
     };
-    cancel(write, open, CancelledBy::P1, now).map(Some)
+    let cancellation = LotEvent::Cancellation {
+        sale: open.sale.sale,
+        by: CancelledBy::P1,
+    };
+    end(write, open, cancellation, now).map(Some)
 }
 
 pub(super) fn cancel_sale(
     write: &mut Write<'_>,
     sale: SaleRef,
     now: Time,
-) -> Result<Option<Cancelled>, Error> {
+) -> Result<Option<EndedSale>, Error> {
     let lots = write.lots()?;
     let Some(open) = sale::open_sales(&lots).find(|open| open.sale == sale) else {
         return Ok(None);
     };
-    let cancelled = cancel(write, open, CancelledBy::P2, now)?;
+    let cancellation = LotEvent::Cancellation {
+        sale: sale.sale,
+        by: CancelledBy::P2,
+    };
+    let cancelled = end(write, open, cancellation, now)?;
     let told = format!(
-        "I cancelled your sale of {}. Do not pay it. If you already paid, message me.\n\
-        trade or buy opens the menu",
+        "I cancelled your sale of {}. Do not pay it. If you already paid, message me.",
         Rupees(cancelled.fiat)
     );
-    let answer = menu::Answer {
-        screen: None,
-        reply: Some(told),
-        file: None,
-    };
-    open_screen(write, &cancelled.p1.signal_number, &answer)?;
+    tell(write, &cancelled.p1, &told)?;
     Ok(Some(cancelled))
 }
 
-fn cancel(
+pub(super) fn confirm_fiat(
+    write: &mut Write<'_>,
+    sale: SaleRef,
+    now: Time,
+) -> Result<Option<EndedSale>, Error> {
+    let lots = write.lots()?;
+    let Some(open) = sale::open_sales(&lots).find(|open| open.sale == sale) else {
+        return Ok(None);
+    };
+    let confirmation = LotEvent::FiatConfirmation { sale: sale.sale };
+    let confirmed = end(write, open, confirmation, now)?;
+    let sats = open.opened.sats;
+    let sats = match open.opened.custody {
+        SaleCustody::Custody => format!("I'm holding your {sats} sats for you."),
+        SaleCustody::SelfCustody { .. } => {
+            format!("Your {sats} sats go to your address in my next payout.")
+        }
+    };
+    let told = format!("I received your {}. {sats}", Rupees(confirmed.fiat));
+    tell(write, &confirmed.p1, &told)?;
+    Ok(Some(confirmed))
+}
+
+fn tell(write: &mut Write<'_>, p1: &P1, told: &str) -> Result<(), Error> {
+    let answer = menu::Answer {
+        screen: None,
+        reply: Some(format!("{told}\ntrade or buy opens the menu")),
+        file: None,
+    };
+    open_screen(write, &p1.signal_number, &answer)?;
+    Ok(())
+}
+
+fn end(
     write: &mut Write<'_>,
     open: OpenSale<'_>,
-    by: CancelledBy,
+    ending: LotEvent,
     now: Time,
-) -> Result<Cancelled, Error> {
+) -> Result<EndedSale, Error> {
     let sale = open.sale;
     let p1s = write.p1s()?;
     let p1 = p1s.into_iter().find(|(id, _)| *id == open.opened.p1);
     let (_, p1) = p1.expect("an open sale's P1 is recorded");
-    let cancellation = LotEvent::Cancellation {
-        sale: sale.sale,
-        by,
-    };
-    write.append(sale.lot, now, cancellation)?;
+    write.append(sale.lot, now, ending)?;
     write.dequeue_each(&p1.signal_number, &menu::pay_screen_text(open))?;
     write.screen(&p1.signal_number, None)?;
-    Ok(Cancelled {
+    Ok(EndedSale {
         sale,
         fiat: open.opened.fiat,
         p1,

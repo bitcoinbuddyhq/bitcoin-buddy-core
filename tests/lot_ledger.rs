@@ -435,7 +435,7 @@ fn read_of_act(lot: &Lot, read: &str, place: LotEventId) -> Value {
         "sales" => {
             let state = match lot.sale_state(place).unwrap() {
                 SaleState::Open { .. } => "open",
-                SaleState::CompletedPurchase => "completed purchase",
+                SaleState::CompletedPurchase { .. } => "completed purchase",
                 SaleState::Cancelled => "cancelled",
                 SaleState::Expired => "expired",
             };

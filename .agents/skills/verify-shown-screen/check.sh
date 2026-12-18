@@ -20,7 +20,7 @@ breaks=(
     "outbound reuses an id|DigitActsOnTheShownScreen"
     "a kept send holds back no other|DigitActsOnTheShownScreen"
     "the screen has its own write|AScreenActsOnce"
-    "a cancel leaves a pay screen queued|NoPayScreenOfAnEndedSale"
+    "a sale that ends leaves a pay screen queued|NoPayScreenOfAnEndedSale"
 )
 
 usage() {
@@ -116,7 +116,7 @@ check_model() { every_rule_holds model ShownScreen.cfg; }
 
 check_deep() {
     sed -e 's/MaxMessages = .*/MaxMessages = 3/' -e 's/MaxStops = .*/MaxStops = 2/' \
-        -e 's/MaxCancels = .*/MaxCancels = 0/' "$model/ShownScreen.cfg" >"$work/deep.cfg"
+        -e 's/MaxEnds = .*/MaxEnds = 0/' "$model/ShownScreen.cfg" >"$work/deep.cfg"
     every_rule_holds deep "$work/deep.cfg"
 }
 

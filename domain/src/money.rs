@@ -119,6 +119,11 @@ impl Fiat {
         Sats(scaled / u128::from(rate.fiat.get()))
     }
 
+    #[must_use]
+    pub const fn saturating_add(self, rhs: Self) -> Self {
+        Self(self.0.saturating_add(rhs.0))
+    }
+
     /// Whether the sats this fiat buys at `rate`, before they are rounded down to a whole sat, are
     /// at most `sats`.
     #[must_use]

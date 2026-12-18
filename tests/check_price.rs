@@ -2,7 +2,7 @@ mod sends;
 mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
-use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
@@ -12,6 +12,7 @@ use sends::answer_sends;
 use support::Folder;
 
 const WREN: &str = "+910000000005";
+const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 const SECOND: i64 = 1_000;
 const MINUTE: i64 = 60 * SECOND;
 
@@ -87,6 +88,18 @@ fn wren_on_the_p1_main_menu(folder: &Folder, oracle: &impl PriceOracle) -> Bb {
     bb
 }
 
+fn wren_completes_a_purchase_of_46480(bb: &mut Bb, oracle: &FixedSpot) {
+    let wren = WREN.parse().unwrap();
+    let request = Request::Fiat(46_480.into());
+    let destination = Some(ADDRESS.parse().unwrap());
+    let opened = bb.open_sale(&wren, request, destination, Time(0), oracle);
+    let Some(SaleOutcome::Opened { sale, .. }) = opened.unwrap() else {
+        panic!("no sale of 46,480 opened");
+    };
+    bb.confirm_fiat(sale, Time(0)).unwrap();
+    answer_sends(bb);
+}
+
 /// P1 main `2` at `now`: the reply's first line, and the fetches the oracle has counted.
 fn check_price(bb: &mut Bb, oracle: &FixedSpot, now: Time) -> (String, u32) {
     let reply = send(bb, oracle, now, "2").unwrap_or_default();
@@ -127,6 +140,25 @@ fn check_bitcoin_price_shows_a_price_that_is_not_whole_as_the_nearest_whole_fiat
         [
             "Spot: Rs. 80,00,050 per bitcoin",
             "Your price: Rs. 85,60,054 per bitcoin"
+        ]
+    );
+}
+
+#[test]
+fn check_bitcoin_price_with_a_completed_purchase_of_46480_in_the_30_days_shows_price_8300000_and_premium_3_75_percent()
+ {
+    let folder = Folder::fresh();
+    let oracle = FixedSpot::new(Some(spot(8_000_000)));
+    let mut bb = wren_on_the_p1_main_menu(&folder, &oracle);
+    bb.record_lot(worked_lot(), Time(0)).unwrap();
+    wren_completes_a_purchase_of_46480(&mut bb, &oracle);
+    send(&mut bb, &oracle, Time(0), "trade");
+    let reply = send(&mut bb, &oracle, Time(0), "2").unwrap_or_default();
+    assert_eq!(
+        reply.lines().skip(1).take(2).collect::<Vec<_>>(),
+        [
+            "Your price: Rs. 83,00,000 per bitcoin",
+            "Your premium: 3.75%"
         ]
     );
 }

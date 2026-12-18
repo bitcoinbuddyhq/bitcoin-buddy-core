@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use super::{
     NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, below_default_minimum_buy, is_digit,
-    number, priced_line,
+    number, p1_premium, priced_line,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::SpotSource;
@@ -71,21 +71,19 @@ pub(super) struct Paying {
     account: String,
 }
 
-/// Buy, or why no amount opens a sale then the P1 main menu. None for a sender that is no P1.
 pub(super) fn open(
     number: &SignalNumber,
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
-) -> Result<Option<P1Answer<'static>>, Error> {
-    let Some(p1) = write.p1(number)? else {
-        return Ok(None);
-    };
+) -> Result<P1Answer<'static>, Error> {
+    let now = oracle.now;
     let spot = oracle.spot(write)?;
     let lots = write.lots()?;
+    let premium = p1_premium(number, write, &lots, now)?;
     let lots = lots.iter().map(|(_, lot)| lot);
     let minimum = write.default_minimum_buy()?;
-    let line = match pricing::price_default_minimum_buy(p1.base_premium, minimum, spot, lots) {
-        Ok(_) => return Ok(Some(P1Answer::shows(P1Screen::Buy(Screen::Amounts)))),
+    let line = match pricing::price_default_minimum_buy(premium, minimum, spot, lots) {
+        Ok(_) => return Ok(shows(Screen::Amounts)),
         Err(NoSale::NoSpot) => NO_PRICE,
         Err(NoSale::BelowBasePrice) => SATS_NOT_AVAILABLE,
         Err(
@@ -97,7 +95,7 @@ pub(super) fn open(
         ) => panic!("the default minimum buy is priced without a lot, not {why:?}"),
     };
     let reply = format!("{line}\n{P1_MAIN_MENU}");
-    Ok(Some(P1Answer::replies(Some(P1Screen::Main), reply)))
+    Ok(P1Answer::replies(Some(P1Screen::Main), reply))
 }
 
 pub(super) fn open_sale_screen(
@@ -182,7 +180,7 @@ impl Screen {
             Self::OtherAmount => OTHER_AMOUNT.to_owned(),
             Self::Price(Ok(PriceShown { priced, .. })) => format!(
                 "{}\nYour premium: {}\n{PRICE_ROWS}",
-                priced_line(*priced),
+                priced_line(priced.fiat, priced.sats(), priced.price),
                 priced.premium,
             ),
             Self::Address(_) => ADDRESS_PROMPT.to_owned(),
@@ -400,11 +398,12 @@ fn price(
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
 ) -> Result<P1Answer<'static>, Error> {
-    let p1 = write.p1(sender)?.expect("only a P1 opens Buy");
+    let now = oracle.now;
     let spot = oracle.spot(write)?;
     let lots = write.lots()?;
+    let premium = p1_premium(sender, write, &lots, now)?;
     let minimum = write.default_minimum_buy()?;
-    let opening = pricing::opening(p1.base_premium, fiat, minimum, spot, &lots);
+    let opening = pricing::opening(premium, fiat, minimum, spot, &lots);
     Ok(match opening {
         Ok(opening) => shows(Screen::shown(opening.priced, None)),
         Err(why) => no_sale_alerting_p2(why, write)?,

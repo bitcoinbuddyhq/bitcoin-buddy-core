@@ -38,14 +38,6 @@ Fiat account: p2-lot@fixture
 2. Cancel
 0. Go back";
 
-const TO_BE_IMPLEMENTED_ON_WREN_S_SALE: &str = "\
-To be implemented.
-Wren — Rs. 46,480
-Fiat account: p2-lot@fixture
-1. Confirm fiat
-2. Cancel
-0. Go back";
-
 const BEA_S_SALE: &str = "\
 Bea — Rs. 40,000
 Fiat account: p2-lot@fixture
@@ -324,18 +316,6 @@ fn open_sales_1_shows_that_sale_with_its_fiat_account() {
 }
 
 #[test]
-fn confirm_fiat_on_that_sale_answers_to_be_implemented_then_that_sale() {
-    let folder = Folder::fresh();
-    let mut chat = Chat::on_the_46480_pay_screen(&folder);
-    chat.send("1");
-    chat.p2_walk(&["1", "1"]);
-    assert_eq!(
-        chat.p2_sends("1").as_deref(),
-        Some(TO_BE_IMPLEMENTED_ON_WREN_S_SALE)
-    );
-}
-
-#[test]
 fn zero_on_that_sale_shows_open_sales() {
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_46480_pay_screen(&folder);
@@ -349,7 +329,7 @@ fn after_i_ve_paid_and_open_sales_the_sale_stays_open_and_reserved_fiat_stays_46
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_46480_pay_screen(&folder);
     chat.send("1");
-    chat.p2_walk(&["1", "1", "1", "0"]);
+    chat.p2_walk(&["1", "1", "0"]);
     assert_eq!(
         (chat.open_sale_states(), chat.reserved_fiat()),
         (vec![vec![MARKED_PAID]], vec![46_480])

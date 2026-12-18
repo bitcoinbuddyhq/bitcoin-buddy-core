@@ -17,7 +17,7 @@ This folder is the maintained source for verifying what P2 and P1s see in BB's S
 - Run `$B listen <number>` for each person a step will message, before that step.
 - Wait for each reply before the next step. `say` does this.
 - Fixture values: fiat account `p2@upi`, mainnet addresses `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` and `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` (from `docs/spec/`), and the age key pair in [backups.md](./backups.md) and [system.md](./system.md).
-- In dev a sale ends only by a cancel, and nicknames and numbers are unique. Cancel the open sale before a step that opens another for that P1, or use a new P1.
+- In dev a sale ends only by a cancel or by P2's Confirm fiat, and nicknames and numbers are unique. Cancel the open sale before a step that opens another for that P1, or use a new P1.
 
 ## Proof and skip reporting
 
@@ -32,7 +32,7 @@ This folder is the maintained source for verifying what P2 and P1s see in BB's S
 - **Files.** The terminal sends and prints text only, and the fake passes on no attachment. So these can't be driven: an offered lot's screenshot and everything after it (offers to P1s, accepting an offer), an announcement's file, the backup file, `rate.png`, and a successful `restore`.
 - **Time.** The clock is the system clock. Sale expiry, offer expiry, weekly payout batches, and the seven-day backup can't be reached. The one-hour backup reminder needs a run kept alive an hour.
 - **Signal conditions only tests set.** A number off Signal, a network failure, disappearing messages, a Signal group chat, P2's messages to other numbers from the phone, and a digit sent while BB waits for signal-cli's answer. [`verify-shown-screen`](../../verify-shown-screen/SKILL.md) checks that last one.
-- **Not built yet.** Each of these answers `To be implemented.`, or has no row yet: Purchases, More's Refer a friend, Confirm fiat, Payouts, Reports, Wallet, Phone, SIP, Referral share, a lot's Edit the base price, Remove an external sale, and Remove lot, Archive, Pay now, and split and slot lots. [`docs/STATUS.md`](../../../../docs/STATUS.md) names the next Code item.
+- **Not built yet.** Each of these answers `To be implemented.`, or has no row yet: Purchases' Add from CSV and Export to CSV, More's Refer a friend, Payouts, Reports, Wallet, Phone, SIP, Referral share, a lot's Edit the base price, Remove an external sale, and Remove lot, Archive, Pay now, and split and slot lots. [`docs/STATUS.md`](../../../../docs/STATUS.md) names the next Code item.
 
 ## Feature entry contract
 
@@ -63,7 +63,7 @@ P2, Inventory and sales:
 P1:
 
 - [P1 menu](./p1-menu.md): wake words, FAQ, More, Purchases, Back to chat, and the no-reply rules.
-- [Buy](./buy.md): a buy from an open lot, I've paid, and P2's Open sales.
+- [Buy](./buy.md): a buy from an open lot, I've paid, P2's Open sales, Confirm fiat, and the P1's Purchases.
 - [Buy variants](./buy-variants.md): other amounts, Change amount, custody, and each reply for an amount that opens no sale.
 - [Check bitcoin price](./check-price.md): spot, the P1's price, and their premium, or that there is no price.
 
