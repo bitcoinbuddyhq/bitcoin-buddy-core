@@ -3,6 +3,7 @@ name = "bitcoin-buddy"
 version = "0.0.121"
 edition = "2024"
 description = "Signal-native friend-mediated bitcoin desk"
+license = "MIT"
 readme = "README.md"
 publish = false
 
