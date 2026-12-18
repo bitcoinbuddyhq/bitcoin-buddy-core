@@ -46,13 +46,14 @@ Fiat account: p2-lot@fixture
 2. Cancel
 0. Go back";
 
-const TO_THE_CONFIRM: [&str; 9] = [
+const TO_THE_CONFIRM: [&str; 10] = [
     "menu",
     "3",
     "1",
     "1066666",
     "7500000",
     "8000000",
+    "1",
     "p2-lot@fixture",
     "2",
     "2",

@@ -1,6 +1,6 @@
 use serde_json::{Map, Value, json};
 
-use super::super::number;
+use super::super::{number, row};
 use crate::domain::fiat_account::FiatAccountId;
 use crate::domain::lot::{ExternalSale, Lot, LotId, Sending};
 use crate::domain::money::{Fiat, Rupees, Sats};
@@ -26,6 +26,8 @@ pub(super) enum Step {
     Note(Figures),
     SendMenu(Noted),
     Recipient(Noted),
+    /// Only on a lot with more than one fiat account.
+    FiatAccount(Noted, Sending),
     /// The lot event Confirm records.
     Confirm(ExternalSale),
 }
@@ -55,16 +57,43 @@ pub(super) enum Rejection {
     NotAccepted,
     /// The lot does not take that fiat for those sats.
     DoesNotFit,
+    /// That fiat account does not take that fiat.
+    DoesNotFitOn(FiatAccountId),
 }
 
 impl Noted {
-    fn sale(self, send: Sending) -> ExternalSale {
+    fn of(sale: ExternalSale) -> (Self, Sending) {
+        let figures = Figures {
+            sats: sale.sats,
+            fiat: sale.fiat,
+        };
+        let note = sale.note;
+        (Self { figures, note }, sale.send)
+    }
+
+    fn sale(self, send: Sending, fiat_account: FiatAccountId) -> ExternalSale {
         ExternalSale {
-            fiat_account: FiatAccountId(0),
+            fiat_account,
             fiat: self.figures.fiat,
             sats: self.figures.sats,
             send,
             note: self.note,
+        }
+    }
+
+    /// The step after Send later or the recipient.
+    fn after(self, send: Sending, lot: &Lot) -> Step {
+        match lot.recorded().fiat_accounts.only() {
+            Some(account) => Step::Confirm(self.sale(send, account)),
+            None => Step::FiatAccount(self, send),
+        }
+    }
+
+    /// The step `send` was entered on.
+    fn before(self, send: &Sending) -> Step {
+        match send {
+            Sending::Now { .. } => Step::Recipient(self),
+            Sending::Later => Step::SendMenu(self),
         }
     }
 }
@@ -79,7 +108,7 @@ impl Step {
             },
             (Self::Fiat(_), "0") => Self::Sats,
             (Self::Fiat(sats), _) => match above_0(number(text)).map(Fiat::from) {
-                Some(fiat) if lot.takes_external_sale(FiatAccountId(0), fiat, sats) => {
+                Some(fiat) if takes_on_any(lot, fiat, sats) => {
                     Self::NoteMenu(Figures { sats, fiat })
                 }
                 Some(_) => return Next::Rejected(Self::Fiat(sats), Rejection::DoesNotFit),
@@ -101,25 +130,31 @@ impl Step {
             }),
             (Self::SendMenu(noted), "0") => Self::NoteMenu(noted.figures),
             (Self::SendMenu(noted), "1") => Self::Recipient(noted),
-            (Self::SendMenu(noted), "2") => Self::Confirm(noted.sale(Sending::Later)),
+            (Self::SendMenu(noted), "2") => noted.after(Sending::Later, lot),
             (Self::SendMenu(noted), _) | (Self::Recipient(noted), "0") => Self::SendMenu(noted),
             (Self::Recipient(noted), _) => match text.parse() {
-                Ok(recipient) => Self::Confirm(noted.sale(Sending::Now { recipient })),
+                Ok(recipient) => noted.after(Sending::Now { recipient }, lot),
                 Err(_) => return Next::Rejected(Self::Recipient(noted), Rejection::NotAccepted),
             },
+            (Self::FiatAccount(noted, send), "0") => noted.before(&send),
+            (Self::FiatAccount(noted, send), _) => {
+                let accounts: Vec<_> = lot.recorded().fiat_accounts.each().collect();
+                let Some(account) = row(&accounts, text).map(|account| account.id) else {
+                    return Next::Step(Self::FiatAccount(noted, send));
+                };
+                let fiat = noted.figures.fiat;
+                if lot.cap_left(account).is_some_and(|left| left < fiat) {
+                    let step = Self::FiatAccount(noted, send);
+                    return Next::Rejected(step, Rejection::DoesNotFitOn(account));
+                }
+                Self::Confirm(noted.sale(send, account))
+            }
             (Self::Confirm(sale), "1") => return Next::Record(sale),
             (Self::Confirm(sale), "0") => {
-                let figures = Figures {
-                    sats: sale.sats,
-                    fiat: sale.fiat,
-                };
-                let noted = Noted {
-                    figures,
-                    note: sale.note,
-                };
-                match sale.send {
-                    Sending::Now { .. } => Self::Recipient(noted),
-                    Sending::Later => Self::SendMenu(noted),
+                let (noted, send) = Noted::of(sale);
+                match lot.recorded().fiat_accounts.only() {
+                    Some(_) => noted.before(&send),
+                    None => Self::FiatAccount(noted, send),
                 }
             }
             (Self::Confirm(sale), _) => Self::Confirm(sale),
@@ -127,7 +162,7 @@ impl Step {
     }
 
     /// `lot` names the lot on the confirm.
-    pub(super) fn show(&self, lot: LotId) -> String {
+    pub(super) fn show(&self, lot: LotId, held: &Lot) -> String {
         let prompt = match self {
             Self::Sats => "Enter the sats sold.",
             Self::Fiat(_) => "Enter the fiat received, like 10,000.",
@@ -135,7 +170,8 @@ impl Step {
             Self::Recipient(_) => "Enter the recipient's bitcoin address.",
             Self::NoteMenu(_) => return NOTE_MENU.to_owned(),
             Self::SendMenu(_) => return SEND_MENU.to_owned(),
-            Self::Confirm(sale) => return confirm(lot, sale),
+            Self::FiatAccount(..) => return fiat_account_menu(held),
+            Self::Confirm(sale) => return confirm(lot, held, sale),
         };
         format!("{prompt}\n0. Go back")
     }
@@ -148,6 +184,14 @@ impl Step {
             entered["note"] = json!(noted.note);
             entered
         };
+        let with_send = |entered: &Noted, send: &Sending| {
+            let mut entered = noted(entered);
+            entered["send"] = match send {
+                Sending::Now { recipient } => json!({ "now": recipient.as_str() }),
+                Sending::Later => json!("later"),
+            };
+            entered
+        };
         let (name, mut stored) = match self {
             Self::Sats => ("sats", json!({})),
             Self::Fiat(sats) => ("fiat", json!({ "sats": sats.get() })),
@@ -155,17 +199,11 @@ impl Step {
             Self::Note(entered) => ("note", figures(entered)),
             Self::SendMenu(entered) => ("send menu", noted(entered)),
             Self::Recipient(entered) => ("recipient", noted(entered)),
+            Self::FiatAccount(entered, send) => ("fiat account", with_send(entered, send)),
             Self::Confirm(sale) => {
-                let send = match &sale.send {
-                    Sending::Now { recipient } => json!({ "now": recipient.as_str() }),
-                    Sending::Later => json!("later"),
-                };
-                let entered = json!({
-                    "sats": sale.sats.get(),
-                    "fiat": sale.fiat.get(),
-                    "note": sale.note,
-                    "send": send,
-                });
+                let (noted, send) = Noted::of(sale.clone());
+                let mut entered = with_send(&noted, &send);
+                entered["fiat_account"] = json!(sale.fiat_account.0);
                 ("confirm", entered)
             }
         };
@@ -208,7 +246,11 @@ impl Step {
             "note" => Self::Note(figures()?),
             "send menu" => Self::SendMenu(noted()?),
             "recipient" => Self::Recipient(noted()?),
-            "confirm" => Self::Confirm(noted()?.sale(send()?)),
+            "fiat account" => Self::FiatAccount(noted()?, send()?),
+            "confirm" => {
+                let account = u32::try_from(number("fiat_account")?).ok()?;
+                Self::Confirm(noted()?.sale(send()?, FiatAccountId(account)))
+            }
             _ => return None,
         };
         Some((LotId(u32::try_from(number("lot")?).ok()?), step))
@@ -220,7 +262,21 @@ fn above_0(number: Option<u64>) -> Option<u64> {
     number.filter(|&number| number > 0)
 }
 
-fn confirm(lot: LotId, sale: &ExternalSale) -> String {
+fn takes_on_any(lot: &Lot, fiat: Fiat, sats: Sats) -> bool {
+    let mut accounts = lot.recorded().fiat_accounts.each();
+    accounts.any(|account| lot.takes_external_sale(account.id, fiat, sats))
+}
+
+fn fiat_account_menu(lot: &Lot) -> String {
+    let accounts = lot.recorded().fiat_accounts.each().zip(1..);
+    let rows = accounts.map(|(account, row)| format!("{row}. {}\n", account.name));
+    format!(
+        "Which fiat account?\n{}0. Go back",
+        rows.collect::<String>()
+    )
+}
+
+fn confirm(lot: LotId, held: &Lot, sale: &ExternalSale) -> String {
     let price = sale.price().expect("the wizard takes only fiat above 0");
     let note = sale
         .note
@@ -230,6 +286,14 @@ fn confirm(lot: LotId, sale: &ExternalSale) -> String {
         Sending::Now { recipient } => format!("Send now\nRecipient: {recipient}"),
         Sending::Later => "Send later".to_owned(),
     };
+    let accounts = &held.recorded().fiat_accounts;
+    let fiat_account = if accounts.only().is_some() {
+        String::new()
+    } else {
+        let account = accounts.get(sale.fiat_account);
+        let account = account.expect("P2 picks a fiat account of the lot");
+        format!("Fiat account: {}\n", account.name)
+    };
     format!(
         "Confirm this external sale on lot {}.\n\
          Sats: {}\n\
@@ -237,7 +301,7 @@ fn confirm(lot: LotId, sale: &ExternalSale) -> String {
          Price: {} per bitcoin\n\
          {note}\n\
          {send}\n\
-         1. Confirm\n\
+         {fiat_account}1. Confirm\n\
          0. Go back",
         lot.0,
         sale.sats,

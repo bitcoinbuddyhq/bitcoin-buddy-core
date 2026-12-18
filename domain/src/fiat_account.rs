@@ -82,6 +82,14 @@ impl FiatAccounts {
         left == Some(Fiat::default())
     }
 
+    /// The one fiat account. None when there are several.
+    #[must_use]
+    pub fn only(&self) -> Option<FiatAccountId> {
+        let mut accounts = self.each();
+        let first = accounts.next()?;
+        accounts.next().is_none().then_some(first.id)
+    }
+
     #[must_use]
     pub fn get(&self, id: FiatAccountId) -> Option<FiatAccount<'_>> {
         self.each().find(|account| account.id == id)

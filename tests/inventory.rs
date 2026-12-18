@@ -46,6 +46,13 @@ const NET_SATS_PROMPT: &str = "1/7 Enter the sats to sell.\n0. Go back";
 const ACQUISITION_PRICE_PROMPT: &str =
     "2/7 Enter the acquisition price per bitcoin, like 92,00,000.\n0. Go back";
 const BASE_PRICE_PROMPT: &str = "3/7 Enter the base price per bitcoin, like 95,00,000.\n0. Go back";
+const HOW_PAID_MENU: &str = "\
+4/7 How is this lot paid?
+1. One fiat account
+2. Split across fiat accounts
+3. Split, with a cap on each fiat account
+4. Payment slots, an exact amount to each fiat account
+0. Go back";
 const FIAT_ACCOUNT_PROMPT: &str = "4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.\n0. Go back";
 const COMMENT_PROMPT: &str = "6/7 Enter the comment.\n0. Go back";
 const LOT_NUMBER_PROMPT: &str = "Enter the lot number.";
@@ -155,13 +162,13 @@ Current: 270,946 sats left, Rs. 428 to recover
 
 const TO_INVENTORY: &str = "menu 3";
 const TO_THE_BASE_PRICE_PROMPT: &str = "menu 3 1 1066666 7500000";
-const TO_THE_OFFERED_MENU: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture";
-const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
-const TO_THE_COMMENT_MENU: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2";
-const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";
-const TO_INVENTORY_WITH_LOT_1: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2 1";
-const TO_LOT_1S_SCREEN: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2 1 2";
-const A_SECOND_LOT: &str = "1 266666 7500000 8000000 p2-lot@fixture 2 2 1";
+const TO_THE_OFFERED_MENU: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture";
+const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 1";
+const TO_THE_COMMENT_MENU: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2";
+const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2 2";
+const TO_INVENTORY_WITH_LOT_1: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2 2 1";
+const TO_LOT_1S_SCREEN: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2 2 1 2";
+const A_SECOND_LOT: &str = "1 266666 7500000 8000000 1 p2-lot@fixture 2 2 1";
 
 fn open(folder: &Folder) -> Bb {
     Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
@@ -378,7 +385,8 @@ fn menu_at_a_prompt_shows_the_p2_main_menu() {
     walk(
         &mut bb,
         &[
-            ("8000000", FIAT_ACCOUNT_PROMPT),
+            ("8000000", HOW_PAID_MENU),
+            ("1", FIAT_ACCOUNT_PROMPT),
             ("Menu", P2_MAIN_MENU),
             ("3", INVENTORY),
         ],
@@ -394,7 +402,8 @@ fn record_a_lot_shows_its_seven_steps_in_order() {
             ("1", NET_SATS_PROMPT),
             ("1066666", ACQUISITION_PRICE_PROMPT),
             ("7500000", BASE_PRICE_PROMPT),
-            ("8000000", FIAT_ACCOUNT_PROMPT),
+            ("8000000", HOW_PAID_MENU),
+            ("1", FIAT_ACCOUNT_PROMPT),
             ("p2-lot@fixture", OFFERED_MENU),
             ("2", COMMENT_MENU),
             ("2", CONFIRM),
@@ -405,7 +414,7 @@ fn record_a_lot_shows_its_seven_steps_in_order() {
 #[test]
 fn an_empty_value_repeats_the_fiat_account_prompt() {
     let (_folder, mut bb) = bb_at(TO_THE_BASE_PRICE_PROMPT);
-    send(&mut bb, "8000000");
+    send_all(&mut bb, "8000000 1");
     let replies = [send(&mut bb, "   "), send_file(&mut bb, qr_png())];
     let prompt = Some(not_accepted(FIAT_ACCOUNT_PROMPT));
     assert_eq!(replies, [prompt.clone(), prompt]);
@@ -442,7 +451,8 @@ fn a_value_a_prompt_rejects_repeats_the_prompt_and_is_not_kept() {
             ("abc", &base_price),
             ("00", &base_price),
             ("Rs. 75,00,000", &base_price),
-            ("8000000", FIAT_ACCOUNT_PROMPT),
+            ("8000000", HOW_PAID_MENU),
+            ("1", FIAT_ACCOUNT_PROMPT),
             ("p2-lot@fixture", OFFERED_MENU),
             ("2", COMMENT_MENU),
             ("2", CONFIRM),
@@ -484,7 +494,7 @@ fn the_base_price_prompt_repeats_on_a_price_outside_the_range_with_the_range_abo
 #[test]
 fn the_lowest_acquisition_price_and_the_highest_base_price_show_the_confirm() {
     let (_folder, mut bb) = bb_at("menu 3 1 1066666");
-    let confirm = send_all(&mut bb, "100000 100000000 p2-lot@fixture 2 2");
+    let confirm = send_all(&mut bb, "100000 100000000 1 p2-lot@fixture 2 2");
     assert_eq!(
         line_starting(confirm.as_deref(), "Base price"),
         Some("Base price: Rs. 10,00,00,000 per bitcoin")
@@ -494,7 +504,7 @@ fn the_lowest_acquisition_price_and_the_highest_base_price_show_the_confirm() {
 #[test]
 fn the_highest_acquisition_price_and_the_lowest_base_price_show_the_confirm() {
     let (_folder, mut bb) = bb_at("menu 3 1 1066666");
-    let confirm = send_all(&mut bb, "100000000 100000 p2-lot@fixture 2 2");
+    let confirm = send_all(&mut bb, "100000000 100000 1 p2-lot@fixture 2 2");
     assert_eq!(
         line_starting(confirm.as_deref(), "Base price"),
         Some("Base price: Rs. 1,00,000 per bitcoin")
@@ -504,7 +514,10 @@ fn the_highest_acquisition_price_and_the_lowest_base_price_show_the_confirm() {
 #[test]
 fn net_sats_and_prices_entered_with_commas_show_the_confirm_of_the_worked_lot() {
     let (_folder, mut bb) = bb_at("menu 3 1");
-    let confirm = send_all(&mut bb, "10,66,666 75,00,000 80,00,000 p2-lot@fixture 2 2");
+    let confirm = send_all(
+        &mut bb,
+        "10,66,666 75,00,000 80,00,000 1 p2-lot@fixture 2 2",
+    );
     assert_eq!(confirm.as_deref(), Some(CONFIRM));
 }
 
@@ -520,7 +533,7 @@ fn the_acquisition_price_prompt_repeats_on_a_price_at_which_the_purchase_cost_wo
 #[test]
 fn the_confirm_shows_the_purchase_cost_of_1000001_net_sats_as_75000() {
     let (_folder, mut bb) = bb_at("menu 3 1");
-    let confirm = send_all(&mut bb, "1000001 7500000 8000000 p2-lot@fixture 2 2");
+    let confirm = send_all(&mut bb, "1000001 7500000 8000000 1 p2-lot@fixture 2 2");
     let shown = CONFIRM
         .replace("Net sats: 1,066,666", "Net sats: 1,000,001")
         .replace("Purchase cost: Rs. 80,000", "Purchase cost: Rs. 75,000");
@@ -530,7 +543,7 @@ fn the_confirm_shows_the_purchase_cost_of_1000001_net_sats_as_75000() {
 #[test]
 fn a_recorded_lot_keeps_the_net_sats_p2_entered() {
     let (_folder, mut bb) = bb_at("menu 3 1");
-    let recorded = send_all(&mut bb, "1000001 7500000 8000000 p2-lot@fixture 2 2 1");
+    let recorded = send_all(&mut bb, "1000001 7500000 8000000 1 p2-lot@fixture 2 2 1");
     assert_eq!(
         line_starting(recorded.as_deref(), "Lot Opening"),
         Some("Lot Opening: 1,000,001 sats, Rs. 75,000 purchased")
@@ -540,7 +553,7 @@ fn a_recorded_lot_keeps_the_net_sats_p2_entered() {
 #[test]
 fn the_confirm_shows_the_purchase_cost_of_20_net_sats_as_2() {
     let (_folder, mut bb) = bb_at("menu 3 1");
-    let confirm = send_all(&mut bb, "20 7500000 8000000 p2-lot@fixture 2 2");
+    let confirm = send_all(&mut bb, "20 7500000 8000000 1 p2-lot@fixture 2 2");
     assert_eq!(
         line_starting(confirm.as_deref(), "Purchase cost"),
         Some("Purchase cost: Rs. 2")
@@ -550,7 +563,7 @@ fn the_confirm_shows_the_purchase_cost_of_20_net_sats_as_2() {
 #[test]
 fn the_confirm_shows_a_base_price_of_12500000_in_indian_grouping() {
     let (_folder, mut bb) = bb_at(TO_THE_BASE_PRICE_PROMPT);
-    let confirm = send_all(&mut bb, "12500000 p2-lot@fixture 2 2");
+    let confirm = send_all(&mut bb, "12500000 1 p2-lot@fixture 2 2");
     let base_price = "Base price: Rs. 1,25,00,000 per bitcoin";
     let shown = CONFIRM.replace("Base price: Rs. 80,00,000 per bitcoin", base_price);
     assert_eq!(confirm, Some(shown));
@@ -565,6 +578,7 @@ fn zero_goes_back_one_screen_from_each_screen_of_record_a_lot() {
             ("0", COMMENT_MENU),
             ("0", OFFERED_MENU),
             ("0", FIAT_ACCOUNT_PROMPT),
+            ("0", HOW_PAID_MENU),
             ("0", BASE_PRICE_PROMPT),
             ("0", ACQUISITION_PRICE_PROMPT),
             ("0", NET_SATS_PROMPT),
@@ -882,7 +896,8 @@ fn a_restart_before_every_message_of_record_a_lot_and_open_a_lot_changes_no_repl
         ("1", NET_SATS_PROMPT),
         ("1066666", ACQUISITION_PRICE_PROMPT),
         ("7500000", BASE_PRICE_PROMPT),
-        ("8000000", FIAT_ACCOUNT_PROMPT),
+        ("8000000", HOW_PAID_MENU),
+        ("1", FIAT_ACCOUNT_PROMPT),
         ("p2-lot@fixture", OFFERED_MENU),
         ("2", COMMENT_MENU),
     ];

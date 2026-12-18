@@ -52,13 +52,14 @@ Current: 1,066,666 sats left, Rs. 80,000 to recover
 3. Archive
 0. Go back";
 
-const TO_THE_COMMENT_MENU: [&str; 8] = [
+const TO_THE_COMMENT_MENU: [&str; 9] = [
     "menu",
     "3",
     "1",
     "1066666",
     "7500000",
     "8000000",
+    "1",
     "p2-lot@fixture",
     "2",
 ];

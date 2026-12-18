@@ -213,6 +213,7 @@ fn p2_at_the_confirm_of_the_offered_lot(bb: &mut Bb, oracle: &impl PriceOracle) 
         "1066666",
         "7500000",
         "8000000",
+        "1",
         "p2-lot@fixture",
         "1",
     ];

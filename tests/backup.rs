@@ -26,8 +26,8 @@ const P1: &str = "+910000000001";
 const BEA: &str = "+910000000002";
 const HOLDER: &str = "+910000000005";
 const NEW_HOLDER: &str = "+910000000006";
-const WORKED_LOT_RECORDED: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2 1";
-const SECOND_LOT_RECORDED: &str = "menu 3 1 266666 7500000 8000000 p2-lot@fixture 2 2 1";
+const WORKED_LOT_RECORDED: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2 2 1";
+const SECOND_LOT_RECORDED: &str = "menu 3 1 266666 7500000 8000000 1 p2-lot@fixture 2 2 1";
 const ADA_ADDED_FROM_FRIENDS: &str = "menu 4 1 +910000000001 Ada North 3 2 10000 1 1";
 /// From Friends, once Ada is added.
 const ADA_S_DEFAULT_TRADE_AMOUNT_SET_TO_25000: &str = "2 1 1 25000";

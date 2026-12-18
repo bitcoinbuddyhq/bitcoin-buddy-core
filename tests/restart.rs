@@ -133,9 +133,9 @@ Default minimum buy set.
 
 const TO_THE_DEFAULT_MINIMUM_BUY_PROMPT: &str = "menu 6 2";
 const TO_THE_ACQUISITION_PRICE_PROMPT: &str = "menu 3 1 1066666";
-const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
-const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";
-const A_SECOND_LOT_THEN_OPEN_A_LOT: &str = "1 1 266666 7500000 8000000 p2-lot@fixture 2 2 1 2";
+const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 1";
+const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2 2";
+const A_SECOND_LOT_THEN_OPEN_A_LOT: &str = "1 1 266666 7500000 8000000 1 p2-lot@fixture 2 2 1 2";
 
 fn open(folder: &Folder) -> Bb {
     Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
@@ -446,7 +446,7 @@ fn p2_at_the_acquisition_price_prompt_records_the_worked_lot_after_a_restart() {
 
     let before = lots(&bb);
     let base_price_prompt = send(&mut bb, &p2, "7500000");
-    for text in "8000000 p2-lot@fixture 2 2 1".split(' ') {
+    for text in "8000000 1 p2-lot@fixture 2 2 1".split(' ') {
         send(&mut bb, &p2, text);
     }
     assert_eq!(
