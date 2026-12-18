@@ -4,6 +4,7 @@ mod support;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{File, Message, P1, SendFile, Sender};
@@ -983,7 +984,7 @@ fn open_ada_s_sale_of_46480(bb: &mut Bb) {
             acquisition_price: rate(7_500_000),
             purchase_cost: 80_000.into(),
             base_price: rate(8_000_000),
-            fiat_account: "p2-lot@fixture".to_owned(),
+            fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
             offering: Offering::NotOffered,
             comment: None,
         },

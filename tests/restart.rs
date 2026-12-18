@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
 };
@@ -233,7 +234,7 @@ fn wren_on_her_offer(folder: &Folder) -> Bb {
         acquisition_price: rate(7_500_000),
         purchase_cost: 80_000.into(),
         base_price: rate(8_000_000),
-        fiat_account: "p2-lot@fixture".to_owned(),
+        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
         offering: Offering::Offered(Screenshot::try_from(&rate_png()).unwrap()),
         comment: None,
     };
@@ -548,6 +549,7 @@ fn a_restart_on_lot_2s_screen_at_its_acquisition_fee_prompt_and_on_its_confirm_c
         send(&mut bb, &p2, text);
     }
     let sale = ExternalSale {
+        fiat_account: FiatAccountId(0),
         fiat: 20_000.into(),
         sats: 100_000.into(),
         send: Sending::Later,

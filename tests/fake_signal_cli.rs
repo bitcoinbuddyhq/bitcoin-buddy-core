@@ -14,6 +14,7 @@ use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{BackupHolder, BackupKey, Bb, restore};
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, FixedSpot, Sent, terminal};
+use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{
     CustodyMode, LotId, Offering, Recorded, SaleState, Screenshot, Time,
 };
@@ -290,7 +291,7 @@ fn ada_on_an_offer_of_10000(folder: &Folder, p2: &SignalNumber) -> Result<(), Bo
         acquisition_price: FiatPerBitcoin::per_bitcoin(7_500_000.into())?,
         purchase_cost: 80_000.into(),
         base_price: FiatPerBitcoin::per_bitcoin(8_000_000.into())?,
-        fiat_account: "p2-lot@fixture".to_owned(),
+        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
         offering: Offering::Offered(Screenshot::try_from(&rate_png).unwrap()),
         comment: None,
     };

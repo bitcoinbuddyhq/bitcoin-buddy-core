@@ -5,6 +5,7 @@
 extern crate alloc;
 
 mod address;
+pub mod fiat_account;
 pub mod lot;
 mod message;
 pub mod minimum_buy;

@@ -3,6 +3,7 @@ mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
 };
@@ -297,7 +298,7 @@ fn worked_lot() -> Recorded {
         acquisition_price: FiatPerBitcoin::per_bitcoin(7_500_000.into()).unwrap(),
         purchase_cost: 80_000.into(),
         base_price: FiatPerBitcoin::per_bitcoin(8_000_000.into()).unwrap(),
-        fiat_account: "p2-lot@fixture".to_owned(),
+        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
         offering: Offering::NotOffered,
         comment: None,
     }
@@ -915,6 +916,7 @@ fn inventory_after_an_external_sale_of_795720_sats_for_79572_fiat_shows_270946_s
     let mut bb = open(&folder);
     bb.record_lot(worked_lot(), Time(0)).unwrap();
     let sale = ExternalSale {
+        fiat_account: FiatAccountId(0),
         fiat: 79_572.into(),
         sats: 795_720.into(),
         send: Sending::Later,

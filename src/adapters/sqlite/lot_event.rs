@@ -2,6 +2,7 @@
 
 use serde_json::{Map, Value, json};
 
+use crate::domain::fiat_account::{CappedAccount, FiatAccountId, FiatAccounts, OneOrMore};
 use crate::domain::lot::{
     CancelledBy, CustodyMode, ExternalSale, LotEvent, LotEventId, Offering, OpenedBy,
     PayoutTransaction, Recorded, SaleCustody, SaleOpened, Screenshot, Sending,
@@ -17,7 +18,7 @@ pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
                 "purchase_cost": lot.purchase_cost.get(),
                 "acquisition_price": rate(lot.acquisition_price),
                 "base_price": rate(lot.base_price),
-                "fiat_account": lot.fiat_account,
+                "fiat_accounts": encode_fiat_accounts(&lot.fiat_accounts),
                 "offered": lot.offering != Offering::NotOffered,
             });
             if let Offering::Offered(screenshot) = &lot.offering {
@@ -37,6 +38,7 @@ pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
                 },
                 "p1": sale.p1.0,
                 "custody_mode": custody_mode(sale.custody.mode()),
+                "fiat_account": sale.fiat_account.0,
                 "fiat": sale.fiat.get(),
                 "sats": sale.sats.get(),
                 "price": rate(sale.price),
@@ -58,6 +60,7 @@ pub(super) fn encode(event: &LotEvent) -> (&'static str, String) {
         LotEvent::FiatConfirmation { sale } => ("fiat confirmation", json!({ "sale": sale.0 })),
         LotEvent::ExternalSale(sale) => {
             let mut fields = json!({
+                "fiat_account": sale.fiat_account.0,
                 "fiat": sale.fiat.get(),
                 "sats": sale.sats.get(),
                 "send": match &sale.send {
@@ -134,7 +137,7 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
             purchase_cost: fiat("purchase_cost")?,
             acquisition_price: rate("acquisition_price")?,
             base_price: rate("base_price")?,
-            fiat_account: text("fiat_account")?,
+            fiat_accounts: decode_fiat_accounts(row.get("fiat_accounts")?)?,
             offering: if row.get("offered")?.as_bool()? {
                 Offering::Offered(screenshot(row.get("screenshot")?)?)
             } else {
@@ -157,6 +160,7 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
                     destination: address("destination")?,
                 },
             },
+            fiat_account: FiatAccountId(small("fiat_account")?),
             fiat: fiat("fiat")?,
             sats: sats("sats")?,
             price: rate("price")?,
@@ -173,6 +177,7 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
         "sale expiry" => LotEvent::SaleExpiry { sale: id("sale")? },
         "fiat confirmation" => LotEvent::FiatConfirmation { sale: id("sale")? },
         "external sale" => LotEvent::ExternalSale(ExternalSale {
+            fiat_account: FiatAccountId(small("fiat_account")?),
             fiat: fiat("fiat")?,
             sats: sats("sats")?,
             send: match row.get("send")? {
@@ -210,6 +215,34 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
         },
         _ => return None,
     })
+}
+
+fn encode_fiat_accounts(accounts: &FiatAccounts) -> Value {
+    let rows = accounts.each().map(|account| {
+        let mut row = json!({ "name": account.name });
+        if let Some(cap) = account.cap {
+            row["cap"] = json!(cap.get());
+        }
+        row
+    });
+    rows.collect()
+}
+
+fn decode_fiat_accounts(rows: &Value) -> Option<FiatAccounts> {
+    let rows = rows.as_array()?;
+    let name = |row: &Value| Some(row.get("name")?.as_str()?.to_owned());
+    if rows.iter().all(|row| row.get("cap").is_none()) {
+        let names = rows.iter().map(name).collect::<Option<_>>()?;
+        return OneOrMore::new(names).map(FiatAccounts::Uncapped);
+    }
+    let capped = |row| {
+        Some(CappedAccount {
+            name: name(row)?,
+            cap: row.get("cap")?.as_u64()?.into(),
+        })
+    };
+    let accounts = rows.iter().map(capped).collect::<Option<_>>()?;
+    OneOrMore::new(accounts).map(FiatAccounts::Capped)
 }
 
 fn screenshot(fields: &Value) -> Option<Screenshot> {

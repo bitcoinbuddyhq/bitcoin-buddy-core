@@ -8,6 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use std::{env, fs, process, thread};
 
 use bitcoin_buddy::adapters::sqlite::{Database, Error};
+use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CancelledBy, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, OpenedBy,
     PayoutTransaction, Recorded, SaleCustody, SaleOpened, SaleState, Screenshot, Sending, Time,
@@ -368,12 +369,14 @@ impl Ledger {
                             destination: address("bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"),
                         },
                     ]),
+                    fiat_account: FiatAccountId(0),
                     fiat: draw.part(fiat_left).into(),
                     sats: draw.part(sats_left).into(),
                     price: per_bitcoin(8_300_000),
                 })
             }
             7..=8 => LotEvent::ExternalSale(ExternalSale {
+                fiat_account: FiatAccountId(0),
                 fiat: draw.part(fiat_left).into(),
                 sats: draw.part(sats_left).into(),
                 send: draw.pick(&[
@@ -461,7 +464,7 @@ fn recorded(draw: &mut Draw) -> LotEvent {
         purchase_cost: PURCHASE_COST.into(),
         acquisition_price: per_bitcoin(7_500_000),
         base_price: per_bitcoin(8_000_000),
-        fiat_account: "p2-lot@fixture".to_owned(),
+        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
         offering: if draw.one_in(3) {
             Offering::NotOffered
         } else {

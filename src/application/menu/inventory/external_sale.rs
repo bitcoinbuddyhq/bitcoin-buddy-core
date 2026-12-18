@@ -1,6 +1,7 @@
 use serde_json::{Map, Value, json};
 
 use super::super::number;
+use crate::domain::fiat_account::FiatAccountId;
 use crate::domain::lot::{ExternalSale, Lot, LotId, Sending};
 use crate::domain::money::{Fiat, Rupees, Sats};
 
@@ -59,6 +60,7 @@ pub(super) enum Rejection {
 impl Noted {
     fn sale(self, send: Sending) -> ExternalSale {
         ExternalSale {
+            fiat_account: FiatAccountId(0),
             fiat: self.figures.fiat,
             sats: self.figures.sats,
             send,

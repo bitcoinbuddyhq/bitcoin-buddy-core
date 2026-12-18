@@ -4,6 +4,7 @@ mod support;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Deposit, RecordedLot};
 use bitcoin_buddy::dev::FixtureDaemon;
+use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{Lot, LotId, LotState, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::{Message, Sender};
@@ -113,7 +114,7 @@ fn worked_lot() -> Recorded {
         acquisition_price: FiatPerBitcoin::per_bitcoin(7_500_000.into()).unwrap(),
         purchase_cost: 80_000.into(),
         base_price: FiatPerBitcoin::per_bitcoin(8_000_000.into()).unwrap(),
-        fiat_account: "p2-lot@fixture".to_owned(),
+        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
         offering: Offering::NotOffered,
         comment: None,
     }

@@ -8,6 +8,7 @@ use std::path::Path;
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CancelledBy, CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, OpenedBy,
     Recorded, SaleOpened, SaleState, Screenshot, Sending, Time,
@@ -311,7 +312,7 @@ fn lot(bits: u64) -> Recorded {
         purchase_cost: (1 + bits % 100_000).into(),
         acquisition_price: spot(7_500_000),
         base_price: spot(8_000_000),
-        fiat_account: "p2-lot@fixture".to_owned(),
+        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
         offering: if (bits / 1_000_000).is_multiple_of(2) {
             Offering::NotOffered
         } else {
@@ -341,6 +342,7 @@ fn external_sale(bits: u64, purchase_cost_left: Option<Fiat>) -> ExternalSale {
     let fiat = (bits / 100_000 % 10_000).into();
     let recovers_the_rest = (bits / 4_000_000_000).is_multiple_of(2);
     ExternalSale {
+        fiat_account: FiatAccountId(0),
         fiat: purchase_cost_left
             .filter(|_| recovers_the_rest)
             .unwrap_or(fiat),

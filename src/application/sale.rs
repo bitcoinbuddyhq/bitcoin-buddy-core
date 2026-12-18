@@ -1,5 +1,6 @@
 use super::{SpotSource, menu, open_screen};
 use crate::adapters::sqlite::{Error, Write};
+use crate::domain::fiat_account::FiatAccountId;
 use crate::domain::lot::{
     CancelledBy, CustodyMode, LotEvent, LotId, NoAcceptance, OpenedBy, SaleCustody, SaleOpened,
     Time,
@@ -108,6 +109,7 @@ pub(super) fn open_sale(
         opened_by: OpenedBy::P1,
         p1: id,
         custody,
+        fiat_account: FiatAccountId(0),
         fiat: priced.fiat,
         sats: priced.sats(),
         price: priced.price,
@@ -144,6 +146,7 @@ pub(super) fn accept_offer(
         opened_by: OpenedBy::OfferAcceptance,
         p1: id,
         custody,
+        fiat_account: FiatAccountId(0),
         fiat,
         sats,
         price: priced.price,

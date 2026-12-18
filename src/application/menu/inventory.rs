@@ -5,6 +5,7 @@ use serde_json::{Map, Value, json};
 use super::{NOT_ACCEPTED, number, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::{enter_acquisition_fee, record_external_sale, record_lot};
+use crate::domain::fiat_account::FiatAccounts;
 use crate::domain::lot::{self, Lot, LotId, LotSale, LotState, Offering, Recorded, Sending, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
 use crate::domain::pricing::{HIGHEST_PRICE, LOWEST_PRICE, is_in_price_range};
@@ -183,6 +184,7 @@ fn current(lot: &Lot) -> String {
 fn lot_screen(id: LotId, lot: &Lot) -> (State, String) {
     let recorded = lot.recorded();
     let comment = recorded.comment.as_ref();
+    let fiat_accounts = recorded.fiat_accounts.each().map(|account| account.name);
     let comment = comment.map_or_else(String::new, |comment| format!("Comment: {comment}\n"));
     let (state, fee_row) = if lot.awaits_acquisition_fee() {
         (State::LotWithFeeRow(id), "6. Acquisition fee\n")
@@ -200,7 +202,7 @@ fn lot_screen(id: LotId, lot: &Lot) -> (State, String) {
         three_lines(id, lot),
         Rupees(whole(recorded.base_price)),
         Rupees(whole(recorded.acquisition_price)),
-        recorded.fiat_account,
+        fiat_accounts.collect::<Vec<_>>().join("\n"),
     );
     (state, screen)
 }
@@ -539,7 +541,7 @@ impl Step {
                     purchase_cost: terms.acquired.purchase_cost,
                     acquisition_price: terms.acquired.acquisition_price,
                     base_price: terms.base_price,
-                    fiat_account: terms.fiat_account,
+                    fiat_accounts: FiatAccounts::one(terms.fiat_account),
                     offering: offered.map_or(Offering::NotOffered, Offering::Offered),
                     comment,
                 });

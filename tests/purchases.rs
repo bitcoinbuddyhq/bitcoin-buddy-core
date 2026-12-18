@@ -4,6 +4,7 @@ mod support;
 
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
@@ -105,7 +106,7 @@ impl Desk {
             acquisition_price: spot(7_500_000),
             purchase_cost: 80_000.into(),
             base_price: spot(8_000_000),
-            fiat_account: "p2-lot@fixture".to_owned(),
+            fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
             offering: Offering::NotOffered,
             comment: None,
         };

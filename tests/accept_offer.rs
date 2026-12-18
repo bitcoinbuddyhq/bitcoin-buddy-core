@@ -6,6 +6,7 @@ use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{AcceptanceOutcome, Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotEvent, LotId, LotState, NoAcceptance, Offering, Recorded,
     SaleState, Screenshot, Sending, Time,
@@ -122,7 +123,7 @@ fn worked_lot() -> Recorded {
         acquisition_price: spot(7_500_000),
         purchase_cost: 80_000.into(),
         base_price: spot(8_000_000),
-        fiat_account: "p2-lot@fixture".to_owned(),
+        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
         offering: Offering::NotOffered,
         comment: None,
     }
@@ -165,6 +166,7 @@ fn at_the_address_prompt(folder: &Folder) -> Bb {
 
 fn sells_externally(bb: &mut Bb, sats: u64, fiat: u64) {
     let sale = ExternalSale {
+        fiat_account: FiatAccountId(0),
         fiat: fiat.into(),
         sats: sats.into(),
         send: Sending::Later,

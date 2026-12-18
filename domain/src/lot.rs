@@ -5,6 +5,7 @@ use alloc::string::String;
 use core::fmt;
 use core::str::FromStr;
 
+use crate::fiat_account::{FiatAccountId, FiatAccounts};
 use crate::money::{Fiat, FiatPerBitcoin, Sats, SignedSats};
 use crate::{File, MainnetAddress, P1Id};
 
@@ -73,7 +74,7 @@ pub struct Recorded {
     pub purchase_cost: Fiat,
     pub acquisition_price: FiatPerBitcoin,
     pub base_price: FiatPerBitcoin,
-    pub fiat_account: String,
+    pub fiat_accounts: FiatAccounts,
     pub offering: Offering,
     pub comment: Option<String>,
 }
@@ -114,6 +115,7 @@ pub struct SaleOpened {
     pub opened_by: OpenedBy,
     pub p1: P1Id,
     pub custody: SaleCustody,
+    pub fiat_account: FiatAccountId,
     pub fiat: Fiat,
     pub sats: Sats,
     pub price: FiatPerBitcoin,
@@ -190,6 +192,7 @@ pub enum CancelledBy {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExternalSale {
+    pub fiat_account: FiatAccountId,
     pub fiat: Fiat,
     pub sats: Sats,
     pub send: Sending,
