@@ -26,7 +26,7 @@ What it costs a P1:
 
 ## Rate limits
 
-BB drops a rate-limited send and does not send it again ([messaging](../spec/messaging.md)). A P2 serves 20 to 30 P1s. P2's largest burst is an offer to every P1, then a reply to each P1 who answers, so it sends one P1 at most 2 messages.
+BB drops a rate-limited send and does not send it again ([messaging](../spec/messaging.md)). A P2 serves about 20 P1s. P2's largest burst is an offer to every P1, then a reply to each P1 who answers, so it sends one P1 at most 2 messages.
 
 As of December 2026, [Signal-Server](https://github.com/signalapp/Signal-Server)'s code puts one count limit on a one-to-one send, `MESSAGES`. It lets one account send 60 messages to one recipient and regains one each second. Those are the code's defaults, and Signal does not publish the values it runs. A sealed-sender send, which needs the recipient's profile key, skips that limit. Since [signal-cli 0.14.3](https://github.com/AsamK/signal-cli/blob/v0.14.5/CHANGELOG.md#0143---2026-04-22), a send such a limit refuses gets `RATE_LIMIT_FAILURE` with a `retryAfterSeconds` and no `token`.
 
