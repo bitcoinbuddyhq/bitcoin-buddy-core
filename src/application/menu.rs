@@ -104,8 +104,8 @@ fn number(text: &str) -> Option<u64> {
 }
 
 fn row<'a, T>(rows: &'a [T], text: &str) -> Option<&'a T> {
-    let index = number(text).and_then(|row| usize::try_from(row).ok()?.checked_sub(1))?;
-    rows.get(index)
+    let mut numbered = (1..).zip(rows);
+    numbered.find_map(|(number, row): (usize, _)| (text == number.to_string()).then_some(row))
 }
 
 fn is_digit(text: &str) -> bool {

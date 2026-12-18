@@ -663,10 +663,10 @@ fn a_fiat_account_with_less_cap_left_than_the_fiat_repeats_the_menu_with_its_lin
 }
 
 #[test]
-fn a_number_that_is_no_row_repeats_the_which_fiat_account_menu() {
+fn text_that_is_no_row_s_number_repeats_the_which_fiat_account_menu() {
     let (_folder, mut bb) = with_the_p1_s_open_sale_of_40000();
     p2_sends_all(&mut bb, TO_THE_FIAT_ACCOUNT_MENU_SEND_LATER);
-    for text in ["3", "abc"] {
+    for text in ["3", "abc", "2,"] {
         let reply = p2(&mut bb, text);
         assert_eq!(reply.as_deref(), Some(WHICH_FIAT_ACCOUNT_MENU), "{text}");
     }

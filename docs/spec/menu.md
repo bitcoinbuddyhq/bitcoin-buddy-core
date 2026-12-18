@@ -1095,7 +1095,7 @@ Which fiat account?
 0. Go back
 ```
 
-`3` and `abc` each repeat it. `0` returns to the send menu, or to the recipient prompt after Send now. `2`, with 81,000 sats and 6,480 fiat, shows the confirm, which ends:
+`3`, `abc`, and `2,` each repeat it. `0` returns to the send menu, or to the recipient prompt after Send now. `2`, with 81,000 sats and 6,480 fiat, shows the confirm, which ends:
 
 ```
 Send later
@@ -1209,7 +1209,7 @@ Custody mode: custody
 0. Go back
 ```
 
-`1` adds Cid as a P1C introduced by `+910000000001`, with referral share `50%`, queues the welcome from adding Cid to `+910000000003`, and replies `West added.`, then Friends. Standing alone, `0%` at the referral share prompt shows that confirm with `Referral share: 0%`, and `1` there records `0%`. On the friend list, `2` and `abc` each repeat it. Standing alone, with Bea (`+910000000002`) added after Ada with the nickname `east`, the friend list shows `1. east` and `2. North`. `2` names Ada, and the confirm shows `Introduced by: North`. Given P2 adding Ada with no P1 recorded, `1` on the introduction menu repeats it with `There is no friend to choose.` on the line above. The referral share prompt repeats on `101%` and `abc`, with `That was not accepted.` on the line above.
+`1` adds Cid as a P1C introduced by `+910000000001`, with referral share `50%`, queues the welcome from adding Cid to `+910000000003`, and replies `West added.`, then Friends. Standing alone, `0%` at the referral share prompt shows that confirm with `Referral share: 0%`, and `1` there records `0%`. On the friend list, `2`, `abc`, and `1,` each repeat it. Standing alone, with Bea (`+910000000002`) added after Ada with the nickname `east`, the friend list shows `1. east` and `2. North`. `2` names Ada, and the confirm shows `Introduced by: North`. Given P2 adding Ada with no P1 recorded, `1` on the introduction menu repeats it with `There is no friend to choose.` on the line above. The referral share prompt repeats on `101%` and `abc`, with `That was not accepted.` on the line above.
 
 At the Signal number prompt, each `+91` number the reply-on-an-open-screen seam refuses repeats it with `A +91 number has 10 digits after +91.` on the line above. `910000000001` and `+0123` each repeat it with `That was not accepted.` on the line above. After Ada is added, `+910000000001` repeats it with `That Signal number is already a friend.` on the line above. The display name prompt and the nickname prompt each repeat on a message of three spaces, with `That was not accepted.` on the line above. With Code item `add-p1c`, after Ada is added, `North` and `north` each repeat the nickname prompt with `That nickname is already taken.` on the line above. `Menu` at the display name prompt shows the P2 main menu. The base premium prompt repeats on `0.5`, `6`, `3%`, and `abc`, with `That was not accepted.` on the line above. At the default trade amount prompt, the amount below the default minimum buy in the reply-on-an-open-screen seam repeats it with `That is below the default minimum buy of Rs. 1,000.` on the line above, the amount above 50,000 there repeats it with `That is above the maximum buy of Rs. 50,000.` on the line above, and `abc` repeats it with `That was not accepted.` on the line above. `9` repeats the custody mode menu and the confirm.
 
@@ -1233,7 +1233,7 @@ Choose the friend to open.
 0. Go back
 ```
 
-`4` and `abc` each repeat it. `0` shows Friends. `1` shows Ada's screen:
+`4`, `abc`, and `1,` each repeat it. `0` shows Friends. `1` shows Ada's screen:
 
 ```
 Nickname: North

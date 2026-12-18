@@ -688,10 +688,10 @@ fn two_on_the_introduction_menu_skips_the_introduction_and_prompts_for_the_defau
 }
 
 #[test]
-fn two_and_abc_on_the_friend_list_each_repeat_it() {
+fn text_that_is_no_row_s_number_on_the_friend_list_repeats_it() {
     let (_folder, mut bb) = after_ada(TO_CID_S_FRIEND_LIST);
-    let replies = repeats(&mut bb, &["2", "abc"]);
-    assert_eq!(replies, vec![Some(FRIEND_LIST.to_owned()); 2]);
+    let replies = repeats(&mut bb, &["2", "abc", "1,"]);
+    assert_eq!(replies, vec![Some(FRIEND_LIST.to_owned()); 3]);
 }
 
 #[test]
@@ -817,10 +817,10 @@ fn given_ada_bea_and_cid_friends_2_shows_open_a_friend_s_list() {
 }
 
 #[test]
-fn four_and_abc_on_open_a_friend_s_list_each_repeat_it() {
+fn text_that_is_no_row_s_number_on_open_a_friend_s_list_repeats_it() {
     let (_folder, mut bb) = after_ada_bea_and_cid("2");
-    let replies = repeats(&mut bb, &["4", "abc"]);
-    assert_eq!(replies, vec![Some(OPEN_A_FRIEND.to_owned()); 2]);
+    let replies = repeats(&mut bb, &["4", "abc", "1,"]);
+    assert_eq!(replies, vec![Some(OPEN_A_FRIEND.to_owned()); 3]);
 }
 
 #[test]
