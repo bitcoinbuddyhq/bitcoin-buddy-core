@@ -8,7 +8,7 @@ The [specs](docs/spec/) define intended behavior, and [STATUS](docs/STATUS.md) t
 
 Normies aren't dumb. Our pitch is.
 
-People new to bitcoin often start with a friend they trust. Bitcoin Buddy gives that friend a desk on Signal to sell bitcoin to their circle and explain what's happening when prices drop. The goal is to help one friend support 30 people without burning out.
+People new to bitcoin often start with a friend they trust. Bitcoin Buddy gives that friend a desk on Signal to sell bitcoin to their circle and explain what's happening when prices drop. The goal is to help one friend support 20 people without burning out.
 
 ## Why
 
@@ -34,7 +34,7 @@ Bitcoiners already bring normies into bitcoin one friend or relative at a time. 
 
 A P1 wins when they make their own decisions through a downturn and move to self-custody at their own pace.
 
-A P2 wins when they can support 30 people in their circle without burning out. Early retirement is a longer-term aspiration for the circle.
+A P2 wins when they can support 20 people in their circle without burning out. Early retirement is a longer-term aspiration for the circle.
 
 ## Principles
 
