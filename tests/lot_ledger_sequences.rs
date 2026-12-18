@@ -8,12 +8,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use std::{env, fs, process, thread};
 
 use bitcoin_buddy::adapters::sqlite::{Database, Error};
-use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
+use bitcoin_buddy::domain::fiat_account::{CappedAccount, FiatAccountId, FiatAccounts, OneOrMore};
 use bitcoin_buddy::domain::lot::{
     CancelledBy, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, OpenedBy,
     PayoutTransaction, Recorded, SaleCustody, SaleOpened, SaleState, Screenshot, Sending, Time,
 };
-use bitcoin_buddy::domain::money::FiatPerBitcoin;
+use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
 use bitcoin_buddy::domain::{File, MainnetAddress, P1Id};
 
 const LOT: LotId = LotId(0);
@@ -50,6 +50,11 @@ fn recovered_fiat_plus_reserved_fiat_is_never_more_than_the_purchase_cost() {
 }
 
 #[test]
+fn recovered_fiat_plus_reserved_fiat_on_a_fiat_account_is_never_more_than_its_account_cap() {
+    hold(fiat_within_the_account_caps, FIXED_SEEDS);
+}
+
+#[test]
 fn a_sale_allocation_is_in_at_most_one_payout_batch() {
     hold(sale_allocation_in_one_payout_batch, FIXED_SEEDS);
 }
@@ -79,6 +84,7 @@ fn every_rule(ledger: &Ledger) -> Held {
     a_refusal_changes_nothing(ledger)?;
     sale_allocations_within_net_sats(ledger)?;
     fiat_within_the_purchase_cost(ledger)?;
+    fiat_within_the_account_caps(ledger)?;
     sale_allocation_in_one_payout_batch(ledger)?;
     a_lot_restored_changes_no_state_or_figure(ledger)
 }
@@ -138,6 +144,33 @@ fn fiat_within_the_purchase_cost(ledger: &Ledger) -> Held {
     broken_unless(
         within,
         "recovered and reserved fiat are more than the purchase cost",
+    )
+}
+
+fn fiat_within_the_account_caps(ledger: &Ledger) -> Held {
+    let Some(lot) = ledger.db.lot(LOT)? else {
+        return Ok(());
+    };
+    let on_accounts = ledger.appended.iter();
+    let on_accounts = on_accounts.filter_map(|(place, _, event)| match event {
+        LotEvent::SaleOpened(opened) => match lot.sale_state(*place)? {
+            SaleState::Open { .. } | SaleState::CompletedPurchase { .. } => {
+                Some((opened.fiat_account, opened.fiat.get()))
+            }
+            SaleState::Cancelled | SaleState::Expired => None,
+        },
+        LotEvent::ExternalSale(sale) => Some((sale.fiat_account, sale.fiat.get())),
+        _ => None,
+    });
+    let on_accounts: Vec<_> = on_accounts.collect();
+    let within = lot.recorded().fiat_accounts.each().all(|account| {
+        let on_it = on_accounts.iter().filter(|(on, _)| *on == account.id);
+        let on_it: u64 = on_it.map(|(_, fiat)| fiat).sum();
+        account.cap.is_none_or(|cap| on_it <= cap.get())
+    });
+    broken_unless(
+        within,
+        "recovered and reserved fiat on a fiat account are more than its account cap",
     )
 }
 
@@ -351,7 +384,6 @@ impl Ledger {
             ];
             return draw.pick(&before);
         };
-        let fiat_left = lot.purchase_cost_left().get();
         let sats_left = u64::try_from(lot.saleable_sats().get()).unwrap();
         match draw.below(27) {
             0 => recorded(draw),
@@ -360,6 +392,7 @@ impl Ledger {
                     LotState::Offered => (OpenedBy::OfferAcceptance, OpenedBy::P1),
                     _ => (OpenedBy::P1, OpenedBy::OfferAcceptance),
                 };
+                let (fiat_account, fiat) = part_of_a_fiat_account(draw, lot);
                 LotEvent::SaleOpened(SaleOpened {
                     opened_by: draw.pick(&[right, right, right, wrong]),
                     p1: P1Id(1),
@@ -369,24 +402,27 @@ impl Ledger {
                             destination: address("bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"),
                         },
                     ]),
-                    fiat_account: FiatAccountId(0),
-                    fiat: draw.part(fiat_left).into(),
+                    fiat_account,
+                    fiat,
                     sats: draw.part(sats_left).into(),
                     price: per_bitcoin(8_300_000),
                 })
             }
-            7..=8 => LotEvent::ExternalSale(ExternalSale {
-                fiat_account: FiatAccountId(0),
-                fiat: draw.part(fiat_left).into(),
-                sats: draw.part(sats_left).into(),
-                send: draw.pick(&[
-                    Sending::Later,
-                    Sending::Now {
-                        recipient: address("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"),
-                    },
-                ]),
-                note: None,
-            }),
+            7..=8 => {
+                let (fiat_account, fiat) = part_of_a_fiat_account(draw, lot);
+                LotEvent::ExternalSale(ExternalSale {
+                    fiat_account,
+                    fiat,
+                    sats: draw.part(sats_left).into(),
+                    send: draw.pick(&[
+                        Sending::Later,
+                        Sending::Now {
+                            recipient: address("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"),
+                        },
+                    ]),
+                    note: None,
+                })
+            }
             9..=10 => LotEvent::IvePaid {
                 sale: self.place(draw, is_open_sale),
             },
@@ -464,7 +500,7 @@ fn recorded(draw: &mut Draw) -> LotEvent {
         purchase_cost: PURCHASE_COST.into(),
         acquisition_price: per_bitcoin(7_500_000),
         base_price: per_bitcoin(8_000_000),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
+        fiat_accounts: fiat_accounts(draw),
         offering: if draw.one_in(3) {
             Offering::NotOffered
         } else {
@@ -472,6 +508,30 @@ fn recorded(draw: &mut Draw) -> LotEvent {
         },
         comment: None,
     })
+}
+
+/// One to three fiat accounts, with no caps or with caps that add up to the purchase cost.
+fn fiat_accounts(draw: &mut Draw) -> FiatAccounts {
+    let caps: &[u64] = draw.pick(&[&[80_000][..], &[20_000, 60_000], &[40_000, 10_000, 30_000]]);
+    let accounts = caps.iter().zip(1..).map(|(cap, nth)| CappedAccount {
+        name: format!("p2-upi{nth}@fixture"),
+        cap: (*cap).into(),
+    });
+    let accounts = OneOrMore::new(accounts.collect()).unwrap();
+    if draw.one_in(3) {
+        let names = accounts.into_vec().into_iter().map(|account| account.name);
+        FiatAccounts::Uncapped(OneOrMore::new(names.collect()).unwrap())
+    } else {
+        FiatAccounts::Capped(accounts)
+    }
+}
+
+/// A part of the fiat a fiat account can still take. The fourth fiat account is on no lot.
+fn part_of_a_fiat_account(draw: &mut Draw, lot: &Lot) -> (FiatAccountId, Fiat) {
+    let account = FiatAccountId(draw.pick(&[0, 0, 0, 1, 1, 2, 3]));
+    let left = lot.cap_left(account);
+    let left = left.unwrap_or_else(|| lot.purchase_cost_left());
+    (account, draw.part(left.get()).into())
 }
 
 fn rate_png() -> Screenshot {

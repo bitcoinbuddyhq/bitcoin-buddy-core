@@ -162,10 +162,11 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(())
     }
 
-    /// P2's record-an-inventory-lot command. With the Electrum plugin on, BB asks the daemon for a
-    /// deposit address in this command's write. None, and nothing recorded, when it gives none.
-    /// An offered lot's offers go on the outbound queue in the same write, one P1 at a time from
-    /// `now`.
+    /// P2's record-an-inventory-lot command. None, and nothing recorded, when an account cap is
+    /// below the default minimum buy or the account caps do not add up to the purchase cost. With
+    /// the Electrum plugin on, BB then asks the daemon for a deposit address in this command's
+    /// write. None, and nothing recorded, when it gives none. An offered lot's offers go on the
+    /// outbound queue in the same write, one P1 at a time from `now`.
     ///
     /// # Errors
     ///
@@ -176,6 +177,9 @@ impl<E: ElectrumRpc> Bb<E> {
         now: Time,
     ) -> Result<Option<RecordedLot>, sqlite::Error> {
         let mut write = self.database.write()?;
+        if !caps_fit(&write, &recorded)? {
+            return Ok(None);
+        }
         let deposit = match self.electrum.as_ref().map(ElectrumRpc::deposit_address) {
             None => None,
             Some(None) => return Ok(None),
@@ -628,11 +632,18 @@ impl<O: PriceOracle> SpotSource<'_, O> {
     }
 }
 
+fn caps_fit(write: &Write<'_>, recorded: &Recorded) -> Result<bool, sqlite::Error> {
+    let (accounts, purchase_cost) = (&recorded.fiat_accounts, recorded.purchase_cost);
+    Ok(accounts.caps_fit(purchase_cost, write.default_minimum_buy()?))
+}
+
+/// The caller checks [`caps_fit`] first. Record a lot takes no account cap that does not fit.
 fn record_lot(
     write: &mut Write<'_>,
     recorded: Recorded,
     now: Time,
 ) -> Result<LotId, sqlite::Error> {
+    assert!(caps_fit(write, &recorded)?, "the account caps fit the lot");
     let lot = write.next_lot_id()?;
     let (base_price, offering) = (recorded.base_price, recorded.offering.clone());
     write.append(lot, now, LotEvent::Recorded(recorded))?;
@@ -650,15 +661,21 @@ fn send_offers(
     now: Time,
 ) -> Result<(), sqlite::Error> {
     let lots = write.lots()?;
+    let (_, offered) = lots
+        .iter()
+        .find(|(id, _)| *id == lot)
+        .expect("BB offers only a recorded lot");
     let mut at = now;
     for (id, p1) in write.p1s()? {
         let sender = Sender::Other(p1.signal_number.clone());
         let active_and_onboarded = write.active_sender(&sender)? == Some(ActiveSender::P1(None));
-        if !active_and_onboarded || open_sale_of(id, &lots).is_some() {
+        let amount = p1.default_trade_amount.get();
+        let takes_it = offered.fiat_account_for(amount).is_some();
+        if !active_and_onboarded || !takes_it || open_sale_of(id, &lots).is_some() {
             continue;
         }
         let premium = P1Premium::new(p1.base_premium, id, &lots, at);
-        let priced = pricing::price_offer(premium, p1.default_trade_amount.get(), base_price);
+        let priced = pricing::price_offer(premium, amount, base_price);
         let offer = menu::offer(lot, base_price, priced, screenshot.clone());
         let send = open_screen(write, &p1.signal_number, &offer)?;
         write.hold_until(send.expect("an offer is a message"), at)?;
@@ -690,7 +707,8 @@ fn record_external_sale(
     now: Time,
 ) -> Result<Option<LotEventId>, sqlite::Error> {
     let held = write.lot(lot)?;
-    if !held.is_some_and(|held| held.takes_external_sale(sale.fiat, sale.sats)) {
+    let takes = |held: Lot| held.takes_external_sale(sale.fiat_account, sale.fiat, sale.sats);
+    if !held.is_some_and(takes) {
         return Ok(None);
     }
     let place = write.append(lot, now, LotEvent::ExternalSale(sale))?;

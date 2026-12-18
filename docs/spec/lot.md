@@ -36,6 +36,7 @@ The lot ledger keeps these guarantees after every lot event it accepts or refuse
 5. The lot's sale allocations together are never more than its net sats.
 6. Recovered fiat plus reserved fiat is never more than the purchase cost.
 7. Each sale allocation is in at most one payout batch ([payouts](payouts.md)).
+8. Recovered fiat plus reserved fiat on a fiat account is never more than its account cap ([fiat account](fiat-account.md)).
 
 The lot ledger refuses a lot event the lot's own lot events do not accept, under these rules. A link names the file that states the rule. A rule with no link is stated here:
 
@@ -219,7 +220,7 @@ A random sequence of lot events is appended to one lot's lot ledger, one at a ti
 
 This runs with Code item `lot-ledger`. The lot restored joins the sequences with Code item `restore` ([roadmap](../roadmap.md)). The lot ledger accepts each one once the lot is recorded. It changes no state and no figure, and the lot is a restored lot from then on and not before.
 
-After each lot event, accepted or refused, guarantees 3, 4, 5, 6, and 7 of the [lot ledger](#lot-ledger) hold. Each time BB opens the database file again, guarantee 2 holds. Opening it after every lot event would hide an append that never committed, so a sequence has several lot events between two openings.
+After each lot event, accepted or refused, guarantees 3, 4, 5, 6, 7, and 8 of the [lot ledger](#lot-ledger) hold, guarantee 8 from Code item `split-lot`. Each time BB opens the database file again, guarantee 2 holds. Opening it after every lot event would hide an append that never committed, so a sequence has several lot events between two openings.
 
 ### Command: any sequence of commands
 
@@ -227,4 +228,4 @@ P1, P2, and the clock send a random sequence of the commands below, and BB stops
 
 Each command joins the sequences with its Code item ([roadmap](../roadmap.md)): recording an inventory lot with `record-lot`, opening a sale with `reserve-fiat`, I've paid with `mark-paid`, recording an external sale with `external-sale`, accepting an offer with `accept-offer`, entering the acquisition fee with `acquisition-fee`, cancelling a sale with `cancel-sale`, confirming fiat with `confirm-fiat`, Pay now, a payout batch falling due, and the retry of due payouts with `payout-batch`, acknowledging a payout with `acknowledge-payout`, giving the reserve address with `custody-reserve-payout`, the plugin-on payouts with `electrum-send`, offer expiry with `expire-offer`, and sale expiry with `expire-sale`.
 
-After each command, recorded or not, guarantees 4, 5, 6, and 7 of the [lot ledger](#lot-ledger) hold for each lot. After each start, guarantees 1, 5, 6, and 7 hold for each lot. For guarantee 1, the lot events from before the stop come first, unchanged and in the same order. A start can append more ([clock](clock.md)). Guarantees 5 and 6 are checked from Code item `reserve-fiat`, and guarantee 7 from `payout-batch`.
+After each command, recorded or not, guarantees 4, 5, 6, 7, and 8 of the [lot ledger](#lot-ledger) hold for each lot. After each start, guarantees 1, 5, 6, 7, and 8 hold for each lot. For guarantee 1, the lot events from before the stop come first, unchanged and in the same order. A start can append more ([clock](clock.md)). Guarantees 5 and 6 are checked from Code item `reserve-fiat`, guarantee 7 from `payout-batch`, and guarantee 8 from `split-lot`.

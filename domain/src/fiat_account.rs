@@ -3,6 +3,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use crate::minimum_buy::DefaultMinimumBuy;
 use crate::money::Fiat;
 
 /// A fiat account of one lot, by its place in that lot's fiat accounts, from 0 (ADR-0078).
@@ -66,6 +67,19 @@ impl FiatAccounts {
             before: Vec::new(),
             last: name.into(),
         })
+    }
+
+    /// Whether a lot of `purchase_cost` records with these account caps: each is at least
+    /// `minimum`, and they add up to `purchase_cost`. With no caps it does.
+    #[must_use]
+    pub fn caps_fit(&self, purchase_cost: Fiat, minimum: DefaultMinimumBuy) -> bool {
+        let Self::Capped(accounts) = self else {
+            return true;
+        };
+        let left = accounts.each().try_fold(purchase_cost, |left, account| {
+            (minimum.get() <= account.cap && account.cap <= left).then(|| left - account.cap)
+        });
+        left == Some(Fiat::default())
     }
 
     #[must_use]

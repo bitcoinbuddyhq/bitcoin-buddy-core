@@ -79,7 +79,7 @@ impl Step {
             },
             (Self::Fiat(_), "0") => Self::Sats,
             (Self::Fiat(sats), _) => match above_0(number(text)).map(Fiat::from) {
-                Some(fiat) if lot.takes_external_sale(fiat, sats) => {
+                Some(fiat) if lot.takes_external_sale(FiatAccountId(0), fiat, sats) => {
                     Self::NoteMenu(Figures { sats, fiat })
                 }
                 Some(_) => return Next::Rejected(Self::Fiat(sats), Rejection::DoesNotFit),
