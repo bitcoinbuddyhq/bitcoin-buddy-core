@@ -185,3 +185,9 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`purchases.rs:140`](tests/purchases.rs): No test fails when a row in Purchases ends in the date its sale opened, because the helper opens each sale and confirms its fiat at one time. Codex.
 - [`purchases.rs:332`](tests/purchases.rs): No test fails when a restart takes a P1 from the second page of Purchases back to the first. Codex.
 - [`inventory.md:28`](.agents/skills/verify-bb/features/inventory.md): The Acquisition fee step expects `Lot 1: closing`, but the Lot sales step before it now confirms Asha's sale, so the lot is settlement pending. Open another sale first, or run this step before P2 confirms. Codex.
+
+## PR 27
+
+- [`mod.rs:645`](src/application/mod.rs): If code calls `Bb::set_default_minimum_buy` while Record a lot waits at its confirm, a cap can fall below the new minimum, and Confirm panics. P2 cannot do this in the menus, because opening Desk leaves Record a lot. Return P2 to the fiat accounts instead. Codex and CodeRabbit.
+- [`SKILL.md:123`](.agents/skills/verify-shown-screen/SKILL.md): It says the seam tests cover a P1 that `send_offers` skips for the caps. No test gives that P1 an earlier offer and checks that it still opens a sale. Codex.
+- [`record-lot.md:45`](.agents/skills/verify-bb/features/record-lot.md): "4/7 takes any text as a fiat account" is true only of the fiat-account prompt, and 4/7 is also the how-paid, add-another, and cap screens. Codex.
