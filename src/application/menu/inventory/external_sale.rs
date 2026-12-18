@@ -26,7 +26,6 @@ pub(super) enum Step {
     Note(Figures),
     SendMenu(Noted),
     Recipient(Noted),
-    /// Only on a lot with more than one fiat account.
     FiatAccount(Noted, Sending),
     /// The lot event Confirm records.
     Confirm(ExternalSale),
@@ -57,7 +56,6 @@ pub(super) enum Rejection {
     NotAccepted,
     /// The lot does not take that fiat for those sats.
     DoesNotFit,
-    /// That fiat account does not take that fiat.
     DoesNotFitOn(FiatAccountId),
 }
 
@@ -81,16 +79,14 @@ impl Noted {
         }
     }
 
-    /// The step after Send later or the recipient.
-    fn after(self, send: Sending, lot: &Lot) -> Step {
+    fn confirm_or_account_menu(self, send: Sending, lot: &Lot) -> Step {
         match lot.recorded().fiat_accounts.only() {
             Some(account) => Step::Confirm(self.sale(send, account)),
             None => Step::FiatAccount(self, send),
         }
     }
 
-    /// The step `send` was entered on.
-    fn before(self, send: &Sending) -> Step {
+    fn screen_that_set(self, send: &Sending) -> Step {
         match send {
             Sending::Now { .. } => Step::Recipient(self),
             Sending::Later => Step::SendMenu(self),
@@ -130,13 +126,13 @@ impl Step {
             }),
             (Self::SendMenu(noted), "0") => Self::NoteMenu(noted.figures),
             (Self::SendMenu(noted), "1") => Self::Recipient(noted),
-            (Self::SendMenu(noted), "2") => noted.after(Sending::Later, lot),
+            (Self::SendMenu(noted), "2") => noted.confirm_or_account_menu(Sending::Later, lot),
             (Self::SendMenu(noted), _) | (Self::Recipient(noted), "0") => Self::SendMenu(noted),
             (Self::Recipient(noted), _) => match text.parse() {
-                Ok(recipient) => noted.after(Sending::Now { recipient }, lot),
+                Ok(recipient) => noted.confirm_or_account_menu(Sending::Now { recipient }, lot),
                 Err(_) => return Next::Rejected(Self::Recipient(noted), Rejection::NotAccepted),
             },
-            (Self::FiatAccount(noted, send), "0") => noted.before(&send),
+            (Self::FiatAccount(noted, send), "0") => noted.screen_that_set(&send),
             (Self::FiatAccount(noted, send), _) => {
                 let accounts: Vec<_> = lot.recorded().fiat_accounts.each().collect();
                 let Some(account) = row(&accounts, text).map(|account| account.id) else {
@@ -153,7 +149,7 @@ impl Step {
             (Self::Confirm(sale), "0") => {
                 let (noted, send) = Noted::of(sale);
                 match lot.recorded().fiat_accounts.only() {
-                    Some(_) => noted.before(&send),
+                    Some(_) => noted.screen_that_set(&send),
                     None => Self::FiatAccount(noted, send),
                 }
             }

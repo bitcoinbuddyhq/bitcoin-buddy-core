@@ -24,14 +24,12 @@ pub struct CappedAccount {
     pub cap: Fiat,
 }
 
-/// At least one `T`, in order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OneOrMore<T> {
     pub before: Vec<T>,
     pub last: T,
 }
 
-/// One of a lot's fiat accounts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FiatAccount<'a> {
     pub id: FiatAccountId,
@@ -95,7 +93,6 @@ impl FiatAccounts {
         self.each().find(|account| account.id == id)
     }
 
-    /// Each fiat account, in the order P2 entered them.
     pub fn each(&self) -> impl Iterator<Item = FiatAccount<'_>> {
         let accounts: Vec<_> = match self {
             Self::Uncapped(names) => names.each().map(|name| (name, None)).collect(),

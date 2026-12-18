@@ -350,7 +350,6 @@ fn lot(bits: u64) -> Recorded {
     }
 }
 
-/// One to three fiat accounts. With caps, they add up to `purchase_cost`.
 fn fiat_accounts(bits: u64, purchase_cost: u64) -> FiatAccounts {
     let count = 1 + bits % 3;
     let each = purchase_cost / count;

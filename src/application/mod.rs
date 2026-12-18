@@ -637,7 +637,6 @@ fn caps_fit(write: &Write<'_>, recorded: &Recorded) -> Result<bool, sqlite::Erro
     Ok(accounts.caps_fit(purchase_cost, write.default_minimum_buy()?))
 }
 
-/// The caller checks [`caps_fit`] first. Record a lot takes no account cap that does not fit.
 fn record_lot(
     write: &mut Write<'_>,
     recorded: Recorded,

@@ -26,14 +26,15 @@ const ANOTHER_MENU: &str = "\
 2. No
 0. Go back";
 
-/// 4/7: the fiat accounts P2 is entering for one lot. Each step holds the ones entered before it.
 #[derive(Debug)]
 pub(super) enum Step {
     HowPaid,
     Account(Entering),
     Another(OneOrMore<String>),
-    /// The cap of the fiat account named last.
-    Cap(Vec<CappedAccount>, String),
+    Cap {
+        before: Vec<CappedAccount>,
+        name: String,
+    },
 }
 
 #[derive(Debug)]
@@ -43,7 +44,6 @@ pub(super) enum Entering {
     Capped(Vec<CappedAccount>),
 }
 
-/// A lot's fiat accounts, by the path P2 took, so Back returns along it.
 #[derive(Debug)]
 pub(super) enum Entered {
     One(String),
@@ -52,7 +52,6 @@ pub(super) enum Entered {
 }
 
 pub(super) enum Next {
-    /// Back from the how-paid menu to the base-price prompt.
     BasePrice,
     Step(Step),
     NotAccepted(Step),
@@ -61,12 +60,14 @@ pub(super) enum Next {
 }
 
 impl Entered {
-    /// The screen this path came from.
     pub(super) fn back(self) -> Step {
         match self {
             Self::One(_) => Step::Account(Entering::One),
             Self::Split(names) => Step::Another(names),
-            Self::Capped(OneOrMore { before, last }) => Step::Cap(before, last.name),
+            Self::Capped(OneOrMore { before, last }) => Step::Cap {
+                before,
+                name: last.name,
+            },
         }
     }
 
@@ -121,16 +122,19 @@ impl Step {
                 before,
                 last: text.to_owned(),
             }),
-            (Self::Account(Entering::Capped(before)), _) => Self::Cap(before, text.to_owned()),
+            (Self::Account(Entering::Capped(before)), _) => Self::Cap {
+                before,
+                name: text.to_owned(),
+            },
             (Self::Another(names), "0") => Self::Account(Entering::Split(names.before)),
             (Self::Another(names), "1") => Self::Account(Entering::Split(names.into_vec())),
             (Self::Another(names), "2") => return Next::Entered(Entered::Split(names)),
             (Self::Another(names), _) => Self::Another(names),
-            (Self::Cap(before, _), "0") => Self::Account(Entering::Capped(before)),
-            (Self::Cap(before, name), _) => {
+            (Self::Cap { before, .. }, "0") => Self::Account(Entering::Capped(before)),
+            (Self::Cap { before, name }, _) => {
                 let left = left_to_place(purchase_cost, &before);
                 let Some((cap, left)) = cap(text, left, minimum) else {
-                    return Next::NotAccepted(Self::Cap(before, name));
+                    return Next::NotAccepted(Self::Cap { before, name });
                 };
                 let last = CappedAccount { name, cap };
                 let accounts = OneOrMore { before, last };
@@ -147,7 +151,7 @@ impl Step {
             Self::HowPaid => HOW_PAID_MENU.to_owned(),
             Self::Account(_) => ACCOUNT_PROMPT.to_owned(),
             Self::Another(_) => ANOTHER_MENU.to_owned(),
-            Self::Cap(before, _) => format!(
+            Self::Cap { before, .. } => format!(
                 "4/7 Enter the most this fiat account takes, like 40,000. {} left to place.\n\
                  0. Go back",
                 Rupees(left_to_place(purchase_cost, before)),
@@ -155,7 +159,6 @@ impl Step {
         }
     }
 
-    /// The screen's name, and the fiat accounts entered before it.
     pub(super) fn stored(&self) -> (&'static str, Value) {
         match self {
             Self::HowPaid => ("how paid", json!({})),
@@ -166,7 +169,7 @@ impl Step {
                 let names = names.clone().into_vec();
                 ("another fiat account", stored_names(&names))
             }
-            Self::Cap(before, name) => {
+            Self::Cap { before, name } => {
                 let mut entered = stored_capped(before);
                 entered["capping"] = json!(name);
                 ("account cap", entered)
@@ -181,16 +184,16 @@ impl Step {
             ("another fiat account", Entering::Split(names)) => {
                 Self::Another(OneOrMore::new(names)?)
             }
-            ("account cap", Entering::Capped(before)) => {
-                Self::Cap(before, stored.get("capping")?.as_str()?.to_owned())
-            }
+            ("account cap", Entering::Capped(before)) => Self::Cap {
+                before,
+                name: stored.get("capping")?.as_str()?.to_owned(),
+            },
             _ => return None,
         })
     }
 }
 
 impl Entering {
-    /// The screen before this fiat account's prompt.
     fn back(self) -> Step {
         match self {
             Self::One => Step::HowPaid,
@@ -205,7 +208,6 @@ fn left_to_place(purchase_cost: Fiat, accounts: &[CappedAccount]) -> Fiat {
     purchase_cost - accounts.iter().map(|account| account.cap).sum()
 }
 
-/// The cap typed, and what it leaves to place. It leaves nothing, or room for one more cap.
 fn cap(text: &str, left: Fiat, minimum: DefaultMinimumBuy) -> Option<(Fiat, Fiat)> {
     let cap = Fiat::from(number(text)?);
     if cap < minimum.get() || left < cap {
@@ -244,7 +246,6 @@ fn entering(stored: &Value) -> Option<Entering> {
     accounts.collect::<Option<_>>().map(Entering::Capped)
 }
 
-/// The fiat accounts on Record a lot's confirm.
 pub(super) fn on_the_confirm(accounts: &FiatAccounts) -> String {
     let line = |account: FiatAccount<'_>| match account.cap {
         Some(cap) => format!("{}, up to {}", account.name, Rupees(cap)),
@@ -258,7 +259,6 @@ pub(super) fn on_the_lots_screen(lot: &Lot) -> String {
     lines(accounts, "\n", |account| line(account.id, lot))
 }
 
-/// One fiat account on its lot's screen.
 pub(super) fn line(account: FiatAccountId, lot: &Lot) -> String {
     let account = lot.recorded().fiat_accounts.get(account);
     let account = account.expect("the fiat account is on the lot");
@@ -271,7 +271,6 @@ pub(super) fn line(account: FiatAccountId, lot: &Lot) -> String {
     }
 }
 
-/// `after_label` is between the label of one fiat account with no account cap and its name.
 fn lines(
     accounts: &FiatAccounts,
     after_label: &str,

@@ -510,7 +510,6 @@ fn recorded(draw: &mut Draw) -> LotEvent {
     })
 }
 
-/// One to three fiat accounts, with no caps or with caps that add up to the purchase cost.
 fn fiat_accounts(draw: &mut Draw) -> FiatAccounts {
     let caps: &[u64] = draw.pick(&[&[80_000][..], &[20_000, 60_000], &[40_000, 10_000, 30_000]]);
     let accounts = caps.iter().zip(1..).map(|(cap, nth)| CappedAccount {
@@ -526,7 +525,6 @@ fn fiat_accounts(draw: &mut Draw) -> FiatAccounts {
     }
 }
 
-/// A part of the fiat a fiat account can still take. The fourth fiat account is on no lot.
 fn part_of_a_fiat_account(draw: &mut Draw, lot: &Lot) -> (FiatAccountId, Fiat) {
     let account = FiatAccountId(draw.pick(&[0, 0, 0, 1, 1, 2, 3]));
     let left = lot.cap_left(account);

@@ -150,7 +150,7 @@ impl P1Price {
     // The premium never rises with the amount, so the amounts that fit run from the default
     // minimum buy up to one greatest amount, and a binary search finds it.
     fn maximum_available_on(self, lot: &Lot, minimum: DefaultMinimumBuy) -> Option<Fiat> {
-        let fits_at = |fiat: u64| fits(self.of(fiat.into()), lot, minimum).is_some();
+        let fits_at = |fiat: u64| fitting_account(self.of(fiat.into()), lot, minimum).is_some();
         let (mut fitting, mut over) = (minimum.get().get(), MAXIMUM_BUY + 1);
         if !fits_at(fitting) {
             return None;
@@ -198,7 +198,8 @@ pub fn opening(
         rate: spot,
     };
     let priced = p1_price.of(fiat);
-    let mut fitting = open().filter_map(|(id, lot)| Some((*id, fits(priced, lot, minimum)?)));
+    let mut fitting =
+        open().filter_map(|(id, lot)| Some((*id, fitting_account(priced, lot, minimum)?)));
     if let Some((lot, fiat_account)) = fitting.next() {
         return Ok(Opening {
             priced,
@@ -221,8 +222,7 @@ pub fn opening(
     })
 }
 
-/// The fiat account of `lot` a sale of `priced` goes on. None when it does not fit.
-fn fits(priced: Priced, lot: &Lot, minimum: DefaultMinimumBuy) -> Option<FiatAccountId> {
+fn fitting_account(priced: Priced, lot: &Lot, minimum: DefaultMinimumBuy) -> Option<FiatAccountId> {
     let in_bounds = outside_buy_bounds(priced.fiat, minimum).is_none()
         && !priced.price.is_below(lot.recorded().base_price)
         && priced.fiat.buys_at_most(priced.price, lot.saleable_sats());

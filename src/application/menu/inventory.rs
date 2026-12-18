@@ -415,7 +415,6 @@ impl Screen {
     }
 }
 
-/// What a message on a screen of Record a lot does: the line above, and the state after it.
 fn record_a_lot_answer(
     step: Step,
     text: &str,

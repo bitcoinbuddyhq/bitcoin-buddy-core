@@ -274,7 +274,6 @@ impl Sale {
         matches!(self.state, SaleState::Open { .. })
     }
 
-    /// Whether its fiat counts as reserved or recovered, and its sats as a sale allocation.
     fn holds_its_fiat_and_sats(&self) -> bool {
         self.is_open() || self.is_completed_purchase()
     }
@@ -481,7 +480,6 @@ impl Lot {
             && self.cap_left(account).is_none_or(|left| fiat <= left)
     }
 
-    /// The recovered fiat and reserved fiat on `account`.
     fn fiat_on(&self, account: FiatAccountId) -> Fiat {
         let sales = self.sales.values();
         let sales = sales.filter(|sale| sale.holds_its_fiat_and_sats());

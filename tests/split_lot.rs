@@ -34,7 +34,6 @@ Base price: Rs. 80,00,000 per bitcoin
 1. Accept
 0. Back";
 
-/// The P1 of fiat-account.md.
 fn wren() -> NewP1 {
     NewP1 {
         signal_number: WREN.parse().unwrap(),
@@ -47,7 +46,6 @@ fn wren() -> NewP1 {
     }
 }
 
-/// The P1C of fiat-account.md.
 fn cid() -> NewP1 {
     NewP1 {
         signal_number: CID.parse().unwrap(),
@@ -63,7 +61,6 @@ fn cid() -> NewP1 {
     }
 }
 
-/// Another P1, with base premium 4%.
 fn ada() -> NewP1 {
     NewP1 {
         signal_number: ADA.parse().unwrap(),
@@ -173,7 +170,6 @@ fn the_lot(bb: &Bb) -> Lot {
     lots.pop().expect("a lot is recorded").1
 }
 
-/// Each open sale as its fiat account, its fiat, its sats, and its price per bitcoin.
 fn open_sales(bb: &Bb) -> Vec<(String, u64, u128, u64)> {
     let lot = the_lot(bb);
     let accounts = &lot.recorded().fiat_accounts;
@@ -206,7 +202,6 @@ fn recovered_reserved_and_state(bb: &Bb) -> (u64, u64, LotState) {
     (recovered.get(), reserved.get(), lot.state())
 }
 
-/// The fiat accounts and the state of the lot P2 recorded, or none.
 fn records(fiat_accounts: FiatAccounts) -> Option<(FiatAccounts, LotState)> {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
@@ -518,8 +513,6 @@ fn a_sale_on(account: FiatAccountId, sats: u64, fiat: u64) -> LotEvent {
     })
 }
 
-/// Whether the lot ledger of the split lot with caps takes `event` after an external sale of
-/// 39,500 on `p2-upi1@fixture`.
 fn is_appended(event: LotEvent) -> bool {
     let folder = Folder::fresh();
     let mut db = Database::open(&folder.path().join("bitcoin-buddy.db")).unwrap();

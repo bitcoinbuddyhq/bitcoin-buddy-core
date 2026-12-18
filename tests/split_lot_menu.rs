@@ -176,7 +176,6 @@ const TO_THE_SECOND_CAP_PROMPT: &str =
     "menu 3 1 1066666 7500000 8000000 3 p2-upi1@fixture 40000 p2-upi2@fixture";
 const TO_THE_OFFERED_MENU_WITH_CAPS: &str =
     "menu 3 1 1066666 7500000 8000000 3 p2-upi1@fixture 40000 p2-upi2@fixture 40000";
-/// From P2's main menu, with one lot listed.
 const TO_THE_LOTS_SCREEN: &str = "menu 3 2";
 const TO_THE_FIAT_ACCOUNT_MENU_SEND_LATER: &str = "menu 3 2 1 81000 6480 2 2";
 const TO_THE_RECIPIENT_PROMPT: &str = "menu 3 2 1 81000 6480 2 1";
@@ -222,7 +221,6 @@ fn open(folder: &Folder) -> Bb {
     Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
 }
 
-/// Each send after a message from `from`, as its recipient and its body.
 fn sends(bb: &mut Bb, from: &str, text: &str) -> Vec<(String, String)> {
     let sender = match from {
         P2 => Sender::P2(number(P2)),
@@ -298,7 +296,6 @@ fn record(bb: &mut Bb, fiat_accounts: FiatAccounts) {
     bb.record_lot(recorded, Time(0)).unwrap().unwrap();
 }
 
-/// The P1 buys through the menu. The last reply is the pay screen.
 fn buys(bb: &mut Bb, signal_number: &str, nickname: &str, premium: &str, fiat: &str) -> String {
     add_onboarded(bb, p1(signal_number, nickname, premium));
     let texts = ["buy", "1", "5", fiat, "1", ADDRESS];
@@ -306,7 +303,6 @@ fn buys(bb: &mut Bb, signal_number: &str, nickname: &str, premium: &str, fiat: &
     replies.into_iter().next_back().flatten().unwrap()
 }
 
-/// The lot with caps, and the P1's open sale of 40,000 on `p2-upi1@fixture`.
 fn with_the_p1_s_open_sale_of_40000() -> (Folder, Bb) {
     let (folder, mut bb) = with_lot(caps_of_40000());
     buys(&mut bb, WREN, "Wren", "4%", "40000");
@@ -321,7 +317,6 @@ fn recorded_fiat_accounts(bb: &Bb) -> Vec<FiatAccounts> {
     accounts.collect()
 }
 
-/// Each external sale as its fiat account, its fiat, its sats, and whether it is send now.
 fn external_sales(bb: &Bb) -> Vec<(FiatAccountId, Fiat, u128, bool)> {
     let lots = bb.lots().unwrap();
     let sales = lots.iter().flat_map(|(_, lot)| lot.lot_sales());
