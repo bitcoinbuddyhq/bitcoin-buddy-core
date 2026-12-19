@@ -309,19 +309,31 @@ impl Sale {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+enum Moves {
+    Allocations(BTreeSet<LotEventId>),
+    CustodyReserve,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Payout {
+    moves: Moves,
     transaction: Option<PayoutTransaction>,
     onchain_fee: Option<Sats>,
     acknowledged: bool,
 }
 
 impl Payout {
-    fn new(transaction: Option<PayoutTransaction>) -> Self {
+    fn new(moves: Moves, transaction: Option<PayoutTransaction>) -> Self {
         Self {
+            moves,
             onchain_fee: transaction.as_ref().map(|sent| sent.onchain_fee),
             transaction,
             acknowledged: false,
         }
+    }
+
+    fn pays(&self, allocation: LotEventId) -> bool {
+        matches!(&self.moves, Moves::Allocations(paid) if paid.contains(&allocation))
     }
 
     /// The on-chain fee, once P2 entered it or the daemon reported it.
@@ -354,8 +366,6 @@ pub struct Lot {
     acquisition_fee: Option<Sats>,
     reserve_address: Option<MainnetAddress>,
     payouts: BTreeMap<LotEventId, Payout>,
-    in_payout_batches: BTreeSet<LotEventId>,
-    custody_reserve_payout: bool,
 }
 
 impl Lot {
@@ -380,8 +390,6 @@ impl Lot {
                 acquisition_fee: None,
                 reserve_address: None,
                 payouts: BTreeMap::new(),
-                in_payout_batches: BTreeSet::new(),
-                custody_reserve_payout: false,
             }),
             (None, _) => Err(Refused),
             (Some(mut lot), event) => {
@@ -443,19 +451,19 @@ impl Lot {
                 self.reserve_address = Some(address);
             }
             LotEvent::PayoutBatch { allocations, sent } => {
-                let unpaid = &self.allocations_a_batch_pays() - &self.in_payout_batches;
+                let unpaid = self.unpaid_allocations();
                 accept_if(!allocations.is_empty() && allocations.is_subset(&unpaid))?;
-                self.in_payout_batches.extend(allocations);
-                self.payouts.insert(id, Payout::new(sent));
+                let batch = Payout::new(Moves::Allocations(allocations), sent);
+                self.payouts.insert(id, batch);
             }
             LotEvent::CustodyReservePayout { sent } => {
                 accept_if(
-                    !self.custody_reserve_payout
+                    !self.has_custody_reserve_payout()
                         && self.reserve_address.is_some()
                         && self.payouts_acknowledged(),
                 )?;
-                self.custody_reserve_payout = true;
-                self.payouts.insert(id, Payout::new(sent));
+                self.payouts
+                    .insert(id, Payout::new(Moves::CustodyReserve, sent));
             }
             LotEvent::PayoutAcknowledgement {
                 payout,
@@ -517,7 +525,7 @@ impl Lot {
         sale.ok_or(Refused)
     }
 
-    fn allocations_a_batch_pays(&self) -> BTreeSet<LotEventId> {
+    fn unpaid_allocations(&self) -> BTreeSet<LotEventId> {
         let self_custody = |sale: &Sale| sale.is_purchase_in(CustodyMode::SelfCustody);
         let purchases = self.sales.iter().filter(|(_, sale)| self_custody(sale));
         let external = self.external_sales.iter();
@@ -525,12 +533,19 @@ impl Lot {
         let ids = purchases
             .map(|(id, _)| id)
             .chain(send_now.map(|(id, _)| id));
-        ids.copied().collect()
+        ids.filter(|id| !self.payouts.values().any(|payout| payout.pays(**id)))
+            .copied()
+            .collect()
+    }
+
+    fn has_custody_reserve_payout(&self) -> bool {
+        let mut payouts = self.payouts.values();
+        payouts.any(|payout| payout.moves == Moves::CustodyReserve)
     }
 
     /// Every payout batch the lot owes, and the custody-reserve payout once it is made.
     fn payouts_acknowledged(&self) -> bool {
-        self.allocations_a_batch_pays() == self.in_payout_batches
+        self.unpaid_allocations().is_empty()
             && self.payouts.values().all(|payout| payout.acknowledged)
     }
 
@@ -552,7 +567,7 @@ impl Lot {
     pub fn state(&self) -> LotState {
         let open_sale = self.sales.values().any(Sale::is_open);
         if self.recovered_fiat() == self.recorded.purchase_cost {
-            let made = self.custody_reserve_payout || !self.owes_custody_reserve_payout();
+            let made = self.has_custody_reserve_payout() || !self.owes_custody_reserve_payout();
             if made && self.payouts_acknowledged() {
                 LotState::Locked
             } else {
@@ -693,7 +708,7 @@ impl Lot {
         use LotState::{ClosedAtLoss, Closing, SettlementPending};
         self.is_in(&[Closing, SettlementPending, ClosedAtLoss])
             && self.acquisition_fee.is_none()
-            && !self.custody_reserve_payout
+            && !self.has_custody_reserve_payout()
     }
 
     /// Whether this lot's lot ledger takes an acquisition fee of `sats`. A fee of 0 is refused.
