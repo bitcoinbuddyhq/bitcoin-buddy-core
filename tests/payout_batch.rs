@@ -5,6 +5,7 @@ mod support;
 
 use std::convert::Infallible;
 use std::error::Error;
+use std::future::pending;
 use std::time::Duration;
 
 use batches::{Batch, batch, batches};
@@ -19,6 +20,7 @@ use bitcoin_buddy::domain::lot::{
 };
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{Message, NewP1, Sender, SignalNumber};
+use bitcoin_buddy::ports::Clock;
 use onboarded::add_onboarded;
 use sends::answer_sends;
 use support::Folder;
@@ -418,6 +420,40 @@ async fn with_no_message_the_payout_batch_is_returned_when_the_clock_moves_from_
         (at_1459, batches_once_returned(&folder).await),
         (vec![], vec![batch(LOT_1, &[THE_PURCHASE])])
     );
+    Ok(())
+}
+
+/// The clock port after a suspended phone wakes: the time has moved, and the sleep has not ended.
+struct SuspendedClock(FakeClock);
+
+impl Clock for SuspendedClock {
+    fn now(&self) -> Time {
+        self.0.now()
+    }
+
+    fn at(&self, _: Time) -> impl Future<Output = ()> + Send {
+        pending()
+    }
+}
+
+#[tokio::test]
+async fn a_payout_batch_that_fell_due_while_the_phone_was_suspended_is_returned_before_p2_s_next_message_is_answered()
+-> Result<(), Box<dyn Error>> {
+    let (fake, folder) = stopped_after_a_purchase(march(7, 10, 0)).await?;
+    let clock = FakeClock::new(march(8, 14, 59));
+    let signal = SignalCli::connect(fake.url()).await?;
+    let suspended = SuspendedClock(clock.clone());
+    let _bot = tokio::spawn(bot::serve(signal, open(&folder), suspended, NoSpot));
+    sleep(QUIET).await;
+    clock.advance(MINUTE);
+
+    let p2: SignalNumber = P2.parse()?;
+    let mut note_to_self = SignalCli::connect_as(fake.url(), p2.clone()).await?;
+    note_to_self.send(&p2, "menu").await?;
+    let menu = timeout(WAIT, note_to_self.receive()).await??;
+
+    let menu = menu.text.unwrap_or_default();
+    assert_eq!(menu.lines().nth(1), Some("2. Payouts (1)"));
     Ok(())
 }
 

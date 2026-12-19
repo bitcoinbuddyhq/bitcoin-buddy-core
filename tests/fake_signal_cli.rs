@@ -4,6 +4,7 @@ mod support;
 
 use std::convert::Infallible;
 use std::error::Error;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
 use age::secrecy::ExposeSecret;
@@ -197,6 +198,20 @@ fn the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(
     answer_sends(&mut bb);
     p2_wrote_at(&mut bb, p2, WORKED_LOT_RECORDED, at(15, 0))?;
     Ok(secret)
+}
+
+fn a_send_now_sale() -> ExternalSale {
+    ExternalSale {
+        fiat_account: FiatAccountId(0),
+        fiat: 4_000.into(),
+        sats: 50_000.into(),
+        send: Sending::Now {
+            recipient: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
+                .parse()
+                .unwrap(),
+        },
+        note: None,
+    }
 }
 
 fn p2_wrote_at(
@@ -1208,18 +1223,7 @@ async fn a_backup_due_with_a_payout_batch_holds_that_batch() -> Result<(), Box<d
     let folder = Folder::fresh();
     let secret = the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(&folder, &p2)?;
     let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
-    let sale = ExternalSale {
-        fiat_account: FiatAccountId(0),
-        fiat: 4_000.into(),
-        sats: 50_000.into(),
-        send: Sending::Now {
-            recipient: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
-                .parse()
-                .unwrap(),
-        },
-        note: None,
-    };
-    bb.record_external_sale(LotId(1), sale, at(16, 0))?;
+    bb.record_external_sale(LotId(1), a_send_now_sale(), at(16, 0))?;
     drop(bb);
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2).await?;
     let mut holder = SignalCli::connect_as(fake.url(), holder_number.clone()).await?;
@@ -1230,6 +1234,47 @@ async fn a_backup_due_with_a_payout_batch_holds_that_batch() -> Result<(), Box<d
     let lots = restored_from_the_backup(&fake, &holder_number, &secret)?;
     let batches = lots[0].1.unacknowledged_payout_batches();
     assert_eq!(batches.count(), 1);
+    Ok(())
+}
+
+/// A clock that moves one millisecond each time BB reads it.
+struct MovesAtEachRead(AtomicI64);
+
+impl Clock for MovesAtEachRead {
+    fn now(&self) -> Time {
+        Time(self.0.fetch_add(1, Ordering::Relaxed))
+    }
+
+    fn at(&self, _: Time) -> impl Future<Output = ()> + Send {
+        sleep(Duration::from_millis(1))
+    }
+}
+
+#[tokio::test]
+async fn a_backup_and_a_payout_batch_that_fall_due_at_1500_go_in_that_order_whenever_bb_reads_the_clock()
+-> Result<(), Box<dyn Error>> {
+    let on_8_march = 7 * 24;
+    for reads_before_1500 in 1..=4 {
+        let p2: SignalNumber = P2.parse()?;
+        let holder_number: SignalNumber = HOLDER.parse()?;
+        let folder = Folder::fresh();
+        let secret = the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(&folder, &p2)?;
+        let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+        bb.backup_due(at(16, 0))?;
+        answer_sends(&mut bb);
+        bb.record_external_sale(LotId(1), a_send_now_sale(), at(on_8_march + 14, 0))?;
+        drop(bb);
+        let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2).await?;
+        let mut holder = SignalCli::connect_as(fake.url(), holder_number.clone()).await?;
+        let start = at(on_8_march + 15, 0).0 - reads_before_1500;
+        let clock = MovesAtEachRead(AtomicI64::new(start));
+        let _bot = start_on(&fake, &folder, clock, NoSpot).await?;
+        next_body(&mut holder).await?;
+
+        let lots = restored_from_the_backup(&fake, &holder_number, &secret)?;
+        let batches = lots[0].1.unacknowledged_payout_batches();
+        assert_eq!(batches.count(), 1, "{reads_before_1500} reads before 15:00");
+    }
     Ok(())
 }
 

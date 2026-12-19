@@ -43,9 +43,10 @@ pub async fn serve(
     bb.answer_read(clock.now(), &oracle)?;
     let mut in_flight = None;
     loop {
-        let mut wake = vec![bb.payouts_due(clock.now())?, bb.backup_due(clock.now())?];
+        let now = clock.now();
+        let mut wake = vec![bb.payouts_due(now)?, bb.backup_due(now)?];
         if in_flight.is_none() {
-            match bb.due(clock.now())? {
+            match bb.due(now)? {
                 Due::Send(send) => {
                     signal.post(send.to(), send.body(), send.file()).await?;
                     in_flight = Some(InFlight::Send(Box::new(send)));
@@ -60,7 +61,9 @@ pub async fn serve(
                     if matches!(message.sender, Sender::P2(_)) {
                         message.files = signal.held_files(message.files).await?;
                     }
-                    bb.receive(&message, clock.now(), &oracle)?;
+                    let now = clock.now();
+                    bb.payouts_due(now)?;
+                    bb.receive(&message, now, &oracle)?;
                 }
                 Event::SendReady => signal.post_ready_send().await?,
                 Event::Answered(answer) => {
