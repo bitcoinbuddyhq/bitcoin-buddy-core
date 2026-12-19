@@ -18,9 +18,9 @@ An external sale on a split lot with more than one fiat account names one, which
 
 A sale fits on a slot lot when it fits as in [sale](sale.md) or [offer](offer.md), and its fiat is that of a free payment slot. It takes that payment slot. Of two free payment slots with that fiat, it takes the one P2 entered first. The pay screen, the I've-paid notice, and Open sales show that payment slot's fiat account. A cancellation or a sale expiry frees that payment slot.
 
-A sale a P1 opens still opens on the oldest open lot it fits ([sale](sale.md#p1-opens-a-sale)). A slot lot adds to the maximum available the greatest fiat of its free payment slots that fits. A named amount that fits no open lot, that is not an oversized request, and that is the fiat of no free payment slot, does not open a sale, and BB reports the fiat of the free payment slots. A slot lot has no final sale, because each payment slot is at least the default minimum buy.
+A sale a P1 opens still opens on the oldest open lot it fits ([sale](sale.md#p1-opens-a-sale)). A slot lot adds to the maximum available the greatest fiat of its free payment slots that fits. A named amount that fits no open lot, that is not an oversized request, and that is at least the default minimum buy, does not open a sale, and BB reports the fiat of each free payment slot that fits, once for each fiat. A free payment slot that does not fit is not reported, because naming its fiat would open no sale. A slot lot has no final sale, because each payment slot is at least the default minimum buy.
 
-An offer on a slot lot lists each payment slot, with its fiat and sats, and is not for that P1's default trade amount. Each payment slot is priced as an offer for that payment slot's fiat ([offer](offer.md#send-offers)), so its trailing buy volume includes that fiat. An acceptance names one payment slot. When that payment slot is not free, the acceptance does not open a sale, and the offer stays.
+An offer on a slot lot lists each payment slot, with its fiat and sats, and is not for that P1's default trade amount. Each payment slot is priced as an offer for that payment slot's fiat ([offer](offer.md#send-offers)), so its trailing buy volume includes that fiat. An acceptance names one payment slot and takes that one, even when another free payment slot has the same fiat. When that payment slot is not free, the acceptance does not open a sale, and the offer stays.
 
 An external sale on a slot lot names one free payment slot, which P2 picks. Fiat other than that payment slot's fiat does not record, except fiat below it on an external sale that takes the last saleable sats while no open sale remains. That external sale records and closes the lot at a loss ([external sale](external-sale.md#closed-at-a-loss)). Without it, a slot lot whose sats no longer cover its free payment slots could never close. With an open sale, it does not record, because that sale's cancellation would free a payment slot while the lot keeps sats no free payment slot can take.
 
@@ -40,7 +40,7 @@ P2 confirms an inventory lot with its fiat accounts.
 
 The split-lot cases run with Code item `split-lot`. The slot-lot cases run with Code item `slot-lot` ([roadmap](../roadmap.md)).
 
-Given the worked lot's net sats, prices, and purchase cost of 80,000, and the default minimum buy 1,000, fiat accounts `p2-upi1@fixture` and `p2-upi2@fixture` with no caps record an open split lot with those two fiat accounts. Caps of 40,000 and 40,000 record it with those caps. Caps of 40,000 and 39,999 do not record a lot, and with the Electrum plugin on BB asks the daemon for no deposit address. Caps of 40,000 and 40,001 do not record a lot. Caps of 999 and 79,001 do not record a lot. Payment slots `p2-upi1@fixture` for 46,480 and `p2-upi2@fixture` for 33,520 record an open slot lot with those payment slots. Payment slots of 46,480 and 33,519 do not record a lot. Payment slots of 29,999 and 50,001 do not record a lot. Payment slots of 999 and 79,001 do not record a lot.
+Given the worked lot's net sats, prices, and purchase cost of 80,000, and the default minimum buy 1,000, fiat accounts `p2-upi1@fixture` and `p2-upi2@fixture` with no caps record an open split lot with those two fiat accounts. Caps of 40,000 and 40,000 record it with those caps. Caps of 40,000 and 39,999 do not record a lot, and with the Electrum plugin on BB asks the daemon for no deposit address. Caps of 40,000 and 40,001 do not record a lot. Caps of 999 and 79,001 do not record a lot. Payment slots `p2-upi1@fixture` for 46,480 and `p2-upi2@fixture` for 33,520 record an open slot lot with those payment slots. Payment slots of 46,480 and 33,519 do not record a lot. Payment slots of 29,999 and 50,001 do not record a lot. Payment slots of 999 and 79,001 do not record a lot. Payment slots of 50,000, 29,001, and 999 do not record a lot.
 
 ### Command: open a sale — fiat account
 
@@ -53,6 +53,8 @@ Given the split lot with no caps, the P1 names 46,480. The sale opens on `p2-upi
 Given the split lot with caps, the P1 names 46,480. No sale opens. The maximum available is 40,000. Reserved fiat stays 0. The P1 names 40,000. The sale opens on `p2-upi1@fixture`, with price 8,300,000 per bitcoin and sale allocation 481,927 sats. The P1C then names 33,520. The sale opens on `p2-upi2@fixture`, with sale allocation 400,000 sats. Cap left is 0 on `p2-upi1@fixture` and 6,480 on `p2-upi2@fixture`. Reserved fiat is 73,520. The lot stays open. Another P1, with base premium 4%, no completed purchase, and no open sale, names 6,481. No sale opens. The maximum available is 6,480. Reserved fiat stays 73,520.
 
 Given the slot lot, the P1 names 2,500. No sale opens. It is not an oversized request. BB reports free payment slots of 46,480 and 33,520. Reserved fiat stays 0. The P1 names 46,480. The sale opens on `p2-upi1@fixture`, with sale allocation 560,000 sats. The P1C then names 46,480. No sale opens. The maximum available is 33,520. The P1C names 33,520. The sale opens on `p2-upi2@fixture`, with sale allocation 400,000 sats. Reserved fiat is 80,000. The lot is closing.
+
+Given the slot lot, the P1 names 999. No sale opens, and BB reports the default minimum buy of 1,000. Given a slot lot with payment slots `p2-upi1@fixture` for 40,000 and `p2-upi2@fixture` for 40,000, the P1 names 2,500. No sale opens. BB reports free payment slots of 40,000, once. The P1 names 40,000. The sale opens on `p2-upi1@fixture`. Given a slot lot with payment slots of 46,000, 24,000, and 10,000, and spot 7,700,000 per bitcoin, the price of 46,000 is below the base price. The P1 names 2,500. No sale opens. BB reports free payment slots of 24,000 and 10,000. The P1 names 46,000. No sale opens. The maximum available is 24,000.
 
 ### Command: cancel a sale and confirm fiat — fiat account
 
@@ -86,11 +88,13 @@ Given the split lot with caps and the P1C's offer sent, the P1C accepts. The sal
 
 Given the slot lot and both offers sent, the P1 accepts 46,480. The sale opens on `p2-upi1@fixture`, with sale allocation 560,000 sats. The P1C accepts 46,480. No sale opens. The offer stays. Reserved fiat stays 46,480. The P1C accepts 33,520. The sale opens on `p2-upi2@fixture`, with sale allocation 400,000 sats. Reserved fiat is 80,000. The lot is closing.
 
+Given an offered slot lot with payment slots `p2-upi1@fixture` for 40,000 and `p2-upi2@fixture` for 40,000, and its offers sent, the P1 accepts the `p2-upi2@fixture` payment slot. The sale opens on `p2-upi2@fixture`.
+
 ### Command: record an external sale — fiat account
 
 P2 records an external sale on a split lot or a slot lot, naming a fiat account or a payment slot.
 
-The split-lot case runs with Code item `split-lot`. The slot-lot case that closes the lot at a loss runs with Code item `loss-close`, which makes that state. The other slot-lot cases run with Code item `slot-lot`.
+The split-lot cases run with Code item `split-lot`. The slot-lot cases run with Code item `slot-lot`. The payouts of the lot closed at a loss are Code item `loss-close`.
 
 Given the split lot with caps, send later on `p2-upi1@fixture` for 493,750 sats and 39,500 fiat records. Recovered fiat is 39,500. Cap left on `p2-upi1@fixture` is 500. The lot stays open. Send later on `p2-upi1@fixture` for 6,262 sats and 501 fiat does not record. Send later on `p2-upi1@fixture` for 6,250 sats and 500 fiat records. Recovered fiat is 40,000. Cap left on `p2-upi1@fixture` is 0. The lot stays open.
 

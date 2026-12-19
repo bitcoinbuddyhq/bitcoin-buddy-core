@@ -58,7 +58,7 @@ Buy shows six rows: `1` is 2,500, `2` is 5,000, `3` is 10,000, `4` is 25,000, `5
             2. Cancel — before I've paid. The sale ends.
       2. Change amount
       0. Go back
-   No sale — there is no price; the maximum available; there is no maximum available; the amount is no free payment slot, with the free payment slots; the amount is below the default minimum buy; the lot is not open; sats are not available for sale now
+   No sale — there is no price; the maximum available; there is no maximum available; the amount is no free payment slot, with the free ones that fit; the amount is below the default minimum buy; the lot is not open; sats are not available for sale now
 2. Check bitcoin price — spot, this P1's price, this P1's premium. No sale opens.
 3. Purchases — completed purchases, ten per page. Empty: no purchases yet.
    1. Next page
@@ -1030,7 +1030,7 @@ From Code item `split-lot`, `8000000` at Record a lot's base-price prompt shows:
 0. Go back
 ```
 
-`1` prompts `4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.`, and the record goes on as in the block above. From this item, each Record a lot case above and in after a restart reaches that prompt through `1` on this menu. `9` repeats this menu. Until Code item `slot-lot`, `4` replies `To be implemented.`, then this menu. `2` prompts for that fiat account. `p2-upi1@fixture` shows:
+`1` prompts `4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.`, and the record goes on as in the block above. From this item, each Record a lot case above and in after a restart reaches that prompt through `1` on this menu. `9` repeats this menu. `2` prompts for that fiat account. `p2-upi1@fixture` shows:
 
 ```
 4/7 Add another fiat account?
@@ -1076,7 +1076,7 @@ p2-upi2@fixture, up to Rs. 40,000
 
 A cap prompt refuses a cap that is below the default minimum buy, that is above what is left to place, or that leaves less than the default minimum buy but not nothing. At the first cap prompt, `999`, `80001`, and `abc` each repeat it. `79500` repeats it, because it leaves 500. Standing alone, `79000` prompts for the next fiat account. Standing alone, `80000` shows the offered menu. On each path, an empty fiat account repeats its prompt. Each prompt here that repeats has `That was not accepted.` on the line above it.
 
-`0` goes back one screen along the path P2 took. On the offered menu it returns to the fiat-account prompt after `1`, to `Add another fiat account?` after `2`, and to the last cap prompt after `3`. On `Add another fiat account?` and on a cap prompt it returns to that fiat account's prompt. On a later fiat account's prompt it returns to the screen before it, and on the first one's to the how-paid menu. On the how-paid menu it returns to the base-price prompt.
+`0` goes back one screen along the path P2 took. On the offered menu it returns to the fiat-account prompt after `1`, to `Add another fiat account?` after `2`, to the last cap prompt after `3`, and to the last payment-slot prompt after `4`. On `Add another fiat account?`, on a cap prompt, and on a payment-slot prompt it returns to that fiat account's prompt. On a later fiat account's prompt it returns to the screen before it, and on the first one's to the how-paid menu. On the how-paid menu it returns to the base-price prompt.
 
 Given the P1's open sale of 40,000 on the recorded lot with caps, that lot's screen shows:
 
@@ -1123,17 +1123,77 @@ p2-upi1@fixture, Rs. 46,480
 p2-upi2@fixture, Rs. 33,520
 ```
 
-Given that slot lot open and the worked self-custody P1, Buy shows its six rows, with no row for a payment slot, because a row that comes and goes would move the digits ([ADR-0038](../adr/0038-numbered-signal-menus.md)). `1` says the amount is no free payment slot, and lists 46,480 and 33,520. No sale opens. `5`, then `46480`, shows fiat 46,480, 560,000 sats, price 8,300,000 per bitcoin, premium 3.75%, and Confirm.
+A payment-slot prompt refuses what a cap prompt refuses, and an amount above the maximum buy. At the first one, `999`, `80001`, and `abc` each repeat it. After a payment slot of 46,480, `33000` repeats the second one, because it leaves 520. On this path an empty fiat account repeats its prompt. Each prompt here that repeats has `That was not accepted.` on the line above it.
+
+The recorded slot lot's screen shows each payment slot, and whether it is free:
+
+```
+Payment slots:
+p2-upi1@fixture, Rs. 46,480: free
+p2-upi2@fixture, Rs. 33,520: free
+```
+
+Given the P1's open sale of 46,480 on it, the first of those lines ends `: taken`.
+
+Given that slot lot open and the worked self-custody P1, Buy shows its six rows, with no row for a payment slot, because a row that comes and goes would move the digits ([ADR-0038](../adr/0038-numbered-signal-menus.md)). `1` opens no sale and shows:
+
+```
+That amount is no free payment slot. The free ones are:
+Rs. 46,480
+Rs. 33,520
+2. Change amount
+0. Go back
+```
+
+`5` on Buy, then `46480`, shows fiat 46,480, 560,000 sats, price 8,300,000 per bitcoin, premium 3.75%, and Confirm. Given that sale open, that P1's pay screen shows `p2-upi1@fixture` and 46,480. The I've-paid notice and that sale in Open sales name `p2-upi1@fixture`.
 
 Given that slot lot offered, the P1's offer shows:
 
 ```
+Base price: Rs. 80,00,000 per bitcoin
 1. Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 2. Rs. 33,520 — 403,855 sats at Rs. 83,00,000 per bitcoin
 0. Back
 ```
 
-Given the P1C's open sale on the 46,480 payment slot, `1` on the P1's offer says the payment slot is taken, does not ask for an address, and leaves the offer. No sale opens.
+`3` repeats it, and `hello` gets no reply. `2` prompts for the address, and `0` there returns to this offer. The address opens a sale of 33,520 on `p2-upi2@fixture`, and the pay screen shows that fiat account. Given the P1C's open sale on the 46,480 payment slot, `1` on the P1's offer replies `That payment slot is taken.` above the offer, does not ask for an address, and leaves the offer. No sale opens. Standing alone, the P1C's sale on that payment slot opens while the P1 is at the address prompt after `1`. The address gets that same reply, and no sale opens.
+
+Standing alone, Open a lot → External sale on that slot lot with no sale, after the note and Send later, or after the note, Send now, and the recipient, shows:
+
+```
+Which payment slot?
+1. p2-upi1@fixture, Rs. 46,480: free
+2. p2-upi2@fixture, Rs. 33,520: free
+0. Go back
+```
+
+It repeats and goes back as `Which fiat account?` does. `2`, with 419,000 sats and 33,520 fiat, shows the confirm, which ends:
+
+```
+Send later
+Payment slot: p2-upi2@fixture, Rs. 33,520
+1. Confirm
+0. Go back
+```
+
+Confirm records that external sale on `p2-upi2@fixture`. Standing alone, `1` on that menu replies this, then that menu, because the fiat is not that payment slot's:
+
+```
+The fiat or the sats do not fit.
+p2-upi1@fixture, Rs. 46,480: free
+```
+
+A taken payment slot keeps its row, so that each digit stays the one P2 was shown, and it replies the same way with its line ending `: taken`. The fiat prompt takes fiat that at least one payment slot takes. On that lot, 412,500 sats and 33,000 fiat repeats that prompt, with these lines above it:
+
+```
+The fiat or the sats do not fit.
+Current: 1,066,666 sats left, Rs. 80,000 to recover
+Payment slots:
+p2-upi1@fixture, Rs. 46,480: free
+p2-upi2@fixture, Rs. 33,520: free
+```
+
+Standing alone, P2 is on that confirm for 33,520 fiat on `p2-upi2@fixture` when the P1C's sale of 33,520 opens. `1` records nothing and repeats the fiat prompt the same way, with the second payment slot `: taken`. A slot lot with one payment slot shows no such menu and no payment slot on that confirm.
 
 ### Message: Friends and Add
 
@@ -1603,7 +1663,7 @@ Given P1 `+910000000001` on More, `1` replies `To be implemented.` and shows Mor
 
 Given P2 at Record a lot's acquisition-price prompt, with the net sats `1066666` entered, no lot is recorded. `7500000` prompts for the base price. `8000000`, then fiat account `p2-lot@fixture`, not offered, Skip, and confirm record the worked lot, with purchase cost 80,000 and net sats 1,066,666. Standing alone, a fault at the persistence port stops BB right after the write that records that lot. The next message, `1`, records no second lot. Standing alone, a fault at the persistence port stops that write before it completes. No lot is recorded, and P2 is still at that confirm. With the fault gone, `1` records one lot. Standing alone, BB restarts before every message from P2 main `3` to that confirm's `1`, and then before Open a lot's `2`, External sale's `1`, and `0`, once with the comment skipped and once with the comment `March buy`. No reply changes. Standing alone, with a second lot recorded, BB restarts at the lot-number prompt, and `2` shows the second lot's screen. BB restarts again, and `9` repeats that screen. The next case runs with Code item `offered-lot`. Standing alone, P2 is at the confirm of that lot as an offered lot, with screenshot `rate.png`, and BB restarts there. Confirm records one offered lot, with net sats 1,066,666 and screenshot `rate.png`.
 
-With Code item `external-sale`, BB restarts before every message from the worked lot's screen to External sale's confirm `1`, once send now with the note `cash at the meetup` and once send later with the note skipped. No reply changes, and each confirm records one external sale. With Code item `split-lot`, BB restarts before every message from Record a lot's base-price prompt to that confirm's `1`, once for the split lot with no caps and once for the one with caps, and then before Open a lot's `2` for the one with caps. No reply changes. Given the split lot with caps and the P1's open sale of 40,000, BB restarts before every message from that lot's screen to External sale's confirm `1` on `p2-upi2@fixture`, once send later and once send now. No reply changes, and each confirm records one external sale on `p2-upi2@fixture`. With Code item `add-p1`, BB restarts before every message from P2 main `4` to Add's confirm `1` for Ada, once in custody and once in self-custody. No reply changes, and one P1 is added in that custody mode. With Code item `add-p1c`, given Ada added, BB restarts before every message from P2 main `4` to Add's confirm `1` for Cid with referral share `2.5%`. No reply changes, and Cid is added as a P1C introduced by `+910000000001`, with referral share `2.5%`. With Code item `list-p1s`, given Ada, Bea, and Cid, BB restarts on Open a friend's list, and `3` shows Cid's screen. BB restarts again, and `9` repeats that screen. With Code item `deactivate-p1`, given Ada, Bea, and Cid, BB restarts on Bea's Deactivate confirm, and `1` deactivates `+910000000002` and replies `East deactivated.`, then Bea's screen with `Status: deactivated`. With Code item `default-trade-amount`, given Ada, Bea, and Cid, BB restarts at Ada's default trade amount prompt, and `25000` replies `Default trade amount set.`, then Ada's screen with `Default trade amount: Rs. 25,000`. BB restarts at Ada's base premium prompt, and `4` replies `Base premium set.`, then Ada's screen with `Base premium: 4%`. With Code item `default-minimum-buy`, BB restarts at the default minimum buy prompt, and `2500` replies `Default minimum buy set.`, then Desk. BB restarts again, and the default minimum buy is `2500`. With Code item `acquisition-fee`, given the worked lot, the second lot, and a send-later external sale of 100,000 sats for 20,000 fiat on lot 2, which is then settlement pending, BB restarts on lot 2's screen, at its acquisition-fee prompt, and on its confirm for 30,000 sats. No reply changes, and `1` on that confirm replies `Acquisition fee of 30,000 sats recorded.`, then lot 2's screen without its `6` row. Lot 2's acquisition fee is 30,000 sats, and lot 1 has none. With Code item `announce`, given Ada, Bea, and Cid, and Bea deactivated, BB restarts before every message from Friends `3` to the confirm's `1`, with file `note.png`. No reply changes, and `+910000000001` and `+910000000003` each get one announcement with that file.
+With Code item `external-sale`, BB restarts before every message from the worked lot's screen to External sale's confirm `1`, once send now with the note `cash at the meetup` and once send later with the note skipped. No reply changes, and each confirm records one external sale. With Code item `split-lot`, BB restarts before every message from Record a lot's base-price prompt to that confirm's `1`, once for the split lot with no caps and once for the one with caps, and then before Open a lot's `2` for the one with caps. No reply changes. Given the split lot with caps and the P1's open sale of 40,000, BB restarts before every message from that lot's screen to External sale's confirm `1` on `p2-upi2@fixture`, once send later and once send now. No reply changes, and each confirm records one external sale on `p2-upi2@fixture`. With Code item `slot-lot`, BB restarts the same way along Record a lot for the slot lot, along External sale of 33,520 on its `p2-upi2@fixture` payment slot, and along the P1's offer on that lot from `2` to the pay screen, and at Buy's reply that the amount is no free payment slot, where `9` repeats it. No reply changes. With Code item `add-p1`, BB restarts before every message from P2 main `4` to Add's confirm `1` for Ada, once in custody and once in self-custody. No reply changes, and one P1 is added in that custody mode. With Code item `add-p1c`, given Ada added, BB restarts before every message from P2 main `4` to Add's confirm `1` for Cid with referral share `2.5%`. No reply changes, and Cid is added as a P1C introduced by `+910000000001`, with referral share `2.5%`. With Code item `list-p1s`, given Ada, Bea, and Cid, BB restarts on Open a friend's list, and `3` shows Cid's screen. BB restarts again, and `9` repeats that screen. With Code item `deactivate-p1`, given Ada, Bea, and Cid, BB restarts on Bea's Deactivate confirm, and `1` deactivates `+910000000002` and replies `East deactivated.`, then Bea's screen with `Status: deactivated`. With Code item `default-trade-amount`, given Ada, Bea, and Cid, BB restarts at Ada's default trade amount prompt, and `25000` replies `Default trade amount set.`, then Ada's screen with `Default trade amount: Rs. 25,000`. BB restarts at Ada's base premium prompt, and `4` replies `Base premium set.`, then Ada's screen with `Base premium: 4%`. With Code item `default-minimum-buy`, BB restarts at the default minimum buy prompt, and `2500` replies `Default minimum buy set.`, then Desk. BB restarts again, and the default minimum buy is `2500`. With Code item `acquisition-fee`, given the worked lot, the second lot, and a send-later external sale of 100,000 sats for 20,000 fiat on lot 2, which is then settlement pending, BB restarts on lot 2's screen, at its acquisition-fee prompt, and on its confirm for 30,000 sats. No reply changes, and `1` on that confirm replies `Acquisition fee of 30,000 sats recorded.`, then lot 2's screen without its `6` row. Lot 2's acquisition fee is 30,000 sats, and lot 1 has none. With Code item `announce`, given Ada, Bea, and Cid, and Bea deactivated, BB restarts before every message from Friends `3` to the confirm's `1`, with file `note.png`. No reply changes, and `+910000000001` and `+910000000003` each get one announcement with that file.
 
 Given P2 adding `+910000000003`, at the introduction menu with the base premium `3%` accepted, `2` prompts for the default trade amount.
 
