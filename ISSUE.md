@@ -100,6 +100,8 @@ An offer opens its screen without that P1 asking, so one tap is enough there. A 
 
 P2 can repeat a tap too. P2 taps `1` to open the first sale in Open sales, and taps it again before that sale's screen reaches the phone. The second `1` is Confirm fiat there, which has no confirm, so it confirms fiat for a sale P2 only meant to open and tells that P1 it arrived. BB has no command that undoes it. A repeated `2` cancels nothing, because Cancel shows a confirm ([menu](docs/spec/menu.md)). A `1` meant for Confirm fiat can still land on that confirm, if P2 sends it before the confirm reaches the phone.
 
+Acknowledge can record a wrong on-chain fee the same way. P2 taps `1` on a payout batch for Acknowledge, and two more `1`s reach BB as the fee and as Confirm, if each comes after signal-cli answers and before the phone has the next screen. BB then records a fee of 1 sat that P2 never meant to enter, and no command changes it. A digit other than `1` for Confirm on that screen stops a repeated `1`, but not a late reply to an earlier confirm.
+
 Proposal: BB reads that sender's messages once Signal's delivery receipt for that send arrives, in place of signal-cli's answer. That changes a rule that landed with `outbound-queue`, so it needs an ADR.
 
 Not settled:
@@ -207,3 +209,8 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`desk.md:28`](.agents/skills/verify-bb/features/desk.md): Pay now leaves P2 on the lot's screen, so the Payout batches step needs `menu` before its `2`. Grok.
 - [`desk.md:39`](.agents/skills/verify-bb/features/desk.md): "Only Pay now makes a payout batch in dev" is wrong for a dev data folder kept over 168 hours. Codex.
 - [`lot.rs:569`](domain/src/lot.rs): Replaying a lot checks each sale allocation against every payout batch before it, so the work grows about with the cube of the batches. A lot with 100 batches takes 0.86 ms on a Mac. A set of the batched allocations, built once for each check, would stop that. Codex and CodeRabbit.
+
+## PR 32
+
+- [`payout.rs:51`](src/application/payout.rs): The acknowledgement command panics on an on-chain fee wider than 64 bits, where the lot event is encoded. P2 cannot type one, and the acquisition fee has the same limit. Codex.
+- [`payouts.rs:190`](src/application/menu/payouts.rs): If a payout batch is acknowledged outside P2's chat while P2 is at its fee prompt, an invalid fee shows `That was not accepted.` above the list. Nothing in the bot does that today. Gemini.
