@@ -2,7 +2,7 @@ use serde_json::{Map, Value, json};
 
 use super::super::{number, row};
 use crate::domain::fiat_account::FiatAccountId;
-use crate::domain::lot::{ExternalSale, Lot, LotId, Sending};
+use crate::domain::lot::{ExternalSale, LOWEST_SEND_NOW, Lot, LotId, Sending};
 use crate::domain::money::{Fiat, Rupees, Sats};
 
 const NOTE_MENU: &str = "\
@@ -57,6 +57,7 @@ pub(super) enum Rejection {
     /// The lot does not take that fiat for those sats.
     DoesNotFit,
     DoesNotFitOn(FiatAccountId),
+    BelowLowestSendNow,
 }
 
 impl Noted {
@@ -125,6 +126,9 @@ impl Step {
                 note: Some(text.to_owned()),
             }),
             (Self::SendMenu(noted), "0") => Self::NoteMenu(noted.figures),
+            (Self::SendMenu(noted), "1") if noted.figures.sats < LOWEST_SEND_NOW => {
+                return Next::Rejected(Self::SendMenu(noted), Rejection::BelowLowestSendNow);
+            }
             (Self::SendMenu(noted), "1") => Self::Recipient(noted),
             (Self::SendMenu(noted), "2") => noted.confirm_or_account_menu(Sending::Later, lot),
             (Self::SendMenu(noted), _) | (Self::Recipient(noted), "0") => Self::SendMenu(noted),

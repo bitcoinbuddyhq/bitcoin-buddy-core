@@ -6,7 +6,9 @@ use serde_json::{Map, Value, json};
 use super::{NOT_ACCEPTED, number, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::{enter_acquisition_fee, record_external_sale, record_lot};
-use crate::domain::lot::{self, Lot, LotId, LotSale, LotState, Offering, Recorded, Sending, Time};
+use crate::domain::lot::{
+    self, LOWEST_SEND_NOW, Lot, LotId, LotSale, LotState, Offering, Recorded, Sending, Time,
+};
 use crate::domain::minimum_buy::DefaultMinimumBuy;
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
 use crate::domain::pricing::{HIGHEST_PRICE, LOWEST_PRICE, is_in_price_range};
@@ -74,6 +76,7 @@ enum Above {
     Recorded(LotId),
     Rejected(Rejection),
     ExternalSaleRecorded,
+    BelowLowestSendNow,
     AcquisitionFeeRecorded(Sats),
     /// The lot's `Current:` line, or the line of the fiat account P2 picked, as it is now.
     DoesNotFit(String),
@@ -356,6 +359,9 @@ impl Screen {
                 Rupees(HIGHEST_PRICE.nearest_per_bitcoin()),
             ),
             Some(Above::ExternalSaleRecorded) => format!("External sale recorded.\n{screen}"),
+            Some(Above::BelowLowestSendNow) => {
+                format!("Send now takes {LOWEST_SEND_NOW} sats or more.\n{screen}")
+            }
             Some(Above::AcquisitionFeeRecorded(sats)) => {
                 format!("Acquisition fee of {sats} sats recorded.\n{screen}")
             }
@@ -461,6 +467,7 @@ fn external_sale_answer(
                 external_sale::Rejection::DoesNotFitOn(account) => {
                     Above::DoesNotFit(fiat_accounts::line(account, &held))
                 }
+                external_sale::Rejection::BelowLowestSendNow => Above::BelowLowestSendNow,
             };
             (Some(above), at(step))
         }

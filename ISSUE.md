@@ -88,16 +88,6 @@ Not settled:
 
 What the prompts do when the oracle has no spot is a separate issue.
 
-## 22. Is there a floor on the sats of a send-now external sale?
-
-**Review severity** High
-
-Settle this before Code item `payout-batch`, whose batch pays each send-now external sale as its own output.
-
-Bitcoin Core does not relay a transaction with an output below its dust limit. At its default dust relay fee, that limit is 294 sats to a `bc1q` address, 330 to a `bc1p` address, and 546 to a `1…` address (`GetDustThreshold`). An external sale takes any sats above 0 ([external sale](docs/spec/external-sale.md)), so a send-now sale of 100 sats would hold every payment in its lot's payout batch. A send-later sale is paid with the custody-reserve payout, so it is never its own output.
-
-Proposal: External sale refuses send now below 546 sats, the highest of those limits. Send later still records.
-
 ## 24. Does BB read a P1's next digit only after the P1 has the screen?
 
 **Review severity** Medium
