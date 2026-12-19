@@ -6,6 +6,7 @@ use serde_json::{Map, Value, json};
 use super::{NOT_ACCEPTED, number, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::{enter_acquisition_fee, record_external_sale, record_lot};
+use crate::domain::fiat_account::FiatAccounts;
 use crate::domain::lot::{
     self, LOWEST_SEND_NOW, Lot, LotId, LotSale, LotState, Offering, Recorded, Sending, Time,
 };
@@ -78,7 +79,6 @@ enum Above {
     ExternalSaleRecorded,
     BelowLowestSendNow,
     AcquisitionFeeRecorded(Sats),
-    /// The lot's `Current:` line, or the line of the fiat account P2 picked, as it is now.
     DoesNotFit(String),
 }
 
@@ -140,7 +140,6 @@ enum Next {
     List,
     Step(Step),
     Rejected(Step, Rejection),
-    ToBeImplemented(Step),
     /// To 7/7. [`Step::confirm`] asks the daemon.
     Confirm(Draft, Option<String>),
     Record(Recorded),
@@ -181,6 +180,16 @@ fn current(lot: &Lot) -> String {
         lot.saleable_sats(),
         Rupees(lot.purchase_cost_left()),
     )
+}
+
+fn current_with_payment_slots(lot: &Lot) -> String {
+    match lot.recorded().fiat_accounts {
+        FiatAccounts::PaymentSlots(_) => {
+            let slots = fiat_accounts::on_the_lots_screen(lot);
+            format!("{}\n{slots}", current(lot))
+        }
+        FiatAccounts::Uncapped(_) | FiatAccounts::Capped(_) => current(lot),
+    }
 }
 
 fn lot_screen(id: LotId, lot: &Lot) -> (State, String) {
@@ -435,7 +444,6 @@ fn record_a_lot_answer(
             Next::List => (None, State::List),
             Next::Step(step) => (None, at(step)),
             Next::Rejected(step, rejection) => (Some(Above::Rejected(rejection)), at(step)),
-            Next::ToBeImplemented(step) => (Some(Above::ToBeImplemented), at(step)),
             Next::Confirm(draft, comment) => (None, at(Step::confirm(draft, comment, electrum))),
             Next::Record(recorded) => {
                 let lot = record_lot(write, recorded, now)?;
@@ -463,7 +471,9 @@ fn external_sale_answer(
         external_sale::Next::Rejected(step, rejection) => {
             let above = match rejection {
                 external_sale::Rejection::NotAccepted => Above::Rejected(Rejection::NotAccepted),
-                external_sale::Rejection::DoesNotFit => Above::DoesNotFit(current(&held)),
+                external_sale::Rejection::DoesNotFit => {
+                    Above::DoesNotFit(current_with_payment_slots(&held))
+                }
                 external_sale::Rejection::DoesNotFitOn(account) => {
                     Above::DoesNotFit(fiat_accounts::line(account, &held))
                 }
@@ -476,7 +486,7 @@ fn external_sale_answer(
             match record_external_sale(write, lot, sale, now)? {
                 Some(_) => (Some(Above::ExternalSaleRecorded), State::Lot(lot)),
                 None => (
-                    Some(Above::DoesNotFit(current(&held))),
+                    Some(Above::DoesNotFit(current_with_payment_slots(&held))),
                     at(external_sale::Step::Fiat(sats)),
                 ),
             }
@@ -525,9 +535,6 @@ impl Step {
                     fiat_accounts::Next::Step(step) => at(acquired, step),
                     fiat_accounts::Next::NotAccepted(step) => {
                         return Next::Rejected(at(acquired, step), Rejection::NotAccepted);
-                    }
-                    fiat_accounts::Next::ToBeImplemented(step) => {
-                        return Next::ToBeImplemented(at(acquired, step));
                     }
                     fiat_accounts::Next::Entered(fiat_accounts) => Self::Offered(Terms {
                         acquired,

@@ -32,7 +32,7 @@ This folder is the maintained source for verifying what P2 and P1s see in BB's S
 - **Files.** The terminal sends and prints text only, and the fake passes on no attachment. So these can't be driven: an offered lot's screenshot and everything after it (offers to P1s, accepting an offer), an announcement's file, the backup file, `rate.png`, and a successful `restore`.
 - **Time.** The clock is the system clock. Sale expiry, offer expiry, weekly payout batches, and the seven-day backup can't be reached. The one-hour backup reminder needs a run kept alive an hour.
 - **Signal conditions only tests set.** A number off Signal, a network failure, disappearing messages, a Signal group chat, P2's messages to other numbers from the phone, and a digit sent while BB waits for signal-cli's answer. [`verify-shown-screen`](../../verify-shown-screen/SKILL.md) checks that last one.
-- **Not built yet.** Each of these answers `To be implemented.`, or has no row yet: Purchases' Add from CSV and Export to CSV, More's Refer a friend, Payouts, Reports, Wallet, Phone, SIP, Referral share, a lot's Edit the base price, Remove an external sale, and Remove lot, Archive, Pay now, and Record a lot's payment slots. [`docs/STATUS.md`](../../../../docs/STATUS.md) names the next Code item.
+- **Not built yet.** Each of these answers `To be implemented.`, or has no row yet: Purchases' Add from CSV and Export to CSV, More's Refer a friend, Payouts, Reports, Wallet, Phone, SIP, Referral share, a lot's Edit the base price, Remove an external sale, and Remove lot, Archive, and Pay now. [`docs/STATUS.md`](../../../../docs/STATUS.md) names the next Code item.
 
 ## Feature entry contract
 
@@ -56,9 +56,9 @@ P2, Friends:
 
 P2, Inventory and sales:
 
-- [Record a lot](./record-lot.md): 7 steps, split fiat accounts and caps, a comment, the deposit address with the plugin on, and the offered step.
+- [Record a lot](./record-lot.md): 7 steps, split fiat accounts, caps, and payment slots, a comment, the deposit address with the plugin on, and the offered step.
 - [Inventory and a lot's screen](./inventory.md): the list, a lot's screen, Lot sales, and the rows not built yet.
-- [External sale](./external-sale.md): send now and send later, the fiat account, refusals, and the closing, settlement pending, and closed-at-a-loss states.
+- [External sale](./external-sale.md): send now and send later, the fiat account or payment slot, refusals, and the closing, settlement pending, and closed-at-a-loss states.
 
 P1:
 

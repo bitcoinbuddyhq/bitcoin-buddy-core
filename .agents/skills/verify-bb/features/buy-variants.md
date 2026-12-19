@@ -17,6 +17,7 @@ The other paths through Buy: another amount, Change amount, a refused address, a
 - `no-sale-minimum`: below 1,000: `That is below the default minimum buy of Rs. 1,000.`.
 - `no-sale-maximum`: above what the lots can sell: `That is above the maximum available of Rs. 50,000.`.
 - `no-sale-remainder`: less than 1,000 left to recover: `There is no maximum available.`.
+- `no-sale-slot`: an amount that is no free payment slot: the free ones, then Change amount.
 - `no-sale-sats`: every open lot's base price above the price: `Sats are not available for sale now.`.
 
 ## How to get to it (user POV)
@@ -44,6 +45,7 @@ Preconditions:
 - **Below minimum (`no-sale-minimum`).** `0` gets Buy's six rows. Then `5`, then `999` gets `That is below the default minimum buy of Rs. 1,000.`, `2. Change amount`, `0. Go back`.
 - **Above the maximum (`no-sale-maximum`).** Play [baselines/lot-1.txt](../baselines/lot-1.txt). As Asha, `0` gets Buy's six rows. Then `5`, then `50001` gets `That is above the maximum available of Rs. 50,000.`, `2. Change amount`, `0. Go back`.
 - **No maximum available (`no-sale-remainder`).** On a launch with only Asha and lot 1, record the external sale that leaves Rs. 428 to recover ([external-sale.md](./external-sale.md), `ext-final-sale`). As Asha: `trade`, `1`, `5`, then `1000` gets `There is no maximum available.`, `2. Change amount`, `0. Go back`. `2`, then `428` gets the same.
+- **No free payment slot (`no-sale-slot`).** On a launch with only Asha, record the lot with payment slots of [record-lot.md](./record-lot.md). As Asha: `trade`, `1`, `3` gets `That amount is no free payment slot. The free ones are:`, `Rs. 46,480`, `Rs. 38,520`, `2. Change amount`, `0. Go back`. `2`, then `46480` gets `Rs. 46,480 — 507,562 sats at Rs. 91,57,500 per bitcoin`, `Your premium: 1.75%`. `1`, then an address gets `Pay Rs. 46,480 to p2-upi1@fixture.`, and the lot screen shows `p2-upi1@fixture, Rs. 46,480: taken`. Her `2` cancels, and the lot screen shows it `: free` again.
 - **No price (`no-sale-price`).** On a launch with no `--spot`, an onboarded P1's `trade`, `1` gets `There is no price now.` above the P1 menu.
 - **No sats (`no-sale-sats`).** On a launch with `--spot 8000000` and lot 1 recorded, an onboarded P1's `trade`, `1` gets `Sats are not available for sale now.` above the P1 menu.
 
@@ -52,5 +54,4 @@ Preconditions:
 - The figures above hold only for spot 90,00,000 and a P1 with no completed purchase. The premium carries a volume adjustment that depends on the amount: at base premium 2 it is 5% for 2,500, 3% for 5,000, and 2% for 10,000.
 - `0` on Change amount's prompt shows Buy, not the price screen it came from.
 - The lot-not-open reply also comes when every lot is closing, settlement pending, or closed at a loss ([external-sale.md](./external-sale.md)).
-- No free payment slot has no reply at all until `slot-lot`.
 - The P1's own text outside a menu gets no reply, so `say` ends with `(no reply to <number>)`.

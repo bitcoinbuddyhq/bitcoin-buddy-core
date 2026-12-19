@@ -45,6 +45,8 @@ const LOT_NOT_OPEN: &str = "The lot is not open.";
 
 const NO_MAXIMUM_AVAILABLE: &str = "There is no maximum available.";
 
+const NO_FREE_PAYMENT_SLOT: &str = "That amount is no free payment slot. The free ones are:";
+
 const ADD_LIQUIDITY: &str =
     "Sats are not available for sale now. Add liquidity by recording an open lot.";
 
@@ -89,6 +91,7 @@ pub(super) fn open(
         Err(
             why @ (NoSale::BelowDefaultMinimumBuy(_)
             | NoSale::OversizedRequest { .. }
+            | NoSale::NoFreePaymentSlot { .. }
             | NoSale::LotNotOpen
             | NoSale::OnlyOfferedLots
             | NoSale::NoMaximumAvailable),
@@ -127,7 +130,7 @@ impl Screen {
         Ok(match (&self, text) {
             (Self::Amounts, "0") => P1Answer::shows(P1Screen::Main),
             (Self::Amounts, "5") | (Self::Price(Ok(_)), "2") => shows(Self::OtherAmount),
-            (Self::Price(Err(why)), "2") if offers_change_amount(*why) => shows(Self::OtherAmount),
+            (Self::Price(Err(why)), "2") if offers_change_amount(why) => shows(Self::OtherAmount),
             (Self::OtherAmount | Self::Price(_), "0") => shows(Self::Amounts),
             (Self::Address(priced), "0") => shows(Self::shown(*priced, None)),
             (Self::Amounts, _) if let Some(fiat) = row(text) => price(fiat, sender, write, oracle)?,
@@ -191,14 +194,18 @@ impl Screen {
                 "You marked I've paid {} to {account}. I'll confirm once it arrives.",
                 Rupees(*fiat)
             ),
-            &Self::Price(Err(why)) => {
+            Self::Price(Err(why)) => {
                 let line = match why {
                     NoSale::NoSpot => NO_PRICE.to_owned(),
-                    NoSale::BelowDefaultMinimumBuy(least) => below_default_minimum_buy(least),
+                    NoSale::BelowDefaultMinimumBuy(least) => below_default_minimum_buy(*least),
                     NoSale::OversizedRequest { maximum_available } => format!(
                         "That is above the maximum available of {}.",
-                        Rupees(maximum_available)
+                        Rupees(*maximum_available)
                     ),
+                    NoSale::NoFreePaymentSlot { free } => {
+                        let free = free.iter().map(|fiat| format!("\n{}", Rupees(*fiat)));
+                        format!("{NO_FREE_PAYMENT_SLOT}{}", free.collect::<String>())
+                    }
                     NoSale::BelowBasePrice | NoSale::OnlyOfferedLots => {
                         SATS_NOT_AVAILABLE.to_owned()
                     }
@@ -243,6 +250,10 @@ impl Screen {
             Self::Price(Err(NoSale::OversizedRequest { maximum_available })) => json!({
                 "no sale": "oversized request",
                 "maximum available": maximum_available.get(),
+            }),
+            Self::Price(Err(NoSale::NoFreePaymentSlot { free })) => json!({
+                "no sale": "no free payment slot",
+                "free": free.iter().map(|fiat| fiat.get()).collect::<Vec<_>>(),
             }),
             Self::Price(Err(NoSale::BelowBasePrice)) => {
                 json!({ "no sale": "below the base price" })
@@ -298,6 +309,13 @@ impl Screen {
             Some(Some("oversized request")) => Err(NoSale::OversizedRequest {
                 maximum_available: whole(&row, "maximum available")?.into(),
             }),
+            Some(Some("no free payment slot")) => {
+                let free = row.get("free")?.as_array()?.iter();
+                let free = free.map(|fiat| fiat.as_u64().map(Fiat::from));
+                Err(NoSale::NoFreePaymentSlot {
+                    free: free.collect::<Option<_>>()?,
+                })
+            }
             Some(Some("below the base price")) => Err(NoSale::BelowBasePrice),
             Some(Some("the lot is not open")) => Err(NoSale::LotNotOpen),
             Some(Some("only offered lots")) => Err(NoSale::OnlyOfferedLots),
@@ -419,7 +437,7 @@ fn no_sale_alerting_p2(why: NoSale, write: &mut Write<'_>) -> Result<P1Answer<'s
     Ok(shows(Screen::Price(Err(why))))
 }
 
-const fn offers_change_amount(why: NoSale) -> bool {
+const fn offers_change_amount(why: &NoSale) -> bool {
     !matches!(why, NoSale::BelowBasePrice | NoSale::OnlyOfferedLots)
 }
 

@@ -12,6 +12,7 @@ use std::path::Path;
 use crate::adapters::clock;
 use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
 use crate::adapters::sqlite::{self, ActiveSender, Database, SendId, Write};
+use crate::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use crate::domain::lot::{
     ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, Recorded, Screenshot, Time,
 };
@@ -162,8 +163,8 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(())
     }
 
-    /// P2's record-an-inventory-lot command. None, and nothing recorded, when an account cap is
-    /// below the default minimum buy or the account caps do not add up to the purchase cost. With
+    /// P2's record-an-inventory-lot command. None, and nothing recorded, when an account cap or a
+    /// payment slot is out of bounds, or they do not add up to the purchase cost. With
     /// the Electrum plugin on, BB then asks the daemon for a deposit address in this command's
     /// write. None, and nothing recorded, when it gives none. An offered lot's offers go on the
     /// outbound queue in the same write, one P1 at a time from `now`.
@@ -177,7 +178,7 @@ impl<E: ElectrumRpc> Bb<E> {
         now: Time,
     ) -> Result<Option<RecordedLot>, sqlite::Error> {
         let mut write = self.database.write()?;
-        if !caps_fit(&write, &recorded)? {
+        if !fiat_accounts_fit(&write, &recorded)? {
             return Ok(None);
         }
         let deposit = match self.electrum.as_ref().map(ElectrumRpc::deposit_address) {
@@ -298,8 +299,8 @@ impl<E: ElectrumRpc> Bb<E> {
     }
 
     /// A P1's accept-an-offer command. A sale opens on the offered lot at the fiat and the sats of
-    /// the offer BB holds for that P1. None for a Signal number that is no P1's, or a deactivated
-    /// P1.
+    /// the offer BB holds for that P1. On a slot lot's offer, `payment_slot` names the one that P1
+    /// takes. None for a Signal number that is no P1's, or a deactivated P1.
     ///
     /// A self-custody P1's sale is paid to `destination`. A custody P1's sale has none, and one
     /// given is not kept.
@@ -310,11 +311,12 @@ impl<E: ElectrumRpc> Bb<E> {
     pub fn accept_offer(
         &mut self,
         p1: &SignalNumber,
+        payment_slot: Option<FiatAccountId>,
         destination: Option<MainnetAddress>,
         now: Time,
     ) -> Result<Option<AcceptanceOutcome>, sqlite::Error> {
         let mut write = self.database.write()?;
-        let outcome = sale::accept_offer(&mut write, p1, destination, now)?;
+        let outcome = sale::accept_offer(&mut write, p1, payment_slot, destination, now)?;
         write.commit()?;
         Ok(outcome)
     }
@@ -632,9 +634,9 @@ impl<O: PriceOracle> SpotSource<'_, O> {
     }
 }
 
-fn caps_fit(write: &Write<'_>, recorded: &Recorded) -> Result<bool, sqlite::Error> {
+fn fiat_accounts_fit(write: &Write<'_>, recorded: &Recorded) -> Result<bool, sqlite::Error> {
     let (accounts, purchase_cost) = (&recorded.fiat_accounts, recorded.purchase_cost);
-    Ok(accounts.caps_fit(purchase_cost, write.default_minimum_buy()?))
+    Ok(accounts.fit(purchase_cost, write.default_minimum_buy()?))
 }
 
 fn record_lot(
@@ -642,7 +644,8 @@ fn record_lot(
     recorded: Recorded,
     now: Time,
 ) -> Result<LotId, sqlite::Error> {
-    assert!(caps_fit(write, &recorded)?, "the account caps fit the lot");
+    let fit = fiat_accounts_fit(write, &recorded)?;
+    assert!(fit, "the fiat accounts fit the lot");
     let lot = write.next_lot_id()?;
     let (base_price, offering) = (recorded.base_price, recorded.offering.clone());
     write.append(lot, now, LotEvent::Recorded(recorded))?;
@@ -668,13 +671,24 @@ fn send_offers(
     for (id, p1) in write.p1s()? {
         let sender = Sender::Other(p1.signal_number.clone());
         let active_and_onboarded = write.active_sender(&sender)? == Some(ActiveSender::P1(None));
-        let amount = p1.default_trade_amount.get();
-        let takes_it = offered.fiat_account_for(amount).is_some();
-        if !active_and_onboarded || !takes_it || open_sale_of(id, &lots).is_some() {
+        if !active_and_onboarded || open_sale_of(id, &lots).is_some() {
             continue;
         }
         let premium = P1Premium::new(p1.base_premium, id, &lots, at);
-        let priced = pricing::price_offer(premium, amount, base_price);
+        let price = |fiat| pricing::price_offer(premium, fiat, base_price);
+        let priced = match offered.recorded().fiat_accounts {
+            FiatAccounts::PaymentSlots(_) => {
+                let slots = offered.free_payment_slots();
+                menu::Offered::PaymentSlots(slots.map(|(slot, fiat)| (slot, price(fiat))).collect())
+            }
+            FiatAccounts::Uncapped(_) | FiatAccounts::Capped(_) => {
+                let amount = p1.default_trade_amount.get();
+                if offered.fiat_account_for(amount).is_none() {
+                    continue;
+                }
+                menu::Offered::DefaultTradeAmount(price(amount))
+            }
+        };
         let offer = menu::offer(lot, base_price, priced, screenshot.clone());
         let send = open_screen(write, &p1.signal_number, &offer)?;
         write.hold_until(send.expect("an offer is a message"), at)?;
