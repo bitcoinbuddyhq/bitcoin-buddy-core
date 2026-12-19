@@ -287,6 +287,19 @@ fn a_second_pay_now_returns_no_payout_batch() {
 }
 
 #[test]
+fn after_a_payout_batch_of_three_sale_allocations_the_clock_returns_none_of_them_again() {
+    let folder = Folder::fresh();
+    let mut bb = the_worked_lot_recorded_on_1_march(&folder);
+    wren_completes_a_purchase(&mut bb, CustodyMode::SelfCustody, march(7, 10, 0));
+    records_the_send_now_sale(&mut bb, LOT_1, march(7, 11, 0));
+    records_the_send_now_sale(&mut bb, LOT_1, march(7, 12, 0));
+    bb.pay_now(LOT_1, march(7, 13, 0)).unwrap();
+    bb.payouts_due(march(8, 15, 0)).unwrap();
+    let all_three = [THE_PURCHASE, THE_SEND_NOW_SALE, THE_SEND_NOW_SALE];
+    assert_eq!(batches(&bb), [batch(LOT_1, &all_three)]);
+}
+
+#[test]
 fn pay_now_on_one_lot_leaves_another_lots_sale_allocation_unpaid() {
     let folder = Folder::fresh();
     let mut bb = the_worked_lot_recorded_on_1_march(&folder);
