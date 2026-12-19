@@ -189,5 +189,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 ## PR 27
 
 - [`mod.rs:645`](src/application/mod.rs): If code calls `Bb::set_default_minimum_buy` while Record a lot waits at its confirm, a cap can fall below the new minimum, and Confirm panics. P2 cannot do this in the menus, because opening Desk leaves Record a lot. Return P2 to the fiat accounts instead. Codex and CodeRabbit.
+- [`external_sale.rs:268`](src/application/menu/inventory/external_sale.rs): Bank details that P2 typed as numbered lines, such as `2. IFSC: ...`, look like rows of the fiat account menu. `2` opens BB's row 2, and the confirm names that account. Other screens also show typed text as typed. Codex, which rated it major.
 - [`SKILL.md:123`](.agents/skills/verify-shown-screen/SKILL.md): It says the seam tests cover a P1 that `send_offers` skips for the caps. No test gives that P1 an earlier offer and checks that it still opens a sale. Codex.
 - [`record-lot.md:45`](.agents/skills/verify-bb/features/record-lot.md): "4/7 takes any text as a fiat account" is true only of the fiat-account prompt, and 4/7 is also the how-paid, add-another, and cap screens. Codex.
