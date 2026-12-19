@@ -94,7 +94,7 @@ What the prompts do when the oracle has no spot is a separate issue.
 
 Settle this before Code item `on-device-check`, the first item that runs BB on a real phone, where how late a screen arrives can be measured.
 
-BB skips a sender's messages until signal-cli answers the send that shows that sender's screen, so that a repeated `1` never counts as I've paid ([menu](docs/spec/menu.md)). signal-cli answers once Signal's server accepts the send, and the P1's phone can get it later. A custody P1 who taps `1` again on Buy's Confirm or on an offer before the pay screen arrives then marks I've paid. P2 gets a false alert, the sale no longer expires, and the P1 cannot cancel it. No bitcoin moves, because P2 confirms fiat only after it arrives.
+BB skips a sender's messages until signal-cli answers the send that shows that sender's screen, so that a repeated `1` never counts as I've paid ([menu](docs/spec/menu.md)). signal-cli answers once Signal's server accepts the send, and the P1's phone can get it later. A custody P1 who taps `1` again on Buy's Confirm or on an offer before the pay screen arrives then marks I've paid. P2 gets a false alert, the sale no longer expires, and the P1 cannot cancel it. No bitcoin moves, because P2 confirms fiat only after it arrives. On a slot lot's offer, a custody P1 who repeats `2` opens the sale on the second payment slot, then cancels it. BB tells that P1, and the offer is gone.
 
 An offer opens its screen without that P1 asking, so one tap is enough there. A P1 types `1` for Buy on the P1 main menu, and an offer to that P1 goes out before the `1` reaches BB. Once signal-cli answers the offer's send, BB reads that `1` on the offer. In custody mode it accepts an offer that P1 has not seen, which opens a sale and reserves its fiat. In self-custody it shows the address prompt, and nothing is reserved.
 
@@ -187,3 +187,9 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`lot.toml:429`](docs/spec/cases/lot.toml): No case appends a send-now external sale below 546 sats, so no test fails when the lot ledger stops refusing one. The record command refuses it first. Codex.
 - [`external_sale.rs:906`](tests/external_sale.rs): The send-now sale of 1 sat is now below 546 sats too, so it no longer reaches the check of a price above the most fiat BB holds. Send later still reaches it. Codex.
+
+## PR 29
+
+- [`slot_lot.rs:623`](tests/slot_lot.rs): The acceptance that the lot ledger refuses on a taken payment slot also has another payment slot's fiat, so the test passes when only the fiat is checked. The sequence tests pin that a taken payment slot takes no more. Codex.
+- [`slot_lot.rs:329`](tests/slot_lot.rs): No test names an amount with two slot lots open, so none fails when BB lists the newer lot's free payment slots first, or lists a fiat that both lots have twice. Codex.
+- [`slot_lot.rs:387`](tests/slot_lot.rs): The offered payment slots share one volume tier, so no test fails when BB prices each row with the first row's premium. Codex.

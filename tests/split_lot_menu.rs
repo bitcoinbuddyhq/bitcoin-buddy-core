@@ -343,15 +343,6 @@ fn another_digit_repeats_the_how_paid_menu() {
 }
 
 #[test]
-fn payment_slots_is_to_be_implemented() {
-    let (_folder, mut bb) = p2_at(TO_THE_HOW_PAID_MENU);
-    assert_eq!(
-        p2(&mut bb, "4"),
-        Some(format!("To be implemented.\n{HOW_PAID_MENU}"))
-    );
-}
-
-#[test]
 fn split_asks_for_each_fiat_account_until_no_then_shows_the_offered_menu_and_the_confirm() {
     let (_folder, mut bb) = p2_at(TO_THE_HOW_PAID_MENU);
     walk(

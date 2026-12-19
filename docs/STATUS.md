@@ -4,4 +4,4 @@ The scaffold, the first domain-modeling slice, and the stack decision are done. 
 
 Project check, setup, and layout: [`tests/README.md`](../tests/README.md).
 
-**Next:** `slot-lot`: Record a slot lot, and sell and offer its payment slots. Specified in [`fiat-account.md`](spec/fiat-account.md), [`offer.md`](spec/offer.md), [`sale.md`](spec/sale.md), [`menu.md`](spec/menu.md), and [`lot.md`](spec/lot.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).
+**Next:** `payout-batch`: Return a weekly plugin-off manual payout batch. Specified in [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`menu.md`](spec/menu.md), [`clock.md`](spec/clock.md), and [`lot.md`](spec/lot.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).

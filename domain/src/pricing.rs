@@ -1,6 +1,8 @@
 //! The premium, the price of a named fiat amount, and when BB fetches spot.
 
-use crate::fiat_account::FiatAccountId;
+use alloc::vec::Vec;
+
+use crate::fiat_account::{FiatAccountId, FiatAccounts};
 use crate::lot::{Lot, LotId, LotState, Time};
 use crate::minimum_buy::DefaultMinimumBuy;
 use crate::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedPercent};
@@ -72,13 +74,18 @@ impl Priced {
 }
 
 /// Why a named fiat amount opens no sale.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NoSale {
     NoSpot,
     BelowDefaultMinimumBuy(Fiat),
     /// The named amount fits on no open lot, and it is above the maximum available.
     OversizedRequest {
         maximum_available: Fiat,
+    },
+    NoFreePaymentSlot {
+        /// The fiat of each free payment slot that fits, once for each fiat, oldest lot first and
+        /// then in the order P2 entered them.
+        free: Vec<Fiat>,
     },
     BelowBasePrice,
     /// No lot is open, and at most one is offered.
@@ -147,9 +154,31 @@ impl P1Price {
         }
     }
 
+    fn maximum_available_on(self, lot: &Lot, minimum: DefaultMinimumBuy) -> Option<Fiat> {
+        match lot.recorded().fiat_accounts {
+            FiatAccounts::PaymentSlots(_) => self.fitting_payment_slots(lot, minimum).max(),
+            FiatAccounts::Uncapped(_) | FiatAccounts::Capped(_) => {
+                self.greatest_fitting_on_a_split_lot(lot, minimum)
+            }
+        }
+    }
+
+    fn fitting_payment_slots(
+        self,
+        lot: &Lot,
+        minimum: DefaultMinimumBuy,
+    ) -> impl Iterator<Item = Fiat> {
+        let free = lot.free_payment_slots().map(|(_, fiat)| fiat);
+        free.filter(move |fiat| fitting_account(self.of(*fiat), lot, minimum).is_some())
+    }
+
     // The premium never rises with the amount, so the amounts that fit run from the default
     // minimum buy up to one greatest amount, and a binary search finds it.
-    fn maximum_available_on(self, lot: &Lot, minimum: DefaultMinimumBuy) -> Option<Fiat> {
+    fn greatest_fitting_on_a_split_lot(
+        self,
+        lot: &Lot,
+        minimum: DefaultMinimumBuy,
+    ) -> Option<Fiat> {
         let fits_at = |fiat: u64| fitting_account(self.of(fiat.into()), lot, minimum).is_some();
         let (mut fitting, mut over) = (minimum.get().get(), MAXIMUM_BUY + 1);
         if !fits_at(fitting) {
@@ -173,8 +202,9 @@ impl P1Price {
 ///
 /// [`NoSale::NoSpot`] without a spot, else [`NoSale::LotNotOpen`] or [`NoSale::OnlyOfferedLots`]
 /// when no lot is open. Else, when `fiat` fits on no open lot: with a maximum available,
-/// [`NoSale::OversizedRequest`] above it and [`NoSale::BelowDefaultMinimumBuy`] otherwise; without
-/// one, [`NoSale::BelowBasePrice`] when its price is below the base price of every open lot, else
+/// [`NoSale::OversizedRequest`] above it, [`NoSale::BelowDefaultMinimumBuy`] below the default
+/// minimum buy, and [`NoSale::NoFreePaymentSlot`] otherwise; without one,
+/// [`NoSale::BelowBasePrice`] when its price is below the base price of every open lot, else
 /// [`NoSale::NoMaximumAvailable`].
 pub fn opening(
     premium: P1Premium,
@@ -214,7 +244,16 @@ pub fn opening(
         Some(maximum_available) if maximum_available < fiat => {
             NoSale::OversizedRequest { maximum_available }
         }
-        Some(_) => NoSale::BelowDefaultMinimumBuy(minimum.get()),
+        Some(_) if fiat < minimum.get() => NoSale::BelowDefaultMinimumBuy(minimum.get()),
+        Some(_) => {
+            let mut free = Vec::new();
+            for fiat in open().flat_map(|(_, lot)| p1_price.fitting_payment_slots(lot, minimum)) {
+                if !free.contains(&fiat) {
+                    free.push(fiat);
+                }
+            }
+            NoSale::NoFreePaymentSlot { free }
+        }
         None if is_below_every_base_price(priced.price, open().map(|(_, lot)| lot)) => {
             NoSale::BelowBasePrice
         }

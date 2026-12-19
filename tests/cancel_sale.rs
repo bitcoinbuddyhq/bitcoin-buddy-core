@@ -434,7 +434,9 @@ fn once_wren_s_sale_is_cancelled_there_is_no_offer_to_show_from_a_lot_offered_du
     let mut desk = Desk::with_wren_on_the_pay_screen_of("p1_sale_open");
     desk.records("record_offered_lot");
     desk.wren("2");
-    let outcome = desk.bb.accept_offer(&WREN.parse().unwrap(), None, desk.now);
+    let outcome = desk
+        .bb
+        .accept_offer(&WREN.parse().unwrap(), None, None, desk.now);
     assert_eq!(
         (outcome.unwrap(), desk.wren("buy").as_deref()),
         (Some(AcceptanceOutcome::NoOffer), Some(P1_MENU))

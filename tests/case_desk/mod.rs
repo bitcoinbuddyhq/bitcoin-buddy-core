@@ -139,7 +139,7 @@ impl Desk {
             }
             "accept an offer" => {
                 let (p1, destination) = self.buyer(&act);
-                let outcome = self.bb.accept_offer(&p1, destination, self.now);
+                let outcome = self.bb.accept_offer(&p1, None, destination, self.now);
                 match outcome.unwrap() {
                     Some(AcceptanceOutcome::Opened(sale)) => sale,
                     _ => return false,

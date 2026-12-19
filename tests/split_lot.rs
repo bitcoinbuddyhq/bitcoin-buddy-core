@@ -417,7 +417,7 @@ fn the_p1c_s_acceptance_opens_the_sale_of_33520_on_upi1_and_the_lot_stays_offere
     add_onboarded(&mut bb, cid());
     bb.record_lot(offered_lot_with_caps(), Time(0)).unwrap();
     answer_sends_until(&mut bb, None, Time(30_000));
-    let outcome = bb.accept_offer(&CID.parse().unwrap(), None, Time(0));
+    let outcome = bb.accept_offer(&CID.parse().unwrap(), None, None, Time(0));
     assert!(matches!(
         outcome.unwrap(),
         Some(AcceptanceOutcome::Opened(_))
@@ -447,7 +447,7 @@ fn with_cap_left_32000_on_each_fiat_account_the_p1c_s_acceptance_of_33520_opens_
     for account in [UPI1, UPI2] {
         assert!(records_an_external_sale(&mut bb, account, 100_000, 8_000));
     }
-    let outcome = bb.accept_offer(&CID.parse().unwrap(), None, Time(0));
+    let outcome = bb.accept_offer(&CID.parse().unwrap(), None, None, Time(0));
     assert_eq!(
         (outcome.unwrap(), recovered_reserved_and_state(&bb)),
         (

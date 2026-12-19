@@ -186,7 +186,8 @@ fn accepts(bb: &mut Bb, p1: &str) -> Option<AcceptanceOutcome> {
 
 fn accepts_at(bb: &mut Bb, p1: &str, now: Time) -> Option<AcceptanceOutcome> {
     let address = Some(ADDRESS.parse().unwrap());
-    bb.accept_offer(&p1.parse().unwrap(), address, now).unwrap()
+    bb.accept_offer(&p1.parse().unwrap(), None, address, now)
+        .unwrap()
 }
 
 fn opens_a_sale_of_46480(bb: &mut Bb, p1: &str) {

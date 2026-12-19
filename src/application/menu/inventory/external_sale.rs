@@ -1,7 +1,8 @@
 use serde_json::{Map, Value, json};
 
 use super::super::{number, row};
-use crate::domain::fiat_account::FiatAccountId;
+use super::fiat_accounts;
+use crate::domain::fiat_account::{FiatAccountId, FiatAccounts, Takes};
 use crate::domain::lot::{ExternalSale, LOWEST_SEND_NOW, Lot, LotId, Sending};
 use crate::domain::money::{Fiat, Rupees, Sats};
 
@@ -142,8 +143,8 @@ impl Step {
                 let Some(account) = row(&accounts, text).map(|account| account.id) else {
                     return Next::Step(Self::FiatAccount(noted, send));
                 };
-                let fiat = noted.figures.fiat;
-                if lot.cap_left(account).is_some_and(|left| left < fiat) {
+                let Figures { sats, fiat } = noted.figures;
+                if !lot.account_takes_external_sale(account, fiat, sats) {
                     let step = Self::FiatAccount(noted, send);
                     return Next::Rejected(step, Rejection::DoesNotFitOn(account));
                 }
@@ -268,12 +269,19 @@ fn takes_on_any(lot: &Lot, fiat: Fiat, sats: Sats) -> bool {
 }
 
 fn fiat_account_menu(lot: &Lot) -> String {
-    let accounts = lot.recorded().fiat_accounts.each().zip(1..);
-    let rows = accounts.map(|(account, row)| format!("{row}. {}\n", account.name));
-    format!(
-        "Which fiat account?\n{}0. Go back",
-        rows.collect::<String>()
-    )
+    let accounts = &lot.recorded().fiat_accounts;
+    let which = match accounts {
+        FiatAccounts::PaymentSlots(_) => "Which payment slot?",
+        FiatAccounts::Uncapped(_) | FiatAccounts::Capped(_) => "Which fiat account?",
+    };
+    let rows = accounts.each().zip(1..).map(|(account, row)| {
+        let line = match account.takes {
+            Takes::Exactly(_) => fiat_accounts::line(account.id, lot),
+            Takes::AnyFiat | Takes::UpTo(_) => account.name.to_owned(),
+        };
+        format!("{row}. {line}\n")
+    });
+    format!("{which}\n{}0. Go back", rows.collect::<String>())
 }
 
 fn confirm(lot: LotId, held: &Lot, sale: &ExternalSale) -> String {
@@ -292,7 +300,13 @@ fn confirm(lot: LotId, held: &Lot, sale: &ExternalSale) -> String {
     } else {
         let account = accounts.get(sale.fiat_account);
         let account = account.expect("P2 picks a fiat account of the lot");
-        format!("Fiat account: {}\n", account.name)
+        match account.takes {
+            Takes::Exactly(fiat) => {
+                let slot = fiat_accounts::payment_slot(account.name, fiat);
+                format!("Payment slot: {slot}\n")
+            }
+            Takes::AnyFiat | Takes::UpTo(_) => format!("Fiat account: {}\n", account.name),
+        }
     };
     format!(
         "Confirm this external sale on lot {}.\n\

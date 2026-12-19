@@ -532,7 +532,7 @@ fn accepts(bb: &mut Bb, number: &str) -> Option<AcceptanceOutcome> {
     let address = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
         .parse()
         .unwrap();
-    bb.accept_offer(&number.parse().unwrap(), Some(address), Time(0))
+    bb.accept_offer(&number.parse().unwrap(), None, Some(address), Time(0))
         .unwrap()
 }
 
