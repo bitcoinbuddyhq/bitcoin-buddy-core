@@ -1,7 +1,9 @@
+mod batches;
 mod onboarded;
 mod sends;
 mod support;
 
+use batches::{batch, batches};
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
@@ -20,6 +22,7 @@ const WREN: &str = "+910000000005";
 const DESTINATION: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 const RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 const MINUTE: i64 = 60 * 1000;
+const A_WEEK_LATER: Time = Time(168 * 60 * MINUTE);
 
 const NO_SALE: SaleOutcome = SaleOutcome::NoSale(NoSale::NoMaximumAvailable);
 
@@ -234,6 +237,22 @@ fn a_final_sale_sent_now_of_4280_sats_for_428_fiat_records_at_price_10000000_and
             (80_000, 0, LotState::SettlementPending)
         )
     );
+}
+
+#[test]
+fn the_next_payout_batch_includes_the_4280_sats_of_a_final_sale_sent_now_to_its_recipient() {
+    let folder = Folder::fresh();
+    let (_, mut bb) = record_with_428_left(&folder, send_now(4_280, 428));
+    bb.payouts_due(A_WEEK_LATER).unwrap();
+    assert_eq!(batches(&bb), [batch(LotId(1), &[(RECIPIENT, 4_280)])]);
+}
+
+#[test]
+fn the_4280_sats_of_a_final_sale_sent_later_are_in_no_payout_batch() {
+    let folder = Folder::fresh();
+    let (_, mut bb) = record_with_428_left(&folder, send_later(4_280, 428));
+    bb.payouts_due(A_WEEK_LATER).unwrap();
+    assert_eq!(batches(&bb), []);
 }
 
 #[test]

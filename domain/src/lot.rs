@@ -2,6 +2,7 @@
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
+use alloc::vec::Vec;
 use core::fmt;
 use core::str::FromStr;
 
@@ -18,6 +19,8 @@ pub struct LotId(pub u32);
 /// It also names the sale, external sale, or payout that lot event made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct LotEventId(pub u32);
+
+const MILLIS_BETWEEN_AUTOMATIC_BATCHES: i64 = 168 * 60 * 60 * 1000;
 
 /// When a lot event was appended, in milliseconds since the Unix epoch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -308,6 +311,13 @@ impl Sale {
     }
 }
 
+/// What a payout batch pays for one sale allocation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PayoutOutput<'a> {
+    pub address: &'a MainnetAddress,
+    pub sats: Sats,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Moves {
     Allocations(BTreeSet<LotEventId>),
@@ -359,10 +369,11 @@ impl Payout {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Lot {
     recorded: Recorded,
+    recorded_at: Time,
     restored: bool,
-    on_offer_since: Option<Time>,
+    on_offer: bool,
     sales: BTreeMap<LotEventId, Sale>,
-    external_sales: BTreeMap<LotEventId, ExternalSale>,
+    external_sales: BTreeMap<LotEventId, (ExternalSale, Time)>,
     acquisition_fee: Option<Sats>,
     reserve_address: Option<MainnetAddress>,
     payouts: BTreeMap<LotEventId, Payout>,
@@ -382,8 +393,9 @@ impl Lot {
     ) -> Result<Self, Refused> {
         match (lot, event) {
             (None, LotEvent::Recorded(recorded)) => Ok(Self {
-                on_offer_since: (recorded.offering != Offering::NotOffered).then_some(at),
+                on_offer: recorded.offering != Offering::NotOffered,
                 recorded,
+                recorded_at: at,
                 restored: false,
                 sales: BTreeMap::new(),
                 external_sales: BTreeMap::new(),
@@ -432,11 +444,11 @@ impl Lot {
             }
             LotEvent::ExternalSale(sale) => {
                 accept_if(self.records_external_sale(&sale))?;
-                self.external_sales.insert(id, sale);
+                self.external_sales.insert(id, (sale, at));
             }
             LotEvent::OfferExpiry => {
                 accept_if(self.is_offer_expiry_due(at))?;
-                self.on_offer_since = None;
+                self.on_offer = false;
             }
             LotEvent::AcquisitionFee { sats } => {
                 accept_if(self.takes_acquisition_fee(sats))?;
@@ -452,7 +464,8 @@ impl Lot {
             }
             LotEvent::PayoutBatch { allocations, sent } => {
                 let unpaid = self.unpaid_allocations();
-                accept_if(!allocations.is_empty() && allocations.is_subset(&unpaid))?;
+                let mut paid = allocations.iter();
+                accept_if(!allocations.is_empty() && paid.all(|id| unpaid.contains_key(id)))?;
                 let batch = Payout::new(Moves::Allocations(allocations), sent);
                 self.payouts.insert(id, batch);
             }
@@ -481,8 +494,7 @@ impl Lot {
     }
 
     fn is_offer_expiry_due(&self, at: Time) -> bool {
-        let since = self.on_offer_since;
-        since.is_some_and(|since| at.is_24_hours_after(since))
+        self.on_offer && at.is_24_hours_after(self.recorded_at)
     }
 
     fn fits(&self, fiat: Fiat, sats: Sats) -> bool {
@@ -514,8 +526,8 @@ impl Lot {
         let sales = self.sales.values();
         let sales = sales.filter(|sale| sale.holds_its_fiat_and_sats());
         let sales = sales.map(|sale| (sale.opened.fiat_account, sale.opened.fiat));
-        let external = self.external_sales.values();
-        let external = external.map(|sale| (sale.fiat_account, sale.fiat));
+        let external = self.external_sales();
+        let external = external.map(|(_, sale)| (sale.fiat_account, sale.fiat));
         let on_it = sales.chain(external).filter(move |(on, _)| *on == account);
         on_it.map(|(_, fiat)| fiat)
     }
@@ -525,17 +537,36 @@ impl Lot {
         sale.ok_or(Refused)
     }
 
-    fn unpaid_allocations(&self) -> BTreeSet<LotEventId> {
-        let self_custody = |sale: &Sale| sale.is_purchase_in(CustodyMode::SelfCustody);
-        let purchases = self.sales.iter().filter(|(_, sale)| self_custody(sale));
+    /// Each sale allocation a payout batch pays, with when it falls due.
+    fn allocations_a_batch_pays(&self) -> BTreeMap<LotEventId, (PayoutOutput<'_>, Time)> {
+        let purchases = self.completed_purchases();
+        let purchases = purchases.filter_map(|(id, opened, confirmed)| {
+            let address = opened.custody.destination()?;
+            Some((id, address, opened.sats, confirmed))
+        });
         let external = self.external_sales.iter();
-        let send_now = external.filter(|(_, sale)| sale.send != Sending::Later);
-        let ids = purchases
-            .map(|(id, _)| id)
-            .chain(send_now.map(|(id, _)| id));
-        ids.filter(|id| !self.payouts.values().any(|payout| payout.pays(**id)))
-            .copied()
-            .collect()
+        let send_now = external.filter_map(|(id, (sale, recorded))| match &sale.send {
+            Sending::Now { recipient } => Some((*id, recipient, sale.sats, *recorded)),
+            Sending::Later => None,
+        });
+        let allocations = purchases.chain(send_now);
+        let allocations = allocations.map(|(id, address, sats, since)| {
+            let output = PayoutOutput { address, sats };
+            (id, (output, self.first_automatic_batch_after(since)))
+        });
+        allocations.collect()
+    }
+
+    fn first_automatic_batch_after(&self, time: Time) -> Time {
+        let start = self.recorded_at.0;
+        let elapsed = time.0.saturating_sub(start).max(0);
+        let passed = elapsed / MILLIS_BETWEEN_AUTOMATIC_BATCHES;
+        Time(start + (passed + 1) * MILLIS_BETWEEN_AUTOMATIC_BATCHES)
+    }
+
+    fn unpaid(&self) -> impl Iterator<Item = (LotEventId, (PayoutOutput<'_>, Time))> {
+        let allocations = self.allocations_a_batch_pays().into_iter();
+        allocations.filter(|(id, _)| !self.payouts.values().any(|payout| payout.pays(*id)))
     }
 
     fn has_custody_reserve_payout(&self) -> bool {
@@ -545,8 +576,7 @@ impl Lot {
 
     /// Every payout batch the lot owes, and the custody-reserve payout once it is made.
     fn payouts_acknowledged(&self) -> bool {
-        self.unpaid_allocations().is_empty()
-            && self.payouts.values().all(|payout| payout.acknowledged)
+        self.unpaid().next().is_none() && self.payouts.values().all(|payout| payout.acknowledged)
     }
 
     fn owes_custody_reserve_payout(&self) -> bool {
@@ -577,7 +607,7 @@ impl Lot {
             LotState::ClosedAtLoss
         } else if self.purchase_cost_left() == Fiat::default() {
             LotState::Closing
-        } else if self.on_offer_since.is_some() {
+        } else if self.on_offer {
             LotState::Offered
         } else {
             LotState::Open
@@ -629,7 +659,7 @@ impl Lot {
     /// Whether this lot was offered, and its offers have expired at `at`.
     #[must_use]
     pub fn has_expired_offers(&self, at: Time) -> bool {
-        let still_on_offer = self.on_offer_since.is_some() && !self.is_offer_expiry_due(at);
+        let still_on_offer = self.on_offer && !self.is_offer_expiry_due(at);
         self.recorded.offering != Offering::NotOffered && !still_on_offer
     }
 
@@ -719,7 +749,9 @@ impl Lot {
 
     /// Each external sale of this lot, in the order P2 recorded them.
     pub fn external_sales(&self) -> impl Iterator<Item = (LotEventId, &ExternalSale)> {
-        self.external_sales.iter().map(|(id, sale)| (*id, sale))
+        self.external_sales
+            .iter()
+            .map(|(id, (sale, _))| (*id, sale))
     }
 
     /// Each sale of this lot that is open or a completed purchase, and each external sale, in the
@@ -737,8 +769,8 @@ impl Lot {
             };
             Some((*id, listed))
         });
-        let external = self.external_sales.iter();
-        let external = external.map(|(id, sale)| (*id, LotSale::ExternalSale(sale)));
+        let external = self.external_sales();
+        let external = external.map(|(id, sale)| (id, LotSale::ExternalSale(sale)));
         let by_id: BTreeMap<_, _> = sales.chain(external).collect();
         by_id.into_values()
     }
@@ -763,6 +795,49 @@ impl Lot {
         self.payouts.get(&id)
     }
 
+    /// Each sale allocation that a payout batch pays and that is in none, in the order the sales
+    /// opened and the external sales were recorded.
+    #[must_use]
+    pub fn unpaid_allocations(&self) -> BTreeMap<LotEventId, PayoutOutput<'_>> {
+        let unpaid = self.unpaid();
+        unpaid.map(|(id, (output, _))| (id, output)).collect()
+    }
+
+    /// Those of [`Lot::unpaid_allocations`] that have fallen due at `at`.
+    #[must_use]
+    pub fn due_allocations(&self, at: Time) -> BTreeMap<LotEventId, PayoutOutput<'_>> {
+        let due = self.unpaid().filter(|(_, (_, due))| *due <= at);
+        due.map(|(id, (output, _))| (id, output)).collect()
+    }
+
+    /// When this lot's next payout batch after `at` falls due. None when nothing unpaid is left.
+    #[must_use]
+    pub fn next_payout_batch_due(&self, at: Time) -> Option<Time> {
+        let due = self.unpaid().map(|(_, (_, due))| due);
+        due.filter(|due| *due > at).min()
+    }
+
+    /// Whether P2 can ask at `at` for a payout batch that is not yet due.
+    #[must_use]
+    pub fn offers_pay_now(&self, at: Time) -> bool {
+        self.unpaid().next().is_some() && self.due_allocations(at).is_empty()
+    }
+
+    /// Each payout batch that P2 has not acknowledged, with one output for each sale and external
+    /// sale in it, in the order [`Lot::unpaid_allocations`] had them.
+    pub fn unacknowledged_payout_batches(
+        &self,
+    ) -> impl Iterator<Item = (LotEventId, Vec<PayoutOutput<'_>>)> {
+        let allocations = self.allocations_a_batch_pays();
+        self.payouts.iter().filter_map(move |(id, payout)| {
+            let Moves::Allocations(paid) = &payout.moves else {
+                return None;
+            };
+            let outputs = paid.iter().map(|allocation| allocations[allocation].0);
+            (!payout.acknowledged).then(|| (*id, outputs.collect()))
+        })
+    }
+
     #[must_use]
     pub const fn net_sats(&self) -> Sats {
         self.recorded.net_sats
@@ -773,7 +848,7 @@ impl Lot {
         let sales = self.sales.values();
         let sales = sales.filter(|sale| sale.holds_its_fiat_and_sats());
         let sales = sales.map(|sale| sale.opened.sats);
-        let external = self.external_sales.values().map(|sale| sale.sats);
+        let external = self.external_sales().map(|(_, sale)| sale.sats);
         self.net_sats() - sales.chain(external).sum()
     }
 
@@ -786,7 +861,7 @@ impl Lot {
     pub fn recovered_fiat(&self) -> Fiat {
         let sales = self.sales.values();
         let purchases = sales.filter(|sale| sale.is_completed_purchase());
-        let external = self.external_sales.values().map(|sale| sale.fiat);
+        let external = self.external_sales().map(|(_, sale)| sale.fiat);
         purchases.map(|sale| sale.opened.fiat).chain(external).sum()
     }
 
@@ -811,9 +886,9 @@ impl Lot {
     /// The sats the custody-reserve payout moves, without its on-chain fee.
     #[must_use]
     pub fn custody_reserve_payout_sats(&self) -> Sats {
-        let external = self.external_sales.values();
-        let send_later = external.filter(|sale| sale.send == Sending::Later);
-        let allocations = send_later.map(|sale| sale.sats);
+        let external = self.external_sales();
+        let send_later = external.filter(|(_, sale)| sale.send == Sending::Later);
+        let allocations = send_later.map(|(_, sale)| sale.sats);
         let moved = allocations.chain(self.acquisition_fee);
         moved.chain([self.custodial_sats()]).sum()
     }

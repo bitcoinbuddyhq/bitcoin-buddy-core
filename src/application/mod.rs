@@ -4,6 +4,7 @@ mod backup;
 mod menu;
 mod minimum_buy;
 mod outbound;
+mod payout;
 mod restore;
 mod sale;
 
@@ -227,6 +228,50 @@ impl<E: ElectrumRpc> Bb<E> {
         let entered = enter_acquisition_fee(&mut write, lot, sats, clock::now())?;
         write.commit()?;
         Ok(entered)
+    }
+
+    /// P2's Pay now command. It returns one manual payout batch of every unpaid sale allocation of
+    /// `lot`. None, and nothing recorded, when that lot has none, or while the Electrum plugin is
+    /// on.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. No payout batch is then returned.
+    pub fn pay_now(&mut self, lot: LotId, now: Time) -> Result<Option<LotEventId>, sqlite::Error> {
+        if self.electrum.is_some() {
+            return Ok(None);
+        }
+        let mut write = self.database.write()?;
+        let returned = payout::pay_now(&mut write, lot, now)?;
+        write.commit()?;
+        Ok(returned.map(|(batch, _)| batch))
+    }
+
+    /// The payout-batch-due clock command, and the retry-due-payouts one. For each lot it returns
+    /// one manual payout batch of the sale allocations that have fallen due and are in none, in one
+    /// write. Returns when the next one falls due. None, and nothing recorded, while the Electrum
+    /// plugin is on.
+    ///
+    /// # Errors
+    ///
+    /// A write does not complete. That lot's payout batch then stays due.
+    pub fn payouts_due(&mut self, now: Time) -> Result<Option<Time>, sqlite::Error> {
+        if self.electrum.is_some() {
+            return Ok(None);
+        }
+        let lots = self.database.lots()?;
+        for (id, lot) in &lots {
+            let due = lot.due_allocations(now);
+            if !due.is_empty() {
+                let mut write = self.database.write()?;
+                payout::return_batch(&mut write, *id, due, now)?;
+                write.commit()?;
+            }
+        }
+        let next = lots
+            .iter()
+            .filter_map(|(_, lot)| lot.next_payout_batch_due(now));
+        Ok(next.min())
     }
 
     /// Each lot, in the order the lots were recorded, with its state and figures.
