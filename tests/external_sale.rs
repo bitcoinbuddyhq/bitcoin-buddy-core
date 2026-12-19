@@ -84,6 +84,7 @@ p2-lot@fixture
 3. Edit the base price
 4. Remove an external sale
 5. Remove lot
+7. Pay now
 0. Go back";
 
 const CURRENT_OF_THE_WORKED_LOT: &str = "Current: 1,066,666 sats left, Rs. 80,000 to recover";

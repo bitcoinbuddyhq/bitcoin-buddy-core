@@ -819,7 +819,7 @@ impl Lot {
 
     /// Whether P2 can ask at `at` for a payout batch that is not yet due.
     #[must_use]
-    pub fn offers_pay_now(&self, at: Time) -> bool {
+    pub fn takes_pay_now(&self, at: Time) -> bool {
         self.unpaid().next().is_some() && self.due_allocations(at).is_empty()
     }
 
