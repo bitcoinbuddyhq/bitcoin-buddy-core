@@ -1,4 +1,4 @@
-//! Pay now, and the payout batch that falls due.
+//! Pay now, the payout batch that falls due, and the payout acknowledgement.
 
 use std::collections::BTreeMap;
 
@@ -32,4 +32,23 @@ pub(super) fn return_batch(
         sent: None,
     };
     write.append(lot, now, batch)
+}
+
+pub(super) fn acknowledge(
+    write: &mut Write<'_>,
+    lot: LotId,
+    payout: LotEventId,
+    onchain_fee: Option<Sats>,
+    now: Time,
+) -> Result<Option<LotEventId>, Error> {
+    let held = write.lot(lot)?;
+    let held = held.as_ref().and_then(|lot| lot.payout(payout));
+    if !held.is_some_and(|payout| payout.takes_acknowledgement(onchain_fee)) {
+        return Ok(None);
+    }
+    let acknowledgement = LotEvent::PayoutAcknowledgement {
+        payout,
+        onchain_fee,
+    };
+    Ok(Some(write.append(lot, now, acknowledgement)?))
 }

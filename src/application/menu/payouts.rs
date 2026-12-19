@@ -1,8 +1,9 @@
 use serde_json::{Value, json};
 
-use super::{P2Screen, p2_main_menu, row, to_be_implemented};
+use super::{NOT_ACCEPTED, P2Screen, number, p2_main_menu, row, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write};
-use crate::domain::lot::{Lot, LotEventId, LotId, PayoutOutput};
+use crate::application::payout;
+use crate::domain::lot::{Lot, LotEventId, LotId, PayoutOutput, Time};
 use crate::domain::money::Sats;
 
 const PAYOUTS: &str = "\
@@ -18,6 +19,10 @@ const BATCH_ROWS: &str = "\
 3. Payment failed
 0. Go back";
 
+const ONCHAIN_FEE_PROMPT: &str = "\
+Enter the on-chain fee in sats.
+0. Go back";
+
 #[derive(Debug)]
 pub(super) struct Screen(State);
 
@@ -26,6 +31,8 @@ enum State {
     Payouts,
     Batches(Vec<LotEventId>),
     Batch(LotEventId),
+    OnchainFee(LotEventId),
+    Confirm(LotEventId, Sats),
 }
 
 /// A payout batch P2 has not acknowledged.
@@ -54,6 +61,18 @@ impl Batch<'_> {
             self.lot.0,
             self.sats(),
             outputs.collect::<String>()
+        )
+    }
+
+    fn confirm(&self, onchain_fee: Sats) -> String {
+        format!(
+            "Acknowledge this payout batch of lot {}.\n\
+             Payout batch: {} sats\n\
+             On-chain fee: {onchain_fee} sats\n\
+             1. Confirm\n\
+             0. Go back",
+            self.lot.0,
+            self.sats()
         )
     }
 }
@@ -100,31 +119,83 @@ fn list(batches: &[Batch<'_>]) -> (State, String) {
     (State::Batches(rows), screen)
 }
 
-fn show(id: LotEventId, batches: &[Batch<'_>]) -> (State, String) {
-    match batches.iter().find(|batch| batch.id == id) {
-        Some(batch) => (State::Batch(id), batch.show()),
+fn show_or_list(state: State, batches: &[Batch<'_>]) -> (State, String) {
+    let find = |id: &LotEventId| batches.iter().find(|batch| batch.id == *id);
+    let screen = match &state {
+        State::Payouts => Some(PAYOUTS.to_owned()),
+        State::Batches(_) => None,
+        State::Batch(id) => find(id).map(Batch::show),
+        State::OnchainFee(id) => find(id).map(|_| ONCHAIN_FEE_PROMPT.to_owned()),
+        State::Confirm(id, onchain_fee) => find(id).map(|batch| batch.confirm(*onchain_fee)),
+    };
+    match screen {
+        Some(screen) => (state, screen),
         None => list(batches),
     }
 }
 
+fn acknowledge(
+    id: LotEventId,
+    onchain_fee: Sats,
+    batches: &[Batch<'_>],
+    write: &mut Write<'_>,
+    now: Time,
+) -> Result<(State, String), Error> {
+    let mut reply = NOT_ACCEPTED.to_owned();
+    if let Some(batch) = batches.iter().find(|batch| batch.id == id)
+        && payout::acknowledge(write, batch.lot, id, Some(onchain_fee), now)?.is_some()
+    {
+        reply = format!("Payout batch of {} sats acknowledged.", batch.sats());
+    }
+    let lots = write.lots()?;
+    let left = unacknowledged(&lots);
+    let (state, screen) = if left.is_empty() {
+        show_or_list(State::Payouts, &left)
+    } else {
+        list(&left)
+    };
+    Ok((state, format!("{reply}\n{screen}")))
+}
+
 impl Screen {
-    pub(super) fn answer(self, text: &str, write: &Write<'_>) -> Result<(P2Screen, String), Error> {
+    pub(super) fn answer(
+        self,
+        text: &str,
+        write: &mut Write<'_>,
+        now: Time,
+    ) -> Result<(P2Screen, String), Error> {
         let lots = write.lots()?;
         let batches = unacknowledged(&lots);
         let (state, screen) = match (self.0, text) {
             (State::Payouts, "0") => return Ok((P2Screen::Main, p2_main_menu(write)?)),
             (State::Payouts, "1") | (State::Batch(_), "0") => list(&batches),
             (State::Payouts, "2" | "3" | "4") => (State::Payouts, to_be_implemented(PAYOUTS)),
-            (State::Payouts, _) | (State::Batches(_), "0") => (State::Payouts, PAYOUTS.to_owned()),
+            (State::Payouts, _) | (State::Batches(_), "0") => {
+                show_or_list(State::Payouts, &batches)
+            }
             (State::Batches(rows), _) => match row(&rows, text) {
-                Some(batch) => show(*batch, &batches),
+                Some(batch) => show_or_list(State::Batch(*batch), &batches),
                 None => list(&batches),
             },
-            (State::Batch(batch), "1" | "2" | "3") => {
-                let (state, screen) = show(batch, &batches);
+            (State::Batch(batch), "1") | (State::Confirm(batch, _), "0") => {
+                show_or_list(State::OnchainFee(batch), &batches)
+            }
+            (State::Batch(batch), "2" | "3") => {
+                let (state, screen) = show_or_list(State::Batch(batch), &batches);
                 (state, to_be_implemented(&screen))
             }
-            (State::Batch(batch), _) => show(batch, &batches),
+            (State::OnchainFee(batch), "0") => show_or_list(State::Batch(batch), &batches),
+            (State::OnchainFee(batch), _) => match number(text) {
+                None | Some(0) => {
+                    let (state, screen) = show_or_list(State::OnchainFee(batch), &batches);
+                    (state, format!("{NOT_ACCEPTED}\n{screen}"))
+                }
+                Some(sats) => show_or_list(State::Confirm(batch, sats.into()), &batches),
+            },
+            (State::Confirm(batch, onchain_fee), "1") => {
+                acknowledge(batch, onchain_fee, &batches, write, now)?
+            }
+            (state @ (State::Batch(_) | State::Confirm(..)), _) => show_or_list(state, &batches),
         };
         Ok((P2Screen::Payouts(Self(state)), screen))
     }
@@ -137,6 +208,12 @@ impl Screen {
                 json!({ "screen": "Payout batches", "rows": rows.collect::<Vec<_>>() })
             }
             State::Batch(batch) => json!({ "screen": "Payout batch", "batch": batch.0 }),
+            State::OnchainFee(batch) => json!({ "screen": "On-chain fee", "batch": batch.0 }),
+            State::Confirm(batch, onchain_fee) => json!({
+                "screen": "Payout acknowledgement",
+                "batch": batch.0,
+                "onchain fee": onchain_fee.get(),
+            }),
         };
         stored.to_string()
     }
@@ -151,6 +228,11 @@ impl Screen {
                 State::Batches(rows.map(batch).collect::<Option<_>>()?)
             }
             "Payout batch" => State::Batch(batch(row.get("batch")?)?),
+            "On-chain fee" => State::OnchainFee(batch(row.get("batch")?)?),
+            "Payout acknowledgement" => State::Confirm(
+                batch(row.get("batch")?)?,
+                row.get("onchain fee")?.as_u64()?.into(),
+            ),
             _ => return None,
         };
         Some(Self(state))

@@ -14,7 +14,7 @@ use bitcoin_buddy::domain::fiat_account::{
 };
 use bitcoin_buddy::domain::lot::{
     CancelledBy, CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, OpenedBy,
-    Recorded, SaleOpened, SaleState, Screenshot, Sending, Time,
+    Payout, Recorded, SaleOpened, SaleState, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::sale::SaleRef;
@@ -32,7 +32,7 @@ const HOUR: i64 = 60 * 60 * 1000;
 
 type IsALotEvent = fn(Step, &Lot, &LotEvent) -> bool;
 
-const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 12] = [
+const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 13] = [
     (
         "sale on a later fiat account of a split lot",
         |_, lot, event| matches!(event, LotEvent::SaleOpened(sale) if sale.fiat_account > FiatAccountId(0) && !is_a_slot_lot(lot)),
@@ -71,6 +71,9 @@ const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 12] = [
     ("payout batch that fell due", |step, _, event| {
         step == Step::PayoutsDue && is_a_returned_payout_batch(event)
     }),
+    ("payout acknowledgement", |_, _, event| {
+        matches!(event, LotEvent::PayoutAcknowledgement { .. })
+    }),
 ];
 
 type Lots = Vec<(LotId, Lot, Vec<(LotEventId, Time, LotEvent)>)>;
@@ -88,6 +91,7 @@ enum Step {
     ConfirmFiat,
     PayNow,
     PayoutsDue,
+    AcknowledgeAPayout,
     StopAndStart,
 }
 
@@ -121,6 +125,9 @@ fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
         Step::PayoutsDue => {
             let is = |_: &Lot, event: &LotEvent| is_a_returned_payout_batch(event);
             lots_with_one_more(before, after, is).is_some()
+        }
+        Step::AcknowledgeAPayout => {
+            appends_at_most_one(before, after, acknowledges_a_returned_payout_with_a_fee)
         }
         Step::StopAndStart => true,
     });
@@ -258,6 +265,19 @@ fn confirms_an_open_sale(was: &Lot, event: &LotEvent) -> bool {
     matches!(was.sale_state(*sale), Some(SaleState::Open { .. }))
 }
 
+fn acknowledges_a_returned_payout_with_a_fee(was: &Lot, event: &LotEvent) -> bool {
+    let LotEvent::PayoutAcknowledgement {
+        payout,
+        onchain_fee: Some(_),
+    } = event
+    else {
+        return false;
+    };
+    let is_returned = |payout: &Payout| payout.transaction().is_none();
+    let mut unacknowledged = was.unacknowledged_payout_batches();
+    was.payout(*payout).is_some_and(is_returned) && unacknowledged.any(|(id, _)| id == *payout)
+}
+
 fn allocated(lot: &Lot, events: &[(LotEventId, Time, LotEvent)]) -> u128 {
     let sats = |(id, _, event): &(LotEventId, Time, LotEvent)| match event {
         LotEvent::SaleOpened(sale) => match lot.sale_state(*id) {
@@ -294,8 +314,8 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
         let mut now = Time(0);
         for nth in 0..90 {
             let bits = split_mix_64(&mut state);
-            let rest = bits / 20;
-            let step = match bits % 20 {
+            let rest = bits / 22;
+            let step = match bits % 22 {
                 0 => {
                     drop(bb);
                     bb = Bb::open(&path).unwrap();
@@ -360,6 +380,7 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                     bb.payouts_due(now).unwrap();
                     Step::PayoutsDue
                 }
+                18..=19 => acknowledge_a_payout(&mut bb, &before, rest, now),
                 _ => {
                     let destination = Some(ADDRESS.parse().unwrap());
                     let slot = u32::try_from(rest / P1S % 4).unwrap().checked_sub(1);
@@ -403,18 +424,34 @@ fn count_what_it_recorded(step: Step, before: &Lots, after: &Lots, recorded: &mu
 }
 
 fn one_of_the_opened_sales(lots: &Lots, bits: u64) -> Option<SaleRef> {
-    let sales = lots.iter().flat_map(|(lot, _, events)| {
-        let opened = events
-            .iter()
-            .filter(|(_, _, event)| matches!(event, LotEvent::SaleOpened(_)));
-        opened.map(|(sale, ..)| SaleRef {
-            lot: *lot,
-            sale: *sale,
-        })
+    let opened =
+        one_of_the_lot_events(lots, bits, |event| matches!(event, LotEvent::SaleOpened(_)));
+    opened.map(|(lot, sale)| SaleRef { lot, sale })
+}
+
+fn acknowledge_a_payout(bb: &mut Bb, lots: &Lots, bits: u64, now: Time) -> Step {
+    if let Some((lot, payout)) = one_of_the_lot_events(lots, bits / 4, is_a_returned_payout_batch) {
+        let onchain_fee = (bits % 4)
+            .checked_sub(1)
+            .map(|fee| Sats::from(1 + fee * 1_000));
+        bb.acknowledge_payout(lot, payout, onchain_fee, now)
+            .unwrap();
+    }
+    Step::AcknowledgeAPayout
+}
+
+fn one_of_the_lot_events(
+    lots: &Lots,
+    bits: u64,
+    is: fn(&LotEvent) -> bool,
+) -> Option<(LotId, LotEventId)> {
+    let those = lots.iter().flat_map(|(lot, _, events)| {
+        let those = events.iter().filter(|(_, _, event)| is(event));
+        those.map(|(id, ..)| (*lot, *id))
     });
-    let sales: Vec<_> = sales.collect();
-    let nth = bits.checked_rem(u64::try_from(sales.len()).unwrap())?;
-    Some(sales[usize::try_from(nth).unwrap()])
+    let those: Vec<_> = those.collect();
+    let nth = bits.checked_rem(u64::try_from(those.len()).unwrap())?;
+    Some(those[usize::try_from(nth).unwrap()])
 }
 
 fn one_of_the_payment_slots(lots: &Lots, bits: u64) -> Option<Fiat> {

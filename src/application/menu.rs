@@ -417,7 +417,7 @@ fn p2(
             None => main(write)?,
         },
         (Some(P2Screen::OpenSales(screen)), _) => screen.answer(text, write, now)?,
-        (Some(P2Screen::Payouts(screen)), _) => screen.answer(text, write)?,
+        (Some(P2Screen::Payouts(screen)), _) => screen.answer(text, write, now)?,
     })
 }
 
