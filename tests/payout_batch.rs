@@ -3,27 +3,44 @@ mod onboarded;
 mod sends;
 mod support;
 
-use batches::{batch, batches};
+use std::convert::Infallible;
+use std::error::Error;
+use std::time::Duration;
+
+use batches::{Batch, batch, batches};
+use bitcoin_buddy::adapters::price_oracle::NoSpot;
+use bitcoin_buddy::adapters::signal_cli::SignalCli;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
-use bitcoin_buddy::dev::{FixedSpot, FixtureDaemon};
+use bitcoin_buddy::bot;
+use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, FixedSpot, FixtureDaemon};
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, Offering, Recorded, Sending, Time,
 };
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
-use bitcoin_buddy::domain::{NewP1, SignalNumber};
+use bitcoin_buddy::domain::{Message, NewP1, Sender, SignalNumber};
 use onboarded::add_onboarded;
+use sends::answer_sends;
 use support::Folder;
+use tokio::task::JoinHandle;
+use tokio::time::{sleep, timeout};
 
+const P2: &str = "+910000000000";
 const WREN: &str = "+910000000011";
 const DESTINATION: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 const RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+
+const WAIT: Duration = Duration::from_secs(4);
+const QUIET: Duration = Duration::from_secs(2);
+const MINUTE: Duration = Duration::from_secs(60);
 
 const LOT_1: LotId = LotId(1);
 const LOT_2: LotId = LotId(2);
 
 const THE_PURCHASE: (&str, u128) = (DESTINATION, 50_000);
 const THE_SEND_NOW_SALE: (&str, u128) = (RECIPIENT, 50_000);
+
+type Bot = JoinHandle<Result<Infallible, bot::Error>>;
 
 /// `day` March at `hour`:`minute`, from 1 March at 00:00.
 const fn march(day: i64, hour: i64, minute: i64) -> Time {
@@ -316,4 +333,110 @@ fn with_the_electrum_plugin_on_pay_now_and_the_clock_return_no_manual_payout_bat
     let returned = bb.pay_now(LOT_1, march(7, 12, 0)).unwrap();
     let next = bb.payouts_due(march(8, 15, 0)).unwrap();
     assert_eq!((returned, next, batches(&bb)), (None, None, vec![]));
+}
+
+/// A fake signal-cli, and BB stopped with that lot and Wren's purchase confirmed at `confirmed`.
+async fn stopped_after_a_purchase(
+    confirmed: Time,
+) -> Result<(FakeSignalCli, Folder), Box<dyn Error>> {
+    let folder = Folder::fresh();
+    let mut bb = the_worked_lot_recorded_on_1_march(&folder);
+    wren_completes_a_purchase(&mut bb, CustodyMode::SelfCustody, confirmed);
+    let menu = Message {
+        sender: Sender::P2(P2.parse()?),
+        text: Some("menu".to_owned()),
+        files: vec![],
+    };
+    bb.receive(&menu, confirmed, &NoSpot)?;
+    answer_sends(&mut bb);
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, P2.parse()?).await?;
+    Ok((fake, folder))
+}
+
+async fn start(
+    fake: &FakeSignalCli,
+    folder: &Folder,
+    clock: &FakeClock,
+) -> Result<Bot, Box<dyn Error>> {
+    let signal = SignalCli::connect(fake.url()).await?;
+    Ok(tokio::spawn(bot::serve(
+        signal,
+        open(folder),
+        clock.clone(),
+        NoSpot,
+    )))
+}
+
+/// The payout batches once BB sends P2 a message, which it does after each due clock command.
+async fn batches_after_menu(
+    fake: &FakeSignalCli,
+    folder: &Folder,
+) -> Result<Vec<Batch>, Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let mut note_to_self = SignalCli::connect_as(fake.url(), p2.clone()).await?;
+    note_to_self.send(&p2, "menu").await?;
+    timeout(WAIT, note_to_self.receive()).await??;
+    Ok(batches(&open(folder)))
+}
+
+/// The payout batches once there is one, with no message to BB.
+async fn batches_once_returned(folder: &Folder) -> Vec<Batch> {
+    let returned = async {
+        while batches(&open(folder)).is_empty() {
+            sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let _ = timeout(WAIT, returned).await;
+    batches(&open(folder))
+}
+
+#[tokio::test]
+async fn with_no_message_the_payout_batch_is_returned_when_the_clock_moves_from_1459_to_1500_on_8_march()
+-> Result<(), Box<dyn Error>> {
+    let (fake, folder) = stopped_after_a_purchase(march(7, 10, 0)).await?;
+    let clock = FakeClock::new(march(8, 14, 59));
+    let _bot = start(&fake, &folder, &clock).await?;
+    sleep(QUIET).await;
+    let at_1459 = batches(&open(&folder));
+
+    clock.advance(MINUTE);
+
+    assert_eq!(
+        (at_1459, batches_once_returned(&folder).await),
+        (vec![], vec![batch(LOT_1, &[THE_PURCHASE])])
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn bb_stopped_from_8_to_16_march_returns_the_payout_batch_at_that_start_and_none_at_the_next()
+-> Result<(), Box<dyn Error>> {
+    let (fake, folder) = stopped_after_a_purchase(march(7, 10, 0)).await?;
+    let mut returned = vec![];
+    for started in [march(8, 14, 0), march(16, 10, 0), march(16, 11, 0)] {
+        let bot = start(&fake, &folder, &FakeClock::new(started)).await?;
+        returned.push(batches_after_menu(&fake, &folder).await?);
+        bot.abort();
+        let _ = bot.await;
+    }
+    let one = vec![batch(LOT_1, &[THE_PURCHASE])];
+    assert_eq!(returned, [vec![], one.clone(), one]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_purchase_confirmed_on_9_march_is_in_no_payout_batch_at_a_start_that_day_and_in_the_one_on_15_march()
+-> Result<(), Box<dyn Error>> {
+    let (fake, folder) = stopped_after_a_purchase(march(9, 10, 0)).await?;
+    let clock = FakeClock::new(march(9, 12, 0));
+    let _bot = start(&fake, &folder, &clock).await?;
+    let at_the_start = batches_after_menu(&fake, &folder).await?;
+
+    clock.advance(MINUTE * ((6 * 24 + 3) * 60));
+
+    assert_eq!(
+        (at_the_start, batches_once_returned(&folder).await),
+        (vec![], vec![batch(LOT_1, &[THE_PURCHASE])])
+    );
+    Ok(())
 }

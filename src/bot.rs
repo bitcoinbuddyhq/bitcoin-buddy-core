@@ -12,8 +12,8 @@ use crate::application::{Bb, Due, Outbound};
 use crate::domain::Sender;
 use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
-/// Give BB each message signal-cli delivers, run the backup-due clock command, and send what the
-/// clock driver finds due.
+/// Give BB each message signal-cli delivers, run the payout and backup clock commands, and send what
+/// the clock driver finds due.
 ///
 /// One send waits for signal-cli's answer at a time, and the bot reads on meanwhile. It runs
 /// until the connection or a write fails.
@@ -43,14 +43,14 @@ pub async fn serve(
     bb.answer_read(clock.now(), &oracle)?;
     let mut in_flight = None;
     loop {
-        let mut wake = bb.backup_due(clock.now())?;
+        let mut wake = vec![bb.payouts_due(clock.now())?, bb.backup_due(clock.now())?];
         if in_flight.is_none() {
             match bb.due(clock.now())? {
                 Due::Send(send) => {
                     signal.post(send.to(), send.body(), send.file()).await?;
                     in_flight = Some(InFlight::Send(Box::new(send)));
                 }
-                Due::At(time) => wake = Some(wake.map_or(time, |backup| backup.min(time))),
+                Due::At(time) => wake.push(Some(time)),
                 Due::Nothing => {}
             }
         }
@@ -87,7 +87,7 @@ pub async fn serve(
                 }
             },
             () = async {
-                match wake {
+                match wake.into_iter().flatten().min() {
                     Some(time) => clock.at(time).await,
                     None => pending().await,
                 }
