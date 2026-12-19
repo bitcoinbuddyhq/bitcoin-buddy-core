@@ -654,8 +654,7 @@ impl Lot {
 
     /// Whether `account` takes an external sale of `fiat` for `sats`, when the lot does. A free
     /// payment slot also takes less than its fiat for the last saleable sats while no open sale
-    /// remains, because a slot lot whose sats no longer cover its free payment slots could not
-    /// close without it.
+    /// remains.
     #[must_use]
     pub fn account_takes_external_sale(
         &self,

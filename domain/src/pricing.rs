@@ -82,8 +82,6 @@ pub enum NoSale {
     OversizedRequest {
         maximum_available: Fiat,
     },
-    /// The named amount fits on no open lot, and it is neither above the maximum available nor
-    /// below the default minimum buy.
     NoFreePaymentSlot {
         /// The fiat of each free payment slot that fits, once for each fiat, oldest lot first and
         /// then in the order P2 entered them.

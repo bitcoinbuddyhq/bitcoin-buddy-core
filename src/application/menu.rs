@@ -243,8 +243,6 @@ fn offer_screen(write: &Write<'_>, p1: &SignalNumber) -> Result<Option<offer::Sc
     Ok(stored.as_deref().and_then(offer::Screen::from_stored))
 }
 
-/// The lot of the offer BB holds for `p1`, and what it offers on `payment_slot`, or with none, for
-/// the default trade amount.
 pub(super) fn stored_offer(
     write: &Write<'_>,
     p1: &SignalNumber,

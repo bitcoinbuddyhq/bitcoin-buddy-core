@@ -32,20 +32,16 @@ pub(super) struct Screen {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::application) enum Offered {
     DefaultTradeAmount(Priced),
-    /// A slot lot's, in the order P2 entered them.
     PaymentSlots(Vec<(FiatAccountId, Priced)>),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
     Offer,
-    /// The address prompt, for the payment slot the P1 named. An offer for the default trade
-    /// amount has none.
     Address(Option<FiatAccountId>),
 }
 
 impl Offered {
-    /// What each row from `1` accepts.
     fn rows(&self) -> Vec<(Option<FiatAccountId>, Priced)> {
         match self {
             Self::DefaultTradeAmount(priced) => vec![(None, *priced)],

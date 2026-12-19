@@ -79,8 +79,6 @@ enum Above {
     ExternalSaleRecorded,
     BelowLowestSendNow,
     AcquisitionFeeRecorded(Sats),
-    /// The lot's `Current:` line, with its payment slots on a slot lot, or the line of the fiat
-    /// account P2 picked, as they are now.
     DoesNotFit(String),
 }
 

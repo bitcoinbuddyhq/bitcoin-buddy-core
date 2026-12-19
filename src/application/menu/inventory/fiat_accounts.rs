@@ -26,14 +26,12 @@ const ANOTHER_MENU: &str = "\
 2. No
 0. Go back";
 
-/// What P2 enters for each fiat account, until nothing of the purchase cost is left to place.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Kind {
     AccountCap,
     PaymentSlot,
 }
 
-/// A fiat account and its account cap or payment slot.
 #[derive(Clone, Debug)]
 pub(super) struct Placed {
     name: String,

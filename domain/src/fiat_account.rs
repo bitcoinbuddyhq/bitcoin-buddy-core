@@ -45,13 +45,10 @@ pub struct FiatAccount<'a> {
     pub takes: Takes,
 }
 
-/// The fiat one fiat account takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Takes {
     AnyFiat,
-    /// An account cap.
     UpTo(Fiat),
-    /// A payment slot's fiat.
     Exactly(Fiat),
 }
 
