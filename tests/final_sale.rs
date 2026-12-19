@@ -95,7 +95,7 @@ fn open(folder: &Folder) -> Bb {
 fn worked_lot_with_428_left_to_recover(folder: &Folder) -> Bb {
     let mut bb = open(folder);
     bb.record_lot(worked_lot(), Time(0)).unwrap();
-    bb.record_external_sale(LotId(1), send_later(795_720, 79_572))
+    bb.record_external_sale(LotId(1), send_later(795_720, 79_572), Time(0))
         .unwrap()
         .unwrap();
     bb
@@ -119,7 +119,10 @@ fn last_price_per_bitcoin(bb: &Bb) -> Option<u64> {
 
 fn record_with_428_left(folder: &Folder, sale: ExternalSale) -> (bool, Bb) {
     let mut bb = worked_lot_with_428_left_to_recover(folder);
-    let recorded = bb.record_external_sale(LotId(1), sale).unwrap().is_some();
+    let recorded = bb
+        .record_external_sale(LotId(1), sale, Time(0))
+        .unwrap()
+        .is_some();
     (recorded, bb)
 }
 

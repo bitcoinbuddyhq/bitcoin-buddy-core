@@ -172,7 +172,9 @@ fn sells_externally(bb: &mut Bb, sats: u64, fiat: u64) {
         send: Sending::Later,
         note: None,
     };
-    bb.record_external_sale(LotId(1), sale).unwrap().unwrap();
+    bb.record_external_sale(LotId(1), sale, Time(0))
+        .unwrap()
+        .unwrap();
 }
 
 fn closes_at_a_loss(bb: &mut Bb) {

@@ -937,7 +937,7 @@ fn inventory_after_an_external_sale_of_795720_sats_for_79572_fiat_shows_270946_s
         send: Sending::Later,
         note: None,
     };
-    bb.record_external_sale(LotId(1), sale).unwrap();
+    bb.record_external_sale(LotId(1), sale, Time(0)).unwrap();
     send(&mut bb, "menu");
     assert_eq!(
         send(&mut bb, "3").as_deref(),

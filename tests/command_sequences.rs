@@ -281,7 +281,7 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                     let lot = one_of_4_lots(rest);
                     let recorded = before.iter().find(|(id, ..)| *id == lot);
                     let sale = external_sale(rest / 4, recorded.map(|(_, lot, _)| lot));
-                    bb.record_external_sale(lot, sale).unwrap();
+                    bb.record_external_sale(lot, sale, Time(0)).unwrap();
                     Step::RecordAnExternalSale
                 }
                 9..=10 => {

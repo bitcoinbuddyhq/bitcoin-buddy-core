@@ -456,7 +456,9 @@ fn after_p2_cancels_wren_s_sale_lot_sales_lists_the_external_sale_and_not_wren_s
         },
         note: None,
     };
-    desk.bb.record_external_sale(LotId(1), sale).unwrap();
+    desk.bb
+        .record_external_sale(LotId(1), sale, desk.now)
+        .unwrap();
     desk.records("cancel_p1_sale");
     let replies = ["menu", "3", "2", "2"].map(|text| desk.p2(text));
     assert_eq!(replies[3].as_deref(), Some(LOT_SALES_WITHOUT_WREN_S));

@@ -135,7 +135,10 @@ impl Desk {
             send,
             note: None,
         };
-        let recorded = self.bb.record_external_sale(LotId(1), sale).unwrap();
+        let recorded = self
+            .bb
+            .record_external_sale(LotId(1), sale, Time(0))
+            .unwrap();
         assert!(recorded.is_some(), "the external sale did not record");
     }
 

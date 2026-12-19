@@ -112,7 +112,9 @@ fn names(bb: &mut Bb, p1: &str, fiat: u64, spot: u64, now: Time) -> Option<SaleO
 }
 
 fn records(bb: &mut Bb, sale: ExternalSale) -> bool {
-    bb.record_external_sale(LotId(1), sale).unwrap().is_some()
+    bb.record_external_sale(LotId(1), sale, Time(0))
+        .unwrap()
+        .is_some()
 }
 
 /// The worked lot, and Wren, Cid, and Ada with no sale.

@@ -555,7 +555,9 @@ fn a_restart_on_lot_2s_screen_at_its_acquisition_fee_prompt_and_on_its_confirm_c
         send: Sending::Later,
         note: None,
     };
-    bb.record_external_sale(LotId(2), sale).unwrap().unwrap();
+    bb.record_external_sale(LotId(2), sale, Time(0))
+        .unwrap()
+        .unwrap();
     send(&mut bb, &p2, "2");
 
     let mut replies = vec![];

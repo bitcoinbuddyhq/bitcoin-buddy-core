@@ -204,9 +204,10 @@ impl<E: ElectrumRpc> Bb<E> {
         &mut self,
         lot: LotId,
         sale: ExternalSale,
+        now: Time,
     ) -> Result<Option<LotEventId>, sqlite::Error> {
         let mut write = self.database.write()?;
-        let recorded = record_external_sale(&mut write, lot, sale, clock::now())?;
+        let recorded = record_external_sale(&mut write, lot, sale, now)?;
         write.commit()?;
         Ok(recorded)
     }
