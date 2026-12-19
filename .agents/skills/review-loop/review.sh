@@ -1,8 +1,8 @@
 #!/bin/sh
 # The commands of the review loop. SKILL.md says when to run each. Run them in a checkout of the pull request's branch.
-#   review.sh models PR       start a round: Codex and Grok review the PR's whole diff
+#   review.sh models PR       start a round: Codex, Grok, and Gemini review the PR's whole diff
 #   review.sh settle PR ID SEVERITY fix|fixed|noted|dismissed|asked NOTE   record a verdict, or change it
-#   review.sh discuss PR      send the round's verdicts to Codex and Grok, and print each disagreement
+#   review.sh discuss PR      send the round's verdicts to every reviewer, and print each disagreement
 #   review.sh coderabbit PR   wait for CodeRabbit's review of the last commit, and ask for it if CodeRabbit skipped it
 #   review.sh findings PR     CodeRabbit's findings with no final verdict
 #   review.sh settled PR      every verdict
@@ -45,13 +45,13 @@ latest() {
 	printf '%s' "$n"
 }
 
-## Codex and Grok
+## Codex, Grok, and Gemini
 
 # The runner of the installed pstack, which starts another vendor's CLI read-only and writes a receipt.
 pstack_skills() {
 	list=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json
 	path=$(jq -r '[.plugins | to_entries[] | select(.key | startswith("pstack@")) | .value[].installPath] | last // empty' "$list" 2>/dev/null) || path=
-	[ -x "$path/skills/poteto-mode/scripts/runner/pstack-runner" ] || die 1 "pstack is not installed, so Codex and Grok cannot run."
+	[ -x "$path/skills/poteto-mode/scripts/runner/pstack-runner" ] || die 1 "pstack is not installed, so Codex, Grok, and Gemini cannot run."
 	printf '%s/skills/poteto-mode' "$path"
 }
 
@@ -82,8 +82,9 @@ lane() {
 
 newer="The pull request got a newer commit than the one they read. Pull, and start a new round."
 
-# Both reviewers on the prompt $1, with their files in $out.
-both() {
+# Every reviewer on the prompt $1, with their files in $out.
+reviewers='codex grok gemini'
+all() {
 	{
 		printf 'Read %s/worker.md before anything else.\n\n' "$poteto"
 		cat "$skill/$1"
@@ -93,9 +94,10 @@ both() {
 	codex=$!
 	lane grok cursor grok-4.7-xhigh default &
 	grok=$!
+	lane gemini agy gemini-4-neon high &
+	gemini=$!
 	dropped=0
-	wait "$codex" || dropped=1
-	wait "$grok" || dropped=1
+	for pid in "$codex" "$grok" "$gemini"; do wait "$pid" || dropped=1; done
 	at_pr_head || die 7 "$newer"
 	return "$dropped"
 }
@@ -113,12 +115,12 @@ models() {
 	[ -s "$out/diff.patch" ] || die 1 "The pull request has no diff to review."
 	gh pr view "$pr" --json title,body --jq '"# " + .title + "\n\n" + .body' >"$out/pull-request.md"
 	cp "$settled" "$out/settled.tsv"
-	both review.md
+	all review.md
 }
 
 # The ids of round $n's findings, from the count that ends each report.
 finding_ids() {
-	for name in codex grok; do
+	for name in $reviewers; do
 		count=$(sed -n 's/.*FINDINGS: *\([0-9][0-9]*\).*/\1/p' "$round/$name.md" 2>/dev/null | tail -n 1)
 		i=0
 		while [ "$i" -lt "${count:-0}" ]; do
@@ -142,14 +144,14 @@ discuss() {
 		return
 	fi
 	out=$round/exchange-$(($(latest "$round/exchange") + 1))
-	verdicts=$(grep -E "^(codex|grok)-$n-" "$settled")
+	verdicts=$(grep -E "^($(echo "$reviewers" | tr ' ' '|'))-$n-" "$settled")
 	mkdir "$out"
 	printf '%s\n' "$verdicts" >"$out/verdicts.tsv"
 	dropped=0
-	both discuss.md || dropped=1
+	all discuss.md || dropped=1
 
 	open=0
-	for name in codex grok; do
+	for name in $reviewers; do
 		[ -s "$out/$name.md" ] || continue
 		for id in $(printf '%s\n' "$verdicts" | cut -f1); do
 			answer=$(tr -d '*`' <"$out/$name.md" | sed -n "s/^[-# ]*\($id: \)/\1/p" | head -n 1)

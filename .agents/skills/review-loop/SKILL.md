@@ -1,6 +1,6 @@
 ---
 name: review-loop
-description: Take an open pull request through up to three rounds of review by Codex and Grok, where Claude settles each finding with them before it fixes anything, and then through CodeRabbit. Fixes the critical and major findings, and notes the rest in ISSUE.md. Use right after a pull request opens, for "/review-loop 15", "run the review loop", or "address the CodeRabbit comments".
+description: Take an open pull request through up to three rounds of review by Codex, Grok, and Gemini, where Claude settles each finding with them before it fixes anything, and then through CodeRabbit. Fixes the critical and major findings, and notes the rest in ISSUE.md. Use right after a pull request opens, for "/review-loop 15", "run the review loop", or "address the CodeRabbit comments".
 ---
 
 # Review loop
@@ -13,28 +13,28 @@ Work in a checkout of the pull request's branch, with no uncommitted changes. If
 
 | Command | What it does |
 |---|---|
-| `models` | Starts a round. Codex `gpt-6.2-sol` at xhigh and Cursor `grok-4.7-xhigh` review the whole diff, read-only. The reports are in `var/review-loop/<PR>/round-<n>/` |
+| `models` | Starts a round. Codex `gpt-6.2-sol` at xhigh, Cursor `grok-4.7-xhigh`, and Antigravity `gemini-4-neon` at high review the whole diff, read-only. The reports are in `var/review-loop/<PR>/round-<n>/` |
 | `settle` | Records a verdict, or changes it: `settle <PR> <id> <severity> fix\|fixed\|noted\|dismissed\|asked "<why>"` |
-| `discuss` | Sends the round's verdicts to both reviewers, once every finding has one, and prints each one they do not agree with |
+| `discuss` | Sends the round's verdicts to every reviewer, once every finding has one, and prints each one they do not agree with |
 | `coderabbit` | Waits for CodeRabbit's review of the last commit, and asks for it, once, if CodeRabbit skipped the commit |
 | `findings` | Prints CodeRabbit's findings that have no final verdict, worst first |
 | `settled` | Prints every verdict |
 
 Run `models`, `discuss`, and `coderabbit` in the background. Do not change the checkout while `models` or `discuss` runs, because the reviewers read it.
 
-It needs `gh`, `jq`, pstack, `codex`, and `cursor-agent`. Where one is missing, as on Cursor Cloud, run the step that works and say in the pull request which did not run.
+It needs `gh`, `jq`, pstack, `codex`, `cursor-agent`, and `agy`. Where one is missing, as on Cursor Cloud, run the step that works and say in the pull request which did not run.
 
-## 1. Codex and Grok, up to three rounds
+## 1. Codex, Grok, and Gemini, up to three rounds
 
-1. Run `models`, and read both reports.
+1. Run `models`, and read every report.
 2. Give each finding a verdict, as [Verdicts](#verdicts) says. Its id is the reviewer, the round, and its place in the report, such as `grok-1-2`.
 3. Run `discuss`. Where a reviewer disagrees, check what it says against the code. Change the verdict if it is right. If it is not, put your answer to it in the reason. Then run `discuss` again, until it prints `aligned`.
 4. Fix every `fix`, push once, and settle each one as `fixed` with the commit. That ends the round.
 5. If the round fixed anything, start the next one. After a round with nothing to fix, or after the third, go on to CodeRabbit.
 
-Change a verdict for evidence, not to end the discussion. After three exchanges, settle what is still open as `asked`, with both views in the reason, and go on.
+Change a verdict for evidence, not to end the discussion. After three exchanges, settle what is still open as `asked`, with each view in the reason, and go on.
 
-A `DROPPED` reviewer failed twice. Go on with the other, and say so in the report. Never replace it with another model. On exit 7, pull, and start the round again.
+A `DROPPED` reviewer failed twice. Go on with the others, and say so in the report. Never replace it with another model. On exit 7, pull, and start the round again.
 
 ## 2. CodeRabbit, once
 
