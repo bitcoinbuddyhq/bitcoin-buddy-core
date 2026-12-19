@@ -4,7 +4,7 @@ version: 3
 language: en-US
 reviews:
   auto_review:
-    # The review-loop skill asks for the review by comment, after Codex and Grok.
+    # The review-loop skill asks for the review by comment, after Codex, Grok, and Gemini.
     enabled: false
   behavior:
     path_filters:
