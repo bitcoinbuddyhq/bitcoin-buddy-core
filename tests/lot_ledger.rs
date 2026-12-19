@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::{fs, process};
 
 use bitcoin_buddy::adapters::sqlite::{Database, Error};
+use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CancelledBy, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, OpenedBy,
     PayoutTransaction, Recorded, SaleCustody, SaleOpened, SaleState, Screenshot, Sending, Time,
@@ -210,7 +211,7 @@ impl<'c> Desk<'c> {
                     purchase_cost: fiat(&terms["purchase_cost"]),
                     acquisition_price: per_bitcoin(&terms["acquisition_price"]),
                     base_price: per_bitcoin(&terms["base_price"]),
-                    fiat_account: text(&terms["fiat_account"]).to_owned(),
+                    fiat_accounts: FiatAccounts::one(text(&terms["fiat_account"])),
                     offering: if act.get("offered").and_then(Value::as_bool) == Some(true) {
                         Offering::Offered(rate_png())
                     } else {
@@ -236,6 +237,7 @@ impl<'c> Desk<'c> {
                 sale: self.place(&act["sale"]),
             },
             "record an external sale" => LotEvent::ExternalSale(ExternalSale {
+                fiat_account: FiatAccountId(0),
                 fiat: fiat(&act["fiat"]),
                 sats: sats(&act["sats"]),
                 send: match &act["send"] {
@@ -283,6 +285,7 @@ impl<'c> Desk<'c> {
                 },
                 mode => panic!("{mode}"),
             },
+            fiat_account: FiatAccountId(0),
             fiat: fiat(&act["fiat"]),
             sats: sats(&act["sats"]),
             price: per_bitcoin(&act["price"]),

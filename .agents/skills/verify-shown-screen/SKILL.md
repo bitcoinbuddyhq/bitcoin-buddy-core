@@ -120,6 +120,7 @@ Left out:
 
 - What a digit does on its screen, other than `1` on an offer, and I've paid and Cancel on the pay screen: prices, lots, and the wording. The seam tests cover those.
 - The bitcoin address that opens a self-custody sale from an offer. It is one write, as `1` is for a custody P1. The seam tests cover it.
+- A P1 `send_offers` skips because their default trade amount is above every account cap. That P1's rows stay as they were. The seam tests cover it.
 - Sale expiry, the other way a sale ends. No Code item on `main` builds it yet.
 - P2's `menu` and onboarding's `start`. They share `answer_read`, `open_screen`, and `answered` with a wake word, but the model and the replay have only P1s who finished onboarding.
 - A screen that changed under its sender with no new send, such as a list whose record changed. [Menu](../../../docs/spec/menu.md) has its own rule for that.

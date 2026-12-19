@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
 };
@@ -132,9 +133,9 @@ Default minimum buy set.
 
 const TO_THE_DEFAULT_MINIMUM_BUY_PROMPT: &str = "menu 6 2";
 const TO_THE_ACQUISITION_PRICE_PROMPT: &str = "menu 3 1 1066666";
-const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
-const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";
-const A_SECOND_LOT_THEN_OPEN_A_LOT: &str = "1 1 266666 7500000 8000000 p2-lot@fixture 2 2 1 2";
+const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 1";
+const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2 2";
+const A_SECOND_LOT_THEN_OPEN_A_LOT: &str = "1 1 266666 7500000 8000000 1 p2-lot@fixture 2 2 1 2";
 
 fn open(folder: &Folder) -> Bb {
     Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
@@ -233,7 +234,7 @@ fn wren_on_her_offer(folder: &Folder) -> Bb {
         acquisition_price: rate(7_500_000),
         purchase_cost: 80_000.into(),
         base_price: rate(8_000_000),
-        fiat_account: "p2-lot@fixture".to_owned(),
+        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
         offering: Offering::Offered(Screenshot::try_from(&rate_png()).unwrap()),
         comment: None,
     };
@@ -445,7 +446,7 @@ fn p2_at_the_acquisition_price_prompt_records_the_worked_lot_after_a_restart() {
 
     let before = lots(&bb);
     let base_price_prompt = send(&mut bb, &p2, "7500000");
-    for text in "8000000 p2-lot@fixture 2 2 1".split(' ') {
+    for text in "8000000 1 p2-lot@fixture 2 2 1".split(' ') {
         send(&mut bb, &p2, text);
     }
     assert_eq!(
@@ -548,6 +549,7 @@ fn a_restart_on_lot_2s_screen_at_its_acquisition_fee_prompt_and_on_its_confirm_c
         send(&mut bb, &p2, text);
     }
     let sale = ExternalSale {
+        fiat_account: FiatAccountId(0),
         fiat: 20_000.into(),
         sats: 100_000.into(),
         send: Sending::Later,

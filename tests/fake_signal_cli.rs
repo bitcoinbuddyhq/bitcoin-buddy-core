@@ -14,6 +14,7 @@ use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{BackupHolder, BackupKey, Bb, restore};
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, FixedSpot, Sent, terminal};
+use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{
     CustodyMode, LotId, Offering, Recorded, SaleState, Screenshot, Time,
 };
@@ -144,10 +145,10 @@ const RATE_PNG: &[u8] = b"\x89PNG\r\n\x1a\nrate";
 const NOTE_PNG: &[u8] = b"\x89PNG\r\n\x1a\nnote";
 const RATES_PDF: &[u8] = b"%PDF-1.7\nrates";
 
-const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 1";
-const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2";
-const WORKED_LOT_RECORDED: &str = "menu 3 1 1066666 7500000 8000000 p2-lot@fixture 2 2 1";
-const TO_THE_SECOND_LOTS_CONFIRM: &str = "menu 3 1 266666 7500000 8000000 p2-lot@fixture 2 2";
+const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 1";
+const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2 2";
+const WORKED_LOT_RECORDED: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2 2 1";
+const TO_THE_SECOND_LOTS_CONFIRM: &str = "menu 3 1 266666 7500000 8000000 1 p2-lot@fixture 2 2";
 
 const LOT_1_RECORDED: &str = "\
 Lot 1 recorded.
@@ -290,7 +291,7 @@ fn ada_on_an_offer_of_10000(folder: &Folder, p2: &SignalNumber) -> Result<(), Bo
         acquisition_price: FiatPerBitcoin::per_bitcoin(7_500_000.into())?,
         purchase_cost: 80_000.into(),
         base_price: FiatPerBitcoin::per_bitcoin(8_000_000.into())?,
-        fiat_account: "p2-lot@fixture".to_owned(),
+        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
         offering: Offering::Offered(Screenshot::try_from(&rate_png).unwrap()),
         comment: None,
     };

@@ -3,6 +3,7 @@ mod support;
 
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, LotState, Offering, Recorded, Sending, Time,
 };
@@ -58,6 +59,7 @@ fn ada() -> NewP1 {
 
 fn send_later(sats: u64, fiat: u64) -> ExternalSale {
     ExternalSale {
+        fiat_account: FiatAccountId(0),
         fiat: fiat.into(),
         sats: sats.into(),
         send: Sending::Later,
@@ -71,7 +73,7 @@ fn worked_lot() -> Recorded {
         acquisition_price: spot(7_500_000),
         purchase_cost: 80_000.into(),
         base_price: spot(8_000_000),
-        fiat_account: "p2-lot@fixture".to_owned(),
+        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
         offering: Offering::NotOffered,
         comment: None,
     }
@@ -83,7 +85,7 @@ fn newer_lot() -> Recorded {
         acquisition_price: spot(7_500_000),
         purchase_cost: 20_000.into(),
         base_price: spot(8_000_000),
-        fiat_account: "p2-newer@fixture".to_owned(),
+        fiat_accounts: FiatAccounts::one("p2-newer@fixture"),
         offering: Offering::NotOffered,
         comment: None,
     }
@@ -95,7 +97,7 @@ fn newer_lot_at_base_price_5000000() -> Recorded {
         acquisition_price: spot(4_000_000),
         purchase_cost: 20_000.into(),
         base_price: spot(5_000_000),
-        fiat_account: "p2-newer@fixture".to_owned(),
+        fiat_accounts: FiatAccounts::one("p2-newer@fixture"),
         offering: Offering::NotOffered,
         comment: None,
     }

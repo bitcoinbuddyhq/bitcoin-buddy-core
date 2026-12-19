@@ -55,17 +55,6 @@ Not settled:
 - Whether a P1's message that no screen uses, such as `thanks`, stays out of the file too. That drops the write that keeps a message signal-cli no longer holds ([messaging](docs/spec/messaging.md)), so it needs an ADR.
 - Whether BB clears `bitcoin-buddy.db-wal` after each write. That costs a flush per write, and an open read, such as a backup's, can block it.
 
-## 17. Can a P1 who cannot pay one fiat account get another?
-
-Settle this before Code item `split-lot`.
-
-A split lot puts a sale on the fiat account with the least recovered fiat and reserved fiat, and a tie goes to the account P2 entered first ([fiat account](docs/spec/fiat-account.md)). A cancellation releases the sale, the accounts tie again, and that P1's next sale gets the same account. A P1 whose bank cannot pay that account, or an account that stops taking payment, keeps getting it, and the other account stays idle.
-
-Not settled:
-
-- Whether the pick skips the account of that P1's sale cancelled before I've paid.
-- Whether P2 can mark one fiat account of a lot as not taking payment.
-
 ## 18. Should BB move its Signal client to presage?
 
 Settle this before Code item `verifiable-build`. It would change that item's Termux target and the phone setup of `on-device-check`.
@@ -196,3 +185,10 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`purchases.rs:140`](tests/purchases.rs): No test fails when a row in Purchases ends in the date its sale opened, because the helper opens each sale and confirms its fiat at one time. Codex.
 - [`purchases.rs:332`](tests/purchases.rs): No test fails when a restart takes a P1 from the second page of Purchases back to the first. Codex.
 - [`inventory.md:28`](.agents/skills/verify-bb/features/inventory.md): The Acquisition fee step expects `Lot 1: closing`, but the Lot sales step before it now confirms Asha's sale, so the lot is settlement pending. Open another sale first, or run this step before P2 confirms. Codex.
+
+## PR 27
+
+- [`mod.rs:645`](src/application/mod.rs): If code calls `Bb::set_default_minimum_buy` while Record a lot waits at its confirm, a cap can fall below the new minimum, and Confirm panics. P2 cannot do this in the menus, because opening Desk leaves Record a lot. Return P2 to the fiat accounts instead. Codex and CodeRabbit.
+- [`external_sale.rs:268`](src/application/menu/inventory/external_sale.rs): Bank details that P2 typed as numbered lines, such as `2. IFSC: ...`, look like rows of the fiat account menu. `2` opens BB's row 2, and the confirm names that account. Other screens also show typed text as typed. Codex, which rated it major.
+- [`SKILL.md:123`](.agents/skills/verify-shown-screen/SKILL.md): It says the seam tests cover a P1 that `send_offers` skips for the caps. No test gives that P1 an earlier offer and checks that it still opens a sale. Codex.
+- [`record-lot.md:45`](.agents/skills/verify-bb/features/record-lot.md): "4/7 takes any text as a fiat account" is true only of the fiat-account prompt, and 4/7 is also the how-paid, add-another, and cap screens. Codex.

@@ -4,7 +4,7 @@ This file owns split lots, slot lots, and which fiat account a sale or an extern
 
 ## Record the fiat accounts
 
-P2 records a lot as a split lot or a slot lot ([inventory](inventory.md)). A split lot has one or more fiat accounts. It has an account cap on every fiat account or on none. Each cap is at least the default minimum buy, and the caps add up to the purchase cost. A slot lot has one or more payment slots. Each is at least the default minimum buy and not more than the maximum buy, and they add up to the purchase cost, so the lot recovers its purchase cost exactly when every payment slot is paid ([ADR-0002](../adr/0002-lock-lots-at-exact-cost-recovery.md)). A cap or a payment slot outside those bounds, or caps or payment slots that do not add up to the purchase cost, do not record the lot. The default minimum buy does not change while a lot is offered or open ([minimum buy](minimum-buy.md)), so a cap or a payment slot stays within it.
+P2 records a lot as a split lot or a slot lot ([inventory](inventory.md)). A split lot has one or more fiat accounts. It has an account cap on every fiat account or on none. Each cap is at least the default minimum buy, and the caps add up to the purchase cost. P2 can enter the same account more than once. Each entry is its own fiat account, with its own account cap when the lot has caps. A slot lot has one or more payment slots. Each is at least the default minimum buy and not more than the maximum buy, and they add up to the purchase cost, so the lot recovers its purchase cost exactly when every payment slot is paid ([ADR-0002](../adr/0002-lock-lots-at-exact-cost-recovery.md)). A cap or a payment slot outside those bounds, or caps or payment slots that do not add up to the purchase cost, do not record the lot. The default minimum buy does not change while a lot is offered or open ([minimum buy](minimum-buy.md)), so a cap or a payment slot stays within it.
 
 ## Split lot
 
@@ -40,7 +40,7 @@ P2 confirms an inventory lot with its fiat accounts.
 
 The split-lot cases run with Code item `split-lot`. The slot-lot cases run with Code item `slot-lot` ([roadmap](../roadmap.md)).
 
-Given the worked lot's net sats, prices, and purchase cost of 80,000, and the default minimum buy 1,000, fiat accounts `p2-upi1@fixture` and `p2-upi2@fixture` with no caps record an open split lot with those two fiat accounts. Caps of 40,000 and 40,000 record it with those caps. Caps of 40,000 and 39,999 do not record a lot. Caps of 999 and 79,001 do not record a lot. Payment slots `p2-upi1@fixture` for 46,480 and `p2-upi2@fixture` for 33,520 record an open slot lot with those payment slots. Payment slots of 46,480 and 33,519 do not record a lot. Payment slots of 29,999 and 50,001 do not record a lot. Payment slots of 999 and 79,001 do not record a lot.
+Given the worked lot's net sats, prices, and purchase cost of 80,000, and the default minimum buy 1,000, fiat accounts `p2-upi1@fixture` and `p2-upi2@fixture` with no caps record an open split lot with those two fiat accounts. Caps of 40,000 and 40,000 record it with those caps. Caps of 40,000 and 39,999 do not record a lot, and with the Electrum plugin on BB asks the daemon for no deposit address. Caps of 40,000 and 40,001 do not record a lot. Caps of 999 and 79,001 do not record a lot. Payment slots `p2-upi1@fixture` for 46,480 and `p2-upi2@fixture` for 33,520 record an open slot lot with those payment slots. Payment slots of 46,480 and 33,519 do not record a lot. Payment slots of 29,999 and 50,001 do not record a lot. Payment slots of 999 and 79,001 do not record a lot.
 
 ### Command: open a sale — fiat account
 
@@ -62,6 +62,8 @@ The split-lot cases run with Code item `split-lot`. The slot-lot case runs with 
 
 Given the split lot with caps and the P1's open sale of 40,000 on `p2-upi1@fixture`, P2 cancels it. Cap left on `p2-upi1@fixture` is 40,000. The P1 names 40,000. The sale opens on `p2-upi1@fixture`. Standing alone, P2 confirms fiat for that sale. Recovered fiat is 40,000. Cap left on `p2-upi1@fixture` is 0. Another P1, with base premium 4% and no completed purchase, names 40,000. The sale opens on `p2-upi2@fixture`.
 
+Given the split lot with no caps and the P1's open sale of 46,480 on `p2-upi1@fixture`, P2 confirms fiat for that sale. The P1C names 33,520. The sale opens on `p2-upi2@fixture`.
+
 Given the slot lot and the P1's open sale of 46,480 on `p2-upi1@fixture`, P2 cancels it. The P1C names 46,480. The sale opens on `p2-upi1@fixture`, with price 8,380,000 per bitcoin and sale allocation 554,653 sats.
 
 ### Command: send offers — fiat account
@@ -80,7 +82,7 @@ A P1 accepts an offer on a split lot, or one payment slot of an offer on a slot 
 
 The split-lot case runs with Code item `split-lot`. The slot-lot case runs with Code item `slot-lot`.
 
-Given the split lot with caps and the P1C's offer sent, the P1C accepts. The sale opens on `p2-upi1@fixture`, with fiat 33,520 and sale allocation 400,000 sats. Cap left is 6,480 on `p2-upi1@fixture` and 40,000 on `p2-upi2@fixture`. The lot stays offered.
+Given the split lot with caps and the P1C's offer sent, the P1C accepts. The sale opens on `p2-upi1@fixture`, with fiat 33,520 and sale allocation 400,000 sats. Cap left is 6,480 on `p2-upi1@fixture` and 40,000 on `p2-upi2@fixture`. The lot stays offered. Standing alone, a send-later external sale of 100,000 sats and 8,000 fiat on each fiat account leaves each a cap left of 32,000, and the P1C accepts. No sale opens. Reserved fiat stays 0. The lot stays offered.
 
 Given the slot lot and both offers sent, the P1 accepts 46,480. The sale opens on `p2-upi1@fixture`, with sale allocation 560,000 sats. The P1C accepts 46,480. No sale opens. The offer stays. Reserved fiat stays 46,480. The P1C accepts 33,520. The sale opens on `p2-upi2@fixture`, with sale allocation 400,000 sats. Reserved fiat is 80,000. The lot is closing.
 
@@ -92,8 +94,18 @@ The split-lot case runs with Code item `split-lot`. The slot-lot case that close
 
 Given the split lot with caps, send later on `p2-upi1@fixture` for 493,750 sats and 39,500 fiat records. Recovered fiat is 39,500. Cap left on `p2-upi1@fixture` is 500. The lot stays open. Send later on `p2-upi1@fixture` for 6,262 sats and 501 fiat does not record. Send later on `p2-upi1@fixture` for 6,250 sats and 500 fiat records. Recovered fiat is 40,000. Cap left on `p2-upi1@fixture` is 0. The lot stays open.
 
+Given the split lot with no caps and send later on `p2-upi1@fixture` for 100,000 sats and 8,000 fiat, the P1 names 46,480. The sale opens on `p2-upi2@fixture`.
+
 Given the slot lot, send later on the `p2-upi1@fixture` payment slot for 900,000 sats and 46,480 fiat records. Saleable sats are 166,666. Send later on the `p2-upi2@fixture` payment slot for 100,000 sats and 13,000 fiat does not record. Send later there for 166,666 sats and 13,000 fiat records. Recovered fiat is 59,480. Saleable sats are 0. The lot is closed at a loss.
 
 Given the slot lot and the P1's open sale of 46,480 on `p2-upi1@fixture`, saleable sats are 506,666. Send later on the `p2-upi2@fixture` payment slot for 506,666 sats and 33,000 fiat does not record. Recovered fiat stays 0. Reserved fiat stays 46,480. The lot stays open.
 
 Given the slot lot, send later on the `p2-upi2@fixture` payment slot for 412,500 sats and 33,000 fiat does not record. Send later there for 419,000 sats and 33,520 fiat records. Recovered fiat is 33,520. The P1C names 33,520. No sale opens. The P1 names 46,480. The sale opens on `p2-upi1@fixture`. The lot is closing.
+
+### Command: append a lot event — fiat account
+
+A sale or an external sale is appended to a split lot's lot ledger, naming a fiat account.
+
+This runs with Code item `split-lot`.
+
+Given the split lot with caps and an external sale of 493,750 sats and 39,500 fiat on `p2-upi1@fixture`, whose cap left is then 500, each lot event below stands alone. The lot ledger refuses a sale of 6,250 sats and 500 fiat on no fiat account of the lot, and an external sale of them there. It refuses a sale of 6,262 sats and 501 fiat on `p2-upi1@fixture`, and an external sale of them there. It accepts a sale of 6,250 sats and 500 fiat on `p2-upi1@fixture`, and an external sale of them there.

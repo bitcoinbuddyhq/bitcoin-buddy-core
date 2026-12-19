@@ -6,6 +6,7 @@ use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{AcceptanceOutcome, Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, Recorded, SaleState,
     Screenshot, Sending, Time,
@@ -106,6 +107,7 @@ impl Desk {
             }
             "record an external sale" => {
                 let sale = ExternalSale {
+                    fiat_account: FiatAccountId(0),
                     fiat: number(&act["fiat"]).into(),
                     sats: number(&act["sats"]).into(),
                     send: match text(&act["send"]) {
@@ -223,7 +225,7 @@ impl Desk {
             acquisition_price: per_bitcoin(&terms["acquisition_price"]),
             purchase_cost: number(&terms["purchase_cost"]).into(),
             base_price: per_bitcoin(&terms["base_price"]),
-            fiat_account: text(&terms["fiat_account"]).to_owned(),
+            fiat_accounts: FiatAccounts::one(text(&terms["fiat_account"])),
             offering: if offered {
                 Offering::Offered(screenshot())
             } else {

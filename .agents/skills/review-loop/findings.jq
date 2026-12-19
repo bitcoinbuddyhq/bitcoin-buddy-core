@@ -19,13 +19,14 @@ def architecture:
   | {id: "a\($review.id)-\(.key + 1)", severity: (.value | severity), commit: $review.commit_id, where: "architecture", text: (.value | plain)};
 
 # The badge is in the summary or the item before the title, and the severity is in the line that names the file.
+# An item that CodeRabbit did not verify has no title, and starts with that line.
 def listed:
   . as $review | .body
-  | [scan("((?:<li><div>|<summary>)[^\\n]*?<strong>([^\\n]*?)</strong></(?:div|summary)>\\s*<div>(<code>[^\\n]*)</div>)([\\s\\S]*?)<!-- cr-comment:v1:(\\w+)")]
+  | [scan("((?:<li><div>(?=<code>)|(?:<li><div>|<summary>)[^\\n]*?<strong>([^\\n]*?)</strong></(?:div|summary)>\\s*<div>)(<code>[^\\n]*)</div>)([\\s\\S]*?)<!-- cr-comment:v1:(\\w+)")]
   | same($review.body | count("<!-- cr-comment:v1:"); "comment")
   | .[]
   | {id: "c\(.[4][0:12])", severity: (.[0] | severity), commit: $review.commit_id,
-     where: ([.[2] | scan("<code>([^<]*)</code>")[0] | plain] | join(":")), text: ((.[1] + " " + (.[3] | before_prompt)) | plain)};
+     where: ([.[2] | scan("<code>([^<]*)</code>")[0] | plain] | join(":")), text: (((.[1] // "") + " " + (.[3] | before_prompt)) | plain)};
 
 def thread:
   .comments.nodes[0] as $first

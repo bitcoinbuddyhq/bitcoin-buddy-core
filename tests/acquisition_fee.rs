@@ -7,6 +7,7 @@ use std::path::Path;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
 };
@@ -128,6 +129,7 @@ impl Desk {
 
     fn sells_externally(&mut self, send: Sending) {
         let sale = ExternalSale {
+            fiat_account: FiatAccountId(0),
             fiat: 80_000.into(),
             sats: 1_000_000.into(),
             send,
@@ -144,7 +146,7 @@ impl Desk {
             acquisition_price: per_bitcoin(&terms["acquisition_price"]),
             purchase_cost: number(&terms["purchase_cost"]).into(),
             base_price: per_bitcoin(&terms["base_price"]),
-            fiat_account: text(&terms["fiat_account"]).to_owned(),
+            fiat_accounts: FiatAccounts::one(text(&terms["fiat_account"])),
             offering: Offering::NotOffered,
             comment: None,
         }

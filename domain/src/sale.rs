@@ -22,13 +22,22 @@ pub struct OpenSale<'a> {
 }
 
 /// Each open sale of every lot, oldest lot first.
+///
+/// # Panics
+///
+/// A sale is on no fiat account of its lot, which the lot ledger refuses.
 pub fn open_sales(lots: &[(LotId, Lot)]) -> impl Iterator<Item = OpenSale<'_>> {
     lots.iter().flat_map(|(lot, held)| {
-        held.open_sales().map(move |(sale, opened)| OpenSale {
-            sale: SaleRef { lot: *lot, sale },
-            opened,
-            fiat_account: &held.recorded().fiat_account,
-            marked_paid: held.sale_state(sale) == Some(SaleState::Open { marked_paid: true }),
+        held.open_sales().map(move |(sale, opened)| {
+            let account = held.recorded().fiat_accounts.get(opened.fiat_account);
+            OpenSale {
+                sale: SaleRef { lot: *lot, sale },
+                opened,
+                fiat_account: account
+                    .expect("a sale is on a fiat account of its lot")
+                    .name,
+                marked_paid: held.sale_state(sale) == Some(SaleState::Open { marked_paid: true }),
+            }
         })
     })
 }

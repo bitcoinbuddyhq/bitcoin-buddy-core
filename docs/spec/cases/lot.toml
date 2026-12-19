@@ -5,20 +5,20 @@ new_database_file = true
 
 [root.desk_kept_file]
 rows = [
-  { at = 1_793_545_200_000, kind = "lot recorded", fields = '''{"net_sats":1066666,"purchase_cost":80000,"acquisition_price":[7500000,100000000],"base_price":[8000000,100000000],"fiat_account":"p2-lot@fixture","offered":true,"screenshot":{"id":"9bd8f2c1.png","file_name":"rate.png","content_type":"image/png"}}''' },
-  { at = 1_793_548_800_000, kind = "sale opened", fields = '''{"by":"offer acceptance","p1":1,"custody_mode":"self-custody","destination":"bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh","fiat":46480,"sats":560000,"price":[8300000,100000000]}''' },
+  { at = 1_793_545_200_000, kind = "lot recorded", fields = '''{"net_sats":1066666,"purchase_cost":80000,"acquisition_price":[7500000,100000000],"base_price":[8000000,100000000],"fiat_accounts":[{"name":"p2-lot@fixture"}],"offered":true,"screenshot":{"id":"9bd8f2c1.png","file_name":"rate.png","content_type":"image/png"}}''' },
+  { at = 1_793_548_800_000, kind = "sale opened", fields = '''{"by":"offer acceptance","p1":1,"custody_mode":"self-custody","destination":"bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh","fiat_account":0,"fiat":46480,"sats":560000,"price":[8300000,100000000]}''' },
   { at = 1_793_548_800_000, kind = "cancellation", fields = '''{"sale":1,"by":"P1"}''' },
-  { at = 1_793_552_400_000, kind = "sale opened", fields = '''{"by":"offer acceptance","p1":2,"custody_mode":"custody","fiat":33520,"sats":400000,"price":[8380000,100000000]}''' },
+  { at = 1_793_552_400_000, kind = "sale opened", fields = '''{"by":"offer acceptance","p1":2,"custody_mode":"custody","fiat_account":0,"fiat":33520,"sats":400000,"price":[8380000,100000000]}''' },
   { at = 1_793_631_600_000, kind = "offer expiry", fields = '''{}''' },
   { at = 1_793_638_800_000, kind = "sale expiry", fields = '''{"sale":3}''' },
-  { at = 1_793_638_800_000, kind = "sale opened", fields = '''{"by":"P1","p1":2,"custody_mode":"custody","fiat":33520,"sats":320000,"price":[10475000,100000000]}''' },
+  { at = 1_793_638_800_000, kind = "sale opened", fields = '''{"by":"P1","p1":2,"custody_mode":"custody","fiat_account":0,"fiat":33520,"sats":320000,"price":[10475000,100000000]}''' },
   { at = 1_793_638_800_000, kind = "cancellation", fields = '''{"sale":6,"by":"P2"}''' },
-  { at = 1_793_638_800_000, kind = "sale opened", fields = '''{"by":"P1","p1":1,"custody_mode":"self-custody","destination":"bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh","fiat":46480,"sats":560000,"price":[8300000,100000000]}''' },
+  { at = 1_793_638_800_000, kind = "sale opened", fields = '''{"by":"P1","p1":1,"custody_mode":"self-custody","destination":"bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh","fiat_account":0,"fiat":46480,"sats":560000,"price":[8300000,100000000]}''' },
   { at = 1_793_638_800_000, kind = "I've paid", fields = '''{"sale":8}''' },
   { at = 1_793_638_800_000, kind = "fiat confirmation", fields = '''{"sale":8}''' },
-  { at = 1_793_638_800_000, kind = "external sale", fields = '''{"fiat":4000,"sats":50000,"send":{"now":"bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"}}''' },
-  { at = 1_793_638_800_000, kind = "external sale", fields = '''{"fiat":8000,"sats":100000,"send":"later"}''' },
-  { at = 1_793_638_800_000, kind = "sale opened", fields = '''{"by":"P1","p1":2,"custody_mode":"custody","fiat":21520,"sats":205441,"price":[10475000,100000000]}''' },
+  { at = 1_793_638_800_000, kind = "external sale", fields = '''{"fiat_account":0,"fiat":4000,"sats":50000,"send":{"now":"bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"}}''' },
+  { at = 1_793_638_800_000, kind = "external sale", fields = '''{"fiat_account":0,"fiat":8000,"sats":100000,"send":"later"}''' },
+  { at = 1_793_638_800_000, kind = "sale opened", fields = '''{"by":"P1","p1":2,"custody_mode":"custody","fiat_account":0,"fiat":21520,"sats":205441,"price":[10475000,100000000]}''' },
   { at = 1_793_638_800_000, kind = "acquisition fee", fields = '''{"sats":30000}''' },
   { at = 1_793_638_800_000, kind = "fiat confirmation", fields = '''{"sale":13}''' },
   { at = 1_794_150_000_000, kind = "payout batch", fields = '''{"allocations":[8],"sent":null}''' },
@@ -32,14 +32,14 @@ rows = [
 
 [root.desk_missing_field]
 rows = [
-  { at = 1_793_545_200_000, kind = "lot recorded", fields = '''{"net_sats":1066666,"purchase_cost":80000,"acquisition_price":[7500000,100000000],"base_price":[8000000,100000000],"fiat_account":"p2-lot@fixture","offered":true,"screenshot":{"id":"9bd8f2c1.png","file_name":"rate.png","content_type":"image/png"}}''' },
+  { at = 1_793_545_200_000, kind = "lot recorded", fields = '''{"net_sats":1066666,"purchase_cost":80000,"acquisition_price":[7500000,100000000],"base_price":[8000000,100000000],"fiat_accounts":[{"name":"p2-lot@fixture"}],"offered":true,"screenshot":{"id":"9bd8f2c1.png","file_name":"rate.png","content_type":"image/png"}}''' },
   { at = 1_793_545_200_000, kind = "reserve address", fields = '''{"destination":"bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"}''' },
 ]
 
 [root.desk_refused_row]
 rows = [
-  { at = 1_793_545_200_000, kind = "lot recorded", fields = '''{"net_sats":1066666,"purchase_cost":80000,"acquisition_price":[7500000,100000000],"base_price":[8000000,100000000],"fiat_account":"p2-lot@fixture","offered":true,"screenshot":{"id":"9bd8f2c1.png","file_name":"rate.png","content_type":"image/png"}}''' },
-  { at = 1_793_545_200_000, kind = "lot recorded", fields = '''{"net_sats":1066666,"purchase_cost":80000,"acquisition_price":[7500000,100000000],"base_price":[8000000,100000000],"fiat_account":"p2-lot@fixture","offered":true,"screenshot":{"id":"9bd8f2c1.png","file_name":"rate.png","content_type":"image/png"}}''' },
+  { at = 1_793_545_200_000, kind = "lot recorded", fields = '''{"net_sats":1066666,"purchase_cost":80000,"acquisition_price":[7500000,100000000],"base_price":[8000000,100000000],"fiat_accounts":[{"name":"p2-lot@fixture"}],"offered":true,"screenshot":{"id":"9bd8f2c1.png","file_name":"rate.png","content_type":"image/png"}}''' },
+  { at = 1_793_545_200_000, kind = "lot recorded", fields = '''{"net_sats":1066666,"purchase_cost":80000,"acquisition_price":[7500000,100000000],"base_price":[8000000,100000000],"fiat_accounts":[{"name":"p2-lot@fixture"}],"offered":true,"screenshot":{"id":"9bd8f2c1.png","file_name":"rate.png","content_type":"image/png"}}''' },
 ]
 
 [act.external_sale_over_purchase_cost]

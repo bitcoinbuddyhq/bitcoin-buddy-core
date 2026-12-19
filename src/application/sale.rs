@@ -108,6 +108,7 @@ pub(super) fn open_sale(
         opened_by: OpenedBy::P1,
         p1: id,
         custody,
+        fiat_account: opening.fiat_account,
         fiat: priced.fiat,
         sats: priced.sats(),
         price: priced.price,
@@ -134,9 +135,10 @@ pub(super) fn accept_offer(
     };
     let (fiat, sats) = (priced.fiat, priced.sats());
     let offered = write.lot(lot)?.expect("BB offers only a recorded lot");
-    if let Err(why) = offered.takes_offer_acceptance(fiat, sats, now) {
-        return Ok(Some(AcceptanceOutcome::NoSale(why)));
-    }
+    let fiat_account = match offered.takes_offer_acceptance(fiat, sats, now) {
+        Ok(fiat_account) => fiat_account,
+        Err(why) => return Ok(Some(AcceptanceOutcome::NoSale(why))),
+    };
     let Some(custody) = custody(p1.custody_mode, destination) else {
         return Ok(Some(AcceptanceOutcome::AddressNeeded));
     };
@@ -144,6 +146,7 @@ pub(super) fn accept_offer(
         opened_by: OpenedBy::OfferAcceptance,
         p1: id,
         custody,
+        fiat_account,
         fiat,
         sats,
         price: priced.price,

@@ -4,6 +4,7 @@ mod sends;
 mod support;
 
 use bitcoin_buddy::application::AcceptanceOutcome;
+use bitcoin_buddy::domain::fiat_account::FiatAccountId;
 use bitcoin_buddy::domain::lot::{
     ExternalSale, LotEvent, LotEventId, LotId, LotState, SaleState, Sending, Time,
 };
@@ -445,6 +446,7 @@ fn after_p2_cancels_wren_s_sale_lot_sales_lists_the_external_sale_and_not_wren_s
     let mut desk = Desk::at("p1_sale_open");
     let recipient = desk.cases["address"]["ar0s"].as_str().unwrap();
     let sale = ExternalSale {
+        fiat_account: FiatAccountId(0),
         fiat: 4_000.into(),
         sats: 50_000.into(),
         send: Sending::Now {

@@ -8,6 +8,7 @@ use std::path::Path;
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::domain::fiat_account::{CappedAccount, FiatAccountId, FiatAccounts, OneOrMore};
 use bitcoin_buddy::domain::lot::{
     CancelledBy, CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, OpenedBy,
     Recorded, SaleOpened, SaleState, Screenshot, Sending, Time,
@@ -26,7 +27,11 @@ const P1S: u64 = 12;
 
 type IsALotEvent = fn(&LotEvent) -> bool;
 
-const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 5] = [
+const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 6] = [
+    (
+        "sale on a later fiat account",
+        |event| matches!(event, LotEvent::SaleOpened(sale) if sale.fiat_account > FiatAccountId(0)),
+    ),
     ("offer acceptance", opens_by_offer_acceptance),
     ("acquisition fee", is_acquisition_fee_above_0),
     ("cancellation by a P1", |event| {
@@ -108,6 +113,21 @@ fn after_each_command_and_start_sale_allocations_stay_within_net_sats_and_recove
     });
 }
 
+#[test]
+fn after_each_command_and_start_recovered_plus_reserved_fiat_on_a_fiat_account_stays_within_its_account_cap()
+ {
+    play(|_, _, after| {
+        let within = |(_, lot, events): &(LotId, Lot, Vec<_>)| {
+            let mut accounts = lot.recorded().fiat_accounts.each();
+            accounts.all(|account| {
+                let on_it = fiat_on(account.id, lot, events);
+                account.cap.is_none_or(|cap| on_it <= cap.get())
+            })
+        };
+        after.iter().all(within)
+    });
+}
+
 fn appends_at_most_one(before: &Lots, after: &Lots, is: fn(&Lot, &LotEvent) -> bool) -> bool {
     let pairs = before.iter().zip(after);
     let mut gained = vec![];
@@ -178,6 +198,18 @@ fn allocated(lot: &Lot, events: &[(LotEventId, Time, LotEvent)]) -> u128 {
     events.iter().map(sats).sum()
 }
 
+fn fiat_on(account: FiatAccountId, lot: &Lot, events: &[(LotEventId, Time, LotEvent)]) -> u64 {
+    let fiat = |(id, _, event): &(LotEventId, Time, LotEvent)| match event {
+        LotEvent::SaleOpened(sale) if sale.fiat_account == account => match lot.sale_state(*id) {
+            Some(SaleState::Cancelled | SaleState::Expired) => 0,
+            _ => sale.fiat.get(),
+        },
+        LotEvent::ExternalSale(sale) if sale.fiat_account == account => sale.fiat.get(),
+        _ => 0,
+    };
+    events.iter().map(fiat).sum()
+}
+
 fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
     let oracle = FixedSpot::new(Some(spot(8_000_000)));
     let mut recorded = [0; EACH_MUST_BE_RECORDED.len()];
@@ -218,7 +250,8 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                 }
                 7..=8 => {
                     let lot = one_of_4_lots(rest);
-                    let sale = external_sale(rest / 4, purchase_cost_left(&before, lot));
+                    let recorded = before.iter().find(|(id, ..)| *id == lot);
+                    let sale = external_sale(rest / 4, recorded.map(|(_, lot, _)| lot));
                     bb.record_external_sale(lot, sale).unwrap();
                     Step::RecordAnExternalSale
                 }
@@ -290,11 +323,6 @@ fn one_of_4_lots(bits: u64) -> LotId {
     LotId(u32::try_from(1 + bits % 4).unwrap())
 }
 
-fn purchase_cost_left(lots: &Lots, lot: LotId) -> Option<Fiat> {
-    let (_, lot, _) = lots.iter().find(|(id, ..)| *id == lot)?;
-    Some(lot.purchase_cost_left())
-}
-
 fn lots(bb: &Bb, path: &Path) -> Lots {
     let file = Database::open(path).unwrap();
     let with_lot_events = |(id, lot)| (id, lot, file.lot_events(id).unwrap());
@@ -306,18 +334,39 @@ fn lots(bb: &Bb, path: &Path) -> Lots {
 }
 
 fn lot(bits: u64) -> Recorded {
+    let purchase_cost = 1 + bits % 100_000;
     Recorded {
         net_sats: (1 + bits % 1_000_000).into(),
-        purchase_cost: (1 + bits % 100_000).into(),
+        purchase_cost: purchase_cost.into(),
         acquisition_price: spot(7_500_000),
         base_price: spot(8_000_000),
-        fiat_account: "p2-lot@fixture".to_owned(),
+        fiat_accounts: fiat_accounts(bits / 2_000_000, purchase_cost),
         offering: if (bits / 1_000_000).is_multiple_of(2) {
             Offering::NotOffered
         } else {
             Offering::Offered(screenshot())
         },
         comment: bits.is_multiple_of(2).then(|| "March buy".to_owned()),
+    }
+}
+
+fn fiat_accounts(bits: u64, purchase_cost: u64) -> FiatAccounts {
+    let count = 1 + bits % 3;
+    let each = purchase_cost / count;
+    let accounts = (0..count).map(|nth| CappedAccount {
+        name: format!("p2-upi{nth}@fixture"),
+        cap: if nth == 0 {
+            (purchase_cost - each * (count - 1)).into()
+        } else {
+            each.into()
+        },
+    });
+    let accounts = OneOrMore::new(accounts.collect()).unwrap();
+    if (bits / 3).is_multiple_of(2) {
+        let names = accounts.into_vec().into_iter().map(|account| account.name);
+        FiatAccounts::Uncapped(OneOrMore::new(names.collect()).unwrap())
+    } else {
+        FiatAccounts::Capped(accounts)
     }
 }
 
@@ -330,7 +379,12 @@ fn screenshot() -> Screenshot {
     Screenshot::try_from(&file).unwrap()
 }
 
-fn external_sale(bits: u64, purchase_cost_left: Option<Fiat>) -> ExternalSale {
+fn external_sale(bits: u64, lot: Option<&Lot>) -> ExternalSale {
+    let fiat_account = FiatAccountId(u32::try_from(bits / 8_000_000_000 % 4).unwrap());
+    let left = |lot: &Lot| {
+        let cap_left = lot.cap_left(fiat_account);
+        cap_left.unwrap_or_else(|| lot.purchase_cost_left())
+    };
     let send = if (bits / 1_000_000_000).is_multiple_of(2) {
         Sending::Later
     } else {
@@ -341,9 +395,8 @@ fn external_sale(bits: u64, purchase_cost_left: Option<Fiat>) -> ExternalSale {
     let fiat = (bits / 100_000 % 10_000).into();
     let recovers_the_rest = (bits / 4_000_000_000).is_multiple_of(2);
     ExternalSale {
-        fiat: purchase_cost_left
-            .filter(|_| recovers_the_rest)
-            .unwrap_or(fiat),
+        fiat_account,
+        fiat: lot.filter(|_| recovers_the_rest).map_or(fiat, left),
         sats: (bits % 100_000).into(),
         send,
         note: (bits / 2_000_000_000)

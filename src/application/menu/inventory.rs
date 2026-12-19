@@ -1,4 +1,5 @@
 mod external_sale;
+mod fiat_accounts;
 
 use serde_json::{Map, Value, json};
 
@@ -6,6 +7,7 @@ use super::{NOT_ACCEPTED, number, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::{enter_acquisition_fee, record_external_sale, record_lot};
 use crate::domain::lot::{self, Lot, LotId, LotSale, LotState, Offering, Recorded, Sending, Time};
+use crate::domain::minimum_buy::DefaultMinimumBuy;
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
 use crate::domain::pricing::{HIGHEST_PRICE, LOWEST_PRICE, is_in_price_range};
 use crate::domain::{File, MainnetAddress, P1, P1Id};
@@ -28,9 +30,6 @@ const LOT_ROWS: &str = "\
 const ACQUISITION_FEE_PROMPT: &str = "\
 Enter the acquisition fee in sats.
 0. Go back";
-
-const FIAT_ACCOUNT_PROMPT: &str =
-    "4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.";
 
 const OFFERED_MENU: &str = "\
 5/7 Offer this lot to your friends?
@@ -76,7 +75,7 @@ enum Above {
     Rejected(Rejection),
     ExternalSaleRecorded,
     AcquisitionFeeRecorded(Sats),
-    /// The lot's `Current:` line as it is now.
+    /// The lot's `Current:` line, or the line of the fiat account P2 picked, as it is now.
     DoesNotFit(String),
 }
 
@@ -110,7 +109,7 @@ impl Acquired {
 struct Terms {
     acquired: Acquired,
     base_price: FiatPerBitcoin,
-    fiat_account: String,
+    fiat_accounts: fiat_accounts::Entered,
 }
 
 #[derive(Debug)]
@@ -124,7 +123,7 @@ enum Step {
     NetSats,
     AcquisitionPrice(Sats),
     BasePrice(Acquired),
-    FiatAccount(Acquired, FiatPerBitcoin),
+    FiatAccounts(Acquired, FiatPerBitcoin, fiat_accounts::Step),
     Offered(Terms),
     Screenshot(Terms),
     CommentMenu(Draft),
@@ -138,6 +137,7 @@ enum Next {
     List,
     Step(Step),
     Rejected(Step, Rejection),
+    ToBeImplemented(Step),
     /// To 7/7. [`Step::confirm`] asks the daemon.
     Confirm(Draft, Option<String>),
     Record(Recorded),
@@ -183,6 +183,7 @@ fn current(lot: &Lot) -> String {
 fn lot_screen(id: LotId, lot: &Lot) -> (State, String) {
     let recorded = lot.recorded();
     let comment = recorded.comment.as_ref();
+    let fiat_accounts = fiat_accounts::on_the_lots_screen(lot);
     let comment = comment.map_or_else(String::new, |comment| format!("Comment: {comment}\n"));
     let (state, fee_row) = if lot.awaits_acquisition_fee() {
         (State::LotWithFeeRow(id), "6. Acquisition fee\n")
@@ -193,14 +194,12 @@ fn lot_screen(id: LotId, lot: &Lot) -> (State, String) {
         "{}\n\
          Base price: {}\n\
          Acquisition price: {}\n\
-         Fiat account:\n\
-         {}\n\
+         {fiat_accounts}\n\
          {comment}\n\
          {LOT_ROWS}{fee_row}0. Go back",
         three_lines(id, lot),
         Rupees(whole(recorded.base_price)),
         Rupees(whole(recorded.acquisition_price)),
-        recorded.fiat_account,
     );
     (state, screen)
 }
@@ -255,7 +254,10 @@ fn show(state: State, write: &Write<'_>) -> Result<(State, String), Error> {
             None => return show(State::LotNumber, write),
         },
         State::RecordALot(step) => step.show(),
-        State::ExternalSale(lot, step) => step.show(*lot),
+        State::ExternalSale(lot, step) => match write.lot(*lot)? {
+            Some(held) => step.show(*lot, &held),
+            None => return show(State::LotNumber, write),
+        },
         State::AcquisitionFee(_) => ACQUISITION_FEE_PROMPT.to_owned(),
         State::AcquisitionFeeConfirm(lot, sats) => format!(
             "Confirm this acquisition fee on lot {}.\n\
@@ -333,22 +335,9 @@ impl Screen {
             (state @ (State::List | State::LotSales(_) | State::AcquisitionFeeConfirm(..)), _) => {
                 (None, state)
             }
-            (State::RecordALot(step), _) => match step.answer(text, files) {
-                Next::List => (None, State::List),
-                Next::Step(step) => (None, State::RecordALot(Box::new(step))),
-                Next::Rejected(step, rejection) => (
-                    Some(Above::Rejected(rejection)),
-                    State::RecordALot(Box::new(step)),
-                ),
-                Next::Confirm(draft, comment) => {
-                    let step = Step::confirm(draft, comment, electrum);
-                    (None, State::RecordALot(Box::new(step)))
-                }
-                Next::Record(recorded) => {
-                    let lot = record_lot(write, recorded, now)?;
-                    (Some(Above::Recorded(lot)), State::List)
-                }
-            },
+            (State::RecordALot(step), _) => {
+                record_a_lot_answer(*step, text, files, write, now, electrum)?
+            }
             (State::ExternalSale(lot, step), _) => {
                 external_sale_answer(lot, *step, text, write, now)?
             }
@@ -426,6 +415,30 @@ impl Screen {
     }
 }
 
+fn record_a_lot_answer(
+    step: Step,
+    text: &str,
+    files: &[File],
+    write: &mut Write<'_>,
+    now: Time,
+    electrum: Option<&impl ElectrumRpc>,
+) -> Result<(Option<Above>, State), Error> {
+    let at = |step| State::RecordALot(Box::new(step));
+    Ok(
+        match step.answer(text, files, write.default_minimum_buy()?) {
+            Next::List => (None, State::List),
+            Next::Step(step) => (None, at(step)),
+            Next::Rejected(step, rejection) => (Some(Above::Rejected(rejection)), at(step)),
+            Next::ToBeImplemented(step) => (Some(Above::ToBeImplemented), at(step)),
+            Next::Confirm(draft, comment) => (None, at(Step::confirm(draft, comment, electrum))),
+            Next::Record(recorded) => {
+                let lot = record_lot(write, recorded, now)?;
+                (Some(Above::Recorded(lot)), State::List)
+            }
+        },
+    )
+}
+
 /// What a message on a screen of External sale does: the line above, and the state after it.
 fn external_sale_answer(
     lot: LotId,
@@ -445,6 +458,9 @@ fn external_sale_answer(
             let above = match rejection {
                 external_sale::Rejection::NotAccepted => Above::Rejected(Rejection::NotAccepted),
                 external_sale::Rejection::DoesNotFit => Above::DoesNotFit(current(&held)),
+                external_sale::Rejection::DoesNotFitOn(account) => {
+                    Above::DoesNotFit(fiat_accounts::line(account, &held))
+                }
             };
             (Some(above), at(step))
         }
@@ -471,7 +487,7 @@ impl Step {
         }
     }
 
-    fn answer(self, text: &str, files: &[File]) -> Next {
+    fn answer(self, text: &str, files: &[File], minimum: DefaultMinimumBuy) -> Next {
         Next::Step(match (self, text) {
             (Self::NetSats, "0") => return Next::List,
             (Self::NetSats, _) => match number(text) {
@@ -491,19 +507,35 @@ impl Step {
             }
             (Self::BasePrice(acquired), "0") => Self::AcquisitionPrice(acquired.net_sats),
             (Self::BasePrice(acquired), _) => match price(text) {
-                Ok(base) => Self::FiatAccount(acquired, base),
+                Ok(base) => Self::FiatAccounts(acquired, base, fiat_accounts::Step::HowPaid),
                 Err(rejection) => return Next::Rejected(Self::BasePrice(acquired), rejection),
             },
-            (Self::FiatAccount(acquired, _), "0") => Self::BasePrice(acquired),
-            (step @ (Self::FiatAccount(..) | Self::Comment(_)), "") => {
+            (Self::FiatAccounts(acquired, base_price, step), _) => {
+                let answered = step.answer(text, acquired.purchase_cost, minimum);
+                let at = |acquired, step| Self::FiatAccounts(acquired, base_price, step);
+                match answered {
+                    fiat_accounts::Next::BasePrice => Self::BasePrice(acquired),
+                    fiat_accounts::Next::Step(step) => at(acquired, step),
+                    fiat_accounts::Next::NotAccepted(step) => {
+                        return Next::Rejected(at(acquired, step), Rejection::NotAccepted);
+                    }
+                    fiat_accounts::Next::ToBeImplemented(step) => {
+                        return Next::ToBeImplemented(at(acquired, step));
+                    }
+                    fiat_accounts::Next::Entered(fiat_accounts) => Self::Offered(Terms {
+                        acquired,
+                        base_price,
+                        fiat_accounts,
+                    }),
+                }
+            }
+            (step @ Self::Comment(_), "") => {
                 return Next::Rejected(step, Rejection::NotAccepted);
             }
-            (Self::FiatAccount(acquired, base_price), _) => Self::Offered(Terms {
-                acquired,
-                base_price,
-                fiat_account: text.to_owned(),
-            }),
-            (Self::Offered(terms), "0") => Self::FiatAccount(terms.acquired, terms.base_price),
+            (Self::Offered(terms), "0") => {
+                let back = terms.fiat_accounts.back();
+                Self::FiatAccounts(terms.acquired, terms.base_price, back)
+            }
             (Self::Offered(terms), "1") => Self::Screenshot(terms),
             (Self::Offered(terms), "2") => Self::CommentMenu(Draft {
                 terms,
@@ -539,7 +571,7 @@ impl Step {
                     purchase_cost: terms.acquired.purchase_cost,
                     acquisition_price: terms.acquired.acquisition_price,
                     base_price: terms.base_price,
-                    fiat_account: terms.fiat_account,
+                    fiat_accounts: terms.fiat_accounts.to_fiat_accounts(),
                     offering: offered.map_or(Offering::NotOffered, Offering::Offered),
                     comment,
                 });
@@ -555,9 +587,9 @@ impl Step {
                 "2/7 Enter the acquisition price per bitcoin, like 92,00,000."
             }
             Self::BasePrice(_) => "3/7 Enter the base price per bitcoin, like 95,00,000.",
-            Self::FiatAccount(..) => FIAT_ACCOUNT_PROMPT,
             Self::Screenshot(_) => SCREENSHOT_PROMPT,
             Self::Comment(_) => "6/7 Enter the comment.",
+            Self::FiatAccounts(acquired, _, step) => return step.show(acquired.purchase_cost),
             Self::Offered(_) => return OFFERED_MENU.to_owned(),
             Self::CommentMenu(_) => return COMMENT_MENU.to_owned(),
             Self::NoDepositAddress(..) => return NO_DEPOSIT_ADDRESS.to_owned(),
@@ -583,7 +615,7 @@ impl Step {
         };
         let terms = |terms: &Terms| {
             let mut entered = priced(&terms.acquired, terms.base_price);
-            entered["fiat_account"] = json!(terms.fiat_account);
+            entered["fiat_accounts"] = terms.fiat_accounts.stored();
             entered
         };
         let draft = |draft: &Draft| {
@@ -605,7 +637,12 @@ impl Step {
                 ("acquisition price", entered)
             }
             Self::BasePrice(entered) => ("base price", acquired(entered)),
-            Self::FiatAccount(entered, base) => ("fiat account", priced(entered, *base)),
+            Self::FiatAccounts(entered, base, step) => {
+                let (name, accounts) = step.stored();
+                let mut entered = priced(entered, *base);
+                entered["fiat_accounts"] = accounts;
+                (name, entered)
+            }
             Self::Offered(entered) => ("offered", terms(entered)),
             Self::Screenshot(entered) => ("screenshot", terms(entered)),
             Self::CommentMenu(entered) => ("comment menu", draft(entered)),
@@ -636,7 +673,7 @@ impl Step {
             Some(Terms {
                 acquired: acquired()?,
                 base_price: price("base_price")?,
-                fiat_account: text("fiat_account")?,
+                fiat_accounts: fiat_accounts::Entered::from_stored(row.get("fiat_accounts")?)?,
             })
         };
         let screenshot = || match row.get("screenshot") {
@@ -659,14 +696,16 @@ impl Step {
             "net sats" => Self::NetSats,
             "acquisition price" => Self::AcquisitionPrice(net_sats()?),
             "base price" => Self::BasePrice(acquired()?),
-            "fiat account" => Self::FiatAccount(acquired()?, price("base_price")?),
             "offered" => Self::Offered(terms()?),
             "screenshot" => Self::Screenshot(terms()?),
             "comment menu" => Self::CommentMenu(draft()?),
             "comment" => Self::Comment(draft()?),
             "no deposit address" => Self::NoDepositAddress(draft()?, text("comment")),
             "confirm" => Self::Confirm(draft()?, text("comment"), deposit_address()?),
-            _ => return None,
+            name => {
+                let step = fiat_accounts::Step::from_stored(name, row.get("fiat_accounts")?)?;
+                Self::FiatAccounts(acquired()?, price("base_price")?, step)
+            }
         })
     }
 }
@@ -704,13 +743,14 @@ fn confirm(
     });
     let terms = &draft.terms;
     let acquired = &terms.acquired;
+    let fiat_accounts = fiat_accounts::on_the_confirm(&terms.fiat_accounts.to_fiat_accounts());
     format!(
         "7/7 Confirm this lot.\n\
          Net sats: {}\n\
          Acquisition price: {} per bitcoin\n\
          Purchase cost: {}\n\
          Base price: {} per bitcoin\n\
-         Fiat account: {}\n\
+         {fiat_accounts}\n\
          {offered}\n\
          {comment}\n\
          {deposit_address}1. Confirm\n\
@@ -719,6 +759,5 @@ fn confirm(
         Rupees(whole(acquired.acquisition_price)),
         Rupees(acquired.purchase_cost),
         Rupees(whole(terms.base_price)),
-        terms.fiat_account,
     )
 }
