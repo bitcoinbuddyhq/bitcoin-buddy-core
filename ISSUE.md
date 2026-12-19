@@ -186,3 +186,8 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`lot.toml:429`](docs/spec/cases/lot.toml): No case appends a send-now external sale below 546 sats, so no test fails when the lot ledger stops refusing one. The record command refuses it first. Codex.
 - [`external_sale.rs:906`](tests/external_sale.rs): The send-now sale of 1 sat is now below 546 sats too, so it no longer reaches the check of a price above the most fiat BB holds. Send later still reaches it. Codex.
+
+## PR 30
+
+- [`review.sh:158`](.agents/skills/review-loop/review.sh): `discuss` takes any answer that starts with `AGREE` as agreement, so `AGREE that this is a defect. The verdict should be fix.` counts as agreed. Codex.
+- [`SKILL.md:8`](.agents/skills/review-loop/SKILL.md): The skill does not tell the operator to keep the loop off an outside contributor's pull request, where Antigravity starts the checkout's MCP servers. Codex and Grok.

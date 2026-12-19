@@ -34,7 +34,7 @@ It needs `gh`, `jq`, pstack, `codex`, `cursor-agent`, and `agy`. Where one is mi
 
 Change a verdict for evidence, not to end the discussion. After three exchanges, settle what is still open as `asked`, with each view in the reason, and go on.
 
-A `DROPPED` reviewer failed twice. Go on with the others, and say so in the report. Never replace it with another model. On exit 7, pull, and start the round again.
+A `DROPPED` reviewer failed twice. Go on with the others, and name it in the pull request comment and in the report. Never replace it with another model. On exit 7, pull, and start the round again.
 
 ## 2. CodeRabbit, once
 
@@ -48,7 +48,7 @@ CodeRabbit allows a limited number of reviews, so ask for one only here, after t
 
 1. Add the `noted` findings to [`ISSUE.md`](../../../ISSUE.md), as its Review notes section says, in one commit. Push it. It needs no new review.
 2. Reply on each CodeRabbit thread, id `t...`, with its verdict and the commit, and resolve it.
-3. Comment on the pull request with every verdict and its reason.
+3. Comment on the pull request with every verdict and its reason. Start the comment with each reviewer that failed or did not answer, CodeRabbit included: which step or round, and the reason it printed. If none did, say that all of them answered.
 4. Report what was fixed, what was noted, what waits for the user, where the reviewers did not agree, and any reviewer that did not run.
 
 Do not merge.
