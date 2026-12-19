@@ -88,16 +88,6 @@ Not settled:
 
 What the prompts do when the oracle has no spot is a separate issue.
 
-## 22. Is there a floor on the sats of a send-now external sale?
-
-**Review severity** High
-
-Settle this before Code item `payout-batch`, whose batch pays each send-now external sale as its own output.
-
-Bitcoin Core does not relay a transaction with an output below its dust limit. At its default dust relay fee, that limit is 294 sats to a `bc1q` address, 330 to a `bc1p` address, and 546 to a `1…` address (`GetDustThreshold`). An external sale takes any sats above 0 ([external sale](docs/spec/external-sale.md)), so a send-now sale of 100 sats would hold every payment in its lot's payout batch. A send-later sale is paid with the custody-reserve payout, so it is never its own output.
-
-Proposal: External sale refuses send now below 546 sats, the highest of those limits. Send later still records.
-
 ## 24. Does BB read a P1's next digit only after the P1 has the screen?
 
 **Review severity** Medium
@@ -192,3 +182,8 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`external_sale.rs:268`](src/application/menu/inventory/external_sale.rs): Bank details that P2 typed as numbered lines, such as `2. IFSC: ...`, look like rows of the fiat account menu. `2` opens BB's row 2, and the confirm names that account. Other screens also show typed text as typed. Codex, which rated it major.
 - [`SKILL.md:123`](.agents/skills/verify-shown-screen/SKILL.md): It says the seam tests cover a P1 that `send_offers` skips for the caps. No test gives that P1 an earlier offer and checks that it still opens a sale. Codex.
 - [`record-lot.md:45`](.agents/skills/verify-bb/features/record-lot.md): "4/7 takes any text as a fiat account" is true only of the fiat-account prompt, and 4/7 is also the how-paid, add-another, and cap screens. Codex.
+
+## PR 28
+
+- [`lot.toml:429`](docs/spec/cases/lot.toml): No case appends a send-now external sale below 546 sats, so no test fails when the lot ledger stops refusing one. The record command refuses it first. Codex.
+- [`external_sale.rs:906`](tests/external_sale.rs): The send-now sale of 1 sat is now below 546 sats too, so it no longer reaches the check of a price above the most fiat BB holds. Send later still reaches it. Codex.

@@ -29,6 +29,10 @@ fn with_commas(f: &mut fmt::Formatter<'_>, whole: u128) -> fmt::Result {
 pub struct Sats(u128);
 
 impl Sats {
+    pub(crate) const fn whole(sats: u128) -> Self {
+        Self(sats)
+    }
+
     #[must_use]
     pub const fn get(self) -> u128 {
         self.0

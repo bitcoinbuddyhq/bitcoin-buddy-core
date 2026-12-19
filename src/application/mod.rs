@@ -706,8 +706,7 @@ fn record_external_sale(
     now: Time,
 ) -> Result<Option<LotEventId>, sqlite::Error> {
     let held = write.lot(lot)?;
-    let takes = |held: Lot| held.takes_external_sale(sale.fiat_account, sale.fiat, sale.sats);
-    if !held.is_some_and(takes) {
+    if !held.is_some_and(|held| held.records_external_sale(&sale)) {
         return Ok(None);
     }
     let place = write.append(lot, now, LotEvent::ExternalSale(sale))?;

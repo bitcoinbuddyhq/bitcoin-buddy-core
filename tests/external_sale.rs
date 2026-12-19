@@ -437,6 +437,24 @@ fn send_later_of_100000_sats_for_7000_fiat_records_at_price_7000000_below_the_ba
 }
 
 #[test]
+fn send_now_of_545_sats_for_40_fiat_does_not_record_and_recovered_fiat_stays_0() {
+    let (recorded, lot) = record(the_worked_lot, send_now(545, 40));
+    assert_eq!((recorded, lot.recovered_fiat().get()), (false, 0));
+}
+
+#[test]
+fn send_now_of_546_sats_for_40_fiat_records_recovering_40() {
+    let (recorded, lot) = record(the_worked_lot, send_now(546, 40));
+    assert_eq!((recorded, lot.recovered_fiat().get()), (true, 40));
+}
+
+#[test]
+fn send_later_of_545_sats_for_40_fiat_records_recovering_40() {
+    let (recorded, lot) = record(the_worked_lot, send_later(545, 40));
+    assert_eq!((recorded, lot.recovered_fiat().get()), (true, 40));
+}
+
+#[test]
 fn neither_send_now_nor_send_later_records_80001_fiat() {
     let recordings = each_way(50_000, 80_001).map(|sale| {
         let (recorded, lot) = record(the_worked_lot, sale);
@@ -728,6 +746,35 @@ fn the_recipient_prompt_repeats_on_hello_and_three_spaces_so_send_now_with_no_re
         ),
         ([Some(&*prompt); 2], vec![])
     );
+}
+
+#[test]
+fn send_now_after_545_sats_repeats_the_send_menu_with_546_sats_or_more_above_it() {
+    let (_folder, mut bb) = at(&["1", "545", "40", "2"]);
+    assert_eq!(
+        send(&mut bb, "1"),
+        Some(format!("Send now takes 546 sats or more.\n{SEND_MENU}"))
+    );
+}
+
+#[test]
+fn send_later_after_that_refusal_shows_the_confirm_of_545_sats_with_send_later() {
+    let (_folder, mut bb) = at(&["1", "545", "40", "2", "1"]);
+    let confirm = send(&mut bb, "2");
+    let confirm = confirm.as_deref();
+    assert_eq!(
+        (
+            line_starting(confirm, "Sats"),
+            line_starting(confirm, "Send")
+        ),
+        (Some("Sats: 545"), Some("Send later"))
+    );
+}
+
+#[test]
+fn send_now_after_546_sats_prompts_for_the_recipient() {
+    let (_folder, mut bb) = at(&["1", "546", "40", "2"]);
+    assert_eq!(send(&mut bb, "1").as_deref(), Some(RECIPIENT_PROMPT));
 }
 
 #[test]

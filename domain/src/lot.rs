@@ -190,6 +190,10 @@ pub enum CancelledBy {
     P2,
 }
 
+/// The fewest sats a send-now external sale takes: Bitcoin Core's highest default dust limit, so
+/// its output never holds its payout batch.
+pub const LOWEST_SEND_NOW: Sats = Sats::whole(546);
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExternalSale {
     pub fiat_account: FiatAccountId,
@@ -413,7 +417,7 @@ impl Lot {
                 self.open_sale(sale)?.state = SaleState::CompletedPurchase { confirmed: at };
             }
             LotEvent::ExternalSale(sale) => {
-                accept_if(self.takes_external_sale(sale.fiat_account, sale.fiat, sale.sats))?;
+                accept_if(self.records_external_sale(&sale))?;
                 self.external_sales.insert(id, sale);
             }
             LotEvent::OfferExpiry => {
@@ -608,8 +612,9 @@ impl Lot {
         }
     }
 
-    /// Whether this lot's lot ledger takes an external sale of `fiat` for `sats` on `account`. A
-    /// price a [`Fiat`] cannot hold is refused, so every external sale's price can be shown.
+    /// Whether this lot takes an external sale of `fiat` for `sats` on `account`, before P2 picks
+    /// send now or send later. A price a [`Fiat`] cannot hold is refused, so every external sale's
+    /// price can be shown.
     #[must_use]
     pub fn takes_external_sale(&self, account: FiatAccountId, fiat: Fiat, sats: Sats) -> bool {
         let price = FiatPerBitcoin::new(fiat, sats).ok();
@@ -617,6 +622,13 @@ impl Lot {
             && self.fits(fiat, sats)
             && self.account_takes(account, fiat)
             && price.is_none_or(|price| price.checked_nearest_per_bitcoin().is_some())
+    }
+
+    /// Whether this lot's lot ledger takes `sale`.
+    #[must_use]
+    pub fn records_external_sale(&self, sale: &ExternalSale) -> bool {
+        let enough = sale.send == Sending::Later || LOWEST_SEND_NOW <= sale.sats;
+        enough && self.takes_external_sale(sale.fiat_account, sale.fiat, sale.sats)
     }
 
     /// Whether P2 can still enter this lot's acquisition fee.
