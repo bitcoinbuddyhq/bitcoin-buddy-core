@@ -147,12 +147,12 @@ discuss() {
 	verdicts=$(grep -E "^($(echo "$reviewers" | tr ' ' '|'))-$n-" "$settled")
 	mkdir "$out"
 	printf '%s\n' "$verdicts" >"$out/verdicts.tsv"
-	dropped=0
-	all discuss.md || dropped=1
+	all discuss.md || true
 
-	open=0
+	open=0 answered=0
 	for name in $reviewers; do
 		[ -s "$out/$name.md" ] || continue
+		answered=$((answered + 1))
 		for id in $(printf '%s\n' "$verdicts" | cut -f1); do
 			answer=$(tr -d '*`' <"$out/$name.md" | sed -n "s/^[-# ]*\($id: \)/\1/p" | head -n 1)
 			case "$answer" in "$id: AGREE"*) continue ;; esac
@@ -161,7 +161,7 @@ discuss() {
 		done
 	done
 	[ "$open" -eq 0 ] || die 6 "$open not agreed."
-	[ "$dropped" -eq 0 ] || return 1
+	[ "$answered" -gt 0 ] || die 1 "No reviewer answered."
 	echo "aligned"
 }
 

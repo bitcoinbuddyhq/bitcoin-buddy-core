@@ -135,7 +135,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`SKILL.md:11`](.agents/skills/review-loop/SKILL.md): The loop runs `review.sh` from the pull request's own checkout, with the user's GitHub login, so on someone else's branch it runs their script. Fix this before the loop runs on an outside contributor's pull request. CodeRabbit, which rated it major.
 - [`review.sh:66`](.agents/skills/review-loop/review.sh): Cursor and Antigravity run a checkout's hooks outside any sandbox, so their read-only reviews still run them. Antigravity also starts the checkout's MCP servers. Codex and Gemini.
 - [`review.sh:108`](.agents/skills/review-loop/review.sh): In a single-branch clone, the fetch leaves `origin/main` absent, and `models` stops with git's error. Codex.
-- [`review.sh:164`](.agents/skills/review-loop/review.sh): When one reviewer is down and the others agree, `discuss` exits 1 and does not print `aligned`. Codex, Grok, and CodeRabbit.
 - [`review.sh:143`](.agents/skills/review-loop/review.sh): When every review of a round failed, `discuss` finds no ids and prints `aligned`. `models` prints `DROPPED` for each first. Grok and CodeRabbit.
 - [`review.sh:171`](.agents/skills/review-loop/review.sh): CodeRabbit posts its result as a commit status when it cannot create a check run. `coderabbit` reads only check runs, so it waits and exits 5. Codex.
 - [`review.sh:203`](.agents/skills/review-loop/review.sh): After a push during its wait, `coderabbit` exits 4 and does not ask for the new commit. A second run asks. Codex.
