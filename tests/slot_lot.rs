@@ -361,6 +361,16 @@ fn a_free_payment_slot_whose_price_is_below_the_base_price_is_not_the_maximum_av
 }
 
 #[test]
+fn with_every_free_payment_slot_s_price_below_the_base_price_there_is_no_maximum_available() {
+    let folder = Folder::fresh();
+    let mut bb = with_p1s(&folder, the_slot_lot());
+    assert_eq!(
+        names_at_spot(&mut bb, 7_600_000, WREN, 2_500),
+        SaleOutcome::NoSale(NoSale::NoMaximumAvailable)
+    );
+}
+
+#[test]
 fn a_cancellation_frees_the_payment_slot_for_the_p1c_s_sale_of_46480() {
     let folder = Folder::fresh();
     let mut bb = with_p1s(&folder, the_slot_lot());
