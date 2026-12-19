@@ -18,7 +18,7 @@ An external sale on a split lot with more than one fiat account names one, which
 
 A sale fits on a slot lot when it fits as in [sale](sale.md) or [offer](offer.md), and its fiat is that of a free payment slot. It takes that payment slot. Of two free payment slots with that fiat, it takes the one P2 entered first. The pay screen, the I've-paid notice, and Open sales show that payment slot's fiat account. A cancellation or a sale expiry frees that payment slot.
 
-A sale a P1 opens still opens on the oldest open lot it fits ([sale](sale.md#p1-opens-a-sale)). A slot lot adds to the maximum available the greatest fiat of its free payment slots that fits. A named amount that fits no open lot, that is not an oversized request, and that is at least the default minimum buy, does not open a sale, and BB reports the fiat of each free payment slot that fits, once for each fiat. A free payment slot that does not fit is not reported, because naming its fiat would open no sale. A slot lot has no final sale, because each payment slot is at least the default minimum buy.
+A sale a P1 opens still opens on the oldest open lot it fits ([sale](sale.md#p1-opens-a-sale)). A slot lot adds to the maximum available the greatest fiat of its free payment slots that fits. A named amount that fits no open lot, that is not an oversized request, and that is at least the default minimum buy, does not open a sale, and BB reports the fiat of each free payment slot that fits, once for each fiat, from the oldest open lot first and in the order P2 entered them. A free payment slot that does not fit is not reported, because naming its fiat would open no sale. A slot lot has no final sale, because each payment slot is at least the default minimum buy.
 
 An offer on a slot lot lists each payment slot, with its fiat and sats, and is not for that P1's default trade amount. Each payment slot is priced as an offer for that payment slot's fiat ([offer](offer.md#send-offers)), so its trailing buy volume includes that fiat. An acceptance names one payment slot and takes that one, even when another free payment slot has the same fiat. When that payment slot is not free, the acceptance does not open a sale, and the offer stays.
 
@@ -108,8 +108,10 @@ Given the slot lot, send later on the `p2-upi2@fixture` payment slot for 412,500
 
 ### Command: append a lot event — fiat account
 
-A sale or an external sale is appended to a split lot's lot ledger, naming a fiat account.
+A sale or an external sale is appended to a lot's lot ledger, naming a fiat account.
 
-This runs with Code item `split-lot`.
+The split-lot cases run with Code item `split-lot`. The slot-lot cases run with Code item `slot-lot`.
 
 Given the split lot with caps and an external sale of 493,750 sats and 39,500 fiat on `p2-upi1@fixture`, whose cap left is then 500, each lot event below stands alone. The lot ledger refuses a sale of 6,250 sats and 500 fiat on no fiat account of the lot, and an external sale of them there. It refuses a sale of 6,262 sats and 501 fiat on `p2-upi1@fixture`, and an external sale of them there. It accepts a sale of 6,250 sats and 500 fiat on `p2-upi1@fixture`, and an external sale of them there.
+
+Given the slot lot offered and an external sale of 419,000 sats and 33,520 fiat on `p2-upi2@fixture`, each lot event below stands alone. The lot ledger refuses an offer acceptance's sale of 560,000 sats and 46,480 fiat on `p2-upi2@fixture`. It accepts that sale on `p2-upi1@fixture`.

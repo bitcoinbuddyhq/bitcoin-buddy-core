@@ -2,18 +2,18 @@ mod onboarded;
 mod sends;
 mod support;
 
-use bitcoin_buddy::adapters::sqlite::Error;
+use bitcoin_buddy::adapters::sqlite::{Database, Error};
 use bitcoin_buddy::application::{AcceptanceOutcome, Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts, OneOrMore, PaymentSlot};
 use bitcoin_buddy::domain::lot::{
-    CustodyMode, ExternalSale, Lot, LotId, LotState, NoAcceptance, Offering, Recorded, Screenshot,
-    Sending, Time,
+    CustodyMode, ExternalSale, Lot, LotEvent, LotId, LotState, NoAcceptance, Offering, OpenedBy,
+    Recorded, SaleCustody, SaleOpened, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::pricing::NoSale;
 use bitcoin_buddy::domain::sale::SaleRef;
-use bitcoin_buddy::domain::{File, NewIntroduction, NewP1, SendFile};
+use bitcoin_buddy::domain::{File, NewIntroduction, NewP1, P1Id, SendFile};
 use onboarded::add_onboarded;
 use rusqlite::Connection;
 use sends::answer_sends_until;
@@ -159,14 +159,18 @@ fn accepts(bb: &mut Bb, p1: &str, payment_slot: Option<FiatAccountId>) -> Accept
         .unwrap()
 }
 
-fn records_an_external_sale(bb: &mut Bb, account: FiatAccountId, sats: u64, fiat: u64) -> bool {
-    let sale = ExternalSale {
+fn sends_later_on(account: FiatAccountId, sats: u64, fiat: u64) -> ExternalSale {
+    ExternalSale {
         fiat_account: account,
         fiat: fiat.into(),
         sats: sats.into(),
         send: Sending::Later,
         note: None,
-    };
+    }
+}
+
+fn records_an_external_sale(bb: &mut Bb, account: FiatAccountId, sats: u64, fiat: u64) -> bool {
+    let sale = sends_later_on(account, sats, fiat);
     bb.record_external_sale(LotId(1), sale).unwrap().is_some()
 }
 
@@ -577,6 +581,42 @@ fn after_an_external_sale_of_33520_the_p1_s_sale_of_46480_opens_on_upi1_and_the_
             (33_520, 46_480, LotState::Closing)
         )
     );
+}
+
+fn the_lot_ledger_takes_an_acceptance_of_46480_on(account: FiatAccountId) -> bool {
+    let folder = Folder::fresh();
+    let mut db = Database::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    let before = [
+        LotEvent::Recorded(offered(the_slot_lot())),
+        LotEvent::ExternalSale(sends_later_on(UPI2, 419_000, 33_520)),
+    ];
+    for event in before {
+        db.append(LotId(1), Time(0), event).unwrap();
+    }
+    let acceptance = LotEvent::SaleOpened(SaleOpened {
+        opened_by: OpenedBy::OfferAcceptance,
+        p1: P1Id(1),
+        custody: SaleCustody::Custody,
+        fiat_account: account,
+        fiat: 46_480.into(),
+        sats: 560_000.into(),
+        price: per_bitcoin(8_300_000),
+    });
+    match db.append(LotId(1), Time(0), acceptance) {
+        Ok(_) => true,
+        Err(Error::Refused) => false,
+        Err(err) => panic!("{err}"),
+    }
+}
+
+#[test]
+fn the_lot_ledger_refuses_an_acceptance_on_a_taken_payment_slot() {
+    assert!(!the_lot_ledger_takes_an_acceptance_of_46480_on(UPI2));
+}
+
+#[test]
+fn the_lot_ledger_takes_an_acceptance_on_the_free_payment_slot_of_its_fiat() {
+    assert!(the_lot_ledger_takes_an_acceptance_of_46480_on(UPI1));
 }
 
 #[test]
