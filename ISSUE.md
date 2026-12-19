@@ -206,3 +206,4 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`inventory.md:30`](.agents/skills/verify-bb/features/inventory.md): The Pay now step never opens the lot's screen. Send `menu`, `3`, `2` before its first `7`, and again after P2 confirms Asha's fiat. Codex, Grok, and CodeRabbit.
 - [`desk.md:28`](.agents/skills/verify-bb/features/desk.md): Pay now leaves P2 on the lot's screen, so the Payout batches step needs `menu` before its `2`. Grok.
 - [`desk.md:39`](.agents/skills/verify-bb/features/desk.md): "Only Pay now makes a payout batch in dev" is wrong for a dev data folder kept over 168 hours. Codex.
+- [`lot.rs:569`](domain/src/lot.rs): Replaying a lot checks each sale allocation against every payout batch before it, so the work grows about with the cube of the batches. A lot with 100 batches takes 0.86 ms on a Mac. A set of the batched allocations, built once for each check, would stop that. Codex and CodeRabbit.
