@@ -101,9 +101,6 @@ impl Bb {
 impl<E: ElectrumRpc> Bb<E> {
     /// Record `message`, then answer each message BB has not answered, this one last.
     ///
-    /// BB answers only P2 and a recorded P1 who is not deactivated. A message from any other
-    /// sender is not written and gets no reply.
-    ///
     /// # Errors
     ///
     /// A write does not complete. A message it had not answered stays, and BB answers it first
@@ -114,10 +111,23 @@ impl<E: ElectrumRpc> Bb<E> {
         now: Time,
         oracle: &impl PriceOracle,
     ) -> Result<(), sqlite::Error> {
+        self.read(message)?;
+        self.answer_read(now, oracle)
+    }
+
+    /// Record `message`, for [`Bb::answer_read`] to answer.
+    ///
+    /// BB answers only P2 and a recorded P1 who is not deactivated. A message from any other
+    /// sender is not written and gets no reply.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. BB then does not answer `message`.
+    pub fn read(&mut self, message: &Message) -> Result<(), sqlite::Error> {
         if self.database.active_sender(&message.sender)?.is_some() {
             self.database.store_unanswered(message)?;
         }
-        self.answer_read(now, oracle)
+        Ok(())
     }
 
     /// Answer each message BB has not answered, oldest first. What a message

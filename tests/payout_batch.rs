@@ -22,6 +22,7 @@ use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{Message, NewP1, Sender, SignalNumber};
 use bitcoin_buddy::ports::Clock;
 use onboarded::add_onboarded;
+use rusqlite::Connection;
 use sends::answer_sends;
 use support::Folder;
 use tokio::task::JoinHandle;
@@ -454,6 +455,37 @@ async fn a_payout_batch_that_fell_due_while_the_phone_was_suspended_is_returned_
 
     let menu = menu.text.unwrap_or_default();
     assert_eq!(menu.lines().nth(1), Some("2. Payouts (1)"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_message_read_as_bb_stops_in_the_payout_batch_s_write_is_answered_at_the_next_start()
+-> Result<(), Box<dyn Error>> {
+    let (fake, folder) = stopped_after_a_purchase(march(7, 10, 0)).await?;
+    let clock = FakeClock::new(march(8, 14, 59));
+    let signal = SignalCli::connect(fake.url()).await?;
+    let suspended = SuspendedClock(clock.clone());
+    let bot = tokio::spawn(bot::serve(signal, open(&folder), suspended, NoSpot));
+    sleep(QUIET).await;
+    let database = Connection::open(folder.path().join("bitcoin-buddy.db"))?;
+    let fault = "CREATE TRIGGER fault BEFORE INSERT ON lot_event
+        BEGIN SELECT RAISE(FAIL, 'fault'); END";
+    database.execute_batch(fault)?;
+    clock.advance(MINUTE);
+    let p2: SignalNumber = P2.parse()?;
+    let mut note_to_self = SignalCli::connect_as(fake.url(), p2.clone()).await?;
+    note_to_self.send(&p2, "menu").await?;
+    let stopped = timeout(WAIT, bot).await??;
+    database.execute_batch("DROP TRIGGER fault")?;
+
+    let _bot = start(&fake, &folder, &clock).await?;
+    let menu = timeout(WAIT, note_to_self.receive()).await??;
+
+    let menu = menu.text.unwrap_or_default();
+    assert_eq!(
+        (stopped.is_err(), menu.lines().next()),
+        (true, Some("1. Open sales (0)"))
+    );
     Ok(())
 }
 

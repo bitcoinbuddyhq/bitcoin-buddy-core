@@ -61,9 +61,10 @@ pub async fn serve(
                     if matches!(message.sender, Sender::P2(_)) {
                         message.files = signal.held_files(message.files).await?;
                     }
+                    bb.read(&message)?;
                     let now = clock.now();
                     bb.payouts_due(now)?;
-                    bb.receive(&message, now, &oracle)?;
+                    bb.answer_read(now, &oracle)?;
                 }
                 Event::SendReady => signal.post_ready_send().await?,
                 Event::Answered(answer) => {
