@@ -240,15 +240,15 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
 
 Open sales lists each open sale by nickname and fiat. Opening one shows that sale's fiat account above Confirm fiat ([fiat account](fiat-account.md)). There is no comment row. Confirm fiat sends the confirm-fiat command at once, with no confirm. Cancel shows a confirm, so a repeated `2` never cancels a sale P2 only meant to open. Confirm there sends the cancel-a-sale command. After either, BB shows Open sales, or the P2 main menu when no sale is open. BB does not tell P2 when a P1 cancels. The Note to Self alert for that sale is a notice that names its fiat account. It leaves P2's screen as it is, so one digit never confirms fiat P2 did not open.
 
-Payouts `1` lists each payout batch already returned or sent and not yet acknowledged. A returned batch is the one the payout-batch-due command returns ([payouts](payouts.md)). A sent batch is the one BB tells the daemon to send ([electrum plugin](electrum-plugin.md)). A lot with two such batches has two rows. The row shows each destination and its sats. The row of a restored lot says that the lot was restored and to check the inventory wallet before paying, and its returned batch asks for the on-chain fee with the plugin on too ([payouts](payouts.md#restored-lot)). Acknowledge sends the acknowledge-a-payout command for that batch. The on-chain fee argument is optional. With the plugin off, the command includes the fee P2 entered. For a sent batch, the command omits it, the fee is the one Electrum reports, and the screen does not ask. An omitted fee does not record zero. Acknowledging that batch leaves an offered lot offered, an open lot open, and a closing lot closing. An offered lot's offers are not expired, and the 24 hours do not move. Mark one paid and Payment failed answer `To be implemented.`.
+Payouts `1` lists each payout batch already returned or sent and not yet acknowledged. A returned batch is the one the payout-batch-due command returns ([payouts](payouts.md)). A sent batch is the one BB tells the daemon to send ([electrum plugin](electrum-plugin.md)). A lot with two such batches has two rows, and the rows are in the order the batches were returned or sent. A row shows its lot and the batch's sats. Opening it shows each destination and its sats, one line for each sale and external sale in the batch. For a restored lot, that screen also says that the lot was restored and to check the inventory wallet before paying, and its returned batch asks for the on-chain fee with the plugin on too ([payouts](payouts.md#restored-lot)). Acknowledge sends the acknowledge-a-payout command for that batch. The on-chain fee argument is optional. With the plugin off, the command includes the fee P2 entered. For a sent batch, the command omits it, the fee is the one Electrum reports, and the screen does not ask. An omitted fee does not record zero. Acknowledging that batch leaves an offered lot offered, an open lot open, and a closing lot closing. An offered lot's offers are not expired, and the 24 hours do not move. Mark one paid and Payment failed answer `To be implemented.`.
 
-Payouts `2` lists each settlement-pending lot, and each lot closed at a loss, that has custodial sats, a send-later allocation, or an entered acquisition fee, and has not acknowledged its custody-reserve payout. A lot with no reserve address is on that list. Opening it prompts for the address. The address sends the give-the-reserve-address command in both modes ([payouts](payouts.md)). That command records the address when the lot is settlement pending or closed at a loss and has custodial sats, a send-later allocation, or an entered acquisition fee. An open lot, a closing lot, and a lot with none of those sources record no address and return no payout. With the plugin off, the command returns the manual payout when it is due. When it returns no payout, the screen says no payout is returned and the lot stays listed. With the plugin on, the command returns no manual payout. If the payout is already due, BB tells the daemon to send it at that moment. If it is not due yet, the address stays recorded and BB tells the daemon to send it when it becomes due. While the address is recorded and the payout is not yet returned or sent, the row shows the reserve address and says no payout is returned yet. Acknowledge is not on that row. When the payout has been returned or sent, the row shows the custodial sats, the send-later allocations, the acquisition fee in that payout, and the reserve address. A restored lot's row says the same as its row on `1`. Acknowledge sends the acknowledge-a-payout command, and the fee is entered the same way as a payout batch. With the plugin off, P2 enters the on-chain fee. For a sent payout, the fee is the one Electrum reports, and the screen does not ask.
+Payouts `2` lists each settlement-pending lot, and each lot closed at a loss, that has custodial sats, a send-later allocation, or an entered acquisition fee, and has not acknowledged its custody-reserve payout. A lot with no reserve address is on that list. Opening it prompts for the address. The address sends the give-the-reserve-address command in both modes ([payouts](payouts.md)). That command records the address when the lot is settlement pending or closed at a loss and has custodial sats, a send-later allocation, or an entered acquisition fee. An open lot, a closing lot, and a lot with none of those sources record no address and return no payout. With the plugin off, the command returns the manual payout when it is due. When it returns no payout, the screen says no payout is returned and the lot stays listed. With the plugin on, the command returns no manual payout. If the payout is already due, BB tells the daemon to send it at that moment. If it is not due yet, the address stays recorded and BB tells the daemon to send it when it becomes due. While the address is recorded and the payout is not yet returned or sent, the row shows the reserve address and says no payout is returned yet. Acknowledge is not on that row. When the payout has been returned or sent, the row shows the custodial sats, the send-later allocations, the acquisition fee in that payout, and the reserve address. A restored lot's row says the same as that lot's payout batch on `1`. Acknowledge sends the acknowledge-a-payout command, and the fee is entered the same way as a payout batch. With the plugin off, P2 enters the on-chain fee. For a sent payout, the fee is the one Electrum reports, and the screen does not ask.
 
 Payouts `3` answers `To be implemented.`. It does not open, and it does not send the run-the-referral-payout command. The referral payout is in [future](../future.md#5-referral-payout).
 
 Payouts `4` answers `To be implemented.`.
 
-Inventory lists each lot that is not locked above the rows, in the order the lots were recorded, with a blank line after each lot. A lot shows three lines: its number and state, its net sats and purchase cost, and its saleable sats and purchase cost left. The state is `offered`, `open`, `closing`, `settlement pending`, `locked`, or `closed at a loss`. Open a lot shows one lot's screen. When one lot is listed, it shows that lot. When more than one is listed, it prompts for the lot number, and a number that is not a listed lot repeats the prompt. When none is listed, it says there is no lot to open. A lot's screen shows that lot's three lines, then its base price, its acquisition price, its fiat accounts, and its comment when it has one, then a blank line and the rows. A lot's screen offers the acquisition fee while the lot is closing, settlement pending, or closed at a loss ([enter the acquisition fee](lot.md)). Acquisition fee prompts for the sats, a whole number above 0, in digits with or without commas, then shows a confirm, because P2 cannot change a recorded fee. Confirm records the fee and does not send the custody-reserve payout. The screen of a lot that has a completed self-custody purchase not yet in a payout batch, or a send-now external sale not yet in a payout batch, offers Pay now before that payout batch is due. Pay now asks for that lot's payout batch. With the plugin off, BB returns the manual batch, and the lot is then on Payouts `1`. With the plugin on, BB tells the daemon to send that batch, no manual payout is returned, and the lot is on Payouts `1` for acknowledgement. An open lot and a locked lot do not offer the acquisition fee. A lot with an entered acquisition fee does not offer it, and neither does a lot whose custody-reserve payout is returned or sent. Record a lot has seven steps, and each of its screens starts with its step, as in `2/7`. Each of its prompts has `0. Go back` on the line below it. The steps are the net sats, the acquisition price, the base price, the fiat accounts, offered or not, with the screenshot when offered, the comment menu, and the confirm ([record an inventory lot](inventory.md)). The screenshot prompt takes the first image file in P2's message, and a message with no image repeats it. The net sats are a whole number above 0, in digits with or without commas, and BB reads the number without the commas. That prompt rejects a sign, a period, and any other character. Each price is such a number of fiat per bitcoin, from 100,000 to 100,000,000. A price outside that range repeats its prompt with that range on the line above it, because such a price is a typo. The acquisition-price prompt also rejects a price at which the purchase cost would be 0. The confirm shows the purchase cost. Each fiat account and the comment are any text other than `0`, and not empty. A message of only spaces, or a file with no text, is empty. `0` on a screen of Record a lot keeps the values entered before the screen it returns to. Confirm of an offered lot sends offers as specified in [offer](offer.md). Confirm of a lot that is not offered sends none. With the plugin on, the deposit address is shown, and a failed address stays on that step for a retry. With the plugin off, no deposit address is shown. External sale, on a lot's screen, prompts for the sats, the fiat, the note menu, and send now or send later. Send now prompts for a recipient. Send later asks for no address ([record an external sale](external-sale.md)). On a lot with more than one fiat account, it then asks which one. The wizard does not ask for a payment fee. Lot sales lists each sale on that lot that is open or a completed purchase, and each external sale on it, in the order they opened or were recorded. A cancelled sale and an expired sale are not listed, because they take no sats from the lot. Archive lists locked lots. Remove lot and Remove an external sale answer `To be implemented.`.
+Inventory lists each lot that is not locked above the rows, in the order the lots were recorded, with a blank line after each lot. A lot shows three lines: its number and state, its net sats and purchase cost, and its saleable sats and purchase cost left. The state is `offered`, `open`, `closing`, `settlement pending`, `locked`, or `closed at a loss`. Open a lot shows one lot's screen. When one lot is listed, it shows that lot. When more than one is listed, it prompts for the lot number, and a number that is not a listed lot repeats the prompt. When none is listed, it says there is no lot to open. A lot's screen shows that lot's three lines, then its base price, its acquisition price, its fiat accounts, and its comment when it has one, then a blank line and the rows. A lot's screen offers the acquisition fee while the lot is closing, settlement pending, or closed at a loss ([enter the acquisition fee](lot.md)). Acquisition fee prompts for the sats, a whole number above 0, in digits with or without commas, then shows a confirm, because P2 cannot change a recorded fee. Confirm records the fee and does not send the custody-reserve payout. The screen of a lot that has a completed self-custody purchase not yet in a payout batch, or a send-now external sale not yet in a payout batch, offers Pay now before that payout batch is due. Pay now asks for that lot's payout batch. With the plugin off, BB returns the manual batch, and the lot is then on Payouts `1`. Pay now has no confirm, because it moves no sats: P2 still sends the bitcoin. With the plugin on, BB tells the daemon to send that batch, no manual payout is returned, and the lot is on Payouts `1` for acknowledgement. An open lot and a locked lot do not offer the acquisition fee. A lot with an entered acquisition fee does not offer it, and neither does a lot whose custody-reserve payout is returned or sent. Record a lot has seven steps, and each of its screens starts with its step, as in `2/7`. Each of its prompts has `0. Go back` on the line below it. The steps are the net sats, the acquisition price, the base price, the fiat accounts, offered or not, with the screenshot when offered, the comment menu, and the confirm ([record an inventory lot](inventory.md)). The screenshot prompt takes the first image file in P2's message, and a message with no image repeats it. The net sats are a whole number above 0, in digits with or without commas, and BB reads the number without the commas. That prompt rejects a sign, a period, and any other character. Each price is such a number of fiat per bitcoin, from 100,000 to 100,000,000. A price outside that range repeats its prompt with that range on the line above it, because such a price is a typo. The acquisition-price prompt also rejects a price at which the purchase cost would be 0. The confirm shows the purchase cost. Each fiat account and the comment are any text other than `0`, and not empty. A message of only spaces, or a file with no text, is empty. `0` on a screen of Record a lot keeps the values entered before the screen it returns to. Confirm of an offered lot sends offers as specified in [offer](offer.md). Confirm of a lot that is not offered sends none. With the plugin on, the deposit address is shown, and a failed address stays on that step for a retry. With the plugin off, no deposit address is shown. External sale, on a lot's screen, prompts for the sats, the fiat, the note menu, and send now or send later. Send now prompts for a recipient. Send later asks for no address ([record an external sale](external-sale.md)). On a lot with more than one fiat account, it then asks which one. The wizard does not ask for a payment fee. Lot sales lists each sale on that lot that is open or a completed purchase, and each external sale on it, in the order they opened or were recorded. A cancelled sale and an expired sale are not listed, because they take no sats from the lot. Archive lists locked lots. Remove lot and Remove an external sale answer `To be implemented.`.
 
 A lot's screen `3` is Edit the base price. The word floor is the avoided name for the default minimum buy. This row does not set that amount. It answers `To be implemented.`.
 
@@ -1013,6 +1013,105 @@ Standing alone, P2 is on the confirm for 140,000 sats when 30,000 sats is entere
 
 Given the offered lot and an external sale of 1,000,000 sats for 80,000 fiat ([external sale](external-sale.md)), the lot's screen starts `Lot 1: settlement pending` and has the `6` row. `6`, `30000`, then `1` records 30,000 sats with that reply. Standing alone, the offered lot's screen before that sale has no `6` row, and `6` repeats it. Standing alone, P2 is on that screen when that sale is recorded. `6` shows that lot's screen as it is now, with its `6` row, and `6` then prompts.
 
+### Message: Payouts and Pay now
+
+P2 sends a digit on Payouts, on Payout batches, on one payout batch, or on a lot's screen.
+
+This runs with Code item `payout-batch` ([roadmap](../roadmap.md)). The lot is the worked lot of [inventory](inventory.md), with the Electrum plugin off. What a batch holds and when it is due is in [payouts](payouts.md).
+
+Given no payout batch, P2 main `2` shows Payouts:
+
+```
+1. Payout batches
+2. Custody-reserve payouts
+3. Referral payout
+4. Broadcast with Electrum
+0. Go back
+```
+
+`9` and `hello` each repeat it. `0` shows the P2 main menu. `1` replies `There is no payout batch.`, then Payouts. `3` and `4`, and `2` until Code item `custody-reserve-payout` lands, each reply `To be implemented.`, then Payouts.
+
+Given the open P1 sale and the open P1C sale of [sale](sale.md), P1 nickname `Wren`, and P2's confirmation of Wren's fiat 46,480, the lot's screen is:
+
+```
+Lot 1: closing
+Lot Opening: 1,066,666 sats, Rs. 80,000 purchased
+Current: 186,666 sats left, Rs. 0 to recover
+Base price: Rs. 80,00,000
+Acquisition price: Rs. 75,00,000
+Fiat account:
+p2-lot@fixture
+
+1. External sale
+2. Lot sales
+3. Edit the base price
+4. Remove an external sale
+5. Remove lot
+6. Acquisition fee
+7. Pay now
+0. Go back
+```
+
+`7` returns one payout batch of Wren's 560,000 sats, and replies `Payout batch of 560,000 sats returned. It is in Payouts.`, then that lot's screen without its `7` row. The lot stays closing. `7` then repeats that screen and returns no batch. `menu` then shows `2. Payouts (1)`. Payouts `1` shows Payout batches:
+
+```
+Choose the payout batch to open.
+1. Lot 1 — 560,000 sats
+0. Go back
+```
+
+`2` and `hello` each repeat it. `0` shows Payouts. `1` shows that batch:
+
+```
+Lot 1 — payout batch of 560,000 sats
+bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh — 560,000 sats
+1. Acknowledge
+2. Mark one paid
+3. Payment failed
+0. Go back
+```
+
+`9` repeats it. `0` shows Payout batches. `2` and `3`, and `1` until Code item `acknowledge-payout` lands, each reply `To be implemented.`, then that batch.
+
+Standing alone, with no confirmation, that lot's screen has no `7` row, and `7` repeats it. Standing alone, P2 is on that screen without its `7` row when Wren's fiat is confirmed. `7` shows that lot's screen as it is now, with its `7` row, and returns no batch. `7` then returns it. Standing alone, P2 is on that screen with its `7` row when the clock returns that batch. `7` replies `There is nothing to pay on this lot.`, then that lot's screen without its `7` row, and returns no second batch.
+
+Standing alone, Cid's custody purchase is the only one P2 confirmed. That lot's screen has no `7` row. Standing alone, a send-later external sale is the only one on the open lot. That lot's screen has no `7` row.
+
+Standing alone, the worked lot is open, with a send-now external sale of 50,000 sats for 4,000 fiat to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`. Its screen has the `7` row and no `6` row. `6` repeats it. `7` returns that batch. A second send-now external sale of 60,000 sats for 4,800 fiat to that recipient records, and `7` returns a second batch. P2 main shows `2. Payouts (2)`, and Payout batches is:
+
+```
+Choose the payout batch to open.
+1. Lot 1 — 50,000 sats
+2. Lot 1 — 60,000 sats
+0. Go back
+```
+
+Standing alone, both of those external sales record before `7`. `7` returns one batch of 110,000 sats, and its screen is:
+
+```
+Lot 1 — payout batch of 110,000 sats
+bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 50,000 sats
+bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 60,000 sats
+1. Acknowledge
+2. Mark one paid
+3. Payment failed
+0. Go back
+```
+
+Standing alone, a restored lot has a returned batch of one send-now external sale of 50,000 sats to that recipient. That batch is:
+
+```
+Lot 1 — payout batch of 50,000 sats
+This lot was restored. Check the inventory wallet before you pay.
+bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 50,000 sats
+1. Acknowledge
+2. Mark one paid
+3. Payment failed
+0. Go back
+```
+
+Standing alone, P2 is on Payout batches with one row when the clock returns a batch of a second lot. `2` repeats the list, now with two rows, and `2` then opens the second lot's batch.
+
 ### Message: Record a lot — fiat accounts
 
 P2 records a split lot or a slot lot, and a P1 buys from it.
@@ -1680,3 +1779,5 @@ Given that P1's open sale of fiat 46,480, the pay screen's `1` tells P2. The sal
 This runs with Code item `accept-offer`. Given the worked P1's offer, `1` prompts for the address. These two run with Code item `expire-offer`. Given that offer, and then offer expiry, `1` says the offer has expired. Given that offer's address prompt, and then offer expiry, `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` says the offer has expired. Neither opens a sale.
 
 With Code item `confirm-fiat`, given that P1's eleven completed purchases and the first page of Purchases, `1` shows the one remaining.
+
+With Code item `payout-batch`, BB restarts before every message from the closing lot's screen with its `7` row through Pay now, P2 main `2`, Payout batches, and that batch to its `0`. No reply changes, and one payout batch is returned.
