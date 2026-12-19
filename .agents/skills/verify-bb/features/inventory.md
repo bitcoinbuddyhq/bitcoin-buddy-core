@@ -1,6 +1,6 @@
 # Inventory and a lot's screen
 
-P2's Inventory lists each lot with its state, then its opening and current figures. Open a lot shows one lot's screen with its prices, fiat accounts, and comment, and rows for External sale and Lot sales. Acquisition fee joins them while the lot takes one. The other rows are not built yet.
+P2's Inventory lists each lot with its state, then its opening and current figures. Open a lot shows one lot's screen with its prices, fiat accounts, and comment, and rows for External sale and Lot sales. Acquisition fee joins them while the lot takes one, and Pay now while the lot has sats to pay that have not fallen due. The other rows are not built yet.
 
 ## Sub-features
 
@@ -8,6 +8,7 @@ P2's Inventory lists each lot with its state, then its opening and current figur
 - `lot-screen`: Open a lot shows the lot directly when there is one, or asks for the lot number.
 - `lot-sales`: each sale and external sale on the lot, with its state.
 - `acquisition-fee`: the sats, then a confirm, entered once, while the lot is closing, settlement pending, or closed at a loss.
+- `pay-now`: one payout batch of everything unpaid on the lot.
 - `lot-later-rows`: Edit the base price, Remove an external sale, and Remove lot. Not built: `To be implemented.`.
 - `inventory-archive`: Archive. Not built: `To be implemented.`.
 
@@ -26,6 +27,7 @@ Preconditions:
 - **Lot sales (`lot-sales`).** `2` gets `Sales on lot 1:`, `Asha — Rs. 10,000, 108,932 sats, open`, `0. Go back`. After she marks I've paid, her row ends `I've paid`, and after P2 confirms the fiat, `completed`. External sales show as `External sale — Rs. 4,000, 50,000 sats, send now` ([external-sale.md](./external-sale.md)). `0` returns to the lot screen.
 - **Later rows (`lot-later-rows`).** `3`, `4`, and `5` each get `To be implemented.` above the lot screen.
 - **Acquisition fee (`acquisition-fee`).** While lot 1 is open, `6` repeats its screen. Record a send-later external sale on it of `500000` sats for `75000` ([external-sale.md](./external-sale.md)). The lot screen starts `Lot 1: closing` and has `6. Acquisition fee` above `0. Go back`. `6` gets `Enter the acquisition fee in sats.` and `0. Go back`. `00` and `1.5` each get `That was not accepted.` above it. `30,000` gets `Confirm this acquisition fee on lot 1.`, `Sats: 30,000`, `1. Confirm`, `0. Go back`. `1` gets `Acquisition fee of 30,000 sats recorded.`, then the lot screen without its `6` row. `$B db "select fields from lot_event where kind = 'acquisition fee';"` shows one row, `{"sats":30000}`.
+- **Pay now (`pay-now`).** On a launch of its own, with the same preconditions, `7` repeats the lot screen. As P2, confirm Asha's fiat ([buy.md](./buy.md)), and the lot screen has `7. Pay now` above `0. Go back`. Record a send-now external sale of `50000` sats for `4000` to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` ([external-sale.md](./external-sale.md)). `7` gets `Payout batch of 158,932 sats returned. It is in Payouts.`, then the lot screen without its `7` row. `7` again repeats that screen. `$B db "select fields from lot_event where kind = 'payout batch';"` shows one row with two allocations. [desk.md](./desk.md) opens that batch in Payouts.
 - **Archive (`inventory-archive`).** `0`, then `3` gets `To be implemented.` above the Inventory list.
 - **Lot number.** With two or more lots, `2` gets `Enter the lot number.` ([record-lot.md](./record-lot.md)).
 
@@ -33,5 +35,5 @@ Preconditions:
 
 - With one lot, Open a lot skips the lot number.
 - The fee is entered once. With it recorded, `6` repeats the lot screen.
-- Pay now is not on the lot screen in any state yet, and `7` repeats the screen. It comes with Code item `payout-batch`.
+- Pay now is never on the lot screen with the Electrum plugin on (`--deposit-address`). A custody sale or a send-later external sale does not bring it.
 - Inventory lists every lot, whatever its state.

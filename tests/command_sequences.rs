@@ -2,6 +2,7 @@ mod onboarded;
 mod sends;
 mod support;
 
+use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
 use std::path::Path;
 
@@ -27,40 +28,48 @@ const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 
 const P1S: u64 = 12;
 
-type IsALotEvent = fn(&Lot, &LotEvent) -> bool;
+const HOUR: i64 = 60 * 60 * 1000;
 
-const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 10] = [
+type IsALotEvent = fn(Step, &Lot, &LotEvent) -> bool;
+
+const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 12] = [
     (
         "sale on a later fiat account of a split lot",
-        |lot, event| matches!(event, LotEvent::SaleOpened(sale) if sale.fiat_account > FiatAccountId(0) && !is_a_slot_lot(lot)),
+        |_, lot, event| matches!(event, LotEvent::SaleOpened(sale) if sale.fiat_account > FiatAccountId(0) && !is_a_slot_lot(lot)),
     ),
-    ("offer acceptance on a split lot", |lot, event| {
+    ("offer acceptance on a split lot", |_, lot, event| {
         opens_by_offer_acceptance(event) && !is_a_slot_lot(lot)
     }),
-    ("sale a P1 opens on a payment slot", |lot, event| {
+    ("sale a P1 opens on a payment slot", |_, lot, event| {
         matches!(event, LotEvent::SaleOpened(sale) if sale.opened_by == OpenedBy::P1)
             && is_a_slot_lot(lot)
     }),
-    ("offer acceptance on a payment slot", |lot, event| {
+    ("offer acceptance on a payment slot", |_, lot, event| {
         opens_by_offer_acceptance(event) && is_a_slot_lot(lot)
     }),
-    ("external sale on a payment slot", |lot, event| {
+    ("external sale on a payment slot", |_, lot, event| {
         matches!(event, LotEvent::ExternalSale(_)) && is_a_slot_lot(lot)
     }),
-    ("fiat confirmation on a payment slot", |lot, event| {
+    ("fiat confirmation on a payment slot", |_, lot, event| {
         matches!(event, LotEvent::FiatConfirmation { .. }) && is_a_slot_lot(lot)
     }),
-    ("acquisition fee", |_, event| {
+    ("acquisition fee", |_, _, event| {
         is_acquisition_fee_above_0(event)
     }),
-    ("cancellation by a P1", |_, event| {
+    ("cancellation by a P1", |_, _, event| {
         is_cancellation_by(CancelledBy::P1, event)
     }),
-    ("cancellation by P2", |_, event| {
+    ("cancellation by P2", |_, _, event| {
         is_cancellation_by(CancelledBy::P2, event)
     }),
-    ("fiat confirmation on a split lot", |lot, event| {
+    ("fiat confirmation on a split lot", |_, lot, event| {
         matches!(event, LotEvent::FiatConfirmation { .. }) && !is_a_slot_lot(lot)
+    }),
+    ("payout batch from Pay now", |step, _, event| {
+        step == Step::PayNow && is_a_returned_payout_batch(event)
+    }),
+    ("payout batch that fell due", |step, _, event| {
+        step == Step::PayoutsDue && is_a_returned_payout_batch(event)
     }),
 ];
 
@@ -77,6 +86,8 @@ enum Step {
     CancelOwnSale,
     CancelASale,
     ConfirmFiat,
+    PayNow,
+    PayoutsDue,
     StopAndStart,
 }
 
@@ -104,6 +115,13 @@ fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
             cancels_a_sale_this_party_may_cancel(CancelledBy::P2, was, event)
         }),
         Step::ConfirmFiat => appends_at_most_one(before, after, confirms_an_open_sale),
+        Step::PayNow => {
+            appends_at_most_one(before, after, |_, event| is_a_returned_payout_batch(event))
+        }
+        Step::PayoutsDue => {
+            let is = |_: &Lot, event: &LotEvent| is_a_returned_payout_batch(event);
+            lots_with_one_more(before, after, is).is_some()
+        }
         Step::StopAndStart => true,
     });
 }
@@ -150,20 +168,48 @@ fn after_each_command_and_start_recovered_plus_reserved_fiat_on_a_fiat_account_s
     });
 }
 
+#[test]
+fn after_each_command_and_start_each_sale_allocation_is_in_at_most_one_payout_batch() {
+    play(|_, _, after| {
+        let in_one = |(_, _, events): &(LotId, Lot, Vec<_>)| {
+            let mut paid = BTreeSet::new();
+            let mut batches = events.iter().filter_map(|(_, _, event)| match event {
+                LotEvent::PayoutBatch { allocations, .. } => Some(allocations),
+                _ => None,
+            });
+            batches.all(|batch| batch.iter().all(|allocation| paid.insert(*allocation)))
+        };
+        after.iter().all(in_one)
+    });
+}
+
 fn appends_at_most_one(before: &Lots, after: &Lots, is: fn(&Lot, &LotEvent) -> bool) -> bool {
+    lots_with_one_more(before, after, is).is_some_and(|lots| lots <= 1)
+}
+
+/// How many lots gained one lot event, which `is` takes. None when anything else changed.
+fn lots_with_one_more(
+    before: &Lots,
+    after: &Lots,
+    is: fn(&Lot, &LotEvent) -> bool,
+) -> Option<usize> {
     let pairs = before.iter().zip(after);
-    let mut gained = vec![];
+    let mut gained = 0;
     for ((id, was, events), (same, now, now_events)) in pairs {
         if id != same || !now_events.starts_with(events) {
-            return false;
+            return None;
         }
         match &now_events[events.len()..] {
             [] if was == now => {}
-            [(_, _, event)] if is(was, event) => gained.push(id),
-            _ => return false,
+            [(_, _, event)] if is(was, event) => gained += 1,
+            _ => return None,
         }
     }
-    before.len() == after.len() && gained.len() <= 1
+    (before.len() == after.len()).then_some(gained)
+}
+
+const fn is_a_returned_payout_batch(event: &LotEvent) -> bool {
+    matches!(event, LotEvent::PayoutBatch { sent: None, .. })
 }
 
 const fn is_a_slot_lot(lot: &Lot) -> bool {
@@ -242,16 +288,14 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
     for seed in FIXED_SEEDS {
         let folder = Folder::fresh();
         let path = folder.path().join("bitcoin-buddy.db");
-        let mut bb = Bb::open(&path).unwrap();
-        for nth in 0..P1S {
-            add_onboarded(&mut bb, p1(nth));
-        }
+        let mut bb = with_each_p1_added(&path);
         let mut before = lots(&bb, &path);
         let mut state = seed;
-        for nth in 0..60 {
+        let mut now = Time(0);
+        for nth in 0..90 {
             let bits = split_mix_64(&mut state);
-            let rest = bits / 16;
-            let step = match bits % 16 {
+            let rest = bits / 20;
+            let step = match bits % 20 {
                 0 => {
                     drop(bb);
                     bb = Bb::open(&path).unwrap();
@@ -265,23 +309,23 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                     let slot = one_of_the_payment_slots(&before, rest / P1S / 2);
                     let slot = slot.filter(|_| (rest / P1S).is_multiple_of(2));
                     let request = Request::Fiat(slot.unwrap_or(any));
-                    bb.open_sale(&number, request, destination, Time(0), &oracle)
+                    bb.open_sale(&number, request, destination, now, &oracle)
                         .unwrap();
                     Step::OpenASale
                 }
                 4 => {
-                    bb.mark_paid(&signal_number(rest % P1S), Time(0)).unwrap();
+                    bb.mark_paid(&signal_number(rest % P1S), now).unwrap();
                     Step::MarkPaid
                 }
                 5..=6 => {
-                    bb.record_lot(lot(rest), Time(0)).unwrap();
+                    bb.record_lot(lot(rest), now).unwrap();
                     Step::RecordALot
                 }
                 7..=8 => {
                     let lot = one_of_4_lots(rest);
                     let recorded = before.iter().find(|(id, ..)| *id == lot);
                     let sale = external_sale(rest / 4, recorded.map(|(_, lot, _)| lot));
-                    bb.record_external_sale(lot, sale).unwrap();
+                    bb.record_external_sale(lot, sale, now).unwrap();
                     Step::RecordAnExternalSale
                 }
                 9..=10 => {
@@ -291,27 +335,36 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                     Step::EnterTheAcquisitionFee
                 }
                 11 => {
-                    bb.cancel_own_sale(&signal_number(rest % P1S), Time(0))
-                        .unwrap();
+                    bb.cancel_own_sale(&signal_number(rest % P1S), now).unwrap();
                     Step::CancelOwnSale
                 }
                 12 => {
                     if let Some(sale) = one_of_the_opened_sales(&before, rest) {
-                        bb.cancel_sale(sale, Time(0)).unwrap();
+                        bb.cancel_sale(sale, now).unwrap();
                     }
                     Step::CancelASale
                 }
                 13 => {
                     if let Some(sale) = one_of_the_opened_sales(&before, rest) {
-                        bb.confirm_fiat(sale, Time(0)).unwrap();
+                        bb.confirm_fiat(sale, now).unwrap();
                     }
                     Step::ConfirmFiat
+                }
+                14..=15 => {
+                    bb.pay_now(one_of_4_lots(rest), now).unwrap();
+                    Step::PayNow
+                }
+                16..=17 => {
+                    now.0 += i64::try_from(rest % 80).unwrap() * HOUR;
+                    bb.payouts_due(now).unwrap();
+                    bb.payouts_due(now).unwrap();
+                    Step::PayoutsDue
                 }
                 _ => {
                     let destination = Some(ADDRESS.parse().unwrap());
                     let slot = u32::try_from(rest / P1S % 4).unwrap().checked_sub(1);
                     let slot = slot.map(FiatAccountId);
-                    bb.accept_offer(&signal_number(rest % P1S), slot, destination, Time(0))
+                    bb.accept_offer(&signal_number(rest % P1S), slot, destination, now)
                         .unwrap();
                     Step::AcceptAnOffer
                 }
@@ -321,19 +374,31 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                 holds(step, &before, &after),
                 "seed {seed}, step {nth}, {step:?}: {before:?} became {after:?}"
             );
+            count_what_it_recorded(step, &before, &after, &mut recorded);
             before = after;
-        }
-        let events = before.iter();
-        let events =
-            events.flat_map(|(_, lot, events)| events.iter().map(move |event| (lot, event)));
-        for (lot, (_, _, event)) in events {
-            for ((_, is), count) in EACH_MUST_BE_RECORDED.iter().zip(&mut recorded) {
-                *count += u32::from(is(lot, event));
-            }
         }
     }
     for ((what, _), count) in EACH_MUST_BE_RECORDED.iter().zip(recorded) {
         assert!(count > 0, "no {what} was recorded from the fixed seeds");
+    }
+}
+
+fn with_each_p1_added(path: &Path) -> Bb {
+    let mut bb = Bb::open(path).unwrap();
+    for nth in 0..P1S {
+        add_onboarded(&mut bb, p1(nth));
+    }
+    bb
+}
+
+fn count_what_it_recorded(step: Step, before: &Lots, after: &Lots, recorded: &mut [u32]) {
+    for (nth, (_, lot, events)) in after.iter().enumerate() {
+        let earlier = before.get(nth).map_or(0, |(_, _, events)| events.len());
+        for (_, _, event) in &events[earlier..] {
+            for ((_, is), count) in EACH_MUST_BE_RECORDED.iter().zip(&mut *recorded) {
+                *count += u32::from(is(step, lot, event));
+            }
+        }
     }
 }
 

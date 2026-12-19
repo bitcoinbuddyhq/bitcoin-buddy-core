@@ -4,6 +4,7 @@ mod backup;
 mod menu;
 mod minimum_buy;
 mod outbound;
+mod payout;
 mod restore;
 mod sale;
 
@@ -100,9 +101,6 @@ impl Bb {
 impl<E: ElectrumRpc> Bb<E> {
     /// Record `message`, then answer each message BB has not answered, this one last.
     ///
-    /// BB answers only P2 and a recorded P1 who is not deactivated. A message from any other
-    /// sender is not written and gets no reply.
-    ///
     /// # Errors
     ///
     /// A write does not complete. A message it had not answered stays, and BB answers it first
@@ -113,10 +111,23 @@ impl<E: ElectrumRpc> Bb<E> {
         now: Time,
         oracle: &impl PriceOracle,
     ) -> Result<(), sqlite::Error> {
+        self.read(message)?;
+        self.answer_read(now, oracle)
+    }
+
+    /// Record `message`, for [`Bb::answer_read`] to answer.
+    ///
+    /// BB answers only P2 and a recorded P1 who is not deactivated. A message from any other
+    /// sender is not written and gets no reply.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. BB then does not answer `message`.
+    pub fn read(&mut self, message: &Message) -> Result<(), sqlite::Error> {
         if self.database.active_sender(&message.sender)?.is_some() {
             self.database.store_unanswered(message)?;
         }
-        self.answer_read(now, oracle)
+        Ok(())
     }
 
     /// Answer each message BB has not answered, oldest first. What a message
@@ -204,9 +215,10 @@ impl<E: ElectrumRpc> Bb<E> {
         &mut self,
         lot: LotId,
         sale: ExternalSale,
+        now: Time,
     ) -> Result<Option<LotEventId>, sqlite::Error> {
         let mut write = self.database.write()?;
-        let recorded = record_external_sale(&mut write, lot, sale, clock::now())?;
+        let recorded = record_external_sale(&mut write, lot, sale, now)?;
         write.commit()?;
         Ok(recorded)
     }
@@ -226,6 +238,50 @@ impl<E: ElectrumRpc> Bb<E> {
         let entered = enter_acquisition_fee(&mut write, lot, sats, clock::now())?;
         write.commit()?;
         Ok(entered)
+    }
+
+    /// P2's Pay now command. It returns one manual payout batch of every unpaid sale allocation of
+    /// `lot`. None, and nothing recorded, when that lot has none, or while the Electrum plugin is
+    /// on.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. No payout batch is then returned.
+    pub fn pay_now(&mut self, lot: LotId, now: Time) -> Result<Option<LotEventId>, sqlite::Error> {
+        if self.electrum.is_some() {
+            return Ok(None);
+        }
+        let mut write = self.database.write()?;
+        let returned = payout::pay_now(&mut write, lot, now)?;
+        write.commit()?;
+        Ok(returned.map(|(batch, _)| batch))
+    }
+
+    /// The payout-batch-due clock command, and the retry-due-payouts one. For each lot it returns
+    /// one manual payout batch of the sale allocations that have fallen due and are in none, in one
+    /// write. Returns when the next one falls due. None, and nothing recorded, while the Electrum
+    /// plugin is on.
+    ///
+    /// # Errors
+    ///
+    /// A write does not complete. That lot's payout batch then stays due.
+    pub fn payouts_due(&mut self, now: Time) -> Result<Option<Time>, sqlite::Error> {
+        if self.electrum.is_some() {
+            return Ok(None);
+        }
+        let lots = self.database.lots()?;
+        for (id, lot) in &lots {
+            let due = lot.due_allocations(now);
+            if !due.is_empty() {
+                let mut write = self.database.write()?;
+                payout::return_batch(&mut write, *id, due, now)?;
+                write.commit()?;
+            }
+        }
+        let next = lots
+            .iter()
+            .filter_map(|(_, lot)| lot.next_payout_batch_due(now));
+        Ok(next.min())
     }
 
     /// Each lot, in the order the lots were recorded, with its state and figures.

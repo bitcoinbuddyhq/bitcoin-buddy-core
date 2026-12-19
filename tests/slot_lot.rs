@@ -171,7 +171,9 @@ fn sends_later_on(account: FiatAccountId, sats: u64, fiat: u64) -> ExternalSale 
 
 fn records_an_external_sale(bb: &mut Bb, account: FiatAccountId, sats: u64, fiat: u64) -> bool {
     let sale = sends_later_on(account, sats, fiat);
-    bb.record_external_sale(LotId(1), sale).unwrap().is_some()
+    bb.record_external_sale(LotId(1), sale, Time(0))
+        .unwrap()
+        .is_some()
 }
 
 fn oversized_request(maximum_available: u64) -> SaleOutcome {

@@ -251,7 +251,9 @@ fn records_an_external_sale(bb: &mut Bb, sats: u64, fiat: u64) {
         send: Sending::Later,
         note: None,
     };
-    bb.record_external_sale(LotId(1), sale).unwrap().unwrap();
+    bb.record_external_sale(LotId(1), sale, Time(0))
+        .unwrap()
+        .unwrap();
 }
 
 /// The P1 with Signal number `p1` names `fiat` at spot 8,000,000 per bitcoin. A custody P1 keeps no

@@ -6,6 +6,7 @@ mod inventory;
 mod offer;
 mod onboarding;
 mod open_sales;
+mod payouts;
 mod purchases;
 
 use super::{START_LINE, SpotSource};
@@ -39,6 +40,7 @@ enum P2Screen {
     Friends(friends::Screen),
     Desk(desk::Screen),
     OpenSales(open_sales::Screen),
+    Payouts(payouts::Screen),
 }
 
 #[derive(Debug)]
@@ -79,8 +81,7 @@ const BACK_REPLY: &str = "\
 Thanks for securing generational wealth.
 trade or buy opens the menu";
 
-const P2_MAIN_MENU_BELOW_OPEN_SALES: &str = "\
-2. Payouts (0)
+const P2_MAIN_MENU_BELOW_PAYOUTS: &str = "\
 3. Inventory
 4. Friends
 5. Reports
@@ -293,6 +294,7 @@ impl P2Screen {
             Self::Friends(screen) => screen.stored(),
             Self::Desk(screen) => screen.stored(),
             Self::OpenSales(screen) => screen.stored(),
+            Self::Payouts(screen) => screen.stored(),
         }
     }
 
@@ -303,7 +305,8 @@ impl P2Screen {
                 .map(Self::Inventory)
                 .or_else(|| friends::Screen::from_stored(stored).map(Self::Friends))
                 .or_else(|| desk::Screen::from_stored(stored).map(Self::Desk))
-                .or_else(|| open_sales::Screen::from_stored(stored).map(Self::OpenSales)),
+                .or_else(|| open_sales::Screen::from_stored(stored).map(Self::OpenSales))
+                .or_else(|| payouts::Screen::from_stored(stored).map(Self::Payouts)),
         }
     }
 }
@@ -357,9 +360,11 @@ pub(super) fn answer(
 }
 
 fn p2_main_menu(write: &Write<'_>) -> Result<String, Error> {
-    let open = sale::open_sales(&write.lots()?).count();
+    let lots = write.lots()?;
+    let open = sale::open_sales(&lots).count();
+    let payouts = payouts::count(&lots);
     Ok(format!(
-        "1. Open sales ({open})\n{P2_MAIN_MENU_BELOW_OPEN_SALES}"
+        "1. Open sales ({open})\n2. Payouts ({payouts})\n{P2_MAIN_MENU_BELOW_PAYOUTS}"
     ))
 }
 
@@ -379,6 +384,10 @@ fn p2(
     }
     Ok(match (screen, text) {
         (Some(P2Screen::Main), "1") => open_sales::open(write)?,
+        (Some(P2Screen::Main), "2") => {
+            let (screen, reply) = payouts::open();
+            (P2Screen::Payouts(screen), reply)
+        }
         (Some(P2Screen::Main), "3") => {
             let (screen, reply) = inventory::open(write)?;
             (P2Screen::Inventory(screen), reply)
@@ -391,9 +400,7 @@ fn p2(
             let (screen, reply) = desk::open();
             (P2Screen::Desk(screen), reply)
         }
-        (Some(P2Screen::Main), "2" | "5") => {
-            (P2Screen::Main, to_be_implemented(&p2_main_menu(write)?))
-        }
+        (Some(P2Screen::Main), "5") => (P2Screen::Main, to_be_implemented(&p2_main_menu(write)?)),
         (Some(P2Screen::Main) | None, _) => main(write)?,
         (Some(P2Screen::Inventory(screen)), _) => {
             match screen.answer(text, files, write, now, electrum)? {
@@ -410,6 +417,7 @@ fn p2(
             None => main(write)?,
         },
         (Some(P2Screen::OpenSales(screen)), _) => screen.answer(text, write, now)?,
+        (Some(P2Screen::Payouts(screen)), _) => screen.answer(text, write)?,
     })
 }
 

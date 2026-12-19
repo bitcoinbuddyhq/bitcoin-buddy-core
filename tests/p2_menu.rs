@@ -105,17 +105,6 @@ fn p2_main_reports_answers_to_be_implemented() {
 }
 
 #[test]
-fn p2_main_payouts_before_its_code_item_answers_to_be_implemented() {
-    let folder = Folder::fresh();
-    let mut bb = open(&folder);
-    send(&mut bb, "menu");
-    assert_eq!(
-        send(&mut bb, "2").as_deref(),
-        Some(TO_BE_IMPLEMENTED_ON_P2_MAIN)
-    );
-}
-
-#[test]
 fn with_no_open_sale_p2_main_1_replies_there_is_no_open_sale_then_the_p2_main_menu() {
     let folder = Folder::fresh();
     let mut bb = open(&folder);

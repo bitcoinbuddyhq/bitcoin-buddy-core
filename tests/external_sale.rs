@@ -1,7 +1,9 @@
+mod batches;
 mod onboarded;
 mod sends;
 mod support;
 
+use batches::{batch, batches};
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
@@ -19,6 +21,7 @@ use support::Folder;
 const P2: &str = "+910000000000";
 const WREN: &str = "+910000000005";
 const RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+const A_WEEK_LATER: Time = Time(168 * 60 * 60 * 1000);
 const DESTINATION: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 const NOTE: &str = "cash at the meetup";
 
@@ -81,6 +84,7 @@ p2-lot@fixture
 3. Edit the base price
 4. Remove an external sale
 5. Remove lot
+7. Pay now
 0. Go back";
 
 const CURRENT_OF_THE_WORKED_LOT: &str = "Current: 1,066,666 sats left, Rs. 80,000 to recover";
@@ -294,7 +298,10 @@ fn record(given: fn(&mut Bb), sale: ExternalSale) -> (bool, Lot) {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
     given(&mut bb);
-    let recorded = bb.record_external_sale(LotId(1), sale).unwrap().is_some();
+    let recorded = bb
+        .record_external_sale(LotId(1), sale, Time(0))
+        .unwrap()
+        .is_some();
     (recorded, bb.lots().unwrap().swap_remove(0).1)
 }
 
@@ -378,7 +385,9 @@ fn send_later_confirm() -> String {
 fn the_open_p1_sale_then_a_send_now_external_sale(bb: &mut Bb) {
     the_worked_lot_with_the_open_p1_sale(bb);
     let sale = send_now(50_000, 4_000);
-    bb.record_external_sale(LotId(1), sale).unwrap().unwrap();
+    bb.record_external_sale(LotId(1), sale, Time(0))
+        .unwrap()
+        .unwrap();
 }
 
 /// P2 on the worked lot's screen after `given`, and that screen.
@@ -434,6 +443,30 @@ fn send_later_of_100000_sats_for_7000_fiat_records_at_price_7000000_below_the_ba
         (recorded, prices(&lot), lot.recovered_fiat().get()),
         (true, vec![Some(7_000_000)], 7_000)
     );
+}
+
+#[test]
+fn the_next_payout_batch_includes_the_50000_sats_of_a_send_now_external_sale_to_its_recipient() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    the_worked_lot(&mut bb);
+    bb.record_external_sale(LotId(1), send_now(50_000, 4_000), Time(0))
+        .unwrap()
+        .unwrap();
+    bb.payouts_due(A_WEEK_LATER).unwrap();
+    assert_eq!(batches(&bb), [batch(LotId(1), &[(RECIPIENT, 50_000)])]);
+}
+
+#[test]
+fn a_send_later_external_sale_of_100000_sats_is_in_no_payout_batch() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    the_worked_lot(&mut bb);
+    bb.record_external_sale(LotId(1), send_later(100_000, 8_000), Time(0))
+        .unwrap()
+        .unwrap();
+    bb.payouts_due(A_WEEK_LATER).unwrap();
+    assert_eq!(batches(&bb), []);
 }
 
 #[test]
@@ -580,8 +613,9 @@ fn an_external_sale_keeps_its_note_or_no_note_after_bb_stops_and_starts_again() 
         note: Some(NOTE.to_owned()),
         ..send_later(100_000, 8_000)
     };
-    bb.record_external_sale(LotId(1), noted.clone()).unwrap();
-    bb.record_external_sale(LotId(1), send_now(50_000, 4_000))
+    bb.record_external_sale(LotId(1), noted.clone(), Time(0))
+        .unwrap();
+    bb.record_external_sale(LotId(1), send_now(50_000, 4_000), Time(0))
         .unwrap();
     drop(bb);
     let bb = open(&folder);
@@ -996,7 +1030,9 @@ fn an_external_sale_recorded_before_the_p1_sale_opens_is_listed_above_wren_s_sal
     let (_folder, mut bb, _) = on_the_lots_screen_after(|bb| {
         the_worked_lot(bb);
         let sale = send_now(50_000, 4_000);
-        bb.record_external_sale(LotId(1), sale).unwrap().unwrap();
+        bb.record_external_sale(LotId(1), sale, Time(0))
+            .unwrap()
+            .unwrap();
         the_open_p1_sale(bb);
     });
     let external_sale_first = "\
@@ -1037,7 +1073,9 @@ fn a_send_later_external_sale_has_the_row_send_later() {
     let (_folder, mut bb, _) = on_the_lots_screen_after(|bb| {
         the_worked_lot_with_the_open_p1_sale(bb);
         let sale = send_later(100_000, 8_000);
-        bb.record_external_sale(LotId(1), sale).unwrap().unwrap();
+        bb.record_external_sale(LotId(1), sale, Time(0))
+            .unwrap()
+            .unwrap();
     });
     let send_later = LOT_SALES.replace(
         "External sale — Rs. 4,000, 50,000 sats, send now",

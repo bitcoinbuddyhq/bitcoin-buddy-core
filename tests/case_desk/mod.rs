@@ -116,7 +116,7 @@ impl Desk {
                     },
                     note: None,
                 };
-                let recorded = self.bb.record_external_sale(LotId(1), sale);
+                let recorded = self.bb.record_external_sale(LotId(1), sale, self.now);
                 return recorded.unwrap().is_some();
             }
             "I've paid" => {

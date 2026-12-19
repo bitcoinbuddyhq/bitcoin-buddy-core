@@ -312,7 +312,9 @@ impl<O: PriceOracle> Chat<O> {
 
     fn records_a_send_later_external_sale(&mut self, lot: u32, sats: u64, fiat: u64) {
         let sale = send_later(sats, fiat);
-        self.bb.record_external_sale(LotId(lot), sale).unwrap();
+        self.bb
+            .record_external_sale(LotId(lot), sale, Time(0))
+            .unwrap();
     }
 
     fn recovered_fiat(&self) -> Vec<u64> {

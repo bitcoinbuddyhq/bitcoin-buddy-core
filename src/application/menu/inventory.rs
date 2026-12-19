@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 
 use super::{NOT_ACCEPTED, number, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
-use crate::application::{enter_acquisition_fee, record_external_sale, record_lot};
+use crate::application::{enter_acquisition_fee, payout, record_external_sale, record_lot};
 use crate::domain::fiat_account::FiatAccounts;
 use crate::domain::lot::{
     self, LOWEST_SEND_NOW, Lot, LotId, LotSale, LotState, Offering, Recorded, Sending, Time,
@@ -29,6 +29,10 @@ const LOT_ROWS: &str = "\
 4. Remove an external sale
 5. Remove lot
 ";
+
+/// How a stored lot's screen says it showed row `6`, and row `7`.
+const FEE_ROW: &str = " with fee row";
+const PAY_NOW_ROW: &str = " with Pay now row";
 
 const ACQUISITION_FEE_PROMPT: &str = "\
 Enter the acquisition fee in sats.
@@ -60,14 +64,28 @@ pub(super) struct Screen(State);
 enum State {
     List,
     LotNumber,
-    Lot(LotId),
-    /// A lot's screen that showed row `6`, because a digit means the row its sender was shown.
-    LotWithFeeRow(LotId),
+    Lot(LotId, RowsShown),
     LotSales(LotId),
     RecordALot(Box<Step>),
     ExternalSale(LotId, Box<external_sale::Step>),
     AcquisitionFee(LotId),
     AcquisitionFeeConfirm(LotId, Sats),
+}
+
+/// The rows that only some lots' screens have. A digit means the row its sender was shown.
+#[derive(Clone, Copy, Debug, Default)]
+struct RowsShown {
+    acquisition_fee: bool,
+    pay_now: bool,
+}
+
+impl RowsShown {
+    /// `fee` for row `6` and `pay_now` for row `7`, each only when that row was shown.
+    fn text(self, fee: &str, pay_now: &str) -> String {
+        let fee = if self.acquisition_fee { fee } else { "" };
+        let pay_now = if self.pay_now { pay_now } else { "" };
+        format!("{fee}{pay_now}")
+    }
 }
 
 enum Above {
@@ -79,6 +97,8 @@ enum Above {
     ExternalSaleRecorded,
     BelowLowestSendNow,
     AcquisitionFeeRecorded(Sats),
+    PayoutBatchReturned(Sats),
+    NothingToPay,
     DoesNotFit(String),
 }
 
@@ -192,28 +212,23 @@ fn current_with_payment_slots(lot: &Lot) -> String {
     }
 }
 
-fn lot_screen(id: LotId, lot: &Lot) -> (State, String) {
+fn lot_screen(id: LotId, lot: &Lot, rows: RowsShown) -> String {
     let recorded = lot.recorded();
     let comment = recorded.comment.as_ref();
     let fiat_accounts = fiat_accounts::on_the_lots_screen(lot);
     let comment = comment.map_or_else(String::new, |comment| format!("Comment: {comment}\n"));
-    let (state, fee_row) = if lot.awaits_acquisition_fee() {
-        (State::LotWithFeeRow(id), "6. Acquisition fee\n")
-    } else {
-        (State::Lot(id), "")
-    };
-    let screen = format!(
+    let rows = rows.text("6. Acquisition fee\n", "7. Pay now\n");
+    format!(
         "{}\n\
          Base price: {}\n\
          Acquisition price: {}\n\
          {fiat_accounts}\n\
          {comment}\n\
-         {LOT_ROWS}{fee_row}0. Go back",
+         {LOT_ROWS}{rows}0. Go back",
         three_lines(id, lot),
         Rupees(whole(recorded.base_price)),
         Rupees(whole(recorded.acquisition_price)),
-    );
-    (state, screen)
+    )
 }
 
 fn lot_sales(id: LotId, lot: &Lot, p1s: &[(P1Id, P1)]) -> String {
@@ -253,22 +268,38 @@ fn sale_row(sale: LotSale<'_>, p1s: &[(P1Id, P1)]) -> String {
     format!("{by} — {}, {sats} sats, {state}", Rupees(fiat))
 }
 
-fn show(state: State, write: &Write<'_>) -> Result<(State, String), Error> {
+/// The lot's screen. [`show`] finds which rows it has.
+fn to_lot(lot: LotId) -> State {
+    State::Lot(lot, RowsShown::default())
+}
+
+fn show(
+    state: State,
+    write: &Write<'_>,
+    now: Time,
+    electrum: Option<&impl ElectrumRpc>,
+) -> Result<(State, String), Error> {
     let screen = match &state {
         State::List => list(&write.lots()?),
         State::LotNumber => "Enter the lot number.".to_owned(),
-        State::Lot(id) | State::LotWithFeeRow(id) => match write.lot(*id)? {
-            Some(lot) => return Ok(lot_screen(*id, &lot)),
-            None => return show(State::LotNumber, write),
+        State::Lot(id, _) => match write.lot(*id)? {
+            Some(lot) => {
+                let rows = RowsShown {
+                    acquisition_fee: lot.awaits_acquisition_fee(),
+                    pay_now: electrum.is_none() && lot.takes_pay_now(now),
+                };
+                return Ok((State::Lot(*id, rows), lot_screen(*id, &lot, rows)));
+            }
+            None => return show(State::LotNumber, write, now, electrum),
         },
         State::LotSales(id) => match write.lot(*id)? {
             Some(lot) => lot_sales(*id, &lot, &write.p1s()?),
-            None => return show(State::LotNumber, write),
+            None => return show(State::LotNumber, write, now, electrum),
         },
         State::RecordALot(step) => step.show(),
         State::ExternalSale(lot, step) => match write.lot(*lot)? {
             Some(held) => step.show(*lot, &held),
-            None => return show(State::LotNumber, write),
+            None => return show(State::LotNumber, write, now, electrum),
         },
         State::AcquisitionFee(_) => ACQUISITION_FEE_PROMPT.to_owned(),
         State::AcquisitionFeeConfirm(lot, sats) => format!(
@@ -296,39 +327,43 @@ impl Screen {
             (State::List, "1") => (None, State::RecordALot(Box::new(Step::NetSats))),
             (State::List, "2") => match write.lots()?.as_slice() {
                 [] => (Some(Above::NoLotToOpen), State::List),
-                [(only, _)] => (None, State::Lot(*only)),
+                [(only, _)] => (None, to_lot(*only)),
                 _ => (None, State::LotNumber),
             },
             (State::List, "3") => (Some(Above::ToBeImplemented), State::List),
-            (State::LotNumber | State::Lot(_) | State::LotWithFeeRow(_), "0") => {
-                (None, State::List)
-            }
+            (State::LotNumber | State::Lot(..), "0") => (None, State::List),
             (State::LotNumber, _) => match text.parse().map(LotId) {
-                Ok(lot) if write.lot(lot)?.is_some() => (None, State::Lot(lot)),
+                Ok(lot) if write.lot(lot)?.is_some() => (None, to_lot(lot)),
                 _ => (
                     Some(Above::Rejected(Rejection::NotAccepted)),
                     State::LotNumber,
                 ),
             },
-            (State::Lot(lot) | State::LotWithFeeRow(lot), "1") => (
+            (State::Lot(lot, _), "1") => (
                 None,
                 State::ExternalSale(lot, Box::new(external_sale::Step::Sats)),
             ),
-            (State::Lot(lot) | State::LotWithFeeRow(lot), "2") => match write.lot(lot)? {
+            (State::Lot(lot, _), "2") => match write.lot(lot)? {
                 Some(held) if held.lot_sales().next().is_none() => {
-                    (Some(Above::NoSale), State::Lot(lot))
+                    (Some(Above::NoSale), to_lot(lot))
                 }
                 _ => (None, State::LotSales(lot)),
             },
-            (State::Lot(lot) | State::LotWithFeeRow(lot), "3" | "4" | "5") => {
-                (Some(Above::ToBeImplemented), State::Lot(lot))
-            }
-            (State::LotWithFeeRow(lot), "6") => match write.lot(lot)? {
+            (State::Lot(lot, _), "3" | "4" | "5") => (Some(Above::ToBeImplemented), to_lot(lot)),
+            (State::Lot(lot, rows), "6") if rows.acquisition_fee => match write.lot(lot)? {
                 Some(held) if held.awaits_acquisition_fee() => (None, State::AcquisitionFee(lot)),
-                _ => (None, State::Lot(lot)),
+                _ => (None, to_lot(lot)),
             },
-            (State::Lot(lot) | State::LotWithFeeRow(lot), _)
-            | (State::LotSales(lot) | State::AcquisitionFee(lot), "0") => (None, State::Lot(lot)),
+            (State::Lot(lot, rows), "7") if rows.pay_now && electrum.is_none() => {
+                let above = match payout::pay_now(write, lot, now)? {
+                    Some((_, sats)) => Above::PayoutBatchReturned(sats),
+                    None => Above::NothingToPay,
+                };
+                (Some(above), to_lot(lot))
+            }
+            (State::Lot(lot, _), _) | (State::LotSales(lot) | State::AcquisitionFee(lot), "0") => {
+                (None, to_lot(lot))
+            }
             (State::AcquisitionFee(lot), _) => match number(text) {
                 None | Some(0) => (
                     Some(Above::Rejected(Rejection::NotAccepted)),
@@ -342,7 +377,7 @@ impl Screen {
                     Some(_) => Above::AcquisitionFeeRecorded(sats),
                     None => Above::Rejected(Rejection::NotAccepted),
                 };
-                (Some(above), State::Lot(lot))
+                (Some(above), to_lot(lot))
             }
             (state @ (State::List | State::LotSales(_) | State::AcquisitionFeeConfirm(..)), _) => {
                 (None, state)
@@ -354,7 +389,7 @@ impl Screen {
                 external_sale_answer(lot, *step, text, write, now)?
             }
         };
-        let (state, screen) = show(state, write)?;
+        let (state, screen) = show(state, write, now, electrum)?;
         let reply = match above {
             None => screen,
             Some(Above::ToBeImplemented) => to_be_implemented(&screen),
@@ -374,6 +409,12 @@ impl Screen {
             Some(Above::AcquisitionFeeRecorded(sats)) => {
                 format!("Acquisition fee of {sats} sats recorded.\n{screen}")
             }
+            Some(Above::PayoutBatchReturned(sats)) => {
+                format!("Payout batch of {sats} sats returned. It is in Payouts.\n{screen}")
+            }
+            Some(Above::NothingToPay) => {
+                format!("There is nothing to pay on this lot.\n{screen}")
+            }
             Some(Above::DoesNotFit(current)) => {
                 format!("The fiat or the sats do not fit.\n{current}\n{screen}")
             }
@@ -385,8 +426,7 @@ impl Screen {
         match &self.0 {
             State::List => "Inventory".to_owned(),
             State::LotNumber => "Open a lot".to_owned(),
-            State::Lot(lot) => format!("Lot {}", lot.0),
-            State::LotWithFeeRow(lot) => format!("Lot {} with fee row", lot.0),
+            State::Lot(lot, rows) => format!("Lot {}{}", lot.0, rows.text(FEE_ROW, PAY_NOW_ROW)),
             State::LotSales(lot) => format!("Lot sales {}", lot.0),
             State::RecordALot(step) => step.stored(),
             State::ExternalSale(lot, step) => step.stored(*lot),
@@ -404,10 +444,15 @@ impl Screen {
             (_, Some(sales)) if let Some(lot) = sales.strip_prefix("sales ") => {
                 State::LotSales(LotId(lot.parse().ok()?))
             }
-            (_, Some(lot)) if let Some(lot) = lot.strip_suffix(" with fee row") => {
-                State::LotWithFeeRow(LotId(lot.parse().ok()?))
+            (_, Some(lot)) => {
+                let (lot, pay_now) = showed(lot, PAY_NOW_ROW);
+                let (lot, acquisition_fee) = showed(lot, FEE_ROW);
+                let rows = RowsShown {
+                    acquisition_fee,
+                    pay_now,
+                };
+                State::Lot(LotId(lot.parse().ok()?), rows)
             }
-            (_, Some(lot)) => State::Lot(LotId(lot.parse().ok()?)),
             _ if let Some(fee) = stored.strip_prefix("Acquisition fee ") => {
                 match fee.split_once(": confirm ") {
                     None => State::AcquisitionFee(LotId(fee.parse().ok()?)),
@@ -428,6 +473,12 @@ impl Screen {
         };
         Some(Self(state))
     }
+}
+
+/// The stored lot's screen without `row` at its end, and whether it had it.
+fn showed<'a>(stored: &'a str, row: &str) -> (&'a str, bool) {
+    let without = stored.strip_suffix(row);
+    (without.unwrap_or(stored), without.is_some())
 }
 
 fn record_a_lot_answer(
@@ -466,7 +517,7 @@ fn external_sale_answer(
     };
     let at = |step| State::ExternalSale(lot, Box::new(step));
     Ok(match step.answer(text, &held) {
-        external_sale::Next::Lot => (None, State::Lot(lot)),
+        external_sale::Next::Lot => (None, to_lot(lot)),
         external_sale::Next::Step(step) => (None, at(step)),
         external_sale::Next::Rejected(step, rejection) => {
             let above = match rejection {
@@ -484,7 +535,7 @@ fn external_sale_answer(
         external_sale::Next::Record(sale) => {
             let sats = sale.sats;
             match record_external_sale(write, lot, sale, now)? {
-                Some(_) => (Some(Above::ExternalSaleRecorded), State::Lot(lot)),
+                Some(_) => (Some(Above::ExternalSaleRecorded), to_lot(lot)),
                 None => (
                     Some(Above::DoesNotFit(current_with_payment_slots(&held))),
                     at(external_sale::Step::Fiat(sats)),

@@ -125,7 +125,9 @@ fn recovers_78000_on_the_worked_lot(bb: &mut Bb) {
         send: Sending::Later,
         note: None,
     };
-    bb.record_external_sale(LotId(1), sale).unwrap().unwrap();
+    bb.record_external_sale(LotId(1), sale, Time(0))
+        .unwrap()
+        .unwrap();
 }
 
 fn wren_opens_a_sale_of(bb: &mut Bb, oracle: &FixedSpot, fiat: u64) {

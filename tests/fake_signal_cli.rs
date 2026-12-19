@@ -4,6 +4,7 @@ mod support;
 
 use std::convert::Infallible;
 use std::error::Error;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
 use age::secrecy::ExposeSecret;
@@ -14,9 +15,9 @@ use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{BackupHolder, BackupKey, Bb, restore};
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, FixedSpot, Sent, terminal};
-use bitcoin_buddy::domain::fiat_account::FiatAccounts;
+use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
-    CustodyMode, LotId, Offering, Recorded, SaleState, Screenshot, Time,
+    CustodyMode, ExternalSale, Lot, LotId, Offering, Recorded, SaleState, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::{Attachment, File, Message, NewP1, Sender, SignalNumber};
@@ -199,6 +200,20 @@ fn the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(
     Ok(secret)
 }
 
+fn a_send_now_sale() -> ExternalSale {
+    ExternalSale {
+        fiat_account: FiatAccountId(0),
+        fiat: 4_000.into(),
+        sats: 50_000.into(),
+        send: Sending::Now {
+            recipient: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
+                .parse()
+                .unwrap(),
+        },
+        note: None,
+    }
+}
+
 fn p2_wrote_at(
     bb: &mut Bb,
     p2: &SignalNumber,
@@ -320,6 +335,28 @@ fn ada_bea_and_cid_with_bea_deactivated(
 ) -> Result<(), Box<dyn Error>> {
     let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
     p2_wrote_at(&mut bb, p2, ADA_BEA_AND_CID_WITH_BEA_DEACTIVATED, Time(0))
+}
+
+/// The lots that the first backup sent to `holder` holds.
+fn restored_from_the_backup(
+    fake: &FakeSignalCli,
+    holder: &SignalNumber,
+    secret: &age::x25519::Identity,
+) -> Result<Vec<(LotId, Lot)>, Box<dyn Error>> {
+    let sent = fake.sent().into_iter().find(|sent| sent.to == *holder);
+    let backup = sent.ok_or("no send to the backup holder")?;
+    let [file] = backup.files.as_slice() else {
+        return Err("the backup has one file".into());
+    };
+    let restored = Folder::fresh();
+    let database = restored.path().join("bitcoin-buddy.db");
+    let secret_key = secret.to_string();
+    restore(
+        &database,
+        &file.bytes,
+        secret_key.expose_secret().as_bytes(),
+    )?;
+    Ok(Bb::open(&database)?.lots()?)
 }
 
 async fn stop(bot: Bot) {
@@ -1173,25 +1210,71 @@ async fn a_backup_falling_due_while_another_send_waits_for_signal_clis_answer_gi
     fake.answer_held_sends();
 
     next_body(&mut holder).await?;
-    let sent = fake
-        .sent()
-        .into_iter()
-        .find(|sent| sent.to == holder_number);
-    let backup = sent.ok_or("no send to the backup holder")?;
-    let [file] = backup.files.as_slice() else {
-        return Err("the backup has one file".into());
-    };
-    let restored = Folder::fresh();
-    let database = restored.path().join("bitcoin-buddy.db");
-    let secret_key = secret.to_string();
-    restore(
-        &database,
-        &file.bytes,
-        secret_key.expose_secret().as_bytes(),
-    )?;
-    let lots = Bb::open(&database)?.lots()?;
+    let lots = restored_from_the_backup(&fake, &holder_number, &secret)?;
     let net_sats: Vec<_> = lots.iter().map(|(_, lot)| lot.net_sats()).collect();
     assert_eq!(net_sats, [Sats::from(1_066_666)]);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_backup_due_with_a_payout_batch_holds_that_batch() -> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let holder_number: SignalNumber = HOLDER.parse()?;
+    let folder = Folder::fresh();
+    let secret = the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(&folder, &p2)?;
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    bb.record_external_sale(LotId(1), a_send_now_sale(), at(16, 0))?;
+    drop(bb);
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2).await?;
+    let mut holder = SignalCli::connect_as(fake.url(), holder_number.clone()).await?;
+    let on_8_march_at_1500 = FakeClock::new(at(7 * 24 + 15, 0));
+    let _bot = start_on(&fake, &folder, on_8_march_at_1500, NoSpot).await?;
+    next_body(&mut holder).await?;
+
+    let lots = restored_from_the_backup(&fake, &holder_number, &secret)?;
+    let batches = lots[0].1.unacknowledged_payout_batches();
+    assert_eq!(batches.count(), 1);
+    Ok(())
+}
+
+/// A clock that moves one millisecond each time BB reads it.
+struct MovesAtEachRead(AtomicI64);
+
+impl Clock for MovesAtEachRead {
+    fn now(&self) -> Time {
+        Time(self.0.fetch_add(1, Ordering::Relaxed))
+    }
+
+    fn at(&self, _: Time) -> impl Future<Output = ()> + Send {
+        sleep(Duration::from_millis(1))
+    }
+}
+
+#[tokio::test]
+async fn a_backup_and_a_payout_batch_that_fall_due_at_1500_go_in_that_order_whenever_bb_reads_the_clock()
+-> Result<(), Box<dyn Error>> {
+    let on_8_march = 7 * 24;
+    for reads_before_1500 in 1..=4 {
+        let p2: SignalNumber = P2.parse()?;
+        let holder_number: SignalNumber = HOLDER.parse()?;
+        let folder = Folder::fresh();
+        let secret = the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(&folder, &p2)?;
+        let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+        bb.backup_due(at(16, 0))?;
+        answer_sends(&mut bb);
+        bb.record_external_sale(LotId(1), a_send_now_sale(), at(on_8_march + 14, 0))?;
+        drop(bb);
+        let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2).await?;
+        let mut holder = SignalCli::connect_as(fake.url(), holder_number.clone()).await?;
+        let start = at(on_8_march + 15, 0).0 - reads_before_1500;
+        let clock = MovesAtEachRead(AtomicI64::new(start));
+        let _bot = start_on(&fake, &folder, clock, NoSpot).await?;
+        next_body(&mut holder).await?;
+
+        let lots = restored_from_the_backup(&fake, &holder_number, &secret)?;
+        let batches = lots[0].1.unacknowledged_payout_batches();
+        assert_eq!(batches.count(), 1, "{reads_before_1500} reads before 15:00");
+    }
     Ok(())
 }
 

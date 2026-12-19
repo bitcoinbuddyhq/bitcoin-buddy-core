@@ -71,7 +71,7 @@ The last commit at which someone confirmed that the model describes `src/bot.rs`
 
 | File | Functions | In `model/ShownScreen.tla` |
 |---|---|---|
-| `src/application/mod.rs` | `receive`, `answer_read` | `ReadsMessage`, `AnswersOldestMessage` |
+| `src/application/mod.rs` | `receive`, `read`, `answer_read` | `ReadsMessage`, `AnswersOldestMessage` |
 | `src/application/mod.rs` | `deactivate_p1` | `Deactivates` |
 | `src/application/mod.rs` | `answered` | `ReadsAnswer` |
 | `src/application/mod.rs` | `open_screen`, `send_offers`, `announce` | `OpenScreen`, `SendsOffers`, `Announces` |
