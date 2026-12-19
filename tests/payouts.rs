@@ -147,12 +147,16 @@ fn to_the_recipient() -> Sending {
 }
 
 fn send(bb: &mut Bb<impl ElectrumRpc>, text: &str) -> String {
+    send_at(bb, text, Time(0))
+}
+
+fn send_at(bb: &mut Bb<impl ElectrumRpc>, text: &str, now: Time) -> String {
     let message = Message {
         sender: Sender::P2(P2.parse().unwrap()),
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, Time(0), &NoSpot).unwrap();
+    bb.receive(&message, now, &NoSpot).unwrap();
     answer_sends(bb).pop().unwrap()
 }
 
@@ -362,6 +366,14 @@ fn when_the_clock_returns_the_batch_under_a_screen_with_its_pay_now_row_7_says_t
 }
 
 #[test]
+fn once_wren_s_sale_allocation_has_fallen_due_the_lots_screen_has_no_pay_now_row() {
+    let mut desk = closing_after(&["confirm_p1"]);
+    send_each(&mut desk.bb, "menu 3");
+    let shown = send_at(&mut desk.bb, "2", A_WEEK_LATER);
+    assert_eq!(shown, without_its_pay_now_row(CLOSING_LOT));
+}
+
+#[test]
 fn with_only_cid_s_custody_purchase_confirmed_the_lots_screen_has_no_pay_now_row() {
     let mut desk = closing_after(&["confirm_p1c"]);
     let shown = send_each(&mut desk.bb, "menu 3 2");
@@ -403,6 +415,32 @@ fn pay_now_after_both_send_now_external_sales_returns_one_payout_batch_with_an_o
     records_an_external_sale(&mut desk.bb, 1, 60_000, 4_800, to_the_recipient());
     let shown = send_each(&mut desk.bb, "menu 3 2 7 menu 2 1 1");
     assert_eq!(shown, BATCH_OF_BOTH_EXTERNAL_SALES);
+}
+
+#[test]
+fn an_acknowledged_payout_batch_is_neither_counted_nor_listed() {
+    let folder = Folder::fresh();
+    let path = folder.path().join("bitcoin-buddy.db");
+    let mut bb = Bb::open(&path).unwrap();
+    bb.record_lot(the_worked_lot(), Time(0)).unwrap().unwrap();
+    let batches = [(50_000, 4_000), (60_000, 4_800)].map(|(sats, fiat)| {
+        records_an_external_sale(&mut bb, 1, sats, fiat, to_the_recipient());
+        bb.pay_now(LotId(1), Time(0)).unwrap().unwrap()
+    });
+    let acknowledged = LotEvent::PayoutAcknowledgement {
+        payout: batches[0],
+        onchain_fee: Some(2_000.into()),
+    };
+    let mut database = Database::open(&path).unwrap();
+    database.append(LotId(1), Time(0), acknowledged).unwrap();
+    let main = send(&mut bb, "menu");
+    assert_eq!(
+        (main, send_each(&mut bb, "2 1")),
+        (
+            P2_MAIN.replace("Payouts (0)", "Payouts (1)"),
+            "Choose the payout batch to open.\n1. Lot 1 — 60,000 sats\n0. Go back".to_owned()
+        )
+    );
 }
 
 #[test]
