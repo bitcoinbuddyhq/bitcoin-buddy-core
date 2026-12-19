@@ -236,7 +236,7 @@ fn the_offered_lot_after_the_p1_accepts(bb: &mut Bb) {
     the_offered_lot(bb);
     answer_sends(bb);
     let destination = Some(DESTINATION.parse().unwrap());
-    bb.accept_offer(&WREN.parse().unwrap(), destination, Time(0))
+    bb.accept_offer(&WREN.parse().unwrap(), None, destination, Time(0))
         .unwrap();
 }
 

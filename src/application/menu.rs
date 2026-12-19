@@ -10,12 +10,15 @@ mod purchases;
 
 use super::{START_LINE, SpotSource};
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
+use crate::domain::fiat_account::FiatAccountId;
 use crate::domain::lot::{Lot, LotId, Screenshot, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
 use crate::domain::pricing::{P1Premium, Priced};
 use crate::domain::sale::OpenSale;
 use crate::domain::{File, Message, OnboardingStep, SignalNumber, sale};
 use crate::ports::{ElectrumRpc, PriceOracle};
+
+pub(super) use offer::Offered;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum P1Screen<'a> {
@@ -228,10 +231,10 @@ impl From<P1Answer<'_>> for Answer {
 pub(super) fn offer(
     lot: LotId,
     base_price: FiatPerBitcoin,
-    priced: Priced,
+    offered: Offered,
     screenshot: Screenshot,
 ) -> Answer {
-    let screen = offer::Screen::new(lot, base_price, priced, screenshot);
+    let screen = offer::Screen::new(lot, base_price, offered, screenshot);
     P1Answer::shows(P1Screen::Offer(screen)).into()
 }
 
@@ -240,12 +243,15 @@ fn offer_screen(write: &Write<'_>, p1: &SignalNumber) -> Result<Option<offer::Sc
     Ok(stored.as_deref().and_then(offer::Screen::from_stored))
 }
 
+/// The lot of the offer BB holds for `p1`, and what it offers on `payment_slot`, or with none, for
+/// the default trade amount.
 pub(super) fn stored_offer(
     write: &Write<'_>,
     p1: &SignalNumber,
+    payment_slot: Option<FiatAccountId>,
 ) -> Result<Option<(LotId, Priced)>, Error> {
     let screen = offer_screen(write, p1)?;
-    Ok(screen.map(|screen| screen.lot_and_priced()))
+    Ok(screen.and_then(|screen| Some((screen.lot(), screen.priced(payment_slot)?))))
 }
 
 pub(super) fn drop_offer(write: &mut Write<'_>, p1: &SignalNumber) -> Result<(), Error> {
@@ -265,8 +271,10 @@ pub(super) fn drop_shown_offer(write: &mut Write<'_>, p1: &SignalNumber) -> Resu
 /// Whether any P1's screen is an offer that has not expired.
 pub(super) fn an_offer_waits(write: &Write<'_>, now: Time) -> Result<bool, Error> {
     for (_, p1) in write.p1s()? {
-        if let Some((lot, _)) = stored_offer(write, &p1.signal_number)? {
-            let lot = write.lot(lot)?.expect("BB offers only a recorded lot");
+        if let Some(screen) = offer_screen(write, &p1.signal_number)? {
+            let lot = write
+                .lot(screen.lot())?
+                .expect("BB offers only a recorded lot");
             if !lot.has_expired_offers(now) {
                 return Ok(true);
             }

@@ -2,7 +2,9 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::domain::fiat_account::{CappedAccount, FiatAccountId, FiatAccounts, OneOrMore};
+use crate::domain::fiat_account::{
+    CappedAccount, FiatAccountId, FiatAccounts, OneOrMore, PaymentSlot, Takes,
+};
 use crate::domain::lot::{
     CancelledBy, CustodyMode, ExternalSale, LotEvent, LotEventId, Offering, OpenedBy,
     PayoutTransaction, Recorded, SaleCustody, SaleOpened, Screenshot, Sending,
@@ -220,8 +222,10 @@ pub(super) fn decode(kind: &str, fields: &str) -> Option<LotEvent> {
 fn encode_fiat_accounts(accounts: &FiatAccounts) -> Value {
     let rows = accounts.each().map(|account| {
         let mut row = json!({ "name": account.name });
-        if let Some(cap) = account.cap {
-            row["cap"] = json!(cap.get());
+        match account.takes {
+            Takes::AnyFiat => {}
+            Takes::UpTo(cap) => row["cap"] = json!(cap.get()),
+            Takes::Exactly(fiat) => row["slot"] = json!(fiat.get()),
         }
         row
     });
@@ -231,18 +235,35 @@ fn encode_fiat_accounts(accounts: &FiatAccounts) -> Value {
 fn decode_fiat_accounts(rows: &Value) -> Option<FiatAccounts> {
     let rows = rows.as_array()?;
     let name = |row: &Value| Some(row.get("name")?.as_str()?.to_owned());
-    if rows.iter().all(|row| row.get("cap").is_none()) {
-        let names = rows.iter().map(name).collect::<Option<_>>()?;
-        return OneOrMore::new(names).map(FiatAccounts::Uncapped);
+    let fiat = |row: &Value, key| Some(Fiat::from(row.get(key)?.as_u64()?));
+    let any_has = |key| rows.iter().any(|row| row.get(key).is_some());
+    match (any_has("cap"), any_has("slot")) {
+        (false, false) => {
+            let names = rows.iter().map(name).collect::<Option<_>>()?;
+            OneOrMore::new(names).map(FiatAccounts::Uncapped)
+        }
+        (true, false) => {
+            let capped = |row| {
+                Some(CappedAccount {
+                    name: name(row)?,
+                    cap: fiat(row, "cap")?,
+                })
+            };
+            let accounts = rows.iter().map(capped).collect::<Option<_>>()?;
+            OneOrMore::new(accounts).map(FiatAccounts::Capped)
+        }
+        (false, true) => {
+            let slot = |row| {
+                Some(PaymentSlot {
+                    name: name(row)?,
+                    fiat: fiat(row, "slot")?,
+                })
+            };
+            let slots = rows.iter().map(slot).collect::<Option<_>>()?;
+            OneOrMore::new(slots).map(FiatAccounts::PaymentSlots)
+        }
+        (true, true) => None,
     }
-    let capped = |row| {
-        Some(CappedAccount {
-            name: name(row)?,
-            cap: row.get("cap")?.as_u64()?.into(),
-        })
-    };
-    let accounts = rows.iter().map(capped).collect::<Option<_>>()?;
-    OneOrMore::new(accounts).map(FiatAccounts::Capped)
 }
 
 fn screenshot(fields: &Value) -> Option<Screenshot> {

@@ -1,5 +1,6 @@
 use super::{SpotSource, menu, open_screen};
 use crate::adapters::sqlite::{Error, Write};
+use crate::domain::fiat_account::FiatAccountId;
 use crate::domain::lot::{
     CancelledBy, CustodyMode, LotEvent, LotId, NoAcceptance, OpenedBy, SaleCustody, SaleOpened,
     Time,
@@ -63,6 +64,7 @@ pub enum AcceptanceOutcome {
     AddressNeeded,
     /// This P1 already has an open sale, on this lot or another.
     HasOpenSale(SaleRef),
+    /// BB holds no offer for this P1, or the payment slot named is not one that offer lists.
     NoOffer,
     NoSale(NoAcceptance),
 }
@@ -120,6 +122,7 @@ pub(super) fn open_sale(
 pub(super) fn accept_offer(
     write: &mut Write<'_>,
     number: &SignalNumber,
+    payment_slot: Option<FiatAccountId>,
     destination: Option<MainnetAddress>,
     now: Time,
 ) -> Result<Option<AcceptanceOutcome>, Error> {
@@ -130,12 +133,12 @@ pub(super) fn accept_offer(
     if let Some(open) = sale::open_sale_of(id, &write.lots()?) {
         return Ok(Some(AcceptanceOutcome::HasOpenSale(open.sale)));
     }
-    let Some((lot, priced)) = menu::stored_offer(write, number)? else {
+    let Some((lot, priced)) = menu::stored_offer(write, number, payment_slot)? else {
         return Ok(Some(AcceptanceOutcome::NoOffer));
     };
     let (fiat, sats) = (priced.fiat, priced.sats());
     let offered = write.lot(lot)?.expect("BB offers only a recorded lot");
-    let fiat_account = match offered.takes_offer_acceptance(fiat, sats, now) {
+    let fiat_account = match offered.takes_offer_acceptance(payment_slot, fiat, sats, now) {
         Ok(fiat_account) => fiat_account,
         Err(why) => return Ok(Some(AcceptanceOutcome::NoSale(why))),
     };

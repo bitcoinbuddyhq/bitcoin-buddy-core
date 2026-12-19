@@ -8,7 +8,9 @@ use std::path::Path;
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::FixedSpot;
-use bitcoin_buddy::domain::fiat_account::{CappedAccount, FiatAccountId, FiatAccounts, OneOrMore};
+use bitcoin_buddy::domain::fiat_account::{
+    CappedAccount, FiatAccountId, FiatAccounts, OneOrMore, PaymentSlot, Takes,
+};
 use bitcoin_buddy::domain::lot::{
     CancelledBy, CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, OpenedBy,
     Recorded, SaleOpened, SaleState, Screenshot, Sending, Time,
@@ -25,23 +27,40 @@ const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 
 const P1S: u64 = 12;
 
-type IsALotEvent = fn(&LotEvent) -> bool;
+type IsALotEvent = fn(&Lot, &LotEvent) -> bool;
 
-const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 6] = [
+const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 10] = [
     (
-        "sale on a later fiat account",
-        |event| matches!(event, LotEvent::SaleOpened(sale) if sale.fiat_account > FiatAccountId(0)),
+        "sale on a later fiat account of a split lot",
+        |lot, event| matches!(event, LotEvent::SaleOpened(sale) if sale.fiat_account > FiatAccountId(0) && !is_a_slot_lot(lot)),
     ),
-    ("offer acceptance", opens_by_offer_acceptance),
-    ("acquisition fee", is_acquisition_fee_above_0),
-    ("cancellation by a P1", |event| {
+    ("offer acceptance on a split lot", |lot, event| {
+        opens_by_offer_acceptance(event) && !is_a_slot_lot(lot)
+    }),
+    ("sale a P1 opens on a payment slot", |lot, event| {
+        matches!(event, LotEvent::SaleOpened(sale) if sale.opened_by == OpenedBy::P1)
+            && is_a_slot_lot(lot)
+    }),
+    ("offer acceptance on a payment slot", |lot, event| {
+        opens_by_offer_acceptance(event) && is_a_slot_lot(lot)
+    }),
+    ("external sale on a payment slot", |lot, event| {
+        matches!(event, LotEvent::ExternalSale(_)) && is_a_slot_lot(lot)
+    }),
+    ("fiat confirmation on a payment slot", |lot, event| {
+        matches!(event, LotEvent::FiatConfirmation { .. }) && is_a_slot_lot(lot)
+    }),
+    ("acquisition fee", |_, event| {
+        is_acquisition_fee_above_0(event)
+    }),
+    ("cancellation by a P1", |_, event| {
         is_cancellation_by(CancelledBy::P1, event)
     }),
-    ("cancellation by P2", |event| {
+    ("cancellation by P2", |_, event| {
         is_cancellation_by(CancelledBy::P2, event)
     }),
-    ("fiat confirmation", |event| {
-        matches!(event, LotEvent::FiatConfirmation { .. })
+    ("fiat confirmation on a split lot", |lot, event| {
+        matches!(event, LotEvent::FiatConfirmation { .. }) && !is_a_slot_lot(lot)
     }),
 ];
 
@@ -114,14 +133,17 @@ fn after_each_command_and_start_sale_allocations_stay_within_net_sats_and_recove
 }
 
 #[test]
-fn after_each_command_and_start_recovered_plus_reserved_fiat_on_a_fiat_account_stays_within_its_account_cap()
+fn after_each_command_and_start_recovered_plus_reserved_fiat_on_a_fiat_account_stays_within_its_account_cap_or_payment_slot()
  {
     play(|_, _, after| {
         let within = |(_, lot, events): &(LotId, Lot, Vec<_>)| {
             let mut accounts = lot.recorded().fiat_accounts.each();
             accounts.all(|account| {
                 let on_it = fiat_on(account.id, lot, events);
-                account.cap.is_none_or(|cap| on_it <= cap.get())
+                match account.takes {
+                    Takes::AnyFiat => true,
+                    Takes::UpTo(most) | Takes::Exactly(most) => on_it <= most.get(),
+                }
             })
         };
         after.iter().all(within)
@@ -142,6 +164,10 @@ fn appends_at_most_one(before: &Lots, after: &Lots, is: fn(&Lot, &LotEvent) -> b
         }
     }
     before.len() == after.len() && gained.len() <= 1
+}
+
+const fn is_a_slot_lot(lot: &Lot) -> bool {
+    matches!(lot.recorded().fiat_accounts, FiatAccounts::PaymentSlots(_))
 }
 
 const fn opens_by_offer_acceptance(event: &LotEvent) -> bool {
@@ -235,7 +261,10 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                     let (number, mode) = (signal_number(rest % P1S), mode(rest % P1S));
                     let destination =
                         (mode == CustodyMode::SelfCustody).then(|| ADDRESS.parse().unwrap());
-                    let request = Request::Fiat((1_000 + rest / P1S % 49_001).into());
+                    let any = (1_000 + rest / P1S % 49_001).into();
+                    let slot = one_of_the_payment_slots(&before, rest / P1S / 2);
+                    let slot = slot.filter(|_| (rest / P1S).is_multiple_of(2));
+                    let request = Request::Fiat(slot.unwrap_or(any));
                     bb.open_sale(&number, request, destination, Time(0), &oracle)
                         .unwrap();
                     Step::OpenASale
@@ -280,7 +309,9 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                 }
                 _ => {
                     let destination = Some(ADDRESS.parse().unwrap());
-                    bb.accept_offer(&signal_number(rest % P1S), destination, Time(0))
+                    let slot = u32::try_from(rest / P1S % 4).unwrap().checked_sub(1);
+                    let slot = slot.map(FiatAccountId);
+                    bb.accept_offer(&signal_number(rest % P1S), slot, destination, Time(0))
                         .unwrap();
                     Step::AcceptAnOffer
                 }
@@ -292,10 +323,12 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
             );
             before = after;
         }
-        let events = before.iter().flat_map(|(_, _, events)| events);
-        for (_, _, event) in events {
+        let events = before.iter();
+        let events =
+            events.flat_map(|(_, lot, events)| events.iter().map(move |event| (lot, event)));
+        for (lot, (_, _, event)) in events {
             for ((_, is), count) in EACH_MUST_BE_RECORDED.iter().zip(&mut recorded) {
-                *count += u32::from(is(event));
+                *count += u32::from(is(lot, event));
             }
         }
     }
@@ -317,6 +350,19 @@ fn one_of_the_opened_sales(lots: &Lots, bits: u64) -> Option<SaleRef> {
     let sales: Vec<_> = sales.collect();
     let nth = bits.checked_rem(u64::try_from(sales.len()).unwrap())?;
     Some(sales[usize::try_from(nth).unwrap()])
+}
+
+fn one_of_the_payment_slots(lots: &Lots, bits: u64) -> Option<Fiat> {
+    let accounts = lots
+        .iter()
+        .flat_map(|(_, lot, _)| lot.recorded().fiat_accounts.each());
+    let slots = accounts.filter_map(|account| match account.takes {
+        Takes::Exactly(fiat) => Some(fiat),
+        Takes::AnyFiat | Takes::UpTo(_) => None,
+    });
+    let slots: Vec<_> = slots.collect();
+    let nth = bits.checked_rem(u64::try_from(slots.len()).unwrap())?;
+    Some(slots[usize::try_from(nth).unwrap()])
 }
 
 fn one_of_4_lots(bits: u64) -> LotId {
@@ -362,11 +408,13 @@ fn fiat_accounts(bits: u64, purchase_cost: u64) -> FiatAccounts {
         },
     });
     let accounts = OneOrMore::new(accounts.collect()).unwrap();
-    if (bits / 3).is_multiple_of(2) {
-        let names = accounts.into_vec().into_iter().map(|account| account.name);
-        FiatAccounts::Uncapped(OneOrMore::new(names.collect()).unwrap())
-    } else {
-        FiatAccounts::Capped(accounts)
+    match bits / 3 % 4 {
+        0 => FiatAccounts::Uncapped(accounts.map(|account| account.name)),
+        1 => FiatAccounts::Capped(accounts),
+        _ => FiatAccounts::PaymentSlots(accounts.map(|account| PaymentSlot {
+            name: account.name,
+            fiat: account.cap,
+        })),
     }
 }
 
@@ -381,9 +429,10 @@ fn screenshot() -> Screenshot {
 
 fn external_sale(bits: u64, lot: Option<&Lot>) -> ExternalSale {
     let fiat_account = FiatAccountId(u32::try_from(bits / 8_000_000_000 % 4).unwrap());
-    let left = |lot: &Lot| {
-        let cap_left = lot.cap_left(fiat_account);
-        cap_left.unwrap_or_else(|| lot.purchase_cost_left())
+    let left = |lot: &Lot| match lot.recorded().fiat_accounts.get(fiat_account)?.takes {
+        Takes::AnyFiat => Some(lot.purchase_cost_left()),
+        Takes::UpTo(_) => lot.cap_left(fiat_account),
+        Takes::Exactly(slot) => Some(slot),
     };
     let send = if (bits / 1_000_000_000).is_multiple_of(2) {
         Sending::Later
@@ -396,7 +445,10 @@ fn external_sale(bits: u64, lot: Option<&Lot>) -> ExternalSale {
     let recovers_the_rest = (bits / 4_000_000_000).is_multiple_of(2);
     ExternalSale {
         fiat_account,
-        fiat: lot.filter(|_| recovers_the_rest).map_or(fiat, left),
+        fiat: lot
+            .filter(|_| recovers_the_rest)
+            .and_then(left)
+            .unwrap_or(fiat),
         sats: (bits % 100_000).into(),
         send,
         note: (bits / 2_000_000_000)

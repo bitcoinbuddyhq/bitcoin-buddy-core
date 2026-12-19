@@ -5,7 +5,7 @@ use alloc::string::String;
 use core::fmt;
 use core::str::FromStr;
 
-use crate::fiat_account::{FiatAccountId, FiatAccounts};
+use crate::fiat_account::{FiatAccountId, FiatAccounts, Takes};
 use crate::money::{Fiat, FiatPerBitcoin, Sats, SignedSats};
 use crate::{File, MainnetAddress, P1Id};
 
@@ -240,6 +240,7 @@ pub enum LotState {
 pub enum NoAcceptance {
     OfferExpired,
     ClosedAtLoss,
+    PaymentSlotTaken,
     DoesNotFit,
 }
 
@@ -396,11 +397,16 @@ impl Lot {
             LotEvent::Restored => self.restored = true,
             LotEvent::SaleOpened(opened) => {
                 let (fiat, sats) = (opened.fiat, opened.sats);
-                let picked = match opened.opened_by {
-                    OpenedBy::P1 => self.takes_p1_sale(fiat, sats),
-                    OpenedBy::OfferAcceptance => self.takes_offer_acceptance(fiat, sats, at).ok(),
-                };
-                accept_if(picked.is_some() && self.account_takes(opened.fiat_account, fiat))?;
+                let on = opened.fiat_account;
+                accept_if(match opened.opened_by {
+                    OpenedBy::P1 => {
+                        self.takes_p1_sale(fiat, sats).is_some() && self.account_takes(on, fiat)
+                    }
+                    OpenedBy::OfferAcceptance => {
+                        let takes = self.takes_offer_acceptance(Some(on), fiat, sats, at);
+                        takes.is_ok()
+                    }
+                })?;
                 let sale = Sale {
                     opened,
                     opened_at: at,
@@ -480,18 +486,30 @@ impl Lot {
     }
 
     fn account_takes(&self, account: FiatAccountId, fiat: Fiat) -> bool {
-        self.recorded.fiat_accounts.get(account).is_some()
-            && self.cap_left(account).is_none_or(|left| fiat <= left)
+        let account = self.recorded.fiat_accounts.get(account);
+        account.is_some_and(|account| match account.takes {
+            Takes::AnyFiat => true,
+            Takes::UpTo(cap) => fiat <= cap - self.fiat_on(account.id),
+            Takes::Exactly(slot) => fiat == slot && self.is_free(account.id),
+        })
+    }
+
+    fn is_free(&self, account: FiatAccountId) -> bool {
+        self.each_fiat_on(account).next().is_none()
     }
 
     fn fiat_on(&self, account: FiatAccountId) -> Fiat {
+        self.each_fiat_on(account).sum()
+    }
+
+    fn each_fiat_on(&self, account: FiatAccountId) -> impl Iterator<Item = Fiat> {
         let sales = self.sales.values();
         let sales = sales.filter(|sale| sale.holds_its_fiat_and_sats());
         let sales = sales.map(|sale| (sale.opened.fiat_account, sale.opened.fiat));
         let external = self.external_sales.values();
         let external = external.map(|sale| (sale.fiat_account, sale.fiat));
-        let on_it = sales.chain(external).filter(|(on, _)| *on == account);
-        on_it.map(|(_, fiat)| fiat).sum()
+        let on_it = sales.chain(external).filter(move |(on, _)| *on == account);
+        on_it.map(|(_, fiat)| fiat)
     }
 
     fn open_sale(&mut self, id: LotEventId) -> Result<&mut Sale, Refused> {
@@ -559,8 +577,19 @@ impl Lot {
     /// The cap left on `account`. None when it has no account cap.
     #[must_use]
     pub fn cap_left(&self, account: FiatAccountId) -> Option<Fiat> {
-        let cap = self.recorded.fiat_accounts.get(account)?.cap?;
-        Some(cap - self.fiat_on(account))
+        match self.recorded.fiat_accounts.get(account)?.takes {
+            Takes::UpTo(cap) => Some(cap - self.fiat_on(account)),
+            Takes::AnyFiat | Takes::Exactly(_) => None,
+        }
+    }
+
+    /// Each free payment slot and its fiat, in the order P2 entered them. A split lot has none.
+    pub fn free_payment_slots(&self) -> impl Iterator<Item = (FiatAccountId, Fiat)> {
+        let accounts = self.recorded.fiat_accounts.each();
+        accounts.filter_map(|account| match account.takes {
+            Takes::Exactly(fiat) if self.is_free(account.id) => Some((account.id, fiat)),
+            Takes::AnyFiat | Takes::UpTo(_) | Takes::Exactly(_) => None,
+        })
     }
 
     /// The fiat account BB puts a sale of `fiat` on: of those that can still take it, the one with
@@ -589,13 +618,15 @@ impl Lot {
         self.recorded.offering != Offering::NotOffered && !still_on_offer
     }
 
-    /// The fiat account the sale of an offer acceptance of `fiat` for `sats` at `at` goes on.
+    /// The fiat account the sale of an offer acceptance of `fiat` for `sats` at `at` goes on: `on`,
+    /// or with none, the one BB picks.
     ///
     /// # Errors
     ///
     /// Why this lot's lot ledger does not take it.
     pub fn takes_offer_acceptance(
         &self,
+        on: Option<FiatAccountId>,
         fiat: Fiat,
         sats: Sats,
         at: Time,
@@ -603,13 +634,39 @@ impl Lot {
         if self.has_expired_offers(at) {
             return Err(NoAcceptance::OfferExpired);
         }
+        let named = on.and_then(|on| self.recorded.fiat_accounts.get(on));
+        let is_taken = named.is_some_and(|account| {
+            matches!(account.takes, Takes::Exactly(_)) && !self.is_free(account.id)
+        });
         match self.state() {
             LotState::ClosedAtLoss => Err(NoAcceptance::ClosedAtLoss),
+            _ if is_taken => Err(NoAcceptance::PaymentSlotTaken),
             LotState::Offered if self.fits_sale(fiat, sats) => {
-                self.fiat_account_for(fiat).ok_or(NoAcceptance::DoesNotFit)
+                let account = match on {
+                    Some(on) => Some(on).filter(|on| self.account_takes(*on, fiat)),
+                    None => self.fiat_account_for(fiat),
+                };
+                account.ok_or(NoAcceptance::DoesNotFit)
             }
             _ => Err(NoAcceptance::DoesNotFit),
         }
+    }
+
+    /// Whether `account` takes an external sale of `fiat` for `sats`, when the lot does. A free
+    /// payment slot also takes less than its fiat for the last saleable sats while no open sale
+    /// remains, because a slot lot whose sats no longer cover its free payment slots could not
+    /// close without it.
+    #[must_use]
+    pub fn account_takes_external_sale(
+        &self,
+        account: FiatAccountId,
+        fiat: Fiat,
+        sats: Sats,
+    ) -> bool {
+        let closes_at_loss = sats == self.saleable_sats() && self.open_sales().next().is_none();
+        let mut free = self.free_payment_slots();
+        self.account_takes(account, fiat)
+            || closes_at_loss && free.any(|(slot, exact)| slot == account && fiat < exact)
     }
 
     /// Whether this lot takes an external sale of `fiat` for `sats` on `account`, before P2 picks
@@ -620,7 +677,7 @@ impl Lot {
         let price = FiatPerBitcoin::new(fiat, sats).ok();
         self.is_in(&[LotState::Offered, LotState::Open])
             && self.fits(fiat, sats)
-            && self.account_takes(account, fiat)
+            && self.account_takes_external_sale(account, fiat, sats)
             && price.is_none_or(|price| price.checked_nearest_per_bitcoin().is_some())
     }
 

@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use super::super::number;
 use crate::domain::fiat_account::{
-    CappedAccount, FiatAccount, FiatAccountId, FiatAccounts, OneOrMore,
+    CappedAccount, FiatAccount, FiatAccountId, FiatAccounts, OneOrMore, PaymentSlot, Takes,
 };
 use crate::domain::lot::Lot;
 use crate::domain::minimum_buy::DefaultMinimumBuy;
@@ -26,13 +26,28 @@ const ANOTHER_MENU: &str = "\
 2. No
 0. Go back";
 
+/// What P2 enters for each fiat account, until nothing of the purchase cost is left to place.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Kind {
+    AccountCap,
+    PaymentSlot,
+}
+
+/// A fiat account and its account cap or payment slot.
+#[derive(Clone, Debug)]
+pub(super) struct Placed {
+    name: String,
+    fiat: Fiat,
+}
+
 #[derive(Debug)]
 pub(super) enum Step {
     HowPaid,
     Account(Entering),
     Another(OneOrMore<String>),
-    Cap {
-        before: Vec<CappedAccount>,
+    Placing {
+        kind: Kind,
+        before: Vec<Placed>,
         name: String,
     },
 }
@@ -41,22 +56,37 @@ pub(super) enum Step {
 pub(super) enum Entering {
     One,
     Split(Vec<String>),
-    Capped(Vec<CappedAccount>),
+    Placed(Kind, Vec<Placed>),
 }
 
 #[derive(Debug)]
 pub(super) enum Entered {
     One(String),
     Split(OneOrMore<String>),
-    Capped(OneOrMore<CappedAccount>),
+    Placed(Kind, OneOrMore<Placed>),
 }
 
 pub(super) enum Next {
     BasePrice,
     Step(Step),
     NotAccepted(Step),
-    ToBeImplemented(Step),
     Entered(Entered),
+}
+
+impl Kind {
+    const fn takes(self, fiat: Fiat) -> Takes {
+        match self {
+            Self::AccountCap => Takes::UpTo(fiat),
+            Self::PaymentSlot => Takes::Exactly(fiat),
+        }
+    }
+
+    const fn stored(self) -> &'static str {
+        match self {
+            Self::AccountCap => "account caps",
+            Self::PaymentSlot => "payment slots",
+        }
+    }
 }
 
 impl Entered {
@@ -64,7 +94,8 @@ impl Entered {
         match self {
             Self::One(_) => Step::Account(Entering::One),
             Self::Split(names) => Step::Another(names),
-            Self::Capped(OneOrMore { before, last }) => Step::Cap {
+            Self::Placed(kind, OneOrMore { before, last }) => Step::Placing {
+                kind,
                 before,
                 name: last.name,
             },
@@ -75,7 +106,14 @@ impl Entered {
         match self {
             Self::One(name) => FiatAccounts::one(name),
             Self::Split(names) => FiatAccounts::Uncapped(names.clone()),
-            Self::Capped(accounts) => FiatAccounts::Capped(accounts.clone()),
+            Self::Placed(Kind::AccountCap, accounts) => {
+                let capped = |Placed { name, fiat: cap }| CappedAccount { name, cap };
+                FiatAccounts::Capped(accounts.clone().map(capped))
+            }
+            Self::Placed(Kind::PaymentSlot, accounts) => {
+                let slot = |Placed { name, fiat }| PaymentSlot { name, fiat };
+                FiatAccounts::PaymentSlots(accounts.clone().map(slot))
+            }
         }
     }
 
@@ -83,7 +121,7 @@ impl Entered {
         match self {
             Self::One(name) => json!({ "one": name }),
             Self::Split(names) => stored_names(&names.clone().into_vec()),
-            Self::Capped(accounts) => stored_capped(&accounts.clone().into_vec()),
+            Self::Placed(kind, accounts) => stored_placed(*kind, &accounts.clone().into_vec()),
         }
     }
 
@@ -94,7 +132,9 @@ impl Entered {
         match entering(stored)? {
             Entering::One => None,
             Entering::Split(names) => OneOrMore::new(names).map(Self::Split),
-            Entering::Capped(accounts) => OneOrMore::new(accounts).map(Self::Capped),
+            Entering::Placed(kind, accounts) => {
+                OneOrMore::new(accounts).map(|accounts| Self::Placed(kind, accounts))
+            }
         }
     }
 }
@@ -110,8 +150,8 @@ impl Step {
             (Self::HowPaid, "0") => return Next::BasePrice,
             (Self::HowPaid, "1") => Self::Account(Entering::One),
             (Self::HowPaid, "2") => Self::Account(Entering::Split(vec![])),
-            (Self::HowPaid, "3") => Self::Account(Entering::Capped(vec![])),
-            (Self::HowPaid, "4") => return Next::ToBeImplemented(Self::HowPaid),
+            (Self::HowPaid, "3") => Self::Account(Entering::Placed(Kind::AccountCap, vec![])),
+            (Self::HowPaid, "4") => Self::Account(Entering::Placed(Kind::PaymentSlot, vec![])),
             (Self::HowPaid, _) => Self::HowPaid,
             (Self::Account(entering), "0") => entering.back(),
             (Self::Account(entering), "") => return Next::NotAccepted(Self::Account(entering)),
@@ -122,7 +162,8 @@ impl Step {
                 before,
                 last: text.to_owned(),
             }),
-            (Self::Account(Entering::Capped(before)), _) => Self::Cap {
+            (Self::Account(Entering::Placed(kind, before)), _) => Self::Placing {
+                kind,
                 before,
                 name: text.to_owned(),
             },
@@ -130,18 +171,20 @@ impl Step {
             (Self::Another(names), "1") => Self::Account(Entering::Split(names.into_vec())),
             (Self::Another(names), "2") => return Next::Entered(Entered::Split(names)),
             (Self::Another(names), _) => Self::Another(names),
-            (Self::Cap { before, .. }, "0") => Self::Account(Entering::Capped(before)),
-            (Self::Cap { before, name }, _) => {
+            (Self::Placing { kind, before, .. }, "0") => {
+                Self::Account(Entering::Placed(kind, before))
+            }
+            (Self::Placing { kind, before, name }, _) => {
                 let left = left_to_place(purchase_cost, &before);
-                let Some((cap, left)) = cap(text, left, minimum) else {
-                    return Next::NotAccepted(Self::Cap { before, name });
+                let Some((fiat, left)) = place(text, kind, left, minimum) else {
+                    return Next::NotAccepted(Self::Placing { kind, before, name });
                 };
-                let last = CappedAccount { name, cap };
+                let last = Placed { name, fiat };
                 let accounts = OneOrMore { before, last };
                 if left == Fiat::default() {
-                    return Next::Entered(Entered::Capped(accounts));
+                    return Next::Entered(Entered::Placed(kind, accounts));
                 }
-                Self::Account(Entering::Capped(accounts.into_vec()))
+                Self::Account(Entering::Placed(kind, accounts.into_vec()))
             }
         })
     }
@@ -151,11 +194,16 @@ impl Step {
             Self::HowPaid => HOW_PAID_MENU.to_owned(),
             Self::Account(_) => ACCOUNT_PROMPT.to_owned(),
             Self::Another(_) => ANOTHER_MENU.to_owned(),
-            Self::Cap { before, .. } => format!(
-                "4/7 Enter the most this fiat account takes, like 40,000. {} left to place.\n\
-                 0. Go back",
-                Rupees(left_to_place(purchase_cost, before)),
-            ),
+            Self::Placing { kind, before, .. } => {
+                let enter = match kind {
+                    Kind::AccountCap => "Enter the most this fiat account takes, like 40,000.",
+                    Kind::PaymentSlot => {
+                        "Enter the exact amount one sale pays to this fiat account, like 5,000."
+                    }
+                };
+                let left = Rupees(left_to_place(purchase_cost, before));
+                format!("4/7 {enter} {left} left to place.\n0. Go back")
+            }
         }
     }
 
@@ -164,15 +212,17 @@ impl Step {
             Self::HowPaid => ("how paid", json!({})),
             Self::Account(Entering::One) => ("fiat account", json!({})),
             Self::Account(Entering::Split(names)) => ("fiat account", stored_names(names)),
-            Self::Account(Entering::Capped(accounts)) => ("fiat account", stored_capped(accounts)),
+            Self::Account(Entering::Placed(kind, accounts)) => {
+                ("fiat account", stored_placed(*kind, accounts))
+            }
             Self::Another(names) => {
                 let names = names.clone().into_vec();
                 ("another fiat account", stored_names(&names))
             }
-            Self::Cap { before, name } => {
-                let mut entered = stored_capped(before);
-                entered["capping"] = json!(name);
-                ("account cap", entered)
+            Self::Placing { kind, before, name } => {
+                let mut entered = stored_placed(*kind, before);
+                entered["placing on"] = json!(name);
+                ("placing", entered)
             }
         }
     }
@@ -184,9 +234,10 @@ impl Step {
             ("another fiat account", Entering::Split(names)) => {
                 Self::Another(OneOrMore::new(names)?)
             }
-            ("account cap", Entering::Capped(before)) => Self::Cap {
+            ("placing", Entering::Placed(kind, before)) => Self::Placing {
+                kind,
                 before,
-                name: stored.get("capping")?.as_str()?.to_owned(),
+                name: stored.get("placing on")?.as_str()?.to_owned(),
             },
             _ => return None,
         })
@@ -198,34 +249,36 @@ impl Entering {
         match self {
             Self::One => Step::HowPaid,
             Self::Split(names) => OneOrMore::new(names).map_or(Step::HowPaid, Step::Another),
-            Self::Capped(accounts) => OneOrMore::new(accounts)
-                .map_or(Step::HowPaid, |accounts| Entered::Capped(accounts).back()),
+            Self::Placed(kind, accounts) => OneOrMore::new(accounts)
+                .map_or(Step::HowPaid, |accounts| {
+                    Entered::Placed(kind, accounts).back()
+                }),
         }
     }
 }
 
-fn left_to_place(purchase_cost: Fiat, accounts: &[CappedAccount]) -> Fiat {
-    purchase_cost - accounts.iter().map(|account| account.cap).sum()
+fn left_to_place(purchase_cost: Fiat, accounts: &[Placed]) -> Fiat {
+    purchase_cost - accounts.iter().map(|account| account.fiat).sum()
 }
 
-fn cap(text: &str, left: Fiat, minimum: DefaultMinimumBuy) -> Option<(Fiat, Fiat)> {
-    let cap = Fiat::from(number(text)?);
-    if cap < minimum.get() || left < cap {
+fn place(text: &str, kind: Kind, left: Fiat, minimum: DefaultMinimumBuy) -> Option<(Fiat, Fiat)> {
+    let fiat = Fiat::from(number(text)?);
+    if !kind.takes(fiat).is_in_bounds(minimum) || left < fiat {
         return None;
     }
-    let left = left - cap;
-    (left == Fiat::default() || minimum.get() <= left).then_some((cap, left))
+    let left = left - fiat;
+    (left == Fiat::default() || minimum.get() <= left).then_some((fiat, left))
 }
 
 fn stored_names(names: &[String]) -> Value {
     json!({ "split": names })
 }
 
-fn stored_capped(accounts: &[CappedAccount]) -> Value {
+fn stored_placed(kind: Kind, accounts: &[Placed]) -> Value {
     let rows = accounts
         .iter()
-        .map(|account| json!({ "name": account.name, "cap": account.cap.get() }));
-    json!({ "capped": rows.collect::<Vec<_>>() })
+        .map(|account| json!({ "name": account.name, "fiat": account.fiat.get() }));
+    json!({ kind.stored(): rows.collect::<Vec<_>>() })
 }
 
 fn entering(stored: &Value) -> Option<Entering> {
@@ -234,22 +287,26 @@ fn entering(stored: &Value) -> Option<Entering> {
         let names = names.as_array()?.iter().map(name);
         return names.collect::<Option<_>>().map(Entering::Split);
     }
-    let Some(accounts) = stored.get("capped") else {
+    let mut kinds = [Kind::AccountCap, Kind::PaymentSlot].into_iter();
+    let placed = kinds.find_map(|kind| Some((kind, stored.get(kind.stored())?)));
+    let Some((kind, accounts)) = placed else {
         return Some(Entering::One);
     };
     let accounts = accounts.as_array()?.iter().map(|account| {
-        Some(CappedAccount {
+        Some(Placed {
             name: name(account.get("name")?)?,
-            cap: account.get("cap")?.as_u64()?.into(),
+            fiat: account.get("fiat")?.as_u64()?.into(),
         })
     });
-    accounts.collect::<Option<_>>().map(Entering::Capped)
+    let accounts = accounts.collect::<Option<_>>()?;
+    Some(Entering::Placed(kind, accounts))
 }
 
 pub(super) fn on_the_confirm(accounts: &FiatAccounts) -> String {
-    let line = |account: FiatAccount<'_>| match account.cap {
-        Some(cap) => format!("{}, up to {}", account.name, Rupees(cap)),
-        None => account.name.to_owned(),
+    let line = |account: FiatAccount<'_>| match account.takes {
+        Takes::AnyFiat => account.name.to_owned(),
+        Takes::UpTo(cap) => format!("{}, up to {}", account.name, Rupees(cap)),
+        Takes::Exactly(fiat) => payment_slot(account.name, fiat),
     };
     lines(accounts, " ", line)
 }
@@ -262,13 +319,24 @@ pub(super) fn on_the_lots_screen(lot: &Lot) -> String {
 pub(super) fn line(account: FiatAccountId, lot: &Lot) -> String {
     let account = lot.recorded().fiat_accounts.get(account);
     let account = account.expect("the fiat account is on the lot");
-    match lot.cap_left(account.id).zip(account.cap) {
-        Some((left, cap)) => {
+    match account.takes {
+        Takes::AnyFiat => account.name.to_owned(),
+        Takes::UpTo(cap) => {
+            let left = lot.cap_left(account.id);
+            let left = left.expect("a fiat account with a cap has a cap left");
             let (left, cap) = (Rupees(left), Rupees(cap));
             format!("{}: {left} left of {cap}", account.name)
         }
-        None => account.name.to_owned(),
+        Takes::Exactly(fiat) => {
+            let is_free = lot.free_payment_slots().any(|(slot, _)| slot == account.id);
+            let state = if is_free { "free" } else { "taken" };
+            format!("{}: {state}", payment_slot(account.name, fiat))
+        }
     }
+}
+
+pub(super) fn payment_slot(name: &str, fiat: Fiat) -> String {
+    format!("{name}, {}", Rupees(fiat))
 }
 
 fn lines(
@@ -276,13 +344,13 @@ fn lines(
     after_label: &str,
     line: impl Fn(FiatAccount<'_>) -> String,
 ) -> String {
-    match accounts {
+    let label = match accounts {
         FiatAccounts::Uncapped(OneOrMore { before, last }) if before.is_empty() => {
-            format!("Fiat account:{after_label}{last}")
+            return format!("Fiat account:{after_label}{last}");
         }
-        _ => {
-            let lines: Vec<_> = accounts.each().map(line).collect();
-            format!("Fiat accounts:\n{}", lines.join("\n"))
-        }
-    }
+        FiatAccounts::Uncapped(_) | FiatAccounts::Capped(_) => "Fiat accounts",
+        FiatAccounts::PaymentSlots(_) => "Payment slots",
+    };
+    let lines: Vec<_> = accounts.each().map(line).collect();
+    format!("{label}:\n{}", lines.join("\n"))
 }
