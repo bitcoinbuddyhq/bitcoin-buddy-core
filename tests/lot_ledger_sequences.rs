@@ -8,7 +8,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use std::{env, fs, process, thread};
 
 use bitcoin_buddy::adapters::sqlite::{Database, Error};
-use bitcoin_buddy::domain::fiat_account::{CappedAccount, FiatAccountId, FiatAccounts, OneOrMore};
+use bitcoin_buddy::domain::fiat_account::{
+    CappedAccount, FiatAccountId, FiatAccounts, OneOrMore, PaymentSlot, Takes,
+};
 use bitcoin_buddy::domain::lot::{
     CancelledBy, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, OpenedBy,
     PayoutTransaction, Recorded, SaleCustody, SaleOpened, SaleState, Screenshot, Sending, Time,
@@ -50,8 +52,9 @@ fn recovered_fiat_plus_reserved_fiat_is_never_more_than_the_purchase_cost() {
 }
 
 #[test]
-fn recovered_fiat_plus_reserved_fiat_on_a_fiat_account_is_never_more_than_its_account_cap() {
-    hold(fiat_within_the_account_caps, FIXED_SEEDS);
+fn recovered_fiat_plus_reserved_fiat_on_a_fiat_account_is_never_more_than_its_account_cap_or_payment_slot()
+ {
+    hold(fiat_within_each_fiat_account, FIXED_SEEDS);
 }
 
 #[test]
@@ -84,7 +87,7 @@ fn every_rule(ledger: &Ledger) -> Held {
     a_refusal_changes_nothing(ledger)?;
     sale_allocations_within_net_sats(ledger)?;
     fiat_within_the_purchase_cost(ledger)?;
-    fiat_within_the_account_caps(ledger)?;
+    fiat_within_each_fiat_account(ledger)?;
     sale_allocation_in_one_payout_batch(ledger)?;
     a_lot_restored_changes_no_state_or_figure(ledger)
 }
@@ -147,7 +150,7 @@ fn fiat_within_the_purchase_cost(ledger: &Ledger) -> Held {
     )
 }
 
-fn fiat_within_the_account_caps(ledger: &Ledger) -> Held {
+fn fiat_within_each_fiat_account(ledger: &Ledger) -> Held {
     let Some(lot) = ledger.db.lot(LOT)? else {
         return Ok(());
     };
@@ -166,11 +169,14 @@ fn fiat_within_the_account_caps(ledger: &Ledger) -> Held {
     let within = lot.recorded().fiat_accounts.each().all(|account| {
         let on_it = on_accounts.iter().filter(|(on, _)| *on == account.id);
         let on_it: u64 = on_it.map(|(_, fiat)| fiat).sum();
-        account.cap.is_none_or(|cap| on_it <= cap.get())
+        match account.takes {
+            Takes::AnyFiat => true,
+            Takes::UpTo(most) | Takes::Exactly(most) => on_it <= most.get(),
+        }
     });
     broken_unless(
         within,
-        "recovered and reserved fiat on a fiat account are more than its account cap",
+        "recovered and reserved fiat on a fiat account are more than its account cap or payment slot",
     )
 }
 
@@ -215,6 +221,7 @@ fn state_and_figures(lot: &Lot) -> impl PartialEq {
         lot.purchase_cost_left(),
         lot.recovered_fiat(),
         lot.reserved_fiat(),
+        lot.free_payment_slots().collect::<Vec<_>>(),
         lot.custodial_sats(),
         lot.acquisition_fee(),
         lot.custody_reserve_payout_sats(),
@@ -511,6 +518,18 @@ fn recorded(draw: &mut Draw) -> LotEvent {
 }
 
 fn fiat_accounts(draw: &mut Draw) -> FiatAccounts {
+    if draw.one_in(2) {
+        let slots: &[u64] = draw.pick(&[
+            &[46_480, 33_520][..],
+            &[40_000, 40_000],
+            &[10_000, 50_000, 20_000],
+        ]);
+        let slots = slots.iter().zip(1..).map(|(fiat, nth)| PaymentSlot {
+            name: format!("p2-upi{nth}@fixture"),
+            fiat: (*fiat).into(),
+        });
+        return FiatAccounts::PaymentSlots(OneOrMore::new(slots.collect()).unwrap());
+    }
     let caps: &[u64] = draw.pick(&[&[80_000][..], &[20_000, 60_000], &[40_000, 10_000, 30_000]]);
     let accounts = caps.iter().zip(1..).map(|(cap, nth)| CappedAccount {
         name: format!("p2-upi{nth}@fixture"),
@@ -527,6 +546,12 @@ fn fiat_accounts(draw: &mut Draw) -> FiatAccounts {
 
 fn part_of_a_fiat_account(draw: &mut Draw, lot: &Lot) -> (FiatAccountId, Fiat) {
     let account = FiatAccountId(draw.pick(&[0, 0, 0, 1, 1, 2, 3]));
+    let recorded = lot.recorded().fiat_accounts.get(account);
+    if let Some(Takes::Exactly(slot)) = recorded.map(|account| account.takes) {
+        let fiat = slot.get();
+        let fiat = draw.pick(&[fiat, fiat, fiat, fiat + 1, fiat / 4]);
+        return (account, fiat.into());
+    }
     let left = lot.cap_left(account);
     let left = left.unwrap_or_else(|| lot.purchase_cost_left());
     (account, draw.part(left.get()).into())

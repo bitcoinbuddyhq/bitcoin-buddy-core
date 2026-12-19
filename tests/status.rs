@@ -150,7 +150,7 @@ fn record_an_offered_lot_accepted_at(bb: &mut Bb, now: Time, p1s: &[&str]) {
     answer_sends_until(bb, None, Time(now.0 + 15_000));
     for p1 in p1s {
         let destination = Some(ADDRESS.parse().unwrap());
-        bb.accept_offer(&p1.parse().unwrap(), destination, now)
+        bb.accept_offer(&p1.parse().unwrap(), None, destination, now)
             .unwrap();
     }
 }
