@@ -279,6 +279,8 @@ fn fiat_account_menu(lot: &Lot) -> String {
             Takes::Exactly(_) => fiat_accounts::line(account.id, lot),
             Takes::AnyFiat | Takes::UpTo(_) => account.name.to_owned(),
         };
+        // So that no line of bank details looks like a row.
+        let line = line.lines().collect::<Vec<_>>().join(" ");
         format!("{row}. {line}\n")
     });
     format!("{which}\n{}0. Go back", rows.collect::<String>())
