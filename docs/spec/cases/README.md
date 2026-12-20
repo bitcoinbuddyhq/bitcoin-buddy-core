@@ -7,7 +7,7 @@
 - `at` is a time after an earlier act. Without it, an act runs at the time of the act before it.
 - A sale's `price` and `sats` are its lot event's inputs, and what its command returns at `spot`. Sale expiry appends one lot event per sale, and its command names none. Adding a P1 and releasing a queued send append none.
 - A payout with `signed` is sent, and that is the daemon's answer. One without is returned. A custody-reserve payout's amount is its given's `custody_reserve_payout`.
-- A given is the acts after a root or an earlier given, and what the read queries give there. A read it leaves out is not expected. A fee of `"none"` is not recorded, which is not zero.
+- A given is the acts after a root or an earlier given, and what the read queries give there. A read it leaves out is not expected. A fee of `"none"` is not recorded, which is not zero. `reserve_address` names one of the addresses in `worked-lot.toml`.
 - A block headed "Command: append a lot event" appends lot events. Every other block sends commands.
 - `reach = "G"` expects G's last act to record, and G's reads. A custody-reserve payout has no command, so a block that sends commands runs the one before it.
 - `refuse = "A"` with `given = "G"` expects A refused at G, and G's reads unchanged.

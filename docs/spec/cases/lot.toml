@@ -284,6 +284,11 @@ acts = ["give_reserve_address"]
 from = "settlement_pending"
 acts = ["p1_payout_batch", "give_reserve_address"]
 
+[given.reserve_replaced]
+from = "batch_returned_reserve_given"
+acts = ["give_other_reserve_address"]
+read = { lot = "settlement pending", reserve_address = "other_reserve_address", custody_reserve_payout = 350_000 }
+
 [given.small_batch_returned]
 from = "recorded"
 acts = ["add_p1", "p1_opens_small_sale", "confirm_small_sale", "small_payout_batch"]
@@ -385,6 +390,7 @@ case = [
   { reach = "p1_confirmed" },
   { reach = "settlement_pending" },
   { reach = "p1_payout_batch_acknowledged" },
+  { reach = "reserve_replaced" },
   { reach = "custody_reserve_payout_returned" },
   { reach = "locked" },
   { reach = "nofee_custody_reserve_payout_returned" },
@@ -462,7 +468,10 @@ case = [
   { refuse = "custody_reserve_payout", given = "p1c_rest_confirmed" },
   { refuse = "custody_reserve_payout", given = "reserve_given" },
   { refuse = "custody_reserve_payout", given = "batch_returned_reserve_given" },
-  { refuse = "give_reserve_address", given = "batch_returned_reserve_given" },
+  { refuse = "give_other_reserve_address", given = "nofee_custody_reserve_payout_returned" },
+  { refuse = "give_other_reserve_address", given = "on_custody_reserve_payout_sent" },
+  { refuse = "give_other_reserve_address", given = "locked" },
+  { refuse = "give_other_reserve_address", given = "loss_acknowledged" },
   { refuse = "custody_reserve_payout", given = "nofee_custody_reserve_payout_returned" },
   { refuse = "custody_reserve_payout", given = "locked" },
   { refuse = "custody_reserve_payout_sent", given = "on_custody_reserve_payout_sent" },

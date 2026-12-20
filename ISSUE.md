@@ -4,14 +4,6 @@ Open questions to settle later.
 
 A settled item is removed. The others keep their numbers.
 
-## 3. Can P2 correct a reserve address?
-
-Settle this before Code item `custody-reserve-payout`, whose reserve address P2 gives.
-
-A checksum does not catch a valid address that is the wrong one. A mistyped reserve address cannot be replaced, because the lot ledger refuses a second one. P2 cannot correct a send-now recipient either ([external sale](docs/spec/external-sale.md)).
-
-Proposal: P2 can replace the reserve address until the custody-reserve payout is returned or sent.
-
 ## 13. How does BB restrict access to P2's Signal RPC?
 
 **Review severity** Critical
@@ -152,7 +144,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`payout.rs:51`](src/application/payout.rs): The acknowledgement command panics on an on-chain fee wider than 64 bits, where the lot event is encoded. P2 cannot type one, and the acquisition fee has the same limit. Codex.
 - [`payouts.rs:190`](src/application/menu/payouts.rs): If a payout batch is acknowledged outside P2's chat while P2 is at its fee prompt, an invalid fee shows `That was not accepted.` above the list. Nothing in the bot does that today. Gemini.
-- [`menu.md:247`](docs/spec/menu.md): The Payouts `1` text says that the other confirms are on `1`, but the menu tree puts the custody-reserve payout's Confirm on `2`. The tree is right. Code item `custody-reserve-payout` builds that screen. Codex.
 
 ## PR 33
 

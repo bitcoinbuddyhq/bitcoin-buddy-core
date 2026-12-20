@@ -37,6 +37,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0077 — An offered lot keeps signal-cli's id for its screenshot](0077-an-offered-lot-keeps-signal-clis-id-for-its-screenshot.md)
 - [ADR-0078 — A sale names the fiat account it pays](0078-a-sale-names-the-fiat-account-it-pays.md)
 - [ADR-0081 — Check a mainnet address in the domain crate, with bech32 and sha2](0081-check-a-mainnet-address-in-the-domain-crate.md)
+- [ADR-0082 — Replace a reserve address until its payout is made](0082-replace-a-reserve-address-until-its-payout-is-made.md)
 
 ## Superseded
 
