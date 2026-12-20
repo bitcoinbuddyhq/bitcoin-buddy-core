@@ -4,4 +4,4 @@ The scaffold, the first domain-modeling slice, and the stack decision are done. 
 
 Project check, setup, and layout: [`tests/README.md`](../tests/README.md).
 
-**Next:** `custody-reserve-payout`: Return one custody-reserve payout. Specified in [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), and [`menu.md`](spec/menu.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).
+**Next:** `lock-lot`: Lock the lot once every required payout broadcast is acknowledged. Specified in [`lot.md`](spec/lot.md), [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).
