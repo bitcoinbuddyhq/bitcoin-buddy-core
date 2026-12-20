@@ -18,6 +18,11 @@ Send the sats now or later?
 2. Send later (With the custody-reserve payout)
 0. Go back";
 
+/// The characters after which Unicode always breaks a line.
+const LINE_BREAKS: [char; 7] = [
+    '\n', '\u{b}', '\u{c}', '\r', '\u{85}', '\u{2028}', '\u{2029}',
+];
+
 /// One external sale P2 is entering on one lot. Each step holds the values entered before it.
 #[derive(Debug)]
 pub(super) enum Step {
@@ -280,7 +285,7 @@ fn fiat_account_menu(lot: &Lot) -> String {
             Takes::AnyFiat | Takes::UpTo(_) => account.name.to_owned(),
         };
         // So that no line of bank details looks like a row.
-        let line = line.lines().collect::<Vec<_>>().join(" ");
+        let line = line.replace("\r\n", " ").replace(LINE_BREAKS, " ");
         format!("{row}. {line}\n")
     });
     format!("{which}\n{}0. Go back", rows.collect::<String>())

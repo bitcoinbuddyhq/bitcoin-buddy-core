@@ -693,6 +693,30 @@ Fiat account: 1. A/C: 000000000001
 }
 
 #[test]
+fn bank_details_with_any_line_break_take_one_row_of_the_fiat_account_menu() {
+    for line_break in [
+        "\r\n", "\r", "\u{b}", "\u{c}", "\u{85}", "\u{2028}", "\u{2029}",
+    ] {
+        let names = vec![
+            format!("1. A/C: 000000000001{line_break}2. IFSC: FIXT0000001"),
+            "p2-upi2@fixture".to_owned(),
+        ];
+        let (_folder, mut bb) = with_lot(FiatAccounts::Uncapped(OneOrMore::new(names).unwrap()));
+        assert_eq!(
+            p2_sends_all(&mut bb, TO_THE_FIAT_ACCOUNT_MENU_SEND_LATER).as_deref(),
+            Some(
+                "\
+Which fiat account?
+1. 1. A/C: 000000000001 2. IFSC: FIXT0000001
+2. p2-upi2@fixture
+0. Go back"
+            ),
+            "{line_break:?}"
+        );
+    }
+}
+
+#[test]
 fn text_that_is_no_row_s_number_repeats_the_which_fiat_account_menu() {
     let (_folder, mut bb) = with_the_p1_s_open_sale_of_40000();
     p2_sends_all(&mut bb, TO_THE_FIAT_ACCOUNT_MENU_SEND_LATER);

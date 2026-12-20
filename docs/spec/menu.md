@@ -1245,7 +1245,7 @@ Which fiat account?
 0. Go back
 ```
 
-In the rows of this menu and of `Which payment slot?`, a line break in a fiat account shows as a space, so that no line of bank details looks like a row. Every other screen shows the fiat account as P2 typed it.
+In the rows of this menu and of `Which payment slot?`, a line break in a fiat account shows as a space, so that no line of bank details looks like a row. That includes the one that pasted text can hold as U+2028. Every other screen shows the fiat account as P2 typed it.
 
 `3`, `abc`, and `2,` each repeat it. `0` returns to the send menu, or to the recipient prompt after Send now. `2`, with 81,000 sats and 6,480 fiat, shows the confirm, which ends:
 
@@ -1276,6 +1276,8 @@ Fiat account: 1. A/C: 000000000001
 1. Confirm
 0. Go back
 ```
+
+Standing alone, that fiat account has U+2028 in place of the line break, and that menu shows the same rows.
 
 Standing alone, `1` on the menu of the lot with caps, given that sale of 40,000, replies this, then that menu, because the cap left on `p2-upi1@fixture` is below the fiat:
 
