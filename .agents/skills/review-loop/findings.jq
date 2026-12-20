@@ -36,7 +36,7 @@ def thread:
   .comments.nodes[0] as $first
   | {id: "t\($first.databaseId)", severity: ($first.body | severity), commit: $first.originalCommit.oid,
      where: "\(.path):\(.line // .originalLine)",
-     text: ($first.body | before_prompt | sub("^(<!--[^\\n]*-->\\n\\n)?[^\\n]*\\n\\n(?=\\s*\\S)"; "") | outside_code("\\*\\*"; "") | plain)};
+     text: ($first.body | before_prompt | outside_code("\\*\\*"; "") | plain)};
 
 def rank: {critical: 0, major: 1, unknown: 2, minor: 3}[.severity] // 4;
 
