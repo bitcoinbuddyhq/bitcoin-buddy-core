@@ -64,7 +64,7 @@ ready() {
 
 # The count on the last line of the report $1 that is not empty, "FINDINGS: <count>", or nothing if that line is another.
 finding_count() {
-	awk 'NF { last = $0 } END { print last }' "$1" 2>/dev/null |
+	awk '/[^[:space:]]/ { last = $0 } END { print last }' "$1" 2>/dev/null |
 		sed -n 's/^[[:space:]*_`#>-]*FINDINGS:[[:space:]*_`]*\([0-9][0-9]*\)[[:space:]*_`]*$/\1/p'
 }
 
