@@ -154,6 +154,11 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`payouts.rs:190`](src/application/menu/payouts.rs): If a payout batch is acknowledged outside P2's chat while P2 is at its fee prompt, an invalid fee shows `That was not accepted.` above the list. Nothing in the bot does that today. Gemini.
 - [`menu.md:247`](docs/spec/menu.md): The Payouts `1` text says that the other confirms are on `1`, but the menu tree puts the custody-reserve payout's Confirm on `2`. The tree is right. Code item `custody-reserve-payout` builds that screen. Codex.
 
+## PR 33
+
+- [`fake_signal_cli.rs:799`](tests/fake_signal_cli.rs): No test fails when the bot waits a little for one file's answer before it asks for the next file, so an answer that takes almost 5 seconds could come too late. Codex and Gemini.
+- [`fake_signal_cli.rs:862`](tests/fake_signal_cli.rs): No test fails when the bot drops the second file that signal-cli holds, because each case shows only the first image. A PDF and then an image in one message would show it. Codex.
+
 ## PR 34
 
 - [`findings.jq:15`](.agents/skills/review-loop/findings.jq): In a CodeRabbit thread with no badge line, a badge quoted as code, such as `_🟠 Major_`, sets the severity before a later marker does. No thread seen so far lacks its badge line. Codex.
