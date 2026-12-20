@@ -243,3 +243,9 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`findings.jq:15`](.agents/skills/review-loop/findings.jq): In a CodeRabbit thread with no badge line, a badge quoted as code, such as `_🟠 Major_`, sets the severity before a later marker does. No thread seen so far lacks its badge line. Codex.
 - [`review.sh:72`](.agents/skills/review-loop/review.sh): The PR 16 notes on `review.sh` cite lines 66, 171, and 197. That code is now at lines 72, 181, and 207. Grok.
+
+## PR 36
+
+- [`custody_reserve.rs:58`](src/application/menu/payouts/custody_reserve.rs): With the Electrum plugin on and every payout batch acknowledged, a custody-reserve payout that has its address still says `Acknowledge each payout batch of this lot first.`, though the lot owes none. With the plugin off, that payout is returned at once. Code item `electrum-send` builds that screen. Codex.
+- [`external-sale.md:46`](.agents/skills/verify-bb/features/external-sale.md): The guide says the payout of a lot closed at a loss is not built. Its custody-reserve payout now is. Code item `loss-close` rewrites that line. Codex.
+- [`custody_reserve.rs:294`](src/application/menu/payouts/custody_reserve.rs): After a restart that turns the Electrum plugin on or off, a digit that repeats the reserve-address confirm keeps the line it showed about returning the payout. `1` checks again, so no payout is returned without that line. Gemini.
