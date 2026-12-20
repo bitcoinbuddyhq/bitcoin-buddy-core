@@ -85,7 +85,6 @@ const fn restored_line(is_restored: bool) -> &'static str {
     }
 }
 
-/// The on-chain fee typed, a whole number above 0.
 fn onchain_fee(text: &str) -> Option<Sats> {
     number(text).filter(|sats| *sats > 0).map(Sats::from)
 }
@@ -157,9 +156,10 @@ fn acknowledge(
 ) -> Result<(State, String), Error> {
     let mut reply = NOT_ACCEPTED.to_owned();
     if let Some(batch) = batches.iter().find(|batch| batch.id == id)
-        && let Some((_, returned)) =
+        && let Some(recorded) =
             payout::acknowledge(write, batch.lot, id, Some(onchain_fee), electrum, now)?
     {
+        let returned = recorded.returned_custody_reserve_sats;
         let returned = returned.map_or_else(String::new, |sats| {
             format!("\nCustody-reserve payout of {sats} sats returned. It is in Payouts.")
         });

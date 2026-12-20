@@ -12,7 +12,6 @@ use crate::ports::ElectrumRpc;
 #[derive(Debug)]
 pub(super) enum State {
     List(Vec<LotId>),
-    /// The payout of one lot. A lot has one.
     Payout(LotId, Step),
 }
 
@@ -21,18 +20,14 @@ pub(super) enum Step {
     Address,
     ConfirmAddress {
         address: MainnetAddress,
-        /// Whether the confirm says that it returns the payout.
-        returns_payout: bool,
+        says_it_returns_payout: bool,
     },
-    /// The payout, with the row that changes its reserve address.
     NotMade,
-    /// The payout, with the row that acknowledges it.
     Made,
     OnchainFee,
     ConfirmFee(Sats),
 }
 
-/// A custody-reserve payout P2 has not acknowledged.
 struct Owed<'a> {
     id: LotId,
     lot: &'a Lot,
@@ -54,7 +49,6 @@ impl Owed<'_> {
         )
     }
 
-    /// The payout as it stands, or the prompt for the reserve address it has not been given.
     fn open(&self) -> (Step, String) {
         let (step, address, line, row) = match self.payout {
             CustodyReservePayout::NoAddress => return (Step::Address, self.address_prompt()),
@@ -84,15 +78,14 @@ impl Owed<'_> {
         (step, screen)
     }
 
-    /// None once the payout is past `step`.
     fn prompt_or_confirm(&self, step: &Step) -> Option<String> {
         let is_made = matches!(self.payout, CustodyReservePayout::Made { .. });
         match step {
             Step::Address if !is_made => Some(self.address_prompt()),
             Step::ConfirmAddress {
                 address,
-                returns_payout,
-            } if !is_made => Some(self.confirm_address(address, *returns_payout)),
+                says_it_returns_payout,
+            } if !is_made => Some(self.confirm_address(address, *says_it_returns_payout)),
             Step::OnchainFee if is_made => Some(ONCHAIN_FEE_PROMPT.to_owned()),
             Step::ConfirmFee(onchain_fee) if is_made => Some(self.confirm_fee(*onchain_fee)),
             _ => None,
@@ -177,7 +170,6 @@ const fn at(lot: LotId, step: Step) -> Payouts {
     Payouts::CustodyReserve(State::Payout(lot, step))
 }
 
-/// The payout as it stands now, or the list when the lot owes none.
 fn open_payout(lot: LotId, lots: &[(LotId, Lot)]) -> (Payouts, String) {
     let Some(owed) = owed_by(lot, lots) else {
         return open(lots);
@@ -210,10 +202,11 @@ fn give_address(
     electrum: Option<&impl ElectrumRpc>,
     now: Time,
 ) -> Result<(Payouts, String), Error> {
-    let reply = match payout::give_reserve_address(write, lot, address, electrum, now)? {
+    let given = payout::give_reserve_address(write, lot, address, electrum, now)?;
+    let reply = match given.map(|given| given.returned_custody_reserve_sats) {
         None => NOT_ACCEPTED.to_owned(),
-        Some((_, None)) => "Reserve address recorded.".to_owned(),
-        Some((_, Some(sats))) => format!("Custody-reserve payout of {sats} sats returned."),
+        Some(None) => "Reserve address recorded.".to_owned(),
+        Some(Some(sats)) => format!("Custody-reserve payout of {sats} sats returned."),
     };
     let (state, screen) = open_payout(lot, &write.lots()?);
     Ok((state, format!("{reply}\n{screen}")))
@@ -260,10 +253,9 @@ impl State {
             (Self::Payout(lot, step), _) => (lot, step),
         };
         let confirm = |address| {
-            let returns_payout = returns_payout(lot, lots, electrum);
             let step = Step::ConfirmAddress {
                 address,
-                returns_payout,
+                says_it_returns_payout: returns_payout(lot, lots, electrum),
             };
             show(lot, step, lots)
         };
@@ -284,7 +276,7 @@ impl State {
             (
                 Step::ConfirmAddress {
                     address,
-                    returns_payout: false,
+                    says_it_returns_payout: false,
                 },
                 "1",
             ) if returns_payout(lot, lots, electrum) => confirm(address),
@@ -318,12 +310,12 @@ impl State {
             Step::Address => json!({ "screen": "Reserve address", "lot": lot }),
             Step::ConfirmAddress {
                 address,
-                returns_payout,
+                says_it_returns_payout,
             } => json!({
                 "screen": "Reserve address confirm",
                 "lot": lot,
                 "address": address.as_str(),
-                "returns payout": returns_payout,
+                "returns payout": says_it_returns_payout,
             }),
             Step::NotMade => json!({ "screen": "Custody-reserve payout not made", "lot": lot }),
             Step::Made => json!({ "screen": "Custody-reserve payout", "lot": lot }),
@@ -346,7 +338,7 @@ impl State {
             "Reserve address" => Step::Address,
             "Reserve address confirm" => Step::ConfirmAddress {
                 address: stored.get("address")?.as_str()?.parse().ok()?,
-                returns_payout: stored.get("returns payout")?.as_bool()?,
+                says_it_returns_payout: stored.get("returns payout")?.as_bool()?,
             },
             "Custody-reserve payout not made" => Step::NotMade,
             "Custody-reserve payout" => Step::Made,

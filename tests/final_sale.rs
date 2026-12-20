@@ -257,8 +257,6 @@ fn the_4280_sats_of_a_final_sale_sent_later_are_in_no_payout_batch() {
     assert_eq!(batches(&bb), []);
 }
 
-/// The sats of the returned custody-reserve payout, once the rest of the lot is paid to the
-/// recipient and P2 has given a reserve address.
 fn custody_reserve_payout_after(final_sale: ExternalSale) -> Option<u128> {
     let folder = Folder::fresh();
     let mut bb = open(&folder);

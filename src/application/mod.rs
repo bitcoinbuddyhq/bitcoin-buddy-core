@@ -275,7 +275,7 @@ impl<E: ElectrumRpc> Bb<E> {
         let electrum = self.electrum.as_ref();
         let given = payout::give_reserve_address(&mut write, lot, address, electrum, now)?;
         write.commit()?;
-        Ok(given.map(|(given, _)| given))
+        Ok(given.map(|given| given.id))
     }
 
     /// P2's acknowledge-a-payout command. When the custody-reserve payout is then due, it returns
@@ -297,7 +297,7 @@ impl<E: ElectrumRpc> Bb<E> {
         let acknowledged =
             payout::acknowledge(&mut write, lot, payout, onchain_fee, electrum, now)?;
         write.commit()?;
-        Ok(acknowledged.map(|(acknowledged, _)| acknowledged))
+        Ok(acknowledged.map(|acknowledged| acknowledged.id))
     }
 
     /// The payout-batch-due clock command, and the retry-due-payouts one. For each lot it returns

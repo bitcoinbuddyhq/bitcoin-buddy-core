@@ -37,25 +37,31 @@ pub(super) fn return_batch(
     write.append(lot, now, batch)
 }
 
-/// The reserve address, and the sats of the custody-reserve payout when this returned it.
+pub(super) struct Recorded {
+    pub id: LotEventId,
+    pub returned_custody_reserve_sats: Option<Sats>,
+}
+
 pub(super) fn give_reserve_address(
     write: &mut Write<'_>,
     lot: LotId,
     address: MainnetAddress,
     electrum: Option<&impl ElectrumRpc>,
     now: Time,
-) -> Result<Option<(LotEventId, Option<Sats>)>, Error> {
+) -> Result<Option<Recorded>, Error> {
     let held = write.lot(lot)?;
     if !held.is_some_and(|lot| lot.takes_reserve_address()) {
         return Ok(None);
     }
-    let given = write.append(lot, now, LotEvent::ReserveAddress { address })?;
-    let returned = return_custody_reserve_payout_if_due(write, lot, electrum, now)?;
-    Ok(Some((given, returned)))
+    let id = write.append(lot, now, LotEvent::ReserveAddress { address })?;
+    let returned_custody_reserve_sats =
+        return_custody_reserve_payout_if_due(write, lot, electrum, now)?;
+    Ok(Some(Recorded {
+        id,
+        returned_custody_reserve_sats,
+    }))
 }
 
-/// The sats of the custody-reserve payout, or none when it is not due, or while the Electrum
-/// plugin is on.
 pub(super) fn return_custody_reserve_payout_if_due(
     write: &mut Write<'_>,
     lot: LotId,
@@ -71,7 +77,6 @@ pub(super) fn return_custody_reserve_payout_if_due(
     Ok(Some(held.custody_reserve_payout_sats()))
 }
 
-/// The payout acknowledgement, and the sats of the custody-reserve payout when this returned it.
 pub(super) fn acknowledge(
     write: &mut Write<'_>,
     lot: LotId,
@@ -79,7 +84,7 @@ pub(super) fn acknowledge(
     onchain_fee: Option<Sats>,
     electrum: Option<&impl ElectrumRpc>,
     now: Time,
-) -> Result<Option<(LotEventId, Option<Sats>)>, Error> {
+) -> Result<Option<Recorded>, Error> {
     let held = write.lot(lot)?;
     let held = held.as_ref().and_then(|lot| lot.payout(payout));
     if !held.is_some_and(|payout| payout.takes_acknowledgement(onchain_fee)) {
@@ -89,7 +94,11 @@ pub(super) fn acknowledge(
         payout,
         onchain_fee,
     };
-    let acknowledged = write.append(lot, now, acknowledgement)?;
-    let returned = return_custody_reserve_payout_if_due(write, lot, electrum, now)?;
-    Ok(Some((acknowledged, returned)))
+    let id = write.append(lot, now, acknowledgement)?;
+    let returned_custody_reserve_sats =
+        return_custody_reserve_payout_if_due(write, lot, electrum, now)?;
+    Ok(Some(Recorded {
+        id,
+        returned_custody_reserve_sats,
+    }))
 }

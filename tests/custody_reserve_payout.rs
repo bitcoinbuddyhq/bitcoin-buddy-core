@@ -18,7 +18,6 @@ const OTHER_RESERVE_ADDRESS: &str =
     "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3";
 const RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 
-/// The returned custody-reserve payout, as its address and sats.
 fn returned(desk: &Desk) -> Option<(String, u128)> {
     let lot = desk.lot();
     match lot.custody_reserve_payout() {
@@ -41,8 +40,7 @@ fn recorded_address(desk: &Desk) -> Option<String> {
     }
 }
 
-/// How many custody-reserve payouts the lot ledger of lot 1 holds.
-fn made(desk: &Desk) -> usize {
+fn how_many_returned(desk: &Desk) -> usize {
     let events = desk.lot_events().into_iter();
     let made = events.filter(|(.., event)| matches!(event, LotEvent::CustodyReservePayout { .. }));
     made.count()
@@ -56,14 +54,11 @@ fn after(given: &str, acts: &[&str]) -> Desk {
     desk
 }
 
-/// The worked lot settlement pending with no acquisition fee entered, and Wren's payout batch
-/// returned.
-fn with_no_fee() -> Desk {
+fn settlement_pending() -> Desk {
     let acts = ["confirm_p1", "confirm_p1c", "p1_payout_batch"];
     after("both_sales_open", &acts)
 }
 
-/// The offered lot settlement pending after an external sale of 1,000,000 sats for 80,000 fiat.
 fn sold_whole(send: Sending) -> Desk {
     let mut desk = Desk::at("offered");
     let sale = ExternalSale {
@@ -98,7 +93,6 @@ fn returns_and_acknowledges_its_batch(desk: &mut Desk) {
     acknowledges(desk, batch, 2_000);
 }
 
-/// BB with the Electrum plugin on, on the same database file.
 fn with_the_plugin_on(desk: &Desk) -> Bb<FixtureDaemon> {
     let bb = Bb::open(&desk.path()).unwrap();
     bb.with_electrum_plugin(FixtureDaemon::new(None))
@@ -126,7 +120,7 @@ fn a_reserve_address_given_before_the_payout_batch_is_returned_is_recorded_and_r
         (
             recorded,
             recorded_address(&desk).as_deref(),
-            made(&desk),
+            how_many_returned(&desk),
             desk.lot().unacknowledged_payout_batches().count()
         ),
         (true, Some(RESERVE_ADDRESS), 0, 0)
@@ -143,7 +137,7 @@ fn acknowledging_the_payout_batch_then_returns_one_custody_reserve_payout_of_350
     assert_eq!(
         (
             returned(&desk),
-            made(&desk),
+            how_many_returned(&desk),
             lot.payout(batch).unwrap().onchain_fee(),
             lot.state()
         ),
@@ -158,15 +152,15 @@ fn acknowledging_the_payout_batch_then_returns_one_custody_reserve_payout_of_350
 
 #[test]
 fn with_no_reserve_address_neither_the_acknowledgement_nor_the_retry_returns_a_payout() {
-    let mut desk = with_no_fee();
+    let mut desk = settlement_pending();
     assert!(desk.records("acknowledge_p1_payout_batch"));
     desk.bb.payouts_due(desk.now).unwrap();
-    assert_eq!(made(&desk), 0);
+    assert_eq!(how_many_returned(&desk), 0);
 }
 
 #[test]
 fn a_reserve_address_given_after_the_payout_batch_is_acknowledged_returns_320000_sats_at_once() {
-    let mut desk = with_no_fee();
+    let mut desk = settlement_pending();
     assert!(desk.records("acknowledge_p1_payout_batch"));
     let recorded = desk.records("give_reserve_address");
     assert_eq!(
@@ -195,7 +189,7 @@ fn an_acquisition_fee_entered_after_the_custody_reserve_payout_is_returned_does_
 
 #[test]
 fn with_an_acquisition_fee_of_140000_sats_the_custody_reserve_payout_is_460000_sats() {
-    let mut desk = with_no_fee();
+    let mut desk = settlement_pending();
     for act in [
         "enter_other_acquisition_fee",
         "give_reserve_address",
@@ -224,7 +218,11 @@ fn a_second_reserve_address_given_before_the_payout_replaces_the_first_and_retur
     let mut desk = Desk::at("reserve_given");
     let recorded = desk.records("give_other_reserve_address");
     assert_eq!(
-        (recorded, recorded_address(&desk).as_deref(), made(&desk)),
+        (
+            recorded,
+            recorded_address(&desk).as_deref(),
+            how_many_returned(&desk)
+        ),
         (true, Some(OTHER_RESERVE_ADDRESS), 0)
     );
 }
@@ -234,7 +232,10 @@ fn the_custody_reserve_payout_of_350000_sats_goes_to_the_reserve_address_given_l
     let acts = ["acknowledge_p1_payout_batch"];
     let desk = after("reserve_replaced", &acts);
     let to_the_last = Some((OTHER_RESERVE_ADDRESS.to_owned(), 350_000));
-    assert_eq!((returned(&desk), made(&desk)), (to_the_last, 1));
+    assert_eq!(
+        (returned(&desk), how_many_returned(&desk)),
+        (to_the_last, 1)
+    );
 }
 
 #[test]
@@ -285,13 +286,13 @@ fn with_a_send_now_external_sale_and_no_fee_acknowledging_its_batch_returns_no_c
  {
     let mut desk = sold_whole(to_the_recipient());
     returns_and_acknowledges_its_batch(&mut desk);
-    assert_eq!(made(&desk), 0);
+    assert_eq!(how_many_returned(&desk), 0);
 }
 
 #[test]
 fn after_a_stop_right_after_the_acknowledgement_the_lot_has_its_one_payout_of_320000_sats_and_the_retry_returns_no_other()
  {
-    let mut desk = with_no_fee();
+    let mut desk = settlement_pending();
     for act in ["give_reserve_address", "acknowledge_p1_payout_batch"] {
         assert!(desk.records(act), "{act} did not record");
     }
@@ -299,14 +300,14 @@ fn after_a_stop_right_after_the_acknowledgement_the_lot_has_its_one_payout_of_32
     let at_the_start = returned(&desk);
     desk.bb.payouts_due(desk.now).unwrap();
     assert_eq!(
-        (at_the_start, made(&desk)),
+        (at_the_start, how_many_returned(&desk)),
         (Some(to_the_reserve_address(320_000)), 1)
     );
 }
 
 #[test]
 fn a_fault_as_the_acknowledgement_returns_the_payout_records_no_acknowledgement() {
-    let mut desk = with_no_fee();
+    let mut desk = settlement_pending();
     assert!(desk.records("give_reserve_address"));
     let (batch, before) = (the_batch(&desk), desk.lot_events());
     stops_bb_as_it_returns_the_payout(&desk);
@@ -317,7 +318,7 @@ fn a_fault_as_the_acknowledgement_returns_the_payout_records_no_acknowledgement(
 
 #[test]
 fn a_fault_as_the_reserve_address_returns_the_payout_records_no_reserve_address() {
-    let mut desk = with_no_fee();
+    let mut desk = settlement_pending();
     assert!(desk.records("acknowledge_p1_payout_batch"));
     let before = desk.lot_events();
     stops_bb_as_it_returns_the_payout(&desk);
@@ -329,7 +330,7 @@ fn a_fault_as_the_reserve_address_returns_the_payout_records_no_reserve_address(
 #[test]
 fn with_the_electrum_plugin_on_the_acknowledgement_returns_no_payout_and_the_retry_after_a_restart_with_it_off_returns_one_of_320000_sats()
  {
-    let mut desk = with_no_fee();
+    let mut desk = settlement_pending();
     assert!(desk.records("give_reserve_address"));
     let mut plugin_on = with_the_plugin_on(&desk);
     let fee = Some(2_000.into());
@@ -337,19 +338,19 @@ fn with_the_electrum_plugin_on_the_acknowledgement_returns_no_payout_and_the_ret
     plugin_on.payouts_due(desk.now).unwrap();
     drop(plugin_on);
     let mut desk = desk.restart();
-    let with_it_on = (acknowledged.unwrap().is_some(), made(&desk));
+    let with_it_on = (acknowledged.unwrap().is_some(), how_many_returned(&desk));
     desk.bb.payouts_due(desk.now).unwrap();
     let after_the_retry = returned(&desk);
     desk.bb.payouts_due(desk.now).unwrap();
     assert_eq!(
-        (with_it_on, after_the_retry, made(&desk)),
+        (with_it_on, after_the_retry, how_many_returned(&desk)),
         ((true, 0), Some(to_the_reserve_address(320_000)), 1)
     );
 }
 
 #[test]
 fn with_the_electrum_plugin_on_a_reserve_address_is_recorded_and_returns_no_manual_payout() {
-    let mut desk = with_no_fee();
+    let mut desk = settlement_pending();
     assert!(desk.records("acknowledge_p1_payout_batch"));
     let address = RESERVE_ADDRESS.parse().unwrap();
     let mut plugin_on = with_the_plugin_on(&desk);
@@ -358,7 +359,7 @@ fn with_the_electrum_plugin_on_a_reserve_address_is_recorded_and_returns_no_manu
         (
             given.unwrap().is_some(),
             recorded_address(&desk).as_deref(),
-            made(&desk)
+            how_many_returned(&desk)
         ),
         (true, Some(RESERVE_ADDRESS), 0)
     );

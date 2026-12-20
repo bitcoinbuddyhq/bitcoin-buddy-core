@@ -104,7 +104,7 @@ const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 18] = [
     ),
     (
         "custody-reserve payout acknowledgement",
-        |_, was, event| matches!(event, LotEvent::PayoutAcknowledgement { payout, .. } if made(was) == Some(*payout)),
+        |_, was, event| matches!(event, LotEvent::PayoutAcknowledgement { payout, .. } if returned_custody_reserve_payout(was) == Some(*payout)),
     ),
 ];
 
@@ -242,7 +242,9 @@ fn appends_at_most_one_and_the_payout_it_makes_due(
     let lots = lots_with_more(before, after, |was, events| match events {
         [(_, _, event)] => is(was, event),
         [(_, _, event), (_, _, payout)] => {
-            is(was, event) && made(was).is_none() && is_a_returned_custody_reserve_payout(payout)
+            is(was, event)
+                && returned_custody_reserve_payout(was).is_none()
+                && is_a_returned_custody_reserve_payout(payout)
         }
         _ => false,
     });
@@ -262,7 +264,6 @@ fn lots_with_one_more(
     )
 }
 
-/// How many lots gained lot events, which `are` takes. None when anything else changed.
 fn lots_with_more(
     before: &Lots,
     after: &Lots,
@@ -295,8 +296,7 @@ const fn is_a_returned_payout(event: &LotEvent) -> bool {
     is_a_returned_payout_batch(event) || is_a_returned_custody_reserve_payout(event)
 }
 
-/// The custody-reserve payout returned and not yet acknowledged.
-fn made(lot: &Lot) -> Option<LotEventId> {
+fn returned_custody_reserve_payout(lot: &Lot) -> Option<LotEventId> {
     match lot.custody_reserve_payout() {
         Some(CustodyReservePayout::Made { id, .. }) => Some(id),
         _ => None,
@@ -359,7 +359,7 @@ fn acknowledges_a_returned_payout_with_a_fee(was: &Lot, event: &LotEvent) -> boo
     };
     let is_returned = |payout: &Payout| payout.transaction().is_none();
     let batches = was.unacknowledged_payout_batches().map(|(id, _)| id);
-    let mut unacknowledged = batches.chain(made(was));
+    let mut unacknowledged = batches.chain(returned_custody_reserve_payout(was));
     was.payout(*payout).is_some_and(is_returned) && unacknowledged.any(|id| id == *payout)
 }
 

@@ -373,11 +373,9 @@ impl Payout {
     }
 }
 
-/// How far the custody-reserve payout that a lot owes has come.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CustodyReservePayout<'a> {
     NoAddress,
-    /// P2 gave the reserve address, and the payout is not yet returned or sent.
     NotMade {
         address: &'a MainnetAddress,
     },
@@ -882,13 +880,11 @@ impl Lot {
         )
     }
 
-    /// Whether a reserve address P2 gives now makes the custody-reserve payout due at once.
     #[must_use]
     pub fn reserve_address_makes_payout_due(&self) -> bool {
         self.takes_reserve_address() && self.payouts_acknowledged()
     }
 
-    /// Whether the custody-reserve payout is to be returned or sent now.
     #[must_use]
     pub fn is_custody_reserve_payout_due(&self) -> bool {
         let payout = self.custody_reserve_payout();

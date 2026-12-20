@@ -146,8 +146,6 @@ On-chain fee: 2,000 sats
 2. Confirm
 0. Go back";
 
-/// The worked lot settlement pending, with no acquisition fee and no reserve address, and Wren's
-/// payout batch returned.
 fn settlement_pending() -> Desk {
     after(
         Desk::at("both_sales_open"),
@@ -188,7 +186,6 @@ fn replies<const N: usize>(desk: &mut Desk, texts: [&str; N]) -> [String; N] {
     texts.map(|text| sends(&mut desk.bb, text))
 }
 
-/// The reply to the last of `texts`.
 fn shown(desk: &mut Desk, texts: &str) -> String {
     let replies = texts.split(' ').map(|text| sends(&mut desk.bb, text));
     replies.last().unwrap()
@@ -245,8 +242,7 @@ fn sells_for_80000_fiat(desk: &mut Desk, lot: u32, send: Sending) {
     assert!(recorded.unwrap().is_some(), "the external sale records");
 }
 
-/// Lot 2, settlement pending after a send-later external sale of 1,000,000 sats.
-fn records_lot_2(desk: &mut Desk) {
+fn sells_lot_2_whole_to_send_later(desk: &mut Desk) {
     let per_bitcoin = |fiat: u64| FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap();
     let lot = Recorded {
         net_sats: 1_066_666.into(),
@@ -562,7 +558,7 @@ fn when_the_payout_is_acknowledged_with_3000_sats_under_the_fee_confirm_2_is_not
 #[test]
 fn acknowledging_lot_1_s_payout_lists_lot_2_s() {
     let mut desk = with_the_payout_returned();
-    records_lot_2(&mut desk);
+    sells_lot_2_whole_to_send_later(&mut desk);
     shown(&mut desk, "menu 2");
     let listed = shown(&mut desk, "2");
     let reply = shown(&mut desk, "1 1 1000 2");
@@ -577,7 +573,7 @@ fn acknowledging_lot_1_s_payout_lists_lot_2_s() {
 #[test]
 fn when_lot_1_s_payout_is_acknowledged_under_the_list_1_shows_the_list_as_it_is_now() {
     let mut desk = with_the_payout_returned();
-    records_lot_2(&mut desk);
+    sells_lot_2_whole_to_send_later(&mut desk);
     shown(&mut desk, "menu 2 2");
     let payout = the_returned_payout(&desk).unwrap();
     acknowledges_with_3000_sats(&mut desk, payout);
