@@ -293,11 +293,11 @@ fn payouts_1_with_no_payout_batch_says_so_above_payouts_and_stays_on_it() {
 }
 
 #[test]
-fn payouts_2_3_and_4_each_reply_to_be_implemented_above_payouts() {
+fn payouts_3_and_4_each_reply_to_be_implemented_above_payouts() {
     let mut desk = Desk::at("recorded");
     send_each(&mut desk.bb, "menu 2");
-    let replies = ["2", "3", "4"].map(|text| send(&mut desk.bb, text));
-    assert_eq!(replies, [(); 3].map(|()| to_be_implemented(PAYOUTS)));
+    let replies = ["3", "4"].map(|text| send(&mut desk.bb, text));
+    assert_eq!(replies, [(); 2].map(|()| to_be_implemented(PAYOUTS)));
 }
 
 #[test]
