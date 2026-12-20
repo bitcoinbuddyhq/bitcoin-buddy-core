@@ -15,7 +15,7 @@ use bitcoin_buddy::domain::pricing::NoSale;
 use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{File, NewIntroduction, NewP1, P1Id, SendFile};
 use onboarded::add_onboarded;
-use sends::answer_sends_until;
+use sends::{answer_sends, answer_sends_until};
 use support::Folder;
 
 const WREN: &str = "+910000000005";
@@ -104,11 +104,15 @@ fn lot_with(fiat_accounts: FiatAccounts) -> Recorded {
     }
 }
 
-fn offered_lot_with_caps() -> Recorded {
+fn offered(lot: Recorded) -> Recorded {
     Recorded {
         offering: Offering::Offered(Screenshot::try_from(&rate_png()).unwrap()),
-        ..lot_with(caps(40_000, 40_000))
+        ..lot
     }
+}
+
+fn offered_lot_with_caps() -> Recorded {
+    offered(lot_with(caps(40_000, 40_000)))
 }
 
 fn spot(fiat_per_bitcoin: u64) -> FiatPerBitcoin {
@@ -173,7 +177,10 @@ fn the_lot(bb: &Bb) -> Lot {
 }
 
 fn open_sales(bb: &Bb) -> Vec<(String, u64, u128, u64)> {
-    let lot = the_lot(bb);
+    open_sales_on(&the_lot(bb))
+}
+
+fn open_sales_on(lot: &Lot) -> Vec<(String, u64, u128, u64)> {
     let accounts = &lot.recorded().fiat_accounts;
     let sales = lot.open_sales().map(|(_, sale)| {
         let account = accounts.get(sale.fiat_account).unwrap();
@@ -455,6 +462,35 @@ fn with_cap_left_32000_on_each_fiat_account_the_p1c_s_acceptance_of_33520_opens_
         (
             Some(AcceptanceOutcome::NoSale(NoAcceptance::DoesNotFit)),
             (16_000, 0, LotState::Offered)
+        )
+    );
+}
+
+#[test]
+fn a_p1_who_gets_no_offer_on_a_newer_lot_with_caps_still_opens_a_sale_on_the_earlier_lot_s_offer() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    add_onboarded(&mut bb, wren());
+    let earlier = offered(lot_with(FiatAccounts::one("p2-lot@fixture")));
+    bb.record_lot(earlier, Time(0)).unwrap().unwrap();
+    answer_sends(&mut bb);
+    bb.record_lot(offered_lot_with_caps(), Time(0))
+        .unwrap()
+        .unwrap();
+    let offers_on_the_newer_lot = answer_sends(&mut bb);
+    let destination = ADDRESS.parse().ok();
+    bb.accept_offer(&WREN.parse().unwrap(), None, destination, Time(0))
+        .unwrap();
+    let lots = bb.lots().unwrap();
+    let open_sales: Vec<_> = lots.iter().map(|(_, lot)| open_sales_on(lot)).collect();
+    assert_eq!(
+        (offers_on_the_newer_lot, open_sales),
+        (
+            vec![],
+            vec![
+                vec![on("p2-lot@fixture", 46_480, 560_000, 8_300_000)],
+                vec![]
+            ]
         )
     );
 }

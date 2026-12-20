@@ -16,7 +16,7 @@ use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{File, NewIntroduction, NewP1, P1Id, SendFile};
 use onboarded::add_onboarded;
 use rusqlite::Connection;
-use sends::answer_sends_until;
+use sends::{answer_sends, answer_sends_until};
 use support::Folder;
 
 const WREN: &str = "+910000000005";
@@ -37,6 +37,13 @@ const OFFER_TO_CID: &str = "\
 Base price: Rs. 80,00,000 per bitcoin
 1. Rs. 46,480 — 554,653 sats at Rs. 83,80,000 per bitcoin
 2. Rs. 33,520 — 400,000 sats at Rs. 83,80,000 per bitcoin
+0. Back";
+
+const OFFER_TO_WREN_AT_TWO_PREMIUMS: &str = "\
+Base price: Rs. 80,00,000 per bitcoin
+1. Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
+2. Rs. 23,520 — 282,692 sats at Rs. 83,20,000 per bitcoin
+3. Rs. 10,000 — 120,192 sats at Rs. 83,20,000 per bitcoin
 0. Back";
 
 fn wren() -> NewP1 {
@@ -335,6 +342,18 @@ fn two_free_payment_slots_of_40000_are_reported_once() {
 }
 
 #[test]
+fn the_free_payment_slots_of_two_open_lots_are_reported_older_lot_first_and_each_fiat_once() {
+    let folder = Folder::fresh();
+    let mut bb = with_p1s(&folder, the_slot_lot());
+    let newer = lot_with(&[40_000, 33_520, 6_480]);
+    bb.record_lot(newer, Time(0)).unwrap().unwrap();
+    assert_eq!(
+        names(&mut bb, WREN, 2_500),
+        no_free_payment_slot(&[46_480, 33_520, 40_000, 6_480])
+    );
+}
+
+#[test]
 fn of_two_free_payment_slots_of_40000_a_sale_takes_the_one_p2_entered_first() {
     let folder = Folder::fresh();
     let mut bb = with_p1s(&folder, lot_with(&[40_000, 40_000]));
@@ -373,6 +392,16 @@ fn with_every_free_payment_slot_s_price_below_the_base_price_there_is_no_maximum
 }
 
 #[test]
+fn naming_a_payment_slot_s_fiat_whose_price_is_below_the_base_price_says_so_when_no_amount_fits() {
+    let folder = Folder::fresh();
+    let mut bb = with_p1s(&folder, the_slot_lot());
+    assert_eq!(
+        names_at_spot(&mut bb, 7_600_000, WREN, 46_480),
+        SaleOutcome::NoSale(NoSale::BelowBasePrice)
+    );
+}
+
+#[test]
 fn a_cancellation_frees_the_payment_slot_for_the_p1c_s_sale_of_46480() {
     let folder = Folder::fresh();
     let mut bb = with_p1s(&folder, the_slot_lot());
@@ -407,6 +436,16 @@ fn the_offered_slot_lot_sends_each_p1_an_offer_of_each_payment_slot_15_seconds_a
             (0, 0, LotState::Offered)
         )
     );
+}
+
+#[test]
+fn an_offer_prices_each_payment_slot_at_the_premium_of_its_own_fiat() {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    add_onboarded(&mut bb, wren());
+    let lot = offered(lot_with(&[46_480, 23_520, 10_000]));
+    bb.record_lot(lot, Time(0)).unwrap().unwrap();
+    assert_eq!(answer_sends(&mut bb), [OFFER_TO_WREN_AT_TWO_PREMIUMS]);
 }
 
 #[test]
