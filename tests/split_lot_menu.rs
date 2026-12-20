@@ -654,6 +654,45 @@ fn a_fiat_account_with_less_cap_left_than_the_fiat_repeats_the_menu_with_its_lin
 }
 
 #[test]
+fn bank_details_on_two_lines_take_one_row_of_the_fiat_account_menu_and_show_as_typed_on_the_confirm()
+ {
+    let names = [
+        "1. A/C: 000000000001\n2. IFSC: FIXT0000001",
+        "p2-upi2@fixture",
+    ];
+    let names = OneOrMore::new(names.map(str::to_owned).into()).unwrap();
+    let (_folder, mut bb) = with_lot(FiatAccounts::Uncapped(names));
+    p2_sends_all(&mut bb, "menu 3 2 1 81000 6480 2");
+    walk(
+        &mut bb,
+        &[
+            (
+                "2",
+                "\
+Which fiat account?
+1. 1. A/C: 000000000001 2. IFSC: FIXT0000001
+2. p2-upi2@fixture
+0. Go back",
+            ),
+            (
+                "1",
+                "\
+Confirm this external sale on lot 1.
+Sats: 81,000
+Fiat: Rs. 6,480
+Price: Rs. 80,00,000 per bitcoin
+No note
+Send later
+Fiat account: 1. A/C: 000000000001
+2. IFSC: FIXT0000001
+1. Confirm
+0. Go back",
+            ),
+        ],
+    );
+}
+
+#[test]
 fn text_that_is_no_row_s_number_repeats_the_which_fiat_account_menu() {
     let (_folder, mut bb) = with_the_p1_s_open_sale_of_40000();
     p2_sends_all(&mut bb, TO_THE_FIAT_ACCOUNT_MENU_SEND_LATER);
