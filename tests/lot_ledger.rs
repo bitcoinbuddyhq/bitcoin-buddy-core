@@ -7,8 +7,9 @@ use std::{fs, process};
 use bitcoin_buddy::adapters::sqlite::{Database, Error};
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
-    CancelledBy, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, OpenedBy,
-    PayoutTransaction, Recorded, SaleCustody, SaleOpened, SaleState, Screenshot, Sending, Time,
+    CancelledBy, CustodyReservePayout, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState,
+    Offering, OpenedBy, PayoutTransaction, Recorded, SaleCustody, SaleOpened, SaleState,
+    Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::{File, MainnetAddress, P1Id};
@@ -377,6 +378,9 @@ impl<'c> Desk<'c> {
             match (read.as_str(), expected) {
                 // Not replay figures. They are of Code items after `lot-ledger`.
                 ("p2_profit_sats" | "referral_commission_sats", _) => {}
+                ("reserve_address", name) => {
+                    assert_eq!(reserve_address(&lot), self.address(name), "at {given}");
+                }
                 (_, Value::Table(acts)) => {
                     for (act, expected) in acts {
                         let place = self.ran[act.as_str()].1;
@@ -430,6 +434,14 @@ fn read_of_lot(lot: &Lot, read: &str) -> Value {
         "custody_reserve_payout" => figure(lot.custody_reserve_payout_sats().get()),
         "gross_profit_sats" => figure(lot.gross_profit_sats().get()),
         _ => panic!("{read}"),
+    }
+}
+
+fn reserve_address(lot: &Lot) -> MainnetAddress {
+    use CustodyReservePayout::{Made, NotMade};
+    match lot.custody_reserve_payout() {
+        Some(NotMade { address } | Made { address, .. }) => address.clone(),
+        payout => panic!("{payout:?}"),
     }
 }
 

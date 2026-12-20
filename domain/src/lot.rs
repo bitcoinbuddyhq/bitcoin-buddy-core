@@ -373,6 +373,21 @@ impl Payout {
     }
 }
 
+/// How far the custody-reserve payout that a lot owes has come.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CustodyReservePayout<'a> {
+    NoAddress,
+    /// P2 gave the reserve address, and the payout is not yet returned or sent.
+    NotMade {
+        address: &'a MainnetAddress,
+    },
+    /// Returned or sent, and not yet acknowledged.
+    Made {
+        id: LotEventId,
+        address: &'a MainnetAddress,
+    },
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Lot {
     recorded: Recorded,
@@ -462,11 +477,7 @@ impl Lot {
                 self.acquisition_fee = Some(sats);
             }
             LotEvent::ReserveAddress { address } => {
-                accept_if(
-                    self.is_in(&[LotState::SettlementPending, LotState::ClosedAtLoss])
-                        && self.reserve_address.is_none()
-                        && self.owes_custody_reserve_payout(),
-                )?;
+                accept_if(self.takes_reserve_address())?;
                 self.reserve_address = Some(address);
             }
             LotEvent::PayoutBatch { allocations, sent } => {
@@ -477,11 +488,7 @@ impl Lot {
                 self.payouts.insert(id, batch);
             }
             LotEvent::CustodyReservePayout { sent } => {
-                accept_if(
-                    !self.has_custody_reserve_payout()
-                        && self.reserve_address.is_some()
-                        && self.payouts_acknowledged(),
-                )?;
+                accept_if(self.is_custody_reserve_payout_due())?;
                 self.payouts
                     .insert(id, Payout::new(Moves::CustodyReserve, sent));
             }
@@ -576,9 +583,10 @@ impl Lot {
         allocations.filter(|(id, _)| !self.payouts.values().any(|payout| payout.pays(*id)))
     }
 
-    fn has_custody_reserve_payout(&self) -> bool {
-        let mut payouts = self.payouts.values();
-        payouts.any(|payout| payout.moves == Moves::CustodyReserve)
+    fn made_custody_reserve_payout(&self) -> Option<(LotEventId, &Payout)> {
+        let mut payouts = self.payouts.iter();
+        let made = payouts.find(|(_, payout)| payout.moves == Moves::CustodyReserve);
+        made.map(|(id, payout)| (*id, payout))
     }
 
     /// Every payout batch the lot owes, and the custody-reserve payout once it is made.
@@ -604,7 +612,8 @@ impl Lot {
     pub fn state(&self) -> LotState {
         let open_sale = self.sales.values().any(Sale::is_open);
         if self.recovered_fiat() == self.recorded.purchase_cost {
-            let made = self.has_custody_reserve_payout() || !self.owes_custody_reserve_payout();
+            let made =
+                self.made_custody_reserve_payout().is_some() || !self.owes_custody_reserve_payout();
             if made && self.payouts_acknowledged() {
                 LotState::Locked
             } else {
@@ -745,7 +754,7 @@ impl Lot {
         use LotState::{ClosedAtLoss, Closing, SettlementPending};
         self.is_in(&[Closing, SettlementPending, ClosedAtLoss])
             && self.acquisition_fee.is_none()
-            && !self.has_custody_reserve_payout()
+            && self.made_custody_reserve_payout().is_none()
     }
 
     /// Whether this lot's lot ledger takes an acquisition fee of `sats`. A fee of 0 is refused.
@@ -845,6 +854,41 @@ impl Lot {
         })
     }
 
+    /// The custody-reserve payout this lot owes. None once P2 has acknowledged it.
+    #[must_use]
+    pub fn custody_reserve_payout(&self) -> Option<CustodyReservePayout<'_>> {
+        let settles = self.is_in(&[LotState::SettlementPending, LotState::ClosedAtLoss]);
+        if !settles || !self.owes_custody_reserve_payout() {
+            return None;
+        }
+        let Some(address) = &self.reserve_address else {
+            return Some(CustodyReservePayout::NoAddress);
+        };
+        match self.made_custody_reserve_payout() {
+            None => Some(CustodyReservePayout::NotMade { address }),
+            Some((id, payout)) => {
+                (!payout.acknowledged).then_some(CustodyReservePayout::Made { id, address })
+            }
+        }
+    }
+
+    /// Whether P2 can give this lot's reserve address, or replace the one given before.
+    #[must_use]
+    pub fn takes_reserve_address(&self) -> bool {
+        use CustodyReservePayout::{NoAddress, NotMade};
+        matches!(
+            self.custody_reserve_payout(),
+            Some(NoAddress | NotMade { .. })
+        )
+    }
+
+    /// Whether the custody-reserve payout is to be returned or sent now.
+    #[must_use]
+    pub fn is_custody_reserve_payout_due(&self) -> bool {
+        let payout = self.custody_reserve_payout();
+        matches!(payout, Some(CustodyReservePayout::NotMade { .. })) && self.payouts_acknowledged()
+    }
+
     #[must_use]
     pub const fn net_sats(&self) -> Sats {
         self.recorded.net_sats
@@ -890,14 +934,18 @@ impl Lot {
         self.acquisition_fee
     }
 
+    #[must_use]
+    pub fn send_later_sats(&self) -> Sats {
+        let external = self.external_sales();
+        let send_later = external.filter(|(_, sale)| sale.send == Sending::Later);
+        send_later.map(|(_, sale)| sale.sats).sum()
+    }
+
     /// The sats the custody-reserve payout moves, without its on-chain fee.
     #[must_use]
     pub fn custody_reserve_payout_sats(&self) -> Sats {
-        let external = self.external_sales();
-        let send_later = external.filter(|(_, sale)| sale.send == Sending::Later);
-        let allocations = send_later.map(|(_, sale)| sale.sats);
-        let moved = allocations.chain(self.acquisition_fee);
-        moved.chain([self.custodial_sats()]).sum()
+        let allocations = [self.custodial_sats(), self.send_later_sats()];
+        allocations.into_iter().chain(self.acquisition_fee).sum()
     }
 
     #[must_use]
