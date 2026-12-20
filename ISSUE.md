@@ -159,3 +159,8 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`payout.rs:51`](src/application/payout.rs): The acknowledgement command panics on an on-chain fee wider than 64 bits, where the lot event is encoded. P2 cannot type one, and the acquisition fee has the same limit. Codex.
 - [`payouts.rs:190`](src/application/menu/payouts.rs): If a payout batch is acknowledged outside P2's chat while P2 is at its fee prompt, an invalid fee shows `That was not accepted.` above the list. Nothing in the bot does that today. Gemini.
 - [`menu.md:247`](docs/spec/menu.md): The Payouts `1` text says that the other confirms are on `1`, but the menu tree puts the custody-reserve payout's Confirm on `2`. The tree is right. Code item `custody-reserve-payout` builds that screen. Codex.
+
+## PR 34
+
+- [`findings.jq:15`](.agents/skills/review-loop/findings.jq): In a CodeRabbit thread with no badge line, a badge quoted as code, such as `_🟠 Major_`, sets the severity before a later marker does. No thread seen so far lacks its badge line. Codex.
+- [`review.sh:72`](.agents/skills/review-loop/review.sh): The PR 16 notes on `review.sh` cite lines 66, 171, and 197. That code is now at lines 72, 181, and 207. Grok.
