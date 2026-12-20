@@ -105,14 +105,14 @@ const CONFIRM: &str = "\
 Acknowledge this payout batch of lot 1.
 Payout batch: 560,000 sats
 On-chain fee: 2,000 sats
-1. Confirm
+2. Confirm
 0. Go back";
 
 const CONFIRM_1_SAT: &str = "\
 Acknowledge this payout batch of lot 1.
 Payout batch: 560,000 sats
 On-chain fee: 1 sats
-1. Confirm
+2. Confirm
 0. Go back";
 
 const PAYOUT_BATCHES_OF_TWO_LOTS: &str = "\
@@ -416,7 +416,7 @@ fn the_fee_prompt_repeats_on_a_value_that_is_not_a_whole_number_above_0() {
 #[test]
 fn confirm_acknowledges_wren_s_batch_with_2000_sats_and_the_lot_stays_closing() {
     let (mut desk, batch) = on_the_confirm();
-    send(&mut desk.bb, "1");
+    send(&mut desk.bb, "2");
     assert_eq!(
         (
             onchain_fee(&desk, batch),
@@ -430,7 +430,7 @@ fn confirm_acknowledges_wren_s_batch_with_2000_sats_and_the_lot_stays_closing() 
 #[test]
 fn confirm_replies_acknowledged_above_payouts_and_the_p2_main_menu_then_counts_0_payouts() {
     let (mut desk, _) = on_the_confirm();
-    let reply = send(&mut desk.bb, "1");
+    let reply = send(&mut desk.bb, "2");
     let menu = send(&mut desk.bb, "menu");
     assert_eq!(
         (reply, menu.lines().nth(1)),
@@ -452,20 +452,20 @@ fn zero_on_the_confirm_shows_the_fee_prompt_and_0_there_shows_the_batch_still_un
 }
 
 #[test]
-fn a_second_1_on_the_batch_shows_the_confirm_for_1_sat_which_2000_and_9_repeat_and_acknowledges_nothing()
+fn a_second_1_on_the_batch_shows_the_confirm_for_1_sat_which_a_third_1_repeats_and_acknowledges_nothing()
  {
     let (mut desk, _) = at_the_fee_prompt();
-    let replies = ["1", "2000", "9"].map(|text| send(&mut desk.bb, text));
+    let replies = ["1", "1", "2000", "9"].map(|text| send(&mut desk.bb, text));
     assert_eq!(
         (replies.each_ref().map(String::as_str), batches(&desk.bb)),
-        ([CONFIRM_1_SAT; 3], vec![wren_s_batch()])
+        ([CONFIRM_1_SAT; 4], vec![wren_s_batch()])
     );
 }
 
 #[test]
 fn acknowledging_the_batch_of_50000_sats_lists_the_batch_of_60000_still_unacknowledged() {
     let (mut desk, _) = with_two_batches_returned();
-    let reply = send_each(&mut desk.bb, "menu 2 1 1 1 2000 1");
+    let reply = send_each(&mut desk.bb, "menu 2 1 1 1 2000 2");
     let expected = "\
 Payout batch of 50,000 sats acknowledged.
 Choose the payout batch to open.
@@ -488,7 +488,7 @@ fn acknowledging_lot_2_s_batch_leaves_lot_1_s_unacknowledged() {
     records_an_external_sale(&mut desk.bb, 2, 50_000, 4_000, to_the_recipient());
     desk.bb.pay_now(LotId(2), desk.now).unwrap().unwrap();
     let confirm = send_each(&mut desk.bb, "menu 2 1 2 1 2000");
-    send(&mut desk.bb, "1");
+    send(&mut desk.bb, "2");
     assert_eq!(
         (confirm.lines().next(), batches(&desk.bb)),
         (
@@ -499,11 +499,11 @@ fn acknowledging_lot_2_s_batch_leaves_lot_1_s_unacknowledged() {
 }
 
 #[test]
-fn when_the_batch_is_acknowledged_with_3000_sats_under_the_confirm_1_is_not_accepted_and_the_fee_stays_3000()
+fn when_the_batch_is_acknowledged_with_3000_sats_under_the_confirm_2_is_not_accepted_and_the_fee_stays_3000()
  {
     let (mut desk, batch) = on_the_confirm();
     acknowledges_with_3000_sats(&mut desk, batch);
-    let reply = send(&mut desk.bb, "1");
+    let reply = send(&mut desk.bb, "2");
     assert_eq!(
         (reply, onchain_fee(&desk, batch)),
         (not_accepted(PAYOUTS), Some(3_000.into()))
@@ -525,7 +525,7 @@ fn a_restart_before_every_message_from_the_payout_batch_to_the_confirm_changes_n
     let mut desk = with_wren_s_batch_returned();
     send_each(&mut desk.bb, "menu 2 1 1");
     let mut replies = vec![];
-    for text in ["1", "2000", "0", "2000", "1"] {
+    for text in ["1", "2000", "0", "2000", "2"] {
         desk = desk.restart();
         replies.push(send(&mut desk.bb, text));
     }

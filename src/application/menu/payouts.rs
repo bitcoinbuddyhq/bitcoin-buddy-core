@@ -69,7 +69,7 @@ impl Batch<'_> {
             "Acknowledge this payout batch of lot {}.\n\
              Payout batch: {} sats\n\
              On-chain fee: {onchain_fee} sats\n\
-             1. Confirm\n\
+             2. Confirm\n\
              0. Go back",
             self.lot.0,
             self.sats()
@@ -192,7 +192,7 @@ impl Screen {
                 }
                 Some(sats) => show_or_list(State::Confirm(batch, sats.into()), &batches),
             },
-            (State::Confirm(batch, onchain_fee), "1") => {
+            (State::Confirm(batch, onchain_fee), "2") => {
                 acknowledge(batch, onchain_fee, &batches, write, now)?
             }
             (state @ (State::Batch(_) | State::Confirm(..)), _) => show_or_list(state, &batches),

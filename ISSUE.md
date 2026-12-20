@@ -100,7 +100,7 @@ An offer opens its screen without that P1 asking, so one tap is enough there. A 
 
 P2 can repeat a tap too. P2 taps `1` to open the first sale in Open sales, and taps it again before that sale's screen reaches the phone. The second `1` is Confirm fiat there, which has no confirm, so it confirms fiat for a sale P2 only meant to open and tells that P1 it arrived. BB has no command that undoes it. A repeated `2` cancels nothing, because Cancel shows a confirm ([menu](docs/spec/menu.md)). A `1` meant for Confirm fiat can still land on that confirm, if P2 sends it before the confirm reaches the phone.
 
-Acknowledge can record a wrong on-chain fee the same way. P2 taps `1` on a payout batch for Acknowledge, and two more `1`s reach BB as the fee and as Confirm, if each comes after signal-cli answers and before the phone has the next screen. BB then records a fee of 1 sat that P2 never meant to enter, and no command changes it. A digit other than `1` for Confirm on that screen stops a repeated `1`, but not a late reply to an earlier confirm.
+Acknowledge can record a fee P2 did not mean to record too. Its Confirm is `2`, so a repeated `1` records nothing ([menu](docs/spec/menu.md)). A late `2` meant for an earlier confirm can still land on a newer one, for another payout batch or another on-chain fee, before the phone has it. No command changes the fee that BB then records.
 
 Proposal: BB reads that sender's messages once Signal's delivery receipt for that send arrives, in place of signal-cli's answer. That changes a rule that landed with `outbound-queue`, so it needs an ADR.
 
