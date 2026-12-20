@@ -5,7 +5,7 @@ description: Take an open pull request through up to three rounds of review by C
 
 # Review loop
 
-Work in a checkout of the pull request's branch, with no uncommitted changes. If another session is at work on that branch, stop and say so. Before each push, make the pull request's title end with the version in `Cargo.toml`, which the commit hook may have changed. CI reads the title only when a commit is pushed.
+Work in a checkout of the pull request's branch, with no uncommitted changes. If another session is at work on that branch, stop and say so. Run the loop only on a pull request whose branch is in this repository and whose author the operator trusts. Before each push, make the pull request's title end with the version in `Cargo.toml`, which the commit hook may have changed. CI reads the title only when a commit is pushed.
 
 ```sh
 .agents/skills/review-loop/review.sh <command> <PR>
@@ -42,7 +42,7 @@ CodeRabbit allows a limited number of reviews, so ask for one only here, after t
 
 1. Run `coderabbit`. On exit 4 or 5 it may have no reviews left: report what it printed, and do not ask again.
 2. Run `findings`, and give each one a verdict.
-3. If one needs a fix, fix them all, push once, and repeat this step, at most twice. Otherwise finish.
+3. If one needs a fix, fix them all, push once, and start again from item 1, at most twice. Otherwise finish.
 
 ## 3. Finish
 

@@ -62,13 +62,19 @@ ready() {
 	clean || die 1 "This checkout has uncommitted changes."
 }
 
+# The count on the last line of the report $1 that is not empty, "FINDINGS: <count>", or nothing if that line is another.
+finding_count() {
+	awk 'NF { last = $0 } END { print last }' "$1" 2>/dev/null |
+		sed -n 's/^[[:space:]*_`#>-]*FINDINGS:[[:space:]*_`]*\([0-9][0-9]*\)[[:space:]*_`]*$/\1/p'
+}
+
 # One read-only run of a reviewer: name, provider, model, effort. The runner writes over no file.
 run_lane() {
 	rm -rf "$out/$1".*
 	"$poteto/scripts/runner/pstack-runner" --parent claude --provider "$2" --model "$3" --effort "$4" --mode read-only \
 		--prompt "$out/prompt.md" --cwd "$root" --output "$out/$1.md" --receipt "$out/$1.json" >"$out/$1.log" 2>&1 &&
 		[ "$(jq -r .status "$out/$1.json")" = complete ] && [ -s "$out/$1.md" ] &&
-		{ [ "$command" = discuss ] || grep -q 'FINDINGS: *[0-9]' "$out/$1.md"; }
+		{ [ "$command" = discuss ] || [ -n "$(finding_count "$out/$1.md")" ]; }
 }
 
 lane() {
@@ -105,7 +111,7 @@ all() {
 models() {
 	ready
 	base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName)
-	git fetch -q origin "$base"
+	git fetch -q origin "+refs/heads/$base:refs/remotes/origin/$base"
 
 	round=$dir/round-$(($(latest "$dir/round") + 1))
 	out=$round
@@ -118,16 +124,20 @@ models() {
 	all review.md
 }
 
-# The ids of round $n's findings, from the count that ends each report.
+# The ids of round $n's findings, from the count that ends each report. Fails when no report ends with a count.
 finding_ids() {
+	none=1
 	for name in $reviewers; do
-		count=$(sed -n 's/.*FINDINGS: *\([0-9][0-9]*\).*/\1/p' "$round/$name.md" 2>/dev/null | tail -n 1)
+		count=$(finding_count "$round/$name.md")
+		[ -n "$count" ] || continue
+		none=0
 		i=0
-		while [ "$i" -lt "${count:-0}" ]; do
+		while [ "$i" -lt "$count" ]; do
 			i=$((i + 1))
 			echo "$name-$n-$i"
 		done
 	done
+	return "$none"
 }
 
 discuss() {
@@ -135,7 +145,7 @@ discuss() {
 	n=$(latest "$dir/round")
 	round=$dir/round-$n
 	[ "$(cat "$round/commit" 2>/dev/null)" = "$(git rev-parse HEAD)" ] || die 7 "$newer"
-	ids=$(finding_ids)
+	ids=$(finding_ids) || die 1 "No report of round $n ends with its count of findings. Start a new round."
 	for id in $ids; do
 		cut -f1 "$settled" | grep -qx "$id" || die 1 "$id has no verdict. Settle every finding of round $n first."
 	done
@@ -154,8 +164,8 @@ discuss() {
 		[ -s "$out/$name.md" ] || continue
 		answered=$((answered + 1))
 		for id in $(printf '%s\n' "$verdicts" | cut -f1); do
-			answer=$(tr -d '*`' <"$out/$name.md" | sed -n "s/^[-# ]*\($id: \)/\1/p" | head -n 1)
-			case "$answer" in "$id: AGREE"*) continue ;; esac
+			answer=$(tr -d '*`' <"$out/$name.md" | sed -n "s/^[-# ]*\($id: .*[^[:space:]]\)[[:space:]]*$/\1/p" | head -n 1)
+			[ "$answer" != "$id: AGREE" ] || continue
 			open=$((open + 1))
 			printf '%s\t%s\n' "$name" "${answer:-$id: no answer}"
 		done

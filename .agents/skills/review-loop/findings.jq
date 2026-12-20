@@ -2,13 +2,15 @@
 # listed comments in the body of a review, and review threads. Each has a marker, and a marker that yields
 # no finding is an error, so a change of format cannot hide one.
 
+# Markup inside a code span or a code block stays.
+def outside_code($markup; $with): gsub("(?<code>```[\\s\\S]*?```|`[^`\\n]+`)|" + $markup; .code // $with);
 def plain:
-  gsub("<[^>]*>"; " ") | gsub("&nbsp;"; " ") | gsub("&apos;|&#39;"; "'") | gsub("&quot;"; "\"")
+  outside_code("<[^>]*>"; " ") | gsub("&nbsp;"; " ") | gsub("&apos;|&#39;"; "'") | gsub("&quot;"; "\"")
   | gsub("&lt;"; "<") | gsub("&gt;"; ">") | gsub("&amp;"; "&") | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
 def count($marker): [scan($marker)] | length;
 def same($n; $what): if length == $n then . else error("\($n) \($what) markers, \(length) read") end;
-# A word in bold, a badge's alt text, or a severity marker, whichever comes first.
-def severity: [scan("(?:[*>\"]\\s*|severity:)(critical|major|minor|trivial|nitpick|info)\\b"; "i")[0]][0] // "unknown" | ascii_downcase;
+# A word in bold, a badge such as `_🟠 Major_`, a badge's alt text, or a severity marker, whichever comes first.
+def severity: [scan("(?:[*>\"]\\s*|severity:|_[^\\sA-Za-z0-9_]+\\s+)(critical|major|minor|trivial|nitpick|info)(?:\\b|_)"; "i")[0]][0] // "unknown" | ascii_downcase;
 def before_prompt: split("<!-- ai-agent-prompt:start")[0] | split("<details>")[0];
 
 def architecture:
@@ -32,7 +34,7 @@ def thread:
   .comments.nodes[0] as $first
   | {id: "t\($first.databaseId)", severity: ($first.body | severity), commit: $first.originalCommit.oid,
      where: "\(.path):\(.line // .originalLine)",
-     text: ($first.body | before_prompt | sub("^[\\s\\S]*?\\n\\n[^\\n]*\\n\\n"; "") | gsub("\\*\\*"; "") | plain)};
+     text: ($first.body | before_prompt | sub("^(<!--[^\\n]*-->\\n\\n)?[^\\n]*\\n\\n"; "") | outside_code("\\*\\*"; "") | plain)};
 
 def rank: {critical: 0, major: 1, unknown: 2, minor: 3}[.severity] // 4;
 
