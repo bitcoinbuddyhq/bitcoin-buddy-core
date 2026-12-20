@@ -16,7 +16,7 @@ This folder is the maintained source for verifying what P2 and P1s see in BB's S
 - `B=.agents/skills/verify-bb/bb.sh`. Every step is `$B say <number> <text>`, sent as written.
 - Run `$B listen <number>` for each person a step will message, before that step.
 - Wait for each reply before the next step. `say` does this.
-- Fixture values: fiat account `p2@upi`, mainnet addresses `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` and `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` (from `docs/spec/`), and the age key pair in [backups.md](./backups.md) and [system.md](./system.md).
+- Fixture values: fiat account `p2@upi`, mainnet addresses `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` and `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`, reserve addresses `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` and `bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3` (all from `docs/spec/`), and the age key pair in [backups.md](./backups.md) and [system.md](./system.md).
 - In dev a sale ends only by a cancel or by P2's Confirm fiat, and nicknames and numbers are unique. Cancel the open sale before a step that opens another for that P1, or use a new P1.
 
 ## Proof and skip reporting
@@ -32,7 +32,7 @@ This folder is the maintained source for verifying what P2 and P1s see in BB's S
 - **Files.** The terminal sends and prints text only, and the fake passes on no attachment. So these can't be driven: an offered lot's screenshot and everything after it (offers to P1s, accepting an offer), an announcement's file, the backup file, `rate.png`, and a successful `restore`.
 - **Time.** The clock is the system clock. Sale expiry, offer expiry, and the seven-day backup can't be reached. The one-hour backup reminder needs a run kept alive an hour, and the automatic payout batch needs one kept alive 168 hours.
 - **Signal conditions only tests set.** A number off Signal, a network failure, disappearing messages, a Signal group chat, P2's messages to other numbers from the phone, and a digit sent while BB waits for signal-cli's answer. [`verify-shown-screen`](../../verify-shown-screen/SKILL.md) checks that last one.
-- **Not built yet.** Each of these answers `To be implemented.`, or has no row yet: Purchases' Add from CSV and Export to CSV, More's Refer a friend, Payouts' Custody-reserve payouts, Referral payout, and Broadcast with Electrum, a payout batch's Mark one paid and Payment failed, Reports, Wallet, Phone, SIP, Referral share, a lot's Edit the base price, Remove an external sale, and Remove lot, and Archive. [`docs/STATUS.md`](../../../../docs/STATUS.md) names the next Code item.
+- **Not built yet.** Each of these answers `To be implemented.`, or has no row yet: Purchases' Add from CSV and Export to CSV, More's Refer a friend, Payouts' Referral payout and Broadcast with Electrum, a payout batch's Mark one paid and Payment failed, Reports, Wallet, Phone, SIP, Referral share, a lot's Edit the base price, Remove an external sale, and Remove lot, and Archive. [`docs/STATUS.md`](../../../../docs/STATUS.md) names the next Code item.
 
 ## Feature entry contract
 
@@ -69,6 +69,6 @@ P1:
 
 P2, Desk and system:
 
-- [Desk, Reports, and Payouts](./desk.md): Status, payout batches, the rows not built yet, and Open sales with no sale.
+- [Desk, Reports, and Payouts](./desk.md): Status, payout batches, the custody-reserve payout, the rows not built yet, and Open sales with no sale.
 - [Backups](./backups.md): the backup key and holder, Back up now, reminders, and the holder's `Backup` message.
 - [Restart, the data-folder lock, and restore](./system.md): screens and sales across a restart, the lock, and restore's refusals.
