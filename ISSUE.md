@@ -122,6 +122,95 @@ Every P1 who holds an offer on one offered lot gets one on the next, so once P2 
 
 Proposal: BB keeps each offer until it expires, and a wake word shows the latest one, as it shows an open sale's pay screen. `0` there shows the P1 main menu.
 
+# After the phone check
+
+Gemini, Codex, and one unnamed model each reviewed the whole repository, between v0.0.122 and v0.0.125. Claude checked their findings against v0.0.128. This section holds the conclusions, with Claude's severities. Nothing here starts before Code item `on-device-check` is done.
+
+Suggested order: 29, 30, 31, then [Small fixes](#small-fixes). P2 decides 32 and 33.
+
+## 29. How does the bot stop a send that hangs or is out of date?
+
+**Review severity** Medium
+
+Settle this before Code item `expire-offer`, the first item after the phone check.
+
+Each of these was reproduced against a fake signal-cli:
+
+- After a backup, the bot reads the backup holder's chat timer, and sends nothing until signal-cli answers ([`bot.rs:80`](src/bot.rs)). That read has no time limit. While it has no answer, BB replies to no one until it restarts. The read of an outgoing send's file has no time limit either.
+- The bot reads an announcement's file before it posts the announcement, and does not look at the queue again ([`bot.rs:69`](src/bot.rs)). A P1 whom P2 deactivates during that read still gets the announcement.
+- An answer with no error counts as accepted, even with no timestamp ([`signal_cli.rs:473`](src/adapters/signal_cli.rs)). [Menu](docs/spec/menu.md) asks for a timestamp. In the same way, a file read that returns no data sends an empty file. That last case was read in the code, not run.
+
+Proposal: give both reads a time limit, check that a send is still queued just before posting it, and take an answer only with its timestamp or its data.
+
+Not settled:
+
+- What BB does with a send whose file read runs out of time: try it again, or drop it.
+
+## 30. What does restore check before it installs a backup?
+
+**Review severity** Medium
+
+Settle this before Code item `publish-binary`, the first build whose backups must survive a later one.
+
+Restore replays the lots and clears the tables a restore drops, and checks nothing else ([`restore.rs:41`](src/application/restore.rs)). An encrypted SQLite file with six empty tables, and not the columns BB needs, restored without an error, and BB then could not open it. [Backup](docs/spec/backup.md) says that restore installs nothing when the file is not a BB database.
+
+Proposal: before it installs the copy, restore checks that the file has BB's tables and columns, and reads every record. It checks before BB opens the copy, because opening it creates a missing table.
+
+Not settled:
+
+- Whether restore shows P2 what the file holds. A backup is encrypted to the backup key but not signed, so anyone who has that public key can make a file that restore accepts.
+
+## 31. Does a queued send say what it is for?
+
+**Review severity** Low
+
+Settle this with 28, before Code item `expire-offer`.
+
+BB removes some queued sends that a later change makes wrong, such as a pay screen after a cancel, or an announcement to a P1 whom P2 deactivates. It does not remove these two, which were reproduced after a network failure:
+
+- A P1 gets the offers on two offered lots, one after the other, and can accept only the second.
+- After P2 changes the backup holder, BB keeps trying to send the queued backup to the old one. The new one gets a backup only after the old send leaves the queue, or after BB restarts.
+
+The first PR 21 note below has the same cause.
+
+Proposal: each queued send records what it is for, and a change that makes it wrong removes it. An offer on a second lot does not make the first one wrong, because that P1 is owed both. 28 decides how a P1 can accept either.
+
+## 32. Does BB check one exchange's price against the other?
+
+Settle this before Code item `publish-binary`.
+
+Spot is the price of CoinDCX's latest trade, and BB asks Zebpay only when CoinDCX gives none ([sale](docs/spec/sale.md)). One odd trade that BB accepts as spot sets the price of each sale a P1 opens with Buy until BB fetches again, which is at least 5 minutes later. An offer is priced from the lot's base price, so it is not affected. The base price stops a sale that is too cheap for P2. Nothing marks a price as too dear for the P1, who sees the price and confirms it before the sale opens.
+
+Not settled:
+
+- Whether BB asks both exchanges, and what it does when they are far apart. Zebpay's price has no time, so BB cannot tell which one is old.
+
+## 33. What starts BB again when it stops?
+
+Settle this before Code item `publish-binary`. The phone check shows how often it happens.
+
+BB exits when its connection to signal-cli fails, and no spec says what starts it again.
+
+BB also answers the messages it had already read before any new one. A write that failed once works after the restart. A message that fails every time would stop BB at every start. No such message is known: about 930,000 random steps, with sales, restarts, and failed sends, found none. Dropping a message after several failures could lose an I've paid, so that needs an ADR.
+
+## Small fixes
+
+- [`address.rs:77`](domain/src/address.rs): The Base58 check has no length limit. A text of 65,536 characters took 2.4 seconds on a Mac. Gemini.
+- [`pricing.rs:48`](domain/src/pricing.rs): After the phone's clock is set back, BB takes a kept spot as fresh until the clock is 5 minutes past the time it was fetched, however long that takes. [`price_oracle.rs:53`](src/adapters/price_oracle.rs) reads the age of a CoinDCX trade the same way. Codex.
+- [`sqlite.rs:61`](src/adapters/sqlite.rs): The database ignores case only for ASCII letters, so it takes both `Zoë` and `ZOË`. [P1](docs/spec/p1.md) says it refuses the second. The menus do refuse it. Gemini and Codex.
+- [`sqlite.rs:303`](src/adapters/sqlite.rs): `lot_event` has no index on its lot, and with the Electrum plugin off the bot reads every lot on each pass of its loop. With 100 lots and 5,100 events, one read took 18 ms, and 6 ms with an index. All three.
+- [`sqlite.rs:29`](src/adapters/sqlite.rs): The comment says that an answered message leaves no text in the file. The `-wal` file can still hold it, as 16 says. Claude.
+- [`inventory.md:9`](docs/spec/inventory.md): The spec gives a fallback for a lot recorded event with no net sats. The decoder refuses that event, and `AGENTS.md` allows no such fallback. Claude.
+- [`__init__.py`](src/bitcoin_buddy/__init__.py): A leftover Python file that nothing uses. Gemini.
+
+## Checked and dropped
+
+- SQLite's settings are right: foreign keys are on, `synchronous` is `FULL`, and the busy timeout is 5 seconds.
+- Two lot events cannot share an id. BB sets each event's place inside the write, and the database refuses a repeated one.
+- `spawn_blocking` around the spot fetch gains nothing, because the bot waits for each answer. [ADR-0080](docs/adr/0080-fetch-spot-inside-the-messages-write.md) accepts that wait.
+- Restore's message when another process holds the lock is the one that [backup](docs/spec/backup.md) asks for.
+- The larger refactors wait until the items above are done: serde derives, moving the signal-cli types to the ports, and splitting the large files.
+
 # Review notes
 
 Minor findings that a review left on a pull request. [`review-loop`](.agents/skills/review-loop/SKILL.md) adds them under `## PR <number>`, one line each: the file and line, the defect, and the reviewer. A note is removed when it is fixed or no longer true.
