@@ -26,7 +26,14 @@ By default, signal-cli prints decrypted message bodies to stdout after BB subscr
 
 Settle this before Code item `on-device-check`.
 
-signal-cli 0.14.9 requires Java 25 or later and a compatible native `libsignal-client` library. Its JVM distribution bundles the Linux library for x86_64. If P2's Debian proot runs on aarch64, provide a compatible Linux aarch64 library. Verify the daemon starts and BB can subscribe with the installed runtime and library on P2's phone. [Messaging](docs/spec/messaging.md) · [signal-cli requirements](https://github.com/AsamK/signal-cli/blob/v0.14.9/README.md#installation) · [Native library guide](https://github.com/AsamK/signal-cli/wiki/Provide-native-lib-for-libsignal)
+signal-cli 0.14.9 requires Java 25 or later and a compatible native `libsignal-client` library. Its JVM distribution bundles the Linux library for x86_64. If P2's Debian proot runs on aarch64, provide a compatible Linux aarch64 library. [`scripts/install.sh`](scripts/install.sh) installs Java 25, and adds the aarch64 library that [signal-libs-build](https://github.com/exquo/signal-libs-build) publishes, checked by SHA-256. On an Android 16 arm64 emulator, the daemon starts with them, with no account linked.
+
+Not settled:
+
+- Whether BB can subscribe with that runtime and library on P2's phone, with an account linked.
+- Whether P2 trusts that build of the library, which handles the account's keys, or BB builds it from Signal's source.
+
+[Messaging](docs/spec/messaging.md) · [signal-cli requirements](https://github.com/AsamK/signal-cli/blob/v0.14.9/README.md#installation) · [Native library guide](https://github.com/AsamK/signal-cli/wiki/Provide-native-lib-for-libsignal)
 
 ## 16. Does BB keep what a P1 writes to P2 as a friend out of the SQLite file?
 

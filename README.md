@@ -12,6 +12,18 @@ BB runs as a single Rust binary on P2's Android phone (Termux) with no hosted ba
 - **`src/` (`bitcoin-buddy`)** — Async runtime (`tokio`), local SQLite persistence in WAL mode, Signal transport via `signal-cli` JSON-RPC linked to P2's own Signal account ([ADR-0072](docs/adr/0072-the-bot-runs-as-p2s-own-signal-account.md)), HTTP price oracle, encrypted backups (`age`/X25519) sent to a backup holder, and an optional local Electrum plugin alongside manual payouts.
 - **`tests/`** — Seam tests against the public interface and a loopback fake `signal-cli`, driven by the behavioral specs in [`docs/spec/`](docs/spec/).
 
+## Install on a phone
+
+Use a phone and a Signal number that you keep for testing. While BB runs, any app on that phone can read and send messages on the linked account ([ISSUE.md](ISSUE.md), 13).
+
+Install Termux from [F-Droid](https://f-droid.org/packages/com.termux/), open it, and run:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/bitcoinbuddyhq/bitcoin-buddy-core/main/scripts/install.sh | bash
+```
+
+[`scripts/install.sh`](scripts/install.sh) asks for your Signal number and your name, installs signal-cli, builds BB, links Signal, and starts both. You need a second screen to scan the link code. Run the command again to upgrade. `bb start`, `bb stop`, and `bb log` control BB after that.
+
 ## Development & checks
 
 Requires the Rust toolchain pinned in [`rust-toolchain.toml`](rust-toolchain.toml). Run the full project check from the repo root:
