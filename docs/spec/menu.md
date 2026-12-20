@@ -136,7 +136,9 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
 2. Payouts (n)
    1. Payout batches — one row for each batch returned or sent and not yet acknowledged
       each destination and its sats
-      1. Acknowledge — on-chain fee
+      1. Acknowledge
+         On-chain fee, for a returned batch
+         2. Confirm
       2. Mark one paid (later)
       3. Payment failed (later) — ask for a new address
       0. Go back
@@ -144,7 +146,9 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
       No address yet: P2 gives the reserve address
       Address recorded, payout not yet returned or sent: the reserve address, and no payout is returned yet
       Returned or sent: custodial sats, send-later allocations, the acquisition fee in that payout, and the reserve address
-         1. Acknowledge — on-chain fee
+         1. Acknowledge
+            On-chain fee, for a returned payout
+            2. Confirm
          0. Go back
    3. Referral payout (later)
    4. Broadcast with Electrum (later)
@@ -240,7 +244,7 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
 
 Open sales lists each open sale by nickname and fiat. Opening one shows that sale's fiat account above Confirm fiat ([fiat account](fiat-account.md)). There is no comment row. Confirm fiat sends the confirm-fiat command at once, with no confirm. Cancel shows a confirm, so a repeated `2` never cancels a sale P2 only meant to open. Confirm there sends the cancel-a-sale command. After either, BB shows Open sales, or the P2 main menu when no sale is open. BB does not tell P2 when a P1 cancels. The Note to Self alert for that sale is a notice that names its fiat account. It leaves P2's screen as it is, so one digit never confirms fiat P2 did not open.
 
-Payouts `1` lists each payout batch already returned or sent and not yet acknowledged. A returned batch is the one the payout-batch-due command returns ([payouts](payouts.md)). A sent batch is the one BB tells the daemon to send ([electrum plugin](electrum-plugin.md)). A lot with two such batches has two rows, and the rows are in the order the batches were returned or sent. A row shows its lot and the batch's sats. Opening it shows each destination and its sats, one line for each sale and external sale in the batch. For a restored lot, that screen also says that the lot was restored and to check the inventory wallet before paying, and its returned batch asks for the on-chain fee with the plugin on too ([payouts](payouts.md#restored-lot)). Acknowledge sends the acknowledge-a-payout command for that batch. The on-chain fee argument is optional. With the plugin off, the command includes the fee P2 entered. For a sent batch, the command omits it, the fee is the one Electrum reports, and the screen does not ask. An omitted fee does not record zero. Acknowledging that batch leaves an offered lot offered, an open lot open, and a closing lot closing. An offered lot's offers are not expired, and the 24 hours do not move. Mark one paid and Payment failed answer `To be implemented.`.
+Payouts `1` lists each payout batch already returned or sent and not yet acknowledged. A returned batch is the one the payout-batch-due command returns ([payouts](payouts.md)). A sent batch is the one BB tells the daemon to send ([electrum plugin](electrum-plugin.md)). A lot with two such batches has two rows, and the rows are in the order the batches were returned or sent. A row shows its lot and the batch's sats. Opening it shows each destination and its sats, one line for each sale and external sale in the batch. For a restored lot, that screen also says that the lot was restored and to check the inventory wallet before paying, and its returned batch asks for the on-chain fee with the plugin on too ([payouts](payouts.md#restored-lot)). Acknowledge on a returned batch prompts for the on-chain fee, a whole number of sats above 0, in digits with or without commas, then shows a confirm, because P2 cannot change a recorded fee. Confirm is `2` there, and not `1` as on the other confirms, because a repeated `1` from that batch's screen would otherwise acknowledge it with a fee of 1 sat. Confirm sends the acknowledge-a-payout command for that batch. After it, BB shows Payout batches, or Payouts when none is left. The on-chain fee argument is optional. With the plugin off, the command includes the fee P2 entered. For a sent batch, the command omits it, the fee is the one Electrum reports, and the screen does not ask. An omitted fee does not record zero. Acknowledging that batch leaves an offered lot offered, an open lot open, and a closing lot closing. An offered lot's offers are not expired, and the 24 hours do not move. Mark one paid and Payment failed answer `To be implemented.`.
 
 Payouts `2` lists each settlement-pending lot, and each lot closed at a loss, that has custodial sats, a send-later allocation, or an entered acquisition fee, and has not acknowledged its custody-reserve payout. A lot with no reserve address is on that list. Opening it prompts for the address. The address sends the give-the-reserve-address command in both modes ([payouts](payouts.md)). That command records the address when the lot is settlement pending or closed at a loss and has custodial sats, a send-later allocation, or an entered acquisition fee. An open lot, a closing lot, and a lot with none of those sources record no address and return no payout. With the plugin off, the command returns the manual payout when it is due. When it returns no payout, the screen says no payout is returned and the lot stays listed. With the plugin on, the command returns no manual payout. If the payout is already due, BB tells the daemon to send it at that moment. If it is not due yet, the address stays recorded and BB tells the daemon to send it when it becomes due. While the address is recorded and the payout is not yet returned or sent, the row shows the reserve address and says no payout is returned yet. Acknowledge is not on that row. When the payout has been returned or sent, the row shows the custodial sats, the send-later allocations, the acquisition fee in that payout, and the reserve address. A restored lot's row says the same as that lot's payout batch on `1`. Acknowledge sends the acknowledge-a-payout command, and the fee is entered the same way as a payout batch. With the plugin off, P2 enters the on-chain fee. For a sent payout, the fee is the one Electrum reports, and the screen does not ask.
 
@@ -621,7 +625,7 @@ Given the worked lot closing, the acquisition fee not yet entered, and the P1's 
 
 This Payouts `1` row runs with Code item `electrum-send`, which sends with the plugin on. Given the Electrum plugin is on and BB has told the daemon to send an open lot's completed self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, whether Pay now or the clock 168 hours after the lot was recorded, sent it, Payouts `1` lists that batch. No manual payout is returned. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. The lot stays open. Given the offered lot, before any acceptance, P2 uses Pay now before the 168 hours, while the lot is offered, and BB tells the daemon to send a send-now external sale of 50,000 sats for 4,000 fiat to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`. The clock 168 hours after the lot was recorded is after the 24 hours, and the lot is no longer offered, so that clock is not this send. The lot was recorded at the time it was offered. Payouts `1` lists that batch. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. The lot stays offered. Recovered fiat stays 4,000. The offers are not expired. Given the worked lot closing after the P1 receipt of 46,480 is confirmed, recovered fiat is 46,480, reserved fiat is 33,520, and the P1C sale of 33,520 fiat stays open. That completed P1 purchase does not expire. P2 uses Pay now while that P1C sale's 24 hours have not ended, and BB tells the daemon to send the completed purchase of 560,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. Payouts `1` lists that batch. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The screen does not ask. The recorded fee stays the 2,000 sats the daemon reported. Reserved fiat stays 33,520. The lot stays closing. It is not settlement pending and it is not locked. When that P1C sale's 24 hours end, that open sale expires, reserved fiat is 0, recovered fiat stays 46,480, and the lot is open. Standing alone, that batch was not acknowledged before the P1C sale expired. It is still on Payouts `1`. Acknowledging it then leaves the lot open. The send at 168 hours is after those 24 hours, so it is not this Pay now.
 
-This Payouts `1` row runs with Code item `electrum-send` too. Given the Electrum plugin is on and an open restored lot whose payout batch of 50,000 sats was returned, Payouts `1` lists that batch, and its row says that the lot was restored and to check the inventory wallet before paying. Acknowledge asks for the on-chain fee, and `2000` sends the acknowledge-a-payout command with 2,000 sats.
+This Payouts `1` row runs with Code item `electrum-send` too. Given the Electrum plugin is on and an open restored lot whose payout batch of 50,000 sats was returned, Payouts `1` lists that batch, and its row says that the lot was restored and to check the inventory wallet before paying. Acknowledge asks for the on-chain fee, and `2000`, then Confirm, sends the acknowledge-a-payout command with 2,000 sats.
 
 P2 Add, at the Signal-number prompt, accepts `+910000000001`. `+91000000` repeats the prompt, says a `+91` number has 10 digits after `+91`, and does not record. `+9100000000011` does the same. `+10000000001` is accepted. Given Ada's values entered, the confirm shows `+910000000001`. Before the default minimum buy is set, it is `1000`. Default trade amount `999` repeats the prompt and says the amount is below the default minimum buy, and does not record. Default trade amount `1000` records. Default trade amount `2499` records. When the default minimum buy is `2500`, default trade amount `2499` repeats the prompt and says the amount is below the default minimum buy, and does not record. Default trade amount `2500` records. Default trade amount `50001` repeats the prompt and shows `Rs. 50,000`, and does not record. Record a lot, at the net-sats prompt, accepts `1066666`. Announce, at the message prompt, accepts `Desk note`.
 
@@ -1072,7 +1076,7 @@ bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh — 560,000 sats
 0. Go back
 ```
 
-`9` repeats it. `0` shows Payout batches. `2` and `3`, and `1` until Code item `acknowledge-payout` lands, each reply `To be implemented.`, then that batch.
+`9` repeats it. `0` shows Payout batches. `2` and `3` each reply `To be implemented.`, then that batch. `1` is in the block below.
 
 Standing alone, with no confirmation, that lot's screen has no `7` row, and `7` repeats it. Standing alone, P2 is on that screen without its `7` row when Wren's fiat is confirmed. `7` shows that lot's screen as it is now, with its `7` row, and returns no batch. `7` then returns it. Standing alone, P2 is on that screen with its `7` row when the clock returns that batch. `7` replies `There is nothing to pay on this lot.`, then that lot's screen without its `7` row, and returns no second batch.
 
@@ -1112,6 +1116,50 @@ bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 50,000 sats
 ```
 
 Standing alone, P2 is on Payout batches with one row when the clock returns a batch of a second lot. `2` repeats the list, now with two rows, and `2` then opens the second lot's batch.
+
+### Message: Acknowledge a payout batch
+
+P2 sends a digit on one payout batch, or the on-chain fee.
+
+This runs with Code item `acknowledge-payout` ([roadmap](../roadmap.md)). The lot is the closing lot of the block above, with the Electrum plugin off and Wren's batch of 560,000 sats returned. What the command records is in [payouts](payouts.md).
+
+`1` on that batch prompts:
+
+```
+Enter the on-chain fee in sats.
+0. Go back
+```
+
+`2000` shows the confirm, and no fee is recorded:
+
+```
+Acknowledge this payout batch of lot 1.
+Payout batch: 560,000 sats
+On-chain fee: 2,000 sats
+2. Confirm
+0. Go back
+```
+
+`2,000` shows that confirm too. `2` sends the acknowledge-a-payout command with 2,000 sats. The recorded fee is 2,000 sats, and the lot stays closing. The reply is `Payout batch of 560,000 sats acknowledged.`, then Payouts. `menu` then shows `2. Payouts (0)`.
+
+Standing alone, `0` on the confirm shows the prompt, `0` there shows that batch, and it stays unacknowledged.
+
+Standing alone, P2 sends `1` twice on that batch, and BB reads the second one at the prompt. It shows the confirm with `On-chain fee: 1 sats`. A third `1`, `2000`, and `9` each repeat that confirm. The batch stays unacknowledged.
+
+The prompt repeats on `-1`, `+5`, `abc`, `1.5`, and `00`, with `That was not accepted.` on the line above it, and the batch stays unacknowledged.
+
+Standing alone, the worked lot is open, with the two send-now external sales of the block above in two returned batches. Acknowledging the batch of 50,000 sats with 2,000 sats replies:
+
+```
+Payout batch of 50,000 sats acknowledged.
+Choose the payout batch to open.
+1. Lot 1 — 60,000 sats
+0. Go back
+```
+
+The batch of 60,000 sats stays unacknowledged, and the lot stays open.
+
+Standing alone, P2 is on the confirm for 2,000 sats when Wren's batch is acknowledged with 3,000 sats. `2` records nothing, and replies `That was not accepted.`, then Payouts. The recorded fee stays 3,000 sats. Standing alone, P2 is at the prompt then. `2000` shows Payouts, with `There is no payout batch.` on the line above it.
 
 ### Message: Record a lot — fiat accounts
 

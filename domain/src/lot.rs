@@ -358,8 +358,15 @@ impl Payout {
         self.transaction.as_ref()
     }
 
+    /// Whether the lot ledger takes an acknowledgement of this payout. P2 enters the on-chain fee
+    /// of a returned payout, and none for a sent one.
+    #[must_use]
+    pub const fn takes_acknowledgement(&self, onchain_fee: Option<Sats>) -> bool {
+        !self.acknowledged && onchain_fee.is_some() == self.transaction.is_none()
+    }
+
     fn acknowledge(&mut self, entered: Option<Sats>) -> Result<(), Refused> {
-        accept_if(!self.acknowledged && entered.is_some() == self.transaction.is_none())?;
+        accept_if(self.takes_acknowledgement(entered))?;
         self.acknowledged = true;
         self.onchain_fee = self.onchain_fee.or(entered);
         Ok(())

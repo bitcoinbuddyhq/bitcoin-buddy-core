@@ -257,6 +257,25 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(returned.map(|(batch, _)| batch))
     }
 
+    /// P2's acknowledge-a-payout command. None, and nothing recorded, when that lot's lot ledger
+    /// does not take it.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The payout then stays unacknowledged.
+    pub fn acknowledge_payout(
+        &mut self,
+        lot: LotId,
+        payout: LotEventId,
+        onchain_fee: Option<Sats>,
+        now: Time,
+    ) -> Result<Option<LotEventId>, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let acknowledged = payout::acknowledge(&mut write, lot, payout, onchain_fee, now)?;
+        write.commit()?;
+        Ok(acknowledged)
+    }
+
     /// The payout-batch-due clock command, and the retry-due-payouts one. For each lot it returns
     /// one manual payout batch of the sale allocations that have fallen due and are in none, in one
     /// write. Returns when the next one falls due. None, and nothing recorded, while the Electrum
