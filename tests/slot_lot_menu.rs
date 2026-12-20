@@ -624,6 +624,52 @@ fn an_external_sale_asks_which_payment_slot_after_the_recipient() {
 }
 
 #[test]
+fn bank_details_on_two_lines_take_one_row_of_the_payment_slot_menu_and_show_as_typed_on_the_confirm()
+ {
+    let slots = [
+        ("1. A/C: 000000000001\n2. IFSC: FIXT0000001", 33_520),
+        ("p2-upi2@fixture", 46_480),
+    ];
+    let slots = slots.map(|(name, fiat)| PaymentSlot {
+        name: name.to_owned(),
+        fiat: fiat.into(),
+    });
+    let (_folder, mut bb) = with_lot(Recorded {
+        fiat_accounts: FiatAccounts::PaymentSlots(OneOrMore::new(slots.into()).unwrap()),
+        ..slot_lot(&[33_520, 46_480])
+    });
+    p2_sends_all(&mut bb, "menu 3 2 1 419000 33520 2");
+    walk(
+        &mut bb,
+        P2,
+        &[
+            (
+                "2",
+                "\
+Which payment slot?
+1. 1. A/C: 000000000001 2. IFSC: FIXT0000001, Rs. 33,520: free
+2. p2-upi2@fixture, Rs. 46,480: free
+0. Go back",
+            ),
+            (
+                "1",
+                "\
+Confirm this external sale on lot 1.
+Sats: 419,000
+Fiat: Rs. 33,520
+Price: Rs. 80,00,000 per bitcoin
+No note
+Send later
+Payment slot: 1. A/C: 000000000001
+2. IFSC: FIXT0000001, Rs. 33,520
+1. Confirm
+0. Go back",
+            ),
+        ],
+    );
+}
+
+#[test]
 fn text_that_is_no_row_s_number_repeats_the_which_payment_slot_menu() {
     let (_folder, mut bb) = with_the_slot_lot();
     p2_sends_all(&mut bb, TO_THE_PAYMENT_SLOT_MENU_SEND_LATER);

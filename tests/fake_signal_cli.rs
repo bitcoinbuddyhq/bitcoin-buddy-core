@@ -4,6 +4,7 @@ mod support;
 
 use std::convert::Infallible;
 use std::error::Error;
+use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
 
@@ -37,6 +38,8 @@ const HOLDER: &str = "+910000000005";
 const NEITHER_P2_NOR_A_P1: &str = "+910000000009";
 const SCREEN_WAIT: Duration = Duration::from_secs(4);
 const QUIET: Duration = Duration::from_secs(2);
+const WITHIN_5_TO_7_SECONDS: RangeInclusive<Duration> =
+    Duration::from_secs(5)..=Duration::from_secs(7);
 
 const P1_MENU_THEN_BLANK_LINE: &str = "\
 1. Buy
@@ -406,6 +409,39 @@ async fn note_to_self_at_the_screenshot_prompt(
     note_to_self_after(fake, p2, TO_THE_SCREENSHOT_PROMPT).await
 }
 
+/// Both files have bytes. Returns when the message was delivered.
+fn deliver_spot_png_and_rate_png(fake: &FakeSignalCli) -> Instant {
+    fake.hold_attachment("3e6a90d4.png", RATE_PNG);
+    fake.hold_attachment("9bd8f2c1.png", RATE_PNG);
+    let delivered = Instant::now();
+    fake.send_files_in_note_to_self_from_p2s_phone(&[
+        ("3e6a90d4.png", Some("spot.png"), "image/png"),
+        ("9bd8f2c1.png", Some("rate.png"), "image/png"),
+    ]);
+    delivered
+}
+
+/// The screen after P2's message with files, and how long after `delivered` it came.
+async fn next_screen_after_the_files(
+    note_to_self: &mut SignalCli,
+    delivered: Instant,
+) -> Result<(String, Duration), Box<dyn Error>> {
+    next_body(note_to_self).await?;
+    let within = Duration::from_secs(9);
+    let screen = timeout(within, note_to_self.receive()).await??;
+    Ok((screen.text.unwrap_or_default(), delivered.elapsed()))
+}
+
+async fn screenshot_on_the_confirm(
+    note_to_self: &mut SignalCli,
+    p2: &SignalNumber,
+) -> Result<String, Box<dyn Error>> {
+    note_to_self.send(p2, "2").await?;
+    let confirm = next_body(note_to_self).await?;
+    let screenshot = confirm.lines().find(|line| line.starts_with("Screenshot"));
+    Ok(screenshot.unwrap_or_default().to_owned())
+}
+
 async fn note_to_self_at_announce_s_file_prompt(
     fake: &FakeSignalCli,
     p2: &SignalNumber,
@@ -749,6 +785,81 @@ async fn of_spot_png_and_rate_png_in_one_message_the_confirm_names_rate_png_the_
     let confirm = next_body(&mut note_to_self).await?;
     let screenshot = confirm.lines().find(|line| line.starts_with("Screenshot"));
     assert_eq!(screenshot, Some("Screenshot: rate.png"));
+    Ok(())
+}
+
+#[tokio::test]
+async fn rate_png_shows_the_comment_menu_after_5_seconds_when_spot_png_before_it_gets_no_answer()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let mut note_to_self = note_to_self_at_the_screenshot_prompt(&fake, &p2).await?;
+    fake.leave_get_attachment_unanswered();
+    fake.answer_get_attachment("9bd8f2c1.png");
+
+    let delivered = deliver_spot_png_and_rate_png(&fake);
+
+    let (menu, waited) = next_screen_after_the_files(&mut note_to_self, delivered).await?;
+    let screenshot = screenshot_on_the_confirm(&mut note_to_self, &p2).await?;
+    assert_eq!(
+        (menu.as_str(), WITHIN_5_TO_7_SECONDS.contains(&waited)),
+        (COMMENT_MENU, true),
+        "{waited:?}"
+    );
+    assert_eq!(screenshot, "Screenshot: rate.png");
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_files_of_one_message_share_5_seconds_when_spot_png_is_answered_late_and_rate_png_never()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let mut note_to_self = note_to_self_at_the_screenshot_prompt(&fake, &p2).await?;
+    fake.leave_get_attachment_unanswered();
+
+    let delivered = deliver_spot_png_and_rate_png(&fake);
+    sleep(Duration::from_secs(3)).await;
+    fake.answer_get_attachment("3e6a90d4.png");
+
+    let (menu, waited) = next_screen_after_the_files(&mut note_to_self, delivered).await?;
+    let screenshot = screenshot_on_the_confirm(&mut note_to_self, &p2).await?;
+    assert_eq!(
+        (menu.as_str(), WITHIN_5_TO_7_SECONDS.contains(&waited)),
+        (COMMENT_MENU, true),
+        "{waited:?}"
+    );
+    assert_eq!(screenshot, "Screenshot: spot.png");
+    Ok(())
+}
+
+#[tokio::test]
+async fn spot_png_answered_after_rate_png_is_still_the_first_file_of_the_message()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let mut note_to_self = note_to_self_at_the_screenshot_prompt(&fake, &p2).await?;
+    fake.leave_get_attachment_unanswered();
+    fake.answer_get_attachment("9bd8f2c1.png");
+
+    let delivered = deliver_spot_png_and_rate_png(&fake);
+    sleep(Duration::from_secs(1)).await;
+    fake.answer_get_attachment("3e6a90d4.png");
+
+    let (menu, waited) = next_screen_after_the_files(&mut note_to_self, delivered).await?;
+    let screenshot = screenshot_on_the_confirm(&mut note_to_self, &p2).await?;
+    assert_eq!(
+        (menu.as_str(), waited <= SCREEN_WAIT),
+        (COMMENT_MENU, true),
+        "{waited:?}"
+    );
+    assert_eq!(screenshot, "Screenshot: spot.png");
     Ok(())
 }
 

@@ -65,7 +65,7 @@ When Signal is slow, BB can act on a digit typed on an earlier screen. signal-cl
 
 ## Covered code
 
-Sync commit: `6e93c15e4071909a773b1e042023b4f7effda7d185b033433ecad8a678f0fe3d`
+Sync commit: `80d653e9542906af0b142ae739cd6e2e191f288c743cbd534317efec13832797`
 
 The last commit at which someone confirmed that the model describes `src/bot.rs` and `src/adapters/signal_cli.rs`.
 

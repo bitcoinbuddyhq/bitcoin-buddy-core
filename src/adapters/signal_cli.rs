@@ -1,6 +1,6 @@
 //! signal-cli's JSON-RPC over loopback TCP, one JSON object per line.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fmt::{self, Write as _};
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -320,18 +320,34 @@ impl SignalCli {
     /// Returns an error when the connection fails or carries a line that is not JSON.
     pub async fn held_files(&mut self, files: Vec<File>) -> Result<Vec<File>, Error> {
         let deadline = Instant::now() + FILES_WAIT;
-        let mut held = Vec::new();
+        let mut asked = Vec::with_capacity(files.len());
         for file in files {
             let read = Map::from_iter([("id".to_owned(), Value::from(file.id.as_str()))]);
-            let id = self.write_request("getAttachment", read).await?;
-            match timeout_at(deadline, self.result_of(id)).await {
-                Ok(Ok(_)) => held.push(file),
-                Ok(Err(Error::Rejected { .. })) => {}
-                Ok(Err(err @ Error::Io(_))) => return Err(err),
-                Err(_) => break,
-            }
+            asked.push((self.write_request("getAttachment", read).await?, file));
         }
-        Ok(held)
+        let mut unanswered: HashSet<_> = asked.iter().map(|(id, _)| *id).collect();
+        let mut held = HashSet::new();
+        let answers = async {
+            while !unanswered.is_empty() {
+                let line = self.read().await?;
+                match id(&line).filter(|id| unanswered.remove(id)) {
+                    Some(id) if answer(&line) == Answer::Accepted => {
+                        held.insert(id);
+                    }
+                    Some(_) => {}
+                    None => {
+                        let event = self.event(&line);
+                        self.read_during_call.extend(event);
+                    }
+                }
+            }
+            Ok::<_, Error>(())
+        };
+        if let Ok(read) = timeout_at(deadline, answers).await {
+            read?;
+        }
+        asked.retain(|(id, _)| held.contains(id));
+        Ok(asked.into_iter().map(|(_, file)| file).collect())
     }
 
     /// Send `body` to `recipient`, and return once signal-cli has answered.

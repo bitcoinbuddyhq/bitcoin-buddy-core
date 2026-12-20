@@ -1245,6 +1245,8 @@ Which fiat account?
 0. Go back
 ```
 
+In the rows of this menu and of `Which payment slot?`, a line break in a fiat account shows as a space, so that no line of bank details looks like a row. That includes the one that pasted text can hold as U+2028. Every other screen shows the fiat account as P2 typed it.
+
 `3`, `abc`, and `2,` each repeat it. `0` returns to the send menu, or to the recipient prompt after Send now. `2`, with 81,000 sats and 6,480 fiat, shows the confirm, which ends:
 
 ```
@@ -1254,7 +1256,30 @@ Fiat account: p2-upi2@fixture
 0. Go back
 ```
 
-`0` there returns to that menu. Confirm records that external sale on `p2-upi2@fixture`. Standing alone, `1` on that menu replies this, then that menu, because the cap left on `p2-upi1@fixture` is below the fiat:
+`0` there returns to that menu. Confirm records that external sale on `p2-upi2@fixture`.
+
+Standing alone, the first fiat account of a split lot with no caps is `1. A/C: 000000000001`, a line break, and `2. IFSC: FIXT0000001`. With 81,000 sats and 6,480 fiat, that menu shows:
+
+```
+Which fiat account?
+1. 1. A/C: 000000000001 2. IFSC: FIXT0000001
+2. p2-upi2@fixture
+0. Go back
+```
+
+`1` shows the confirm, which ends:
+
+```
+Send later
+Fiat account: 1. A/C: 000000000001
+2. IFSC: FIXT0000001
+1. Confirm
+0. Go back
+```
+
+Standing alone, that fiat account has U+2028 in place of the line break, and that menu shows the same rows.
+
+Standing alone, `1` on the menu of the lot with caps, given that sale of 40,000, replies this, then that menu, because the cap left on `p2-upi1@fixture` is below the fiat:
 
 ```
 The fiat or the sats do not fit.
@@ -1324,7 +1349,28 @@ Payment slot: p2-upi2@fixture, Rs. 33,520
 0. Go back
 ```
 
-Confirm records that external sale on `p2-upi2@fixture`. Standing alone, `1` on that menu replies this, then that menu, because the fiat is not that payment slot's:
+Confirm records that external sale on `p2-upi2@fixture`.
+
+Standing alone, the slot lot's first payment slot is 33,520 on the fiat account `1. A/C: 000000000001`, a line break, and `2. IFSC: FIXT0000001`, and its second is 46,480 on `p2-upi2@fixture`. With 419,000 sats and 33,520 fiat, that menu shows:
+
+```
+Which payment slot?
+1. 1. A/C: 000000000001 2. IFSC: FIXT0000001, Rs. 33,520: free
+2. p2-upi2@fixture, Rs. 46,480: free
+0. Go back
+```
+
+`1` shows the confirm, which ends:
+
+```
+Send later
+Payment slot: 1. A/C: 000000000001
+2. IFSC: FIXT0000001, Rs. 33,520
+1. Confirm
+0. Go back
+```
+
+Standing alone, `1` on the worked slot lot's menu replies this, then that menu, because the fiat is not that payment slot's:
 
 ```
 The fiat or the sats do not fit.

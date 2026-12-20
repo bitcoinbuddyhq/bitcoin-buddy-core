@@ -63,7 +63,7 @@ impl FakeSignalCli {
             message_timers: HashMap::new(),
             list_contacts: ListContacts::Answer,
             attachments: HashMap::new(),
-            leaves_get_attachment_unanswered: false,
+            unanswered_attachments: None,
         }));
         let accept = tokio::spawn(accept_loop(listener, Arc::clone(&exchange)));
         Ok(Self {
@@ -171,7 +171,21 @@ impl FakeSignalCli {
     }
 
     pub fn leave_get_attachment_unanswered(&self) {
-        lock(&self.exchange).leaves_get_attachment_unanswered = true;
+        lock(&self.exchange)
+            .unanswered_attachments
+            .get_or_insert_default();
+    }
+
+    /// Answer each `getAttachment` for `id`, those left unanswered so far included.
+    pub fn answer_get_attachment(&self, id: &str) {
+        let mut exchange = lock(&self.exchange);
+        let Some(unanswered) = &mut exchange.unanswered_attachments else {
+            return;
+        };
+        unanswered.except.push(id.to_owned());
+        for (_, outbox, answer) in unanswered.answers.extract_if(.., |(of, ..)| of == id) {
+            let _ = outbox.send(answer);
+        }
     }
 
     /// Deliver `body` to P2's connections as a data message from P2's own number. It is not
@@ -275,7 +289,16 @@ struct Exchange {
     list_contacts: ListContacts,
     /// Each file's bytes by its id, as signal-cli keeps them.
     attachments: HashMap<String, Vec<u8>>,
-    leaves_get_attachment_unanswered: bool,
+    /// None while the fake answers each `getAttachment`.
+    unanswered_attachments: Option<UnansweredAttachments>,
+}
+
+#[derive(Debug, Default)]
+struct UnansweredAttachments {
+    /// The ids whose `getAttachment` the fake does answer.
+    except: Vec<String>,
+    /// Each answer not written, with the id it is for.
+    answers: Vec<(String, UnboundedSender<String>, String)>,
 }
 
 #[derive(Debug, Default)]
@@ -374,9 +397,6 @@ impl Exchange {
             *held = true;
             return;
         }
-        if self.leaves_get_attachment_unanswered && request["method"] == "getAttachment" {
-            return;
-        }
         let params = &request["params"];
         let answer = match request["method"].as_str() {
             Some("subscribeReceive") => self.subscribe(params, outbox, subscriptions),
@@ -402,6 +422,15 @@ impl Exchange {
             }
         };
         let reply = format!("{reply}\n");
+        if request["method"] == "getAttachment"
+            && let Some(unanswered) = &mut self.unanswered_attachments
+            && let Some(id) = params["id"].as_str()
+            && !unanswered.except.iter().any(|except| except == id)
+        {
+            let unwritten = (id.to_owned(), outbox.clone(), reply);
+            unanswered.answers.push(unwritten);
+            return;
+        }
         let from_p2 = self.account(params).as_ref() == Some(&self.p2);
         match &mut self.held {
             Some(Held { only_to, answers })
