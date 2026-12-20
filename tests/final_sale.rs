@@ -8,7 +8,8 @@ use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
-    CustodyMode, ExternalSale, Lot, LotId, LotState, Offering, Recorded, Sending, Time,
+    CustodyMode, CustodyReservePayout, ExternalSale, Lot, LotId, LotState, Offering, Recorded,
+    Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
 use bitcoin_buddy::domain::pricing::NoSale;
@@ -21,6 +22,7 @@ const P2: &str = "+910000000000";
 const WREN: &str = "+910000000005";
 const DESTINATION: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 const RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+const RESERVE_ADDRESS: &str = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
 const MINUTE: i64 = 60 * 1000;
 const A_WEEK_LATER: Time = Time(168 * 60 * MINUTE);
 
@@ -253,6 +255,38 @@ fn the_4280_sats_of_a_final_sale_sent_later_are_in_no_payout_batch() {
     let (_, mut bb) = record_with_428_left(&folder, send_later(4_280, 428));
     bb.payouts_due(A_WEEK_LATER).unwrap();
     assert_eq!(batches(&bb), []);
+}
+
+/// The sats of the returned custody-reserve payout, once the rest of the lot is paid to the
+/// recipient and P2 has given a reserve address.
+fn custody_reserve_payout_after(final_sale: ExternalSale) -> Option<u128> {
+    let folder = Folder::fresh();
+    let mut bb = open(&folder);
+    bb.record_lot(worked_lot(), Time(0)).unwrap();
+    for sale in [send_now(795_720, 79_572), final_sale] {
+        bb.record_external_sale(LotId(1), sale, Time(0))
+            .unwrap()
+            .unwrap();
+    }
+    let address = RESERVE_ADDRESS.parse().unwrap();
+    bb.give_reserve_address(LotId(1), address, Time(0)).unwrap();
+    let batch = bb.pay_now(LotId(1), Time(0)).unwrap().unwrap();
+    bb.acknowledge_payout(LotId(1), batch, Some(2_000.into()), Time(0))
+        .unwrap()
+        .unwrap();
+    let lot = lot_1(&bb);
+    let returned = matches!(
+        lot.custody_reserve_payout(),
+        Some(CustodyReservePayout::Made { .. })
+    );
+    returned.then(|| lot.custody_reserve_payout_sats().get())
+}
+
+#[test]
+fn the_custody_reserve_payout_is_the_4280_sats_of_a_final_sale_sent_later_and_there_is_none_when_it_is_sent_now()
+ {
+    let payouts = [send_later(4_280, 428), send_now(4_280, 428)].map(custody_reserve_payout_after);
+    assert_eq!(payouts, [Some(4_280), None]);
 }
 
 #[test]

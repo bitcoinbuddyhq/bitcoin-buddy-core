@@ -8,8 +8,8 @@ use bitcoin_buddy::application::{AcceptanceOutcome, Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
-    ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, Recorded, SaleState,
-    Screenshot, Sending, Time,
+    CustodyReservePayout, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering,
+    Recorded, SaleState, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::sale::SaleRef;
@@ -31,6 +31,7 @@ pub struct Desk {
     pub now: Time,
     ran: BTreeMap<String, Time>,
     sales: BTreeMap<String, SaleRef>,
+    payouts: BTreeMap<String, LotEventId>,
     folder: Folder,
 }
 
@@ -47,6 +48,7 @@ impl Desk {
             now: Time(0),
             ran: BTreeMap::new(),
             sales: BTreeMap::new(),
+            payouts: BTreeMap::new(),
             folder,
         }
     }
@@ -110,9 +112,11 @@ impl Desk {
                     fiat_account: FiatAccountId(0),
                     fiat: number(&act["fiat"]).into(),
                     sats: number(&act["sats"]).into(),
-                    send: match text(&act["send"]) {
-                        "later" => Sending::Later,
-                        send => panic!("{send}"),
+                    send: match act["send"].get("now") {
+                        Some(recipient) => Sending::Now {
+                            recipient: self.address(recipient),
+                        },
+                        None => Sending::Later,
                     },
                     note: None,
                 };
@@ -122,6 +126,31 @@ impl Desk {
             "I've paid" => {
                 let p1 = self.p1_of(text(&act["sale"]));
                 return self.bb.mark_paid(&p1, self.now).unwrap().is_some();
+            }
+            "give the reserve address" => {
+                let address = self.address(&act["address"]);
+                let given = self.bb.give_reserve_address(LotId(1), address, self.now);
+                return given.unwrap().is_some();
+            }
+            "payout batch due" => {
+                self.bb.payouts_due(self.now).unwrap();
+                let lot = self.lot();
+                let returned = lot.unacknowledged_payout_batches().last();
+                return self.keeps_payout(name, returned.map(|(batch, _)| batch));
+            }
+            "custody-reserve payout" => {
+                let lot = self.lot();
+                let returned = match lot.custody_reserve_payout() {
+                    Some(CustodyReservePayout::Made { id, .. }) => Some(id),
+                    _ => None,
+                };
+                return self.keeps_payout(name, returned);
+            }
+            "acknowledge a payout" => {
+                let payout = self.payouts[text(&act["payout"])];
+                let fee = Some(number(&act["onchain_fee"]).into());
+                let acknowledged = self.bb.acknowledge_payout(LotId(1), payout, fee, self.now);
+                return acknowledged.unwrap().is_some();
             }
             "cancel a sale" => return self.cancels(&act),
             "confirm fiat" => return self.confirms(text(&act["sale"])).is_some(),
@@ -149,6 +178,12 @@ impl Desk {
         };
         self.sales.insert(name.to_owned(), opened);
         true
+    }
+
+    fn keeps_payout(&mut self, name: &str, returned: Option<LotEventId>) -> bool {
+        self.payouts
+            .extend(returned.map(|payout| (name.to_owned(), payout)));
+        returned.is_some()
     }
 
     fn cancels(&mut self, act: &Value) -> bool {
@@ -181,9 +216,12 @@ impl Desk {
     fn buyer(&self, act: &Value) -> (SignalNumber, Option<MainnetAddress>) {
         let party = &self.cases["party"][text(&act["p1"])];
         let address = party.get("payout_address");
-        let address = address.map(|name| &self.cases["address"][text(name)]);
-        let destination = address.map(|address| text(address).parse().unwrap());
+        let destination = address.map(|name| self.address(name));
         (signal_number(party), destination)
+    }
+
+    fn address(&self, name: &Value) -> MainnetAddress {
+        text(&self.cases["address"][text(name)]).parse().unwrap()
     }
 
     fn add_after_the_referring_p1(&mut self, name: &str) {
@@ -239,8 +277,12 @@ impl Desk {
         self.bb.lots().unwrap().swap_remove(0).1
     }
 
+    pub fn path(&self) -> PathBuf {
+        database_file(&self.folder)
+    }
+
     pub fn lot_events(&self) -> Vec<(LotEventId, Time, LotEvent)> {
-        let file = Database::open(&database_file(&self.folder)).unwrap();
+        let file = Database::open(&self.path()).unwrap();
         file.lot_events(LotId(1)).unwrap()
     }
 
@@ -321,10 +363,12 @@ fn signal_number(party: &Value) -> SignalNumber {
 }
 
 fn millis(after: &str) -> i64 {
-    let (count, unit) = after.split_at(after.len() - 1);
+    let unit = after.trim_start_matches(|c: char| c.is_ascii_digit());
+    let count = after.strip_suffix(unit).unwrap();
     let seconds = match unit {
         "s" => 1,
         "h" => 60 * 60,
+        " days" => 24 * 60 * 60,
         _ => panic!("{after}"),
     };
     count.parse::<i64>().unwrap() * seconds * 1_000
@@ -354,6 +398,7 @@ fn figure(lot: &Lot, read: &str) -> Value {
         "net_sats" => lot.net_sats().get(),
         "saleable_sats" => lot.saleable_sats().get(),
         "custodial_sats" => lot.custodial_sats().get(),
+        "custody_reserve_payout" => lot.custody_reserve_payout_sats().get(),
         "reserved_fiat" => lot.reserved_fiat().get().into(),
         "recovered_fiat" => lot.recovered_fiat().get().into(),
         _ => panic!("{read}"),

@@ -5,6 +5,7 @@ use crate::adapters::sqlite::{Error, Write};
 use crate::application::payout;
 use crate::domain::lot::{Lot, LotEventId, LotId, PayoutOutput, Time};
 use crate::domain::money::Sats;
+use crate::ports::ElectrumRpc;
 
 const PAYOUTS: &str = "\
 1. Payout batches
@@ -139,11 +140,12 @@ fn acknowledge(
     onchain_fee: Sats,
     batches: &[Batch<'_>],
     write: &mut Write<'_>,
+    electrum: Option<&impl ElectrumRpc>,
     now: Time,
 ) -> Result<(State, String), Error> {
     let mut reply = NOT_ACCEPTED.to_owned();
     if let Some(batch) = batches.iter().find(|batch| batch.id == id)
-        && payout::acknowledge(write, batch.lot, id, Some(onchain_fee), now)?.is_some()
+        && payout::acknowledge(write, batch.lot, id, Some(onchain_fee), electrum, now)?.is_some()
     {
         reply = format!("Payout batch of {} sats acknowledged.", batch.sats());
     }
@@ -163,6 +165,7 @@ impl Screen {
         text: &str,
         write: &mut Write<'_>,
         now: Time,
+        electrum: Option<&impl ElectrumRpc>,
     ) -> Result<(P2Screen, String), Error> {
         let lots = write.lots()?;
         let batches = unacknowledged(&lots);
@@ -193,7 +196,7 @@ impl Screen {
                 Some(sats) => show_or_list(State::Confirm(batch, sats.into()), &batches),
             },
             (State::Confirm(batch, onchain_fee), "2") => {
-                acknowledge(batch, onchain_fee, &batches, write, now)?
+                acknowledge(batch, onchain_fee, &batches, write, electrum, now)?
             }
             (state @ (State::Batch(_) | State::Confirm(..)), _) => show_or_list(state, &batches),
         };
