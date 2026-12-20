@@ -154,7 +154,7 @@ Settle this before Code item `publish-binary`, the first build whose backups mus
 
 Restore replays the lots and clears the tables a restore drops, and checks nothing else ([`restore.rs:41`](src/application/restore.rs)). An encrypted SQLite file with six empty tables, and not the columns BB needs, restored without an error, and BB then could not open it. [Backup](docs/spec/backup.md) says that restore installs nothing when the file is not a BB database.
 
-Proposal: before it installs the copy, restore opens it as BB does and reads every record.
+Proposal: before it installs the copy, restore checks that the file has BB's tables and columns, and reads every record. It checks before BB opens the copy, because opening it creates a missing table.
 
 Not settled:
 
@@ -166,20 +166,20 @@ Not settled:
 
 Settle this with 28, before Code item `expire-offer`.
 
-A later change does not remove the queued send that it replaces. Both of these were reproduced after a network failure:
+BB does not look at a queued send again when a later change affects it. Both of these were reproduced after a network failure:
 
 - A P1 gets the offers on two offered lots, one after the other, and can accept only the second.
-- After P2 changes the backup holder, a queued backup keeps going to the old one, and the new one gets none until BB restarts.
+- After P2 changes the backup holder, BB keeps trying to send the queued backup to the old one. The new one gets a backup only after the old send leaves the queue, or after BB restarts.
 
 The first PR 21 note below has the same cause.
 
-Proposal: each queued send records what it is for, and the change that replaces it removes it.
+Proposal: each queued send records what it is for, and a change that makes it wrong removes it. An offer on a second lot does not make the first one wrong, because that P1 is owed both. 28 decides how a P1 can accept either.
 
 ## 32. Does BB check one exchange's price against the other?
 
 Settle this before Code item `publish-binary`.
 
-Spot is the price of CoinDCX's latest trade, and BB asks Zebpay only when CoinDCX gives none ([sale](docs/spec/sale.md)). One odd trade inside the accepted range sets the price of each sale for at least 5 minutes. The base price stops a sale that is too cheap for P2. Nothing stops one that is too dear for the P1.
+Spot is the price of CoinDCX's latest trade, and BB asks Zebpay only when CoinDCX gives none ([sale](docs/spec/sale.md)). One odd trade inside the accepted range sets the price of each sale a P1 opens with Buy for at least 5 minutes. An offer is priced from the lot's base price, so it is not affected. The base price stops a sale that is too cheap for P2. Nothing stops one that is too dear for the P1.
 
 Not settled:
 
@@ -196,7 +196,7 @@ BB also answers the messages it had already read before any new one. If answerin
 ## Small fixes
 
 - [`address.rs:77`](domain/src/address.rs): The Base58 check has no length limit. A text of 65,536 characters took 2.4 seconds on a Mac. Gemini.
-- [`pricing.rs:48`](domain/src/pricing.rs): After the phone's clock is set back, BB takes a kept spot as fresh until the clock passes the time it was fetched. [`price_oracle.rs:53`](src/adapters/price_oracle.rs) reads the age of a CoinDCX trade the same way. Codex.
+- [`pricing.rs:48`](domain/src/pricing.rs): After the phone's clock is set back, BB takes a kept spot as fresh until the clock is 5 minutes past the time it was fetched, however long that takes. [`price_oracle.rs:53`](src/adapters/price_oracle.rs) reads the age of a CoinDCX trade the same way. Codex.
 - [`sqlite.rs:61`](src/adapters/sqlite.rs): The database ignores case only for ASCII letters, so it takes both `Zoë` and `ZOË`. [P1](docs/spec/p1.md) says it refuses the second. The menus do refuse it. Gemini and Codex.
 - [`sqlite.rs:303`](src/adapters/sqlite.rs): `lot_event` has no index on its lot, and the bot reads every lot on each pass of its loop. With 100 lots and 5,100 events, one read took 18 ms, and 6 ms with an index. All three.
 - [`sqlite.rs:29`](src/adapters/sqlite.rs): The comment says that an answered message leaves no text in the file. The `-wal` file can still hold it, as 16 says. Claude.
