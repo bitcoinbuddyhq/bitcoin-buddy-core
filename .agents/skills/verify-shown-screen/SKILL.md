@@ -125,4 +125,4 @@ Left out:
 - Sale expiry, the other way a sale ends. No Code item on `main` builds it yet.
 - P2's `menu` and onboarding's `start`. They share `answer_read`, `open_screen`, and `answered` with a wake word, but the model and the replay have only P1s who finished onboarding.
 - A screen that changed under its sender with no new send, such as a list whose record changed. [Menu](../../../docs/spec/menu.md) has its own rule for that.
-- Restore, which empties all four tables in one write, two bots on one database (ISSUE.md 8), and disappearing messages.
+- Restore, which empties all four tables in one write, two bots on one database, and disappearing messages.

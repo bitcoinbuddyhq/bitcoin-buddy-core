@@ -66,6 +66,12 @@ sats = 0
 fiat = 4_000
 send = "later"
 
+[act.send_now_of_545_sats]
+kind = "record an external sale"
+sats = 545
+fiat = 40
+send = { now = "ar0s" }
+
 [terms.costliest]
 net_sats = 184_467_440_738
 acquisition_price = 100_000_000
@@ -428,6 +434,7 @@ case = [
   { refuse = "external_sale_over_purchase_cost", given = "recorded" },
   { refuse = "external_sale_over_saleable_sats", given = "recorded" },
   { refuse = "external_sale_for_no_sats", given = "recorded" },
+  { refuse = "send_now_of_545_sats", given = "recorded" },
   { refuse = "external_sale_priced_above_fiat", given = "costliest_recorded" },
   { refuse = "p1_opens_sale_for_no_fiat", given = "recorded" },
   { refuse = "external_sale_for_no_fiat", given = "locked" },

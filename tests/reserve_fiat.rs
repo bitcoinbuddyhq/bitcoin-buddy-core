@@ -1006,6 +1006,20 @@ fn after_that_address_confirm_opens_46480_for_448000_sats_with_that_destination_
 }
 
 #[test]
+fn after_a_restart_at_the_address_prompt_with_spot_now_6000000_the_address_says_sats_are_not_available_and_opens_no_sale()
+ {
+    let folder = Folder::fresh();
+    let mut chat = on_the_46480_price_screen(&folder, wren());
+    chat.send("1");
+    let mut chat = after_a_restart_spot_is_now(chat, &folder, 6_000_000);
+    let reply = chat.send_at(FIVE_MINUTES, ADDRESS);
+    assert_eq!(
+        (reply.as_deref(), chat.open_sales()),
+        (Some(SATS_NOT_AVAILABLE), vec![vec![]])
+    );
+}
+
+#[test]
 fn with_no_restart_spot_moving_to_10000000_on_the_price_screen_gives_those_same_replies() {
     let folder = Folder::fresh();
     let mut chat = on_the_46480_price_screen(&folder, wren());

@@ -1763,7 +1763,7 @@ Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin, 2 Nov 2026
 0. Go back
 ```
 
-`1` replies `There are no more purchases.`, then that screen. `2` and `3` each reply `To be implemented.`, then that screen. `9` repeats it, and `abc` gets no reply. `0` shows the P1 main menu. Standing alone, P2 confirmed that fiat on 31 December 2026 at 23:59:59, and the row ends in `31 Dec 2026`. Standing alone, P2 confirmed it one second later, and the row ends in `1 Jan 2027`. Standing alone, P2 confirmed it on 29 February 2028 at 12:00, and the row ends in `29 Feb 2028`.
+`1` replies `There are no more purchases.`, then that screen. `2` and `3` each reply `To be implemented.`, then that screen. `9` repeats it, and `abc` gets no reply. `0` shows the P1 main menu. Standing alone, P2 confirmed that fiat on 31 December 2026 at 23:59:59, and the row ends in `31 Dec 2026`. Standing alone, P2 confirmed it one second later, and the row ends in `1 Jan 2027`. Standing alone, P2 confirmed it on 29 February 2028 at 12:00, and the row ends in `29 Feb 2028`. Standing alone, that sale opened on 1 November 2026 at 16:00 and P2 confirmed its fiat on 2 November 2026 at 15:00, and the row ends in `2 Nov 2026`.
 
 Given eleven completed purchases for that P1, the first page shows ten rows, newest first. The oldest ten are of fiat 1,001 through 1,010, one more each day from 1 September 2026, and the newest is the one above. The first page starts with that row and ends with the row of fiat 1,002. `1` there shows:
 
@@ -1819,7 +1819,7 @@ Given the worked self-custody P1 at Buy's Other amount prompt, spot 8,000,000 pe
 
 The price cases run with Code item `reserve-fiat`. Given that price screen, with spot still 8,000,000 per bitcoin, `1` leads to the address prompt. Standing alone, spot is now 10,000,000 per bitcoin. `1` shows fiat 46,480, 448,000 sats, price 10,375,000 per bitcoin, premium 3.75%, and Confirm. No sale opens. Reserved fiat stays 0. `1` then leads to the address prompt, and `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` opens a sale of fiat 46,480 and sale allocation 448,000 sats. Standing alone, a custody-mode P1 with base premium 4% and no completed purchase in the 30 days is on that price screen, and spot is now 10,000,000 per bitcoin. `1` shows those same figures. `1` then opens a sale of fiat 46,480 and sale allocation 448,000 sats, with no address and no destination. Standing alone, spot is now 6,000,000 per bitcoin. `1` says sats are not available for sale now, and opens no sale. Standing alone, there is now no spot. `1` says there is no price, and no sale opens. Standing alone, that custody-mode P1 names `46480` at spot 10,000,000 per bitcoin, and spot is now 8,000,000 per bitcoin. `1` shows fiat 46,480, 560,000 sats, price 8,300,000 per bitcoin, premium 3.75%, and Confirm. No sale opens. Reserved fiat stays 0.
 
-Given that P1 at the address prompt, with spot still 8,000,000 per bitcoin, `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` opens a sale of fiat 46,480 and sale allocation 560,000 sats. Standing alone, spot is now 10,000,000 per bitcoin. That address shows the price screen with 448,000 sats and price 10,375,000 per bitcoin, and no sale opens. `1` opens a sale of fiat 46,480 and sale allocation 448,000 sats with that destination, and does not ask for the address.
+Given that P1 at the address prompt, with spot still 8,000,000 per bitcoin, `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` opens a sale of fiat 46,480 and sale allocation 560,000 sats. Standing alone, spot is now 10,000,000 per bitcoin. That address shows the price screen with 448,000 sats and price 10,375,000 per bitcoin, and no sale opens. `1` opens a sale of fiat 46,480 and sale allocation 448,000 sats with that destination, and does not ask for the address. Standing alone, spot is now 6,000,000 per bitcoin. That address says `Sats are not available for sale now.`, with `0. Go back` on the line below it, and no sale opens.
 
 With Code item `reserve-fiat`, and no restart, spot moving to 10,000,000 per bitcoin while that price screen, or that address prompt, is open gives those same replies.
 
@@ -1827,6 +1827,6 @@ Given that P1's open sale of fiat 46,480, the pay screen's `1` tells P2. The sal
 
 This runs with Code item `accept-offer`. Given the worked P1's offer, `1` prompts for the address. These two run with Code item `expire-offer`. Given that offer, and then offer expiry, `1` says the offer has expired. Given that offer's address prompt, and then offer expiry, `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` says the offer has expired. Neither opens a sale.
 
-With Code item `confirm-fiat`, given that P1's eleven completed purchases and the first page of Purchases, `1` shows the one remaining.
+With Code item `confirm-fiat`, given that P1's eleven completed purchases and the second page of Purchases, `1` replies `There are no more purchases.`, then that page.
 
 With Code item `payout-batch`, BB restarts before every message from the closing lot's screen with its `7` row through Pay now, P2 main `2`, Payout batches, and that batch to its `0`. No reply changes, and one payout batch is returned.

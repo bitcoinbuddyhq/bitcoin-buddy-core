@@ -369,6 +369,29 @@ fn after_ada_the_database_file_refuses_another_p1_row_with_nickname_north() {
     );
 }
 
+fn stored_after_ada(p1: NewP1, column: &str) -> u32 {
+    let (folder, mut bb) = fresh();
+    for p1 in [ada(), p1] {
+        bb.add_p1(p1).unwrap().unwrap();
+    }
+    let file = Connection::open(folder.path().join("bitcoin-buddy.db")).unwrap();
+    let select = format!("SELECT {column} FROM p1 WHERE id = 2");
+    file.query_row(&select, (), |row| row.get(0)).unwrap()
+}
+
+#[test]
+fn the_p1_table_holds_a_base_premium_of_5_percent_as_500_and_referral_shares_of_50_and_2_5_percent_as_5000_and_250()
+ {
+    assert_eq!(
+        (
+            stored_after_ada(bea(), "base_premium"),
+            stored_after_ada(cid(None), "referral_share"),
+            stored_after_ada(cid(Some("2.5%")), "referral_share")
+        ),
+        (500, 5_000, 250)
+    );
+}
+
 fn taken_after_ada(values: [&str; 5], insert: fn(&str) -> String) -> Vec<&str> {
     let (folder, mut bb) = fresh();
     bb.add_p1(ada()).unwrap().unwrap();

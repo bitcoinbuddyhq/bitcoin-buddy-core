@@ -7,6 +7,7 @@ use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
+use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
 use onboarded::add_onboarded;
 use sends::answer_sends;
@@ -20,6 +21,7 @@ const SECOND: i64 = 1_000;
 const DAY: i64 = 24 * 60 * 60 * SECOND;
 
 const AT_1500_IST_ON_1_SEPTEMBER_2026: i64 = 1_788_255_000_000;
+const AT_1600_IST_ON_1_NOVEMBER_2026: i64 = 1_793_529_000_000;
 const AT_1500_IST_ON_2_NOVEMBER_2026: i64 = 1_793_611_800_000;
 const AT_235959_IST_ON_31_DECEMBER_2026: i64 = 1_798_741_799_000;
 const AT_1200_IST_ON_29_FEBRUARY_2028: i64 = 1_835_418_600_000;
@@ -139,16 +141,25 @@ impl Desk {
     }
 
     fn completes_a_purchase(&mut self, p1: &str, fiat: u64, confirmed: i64) {
-        let (p1, now) = (p1.parse().unwrap(), Time(confirmed));
+        let sale = self.opens_a_sale(p1, fiat, confirmed);
+        self.confirms_fiat(sale, confirmed);
+    }
+
+    fn opens_a_sale(&mut self, p1: &str, fiat: u64, at: i64) -> SaleRef {
+        let p1 = p1.parse().unwrap();
         let request = Request::Fiat(fiat.into());
         let destination = Some(ADDRESS.parse().unwrap());
         let opened = self
             .bb
-            .open_sale(&p1, request, destination, now, &self.oracle);
+            .open_sale(&p1, request, destination, Time(at), &self.oracle);
         let Some(SaleOutcome::Opened { sale, .. }) = opened.unwrap() else {
             panic!("no sale of {fiat} opened");
         };
-        self.bb.confirm_fiat(sale, now).unwrap();
+        sale
+    }
+
+    fn confirms_fiat(&mut self, sale: SaleRef, at: i64) {
+        self.bb.confirm_fiat(sale, Time(at)).unwrap();
         answer_sends(&mut self.bb);
     }
 
@@ -274,6 +285,14 @@ fn a_purchase_confirmed_on_29_february_2028_ends_in_29_feb_2028() {
 }
 
 #[test]
+fn a_purchase_whose_sale_opened_the_day_before_ends_in_the_date_p2_confirmed_the_fiat() {
+    let mut desk = Desk::new();
+    let sale = desk.opens_a_sale(WREN, 46_480, AT_1600_IST_ON_1_NOVEMBER_2026);
+    desk.confirms_fiat(sale, AT_1500_IST_ON_2_NOVEMBER_2026);
+    assert_eq!(desk.opens_purchases().as_deref(), Some(THE_ONE_PURCHASE));
+}
+
+#[test]
 fn of_eleven_purchases_the_first_page_shows_the_newest_ten_newest_first() {
     let mut desk = Desk::with_eleven_purchases();
     let shown = desk.opens_purchases().unwrap();
@@ -330,9 +349,14 @@ fn back_on_the_second_page_shows_the_p1_main_menu() {
 }
 
 #[test]
-fn after_a_restart_next_page_on_the_first_page_of_eleven_shows_the_one_remaining() {
+fn after_a_restart_next_page_on_the_second_page_of_eleven_says_there_are_no_more_purchases_then_that_page()
+ {
     let mut desk = Desk::with_eleven_purchases();
     desk.opens_purchases();
+    desk.send("1");
     let mut desk = desk.restart();
-    assert_eq!(desk.send("1").as_deref(), Some(THE_ONE_REMAINING));
+    assert_eq!(
+        desk.send("1"),
+        Some(below("There are no more purchases.", THE_ONE_REMAINING))
+    );
 }

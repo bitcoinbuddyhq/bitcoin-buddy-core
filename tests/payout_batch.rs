@@ -19,6 +19,7 @@ use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, Offering, Recorded, Sending, Time,
 };
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
+use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{Message, NewP1, Sender, SignalNumber};
 use bitcoin_buddy::ports::Clock;
 use onboarded::add_onboarded;
@@ -93,6 +94,11 @@ fn open(folder: &Folder) -> Bb {
 
 /// Wren's purchase of 50,000 sats for 4,200 fiat, confirmed at `at`.
 fn wren_completes_a_purchase(bb: &mut Bb, custody_mode: CustodyMode, at: Time) {
+    let sale = wren_opens_a_sale(bb, custody_mode, at);
+    bb.confirm_fiat(sale, at).unwrap().unwrap();
+}
+
+fn wren_opens_a_sale(bb: &mut Bb, custody_mode: CustodyMode, at: Time) -> SaleRef {
     add_onboarded(bb, wren(custody_mode));
     let p1: SignalNumber = WREN.parse().unwrap();
     let request = Request::Fiat(4_200.into());
@@ -101,7 +107,7 @@ fn wren_completes_a_purchase(bb: &mut Bb, custody_mode: CustodyMode, at: Time) {
     let Some(SaleOutcome::Opened { sale, .. }) = opened.unwrap() else {
         panic!("Wren's sale opens");
     };
-    bb.confirm_fiat(sale, at).unwrap().unwrap();
+    sale
 }
 
 fn records_the_send_now_sale(bb: &mut Bb, lot: LotId, at: Time) {
@@ -197,6 +203,20 @@ fn a_send_now_external_sale_recorded_at_8_march_1500_is_in_the_payout_batch_due_
     let first = batch(LOT_1, &[THE_PURCHASE]);
     let second = batch(LOT_1, &[THE_SEND_NOW_SALE]);
     assert_eq!(returned, [vec![first.clone()], vec![first, second]]);
+}
+
+#[test]
+fn a_purchase_whose_sale_opened_at_8_march_1400_and_was_confirmed_at_1600_is_in_the_payout_batch_due_on_15_march()
+ {
+    let folder = Folder::fresh();
+    let mut bb = the_worked_lot_recorded_on_1_march(&folder);
+    let sale = wren_opens_a_sale(&mut bb, CustodyMode::SelfCustody, march(8, 14, 0));
+    bb.confirm_fiat(sale, march(8, 16, 0)).unwrap().unwrap();
+    let returned = [march(8, 16, 0), march(15, 15, 0)].map(|now| {
+        bb.payouts_due(now).unwrap();
+        batches(&bb)
+    });
+    assert_eq!(returned, [vec![], vec![batch(LOT_1, &[THE_PURCHASE])]]);
 }
 
 #[test]
@@ -327,6 +347,25 @@ fn the_clock_returns_one_payout_batch_for_each_of_two_lots() {
             batch(LOT_1, &[THE_PURCHASE]),
             batch(LOT_2, &[THE_SEND_NOW_SALE])
         ]
+    );
+}
+
+#[test]
+fn of_lots_recorded_on_1_and_2_march_the_next_payout_batch_due_is_the_second_lots_on_9_march() {
+    let folder = Folder::fresh();
+    let mut bb = the_worked_lot_recorded_on_1_march(&folder);
+    bb.record_lot(the_worked_lot(), march(2, 15, 0)).unwrap();
+    for lot in [LOT_1, LOT_2] {
+        records_the_send_now_sale(&mut bb, lot, march(8, 16, 0));
+    }
+    let next = bb.payouts_due(march(8, 16, 0)).unwrap();
+    bb.payouts_due(march(9, 15, 0)).unwrap();
+    assert_eq!(
+        (next, batches(&bb)),
+        (
+            Some(march(9, 15, 0)),
+            vec![batch(LOT_2, &[THE_SEND_NOW_SALE])]
+        )
     );
 }
 

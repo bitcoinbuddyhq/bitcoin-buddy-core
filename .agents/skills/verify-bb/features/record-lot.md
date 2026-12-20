@@ -43,6 +43,6 @@ Preconditions:
 
 - `--spot` must come before `--deposit-address`. `dev` takes no other order.
 - The deposit address is kept in no lot event. The confirm screen is its only proof.
-- 4/7 takes any text as a fiat account.
+- The fiat-account prompt at 4/7 takes any text.
 - Amounts are typed without grouping, as in `8500000`. Replies show Indian grouping, as in `Rs. 85,00,000`.
 - [baselines/lot-1.txt](../baselines/lot-1.txt) plays the first lot above: `$B play .agents/skills/verify-bb/baselines/lot-1.txt`.
