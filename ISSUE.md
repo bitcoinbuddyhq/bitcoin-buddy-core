@@ -135,8 +135,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 ## PR 19
 
-- [`signal_cli.rs:331`](src/adapters/signal_cli.rs): The bot asks for one file at a time, and stops at the first that gets no answer within 5 seconds. It never asks for the later files of that message. Write every request first, then wait for the answers under the one deadline. Codex and Grok.
-- [`fake_signal_cli.rs:729`](tests/fake_signal_cli.rs): No test fails when each file gets its own 5 seconds, because the bot stops at the first that times out. Codex.
 - [`signal_cli.rs:326`](src/adapters/signal_cli.rs): Writing a `getAttachment` request is outside the 5 seconds, so the bot waits longer while signal-cli reads nothing. CodeRabbit.
 - [`bot.rs:46`](src/bot.rs): The loop sends what is due before it handles what it read while it checked P2's files. Code item `expire-sale` must handle an I've paid read then before it sends sale expiry, or a sale ends on an I've paid that arrived in time. Claude.
 
@@ -144,10 +142,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`outbound.rs:131`](src/adapters/sqlite/outbound.rs): A cancel or a fiat confirmation finds that P1's unsent pay screens by recipient and text, so it also drops an unsent announcement whose text is exactly that pay screen. A column on `outbound` that names the screen a send shows would tell them apart. Codex.
 - [`buy.rs:148`](src/application/menu/buy.rs): A `1` or `2` that a P1 sent on a cancelled sale's pay screen can arrive after the pay screen of that P1's next sale. It then marks I've paid on the next sale, or cancels it. BB reads a digit on the screen its sender has now, and `Message` carries no time. The delivery receipt that 24 proposes does not stop it. CodeRabbit.
-
-## PR 27
-
-- [`external_sale.rs:268`](src/application/menu/inventory/external_sale.rs): Bank details that P2 typed as numbered lines, such as `2. IFSC: ...`, look like rows of the fiat account menu. `2` opens BB's row 2, and the confirm names that account. Other screens also show typed text as typed. Codex, which rated it major.
 
 ## PR 31
 
