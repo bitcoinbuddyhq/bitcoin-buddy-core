@@ -166,7 +166,7 @@ Not settled:
 
 Settle this with 28, before Code item `expire-offer`.
 
-BB does not look at a queued send again when a later change affects it. Both of these were reproduced after a network failure:
+A cancel or a fiat confirmation removes that P1's queued pay screens. Other changes leave a queued send as it was. Both of these were reproduced after a network failure:
 
 - A P1 gets the offers on two offered lots, one after the other, and can accept only the second.
 - After P2 changes the backup holder, BB keeps trying to send the queued backup to the old one. The new one gets a backup only after the old send leaves the queue, or after BB restarts.
@@ -179,7 +179,7 @@ Proposal: each queued send records what it is for, and a change that makes it wr
 
 Settle this before Code item `publish-binary`.
 
-Spot is the price of CoinDCX's latest trade, and BB asks Zebpay only when CoinDCX gives none ([sale](docs/spec/sale.md)). One odd trade inside the accepted range sets the price of each sale a P1 opens with Buy for at least 5 minutes. An offer is priced from the lot's base price, so it is not affected. The base price stops a sale that is too cheap for P2. Nothing stops one that is too dear for the P1.
+Spot is the price of CoinDCX's latest trade, and BB asks Zebpay only when CoinDCX gives none ([sale](docs/spec/sale.md)). One odd trade inside the accepted range sets the price of each sale a P1 opens with Buy for at least 5 minutes. An offer is priced from the lot's base price, so it is not affected. The base price stops a sale that is too cheap for P2. Nothing marks a price as too dear for the P1, who sees the price and confirms it before the sale opens.
 
 Not settled:
 
@@ -191,7 +191,7 @@ Settle this before Code item `publish-binary`. The phone check shows how often i
 
 BB exits when its connection to signal-cli fails, and no spec says what starts it again.
 
-BB also answers the messages it had already read before any new one. If answering one of them stops BB, it stops BB again at every start. No such message is known: about 930,000 random steps, with sales, restarts, and failed sends, found none. Dropping a message after several failures could lose an I've paid, so that needs an ADR.
+BB also answers the messages it had already read before any new one. A write that failed once works after the restart. A message that fails every time would stop BB at every start. No such message is known: about 930,000 random steps, with sales, restarts, and failed sends, found none. Dropping a message after several failures could lose an I've paid, so that needs an ADR.
 
 ## Small fixes
 
