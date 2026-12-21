@@ -2,9 +2,10 @@ use serde_json::{Map, Value, json};
 
 use super::super::{number, row};
 use super::fiat_accounts;
+use crate::domain::currency::Currency;
 use crate::domain::fiat_account::{FiatAccountId, FiatAccounts, Takes};
 use crate::domain::lot::{ExternalSale, LOWEST_SEND_NOW, Lot, LotId, Sending};
-use crate::domain::money::{Fiat, Rupees, Sats};
+use crate::domain::money::{Fiat, Sats};
 
 const NOTE_MENU: &str = "\
 Add a note? You can skip it.
@@ -168,7 +169,7 @@ impl Step {
     }
 
     /// `lot` names the lot on the confirm.
-    pub(super) fn show(&self, lot: LotId, held: &Lot) -> String {
+    pub(super) fn show(&self, lot: LotId, held: &Lot, currency: Currency) -> String {
         let prompt = match self {
             Self::Sats => "Enter the sats sold.",
             Self::Fiat(_) => "Enter the fiat received, like 10,000.",
@@ -176,8 +177,8 @@ impl Step {
             Self::Recipient(_) => "Enter the recipient's bitcoin address.",
             Self::NoteMenu(_) => return NOTE_MENU.to_owned(),
             Self::SendMenu(_) => return SEND_MENU.to_owned(),
-            Self::FiatAccount(..) => return fiat_account_menu(held),
-            Self::Confirm(sale) => return confirm(lot, held, sale),
+            Self::FiatAccount(..) => return fiat_account_menu(held, currency),
+            Self::Confirm(sale) => return confirm(lot, held, sale, currency),
         };
         format!("{prompt}\n0. Go back")
     }
@@ -273,7 +274,7 @@ fn takes_on_any(lot: &Lot, fiat: Fiat, sats: Sats) -> bool {
     accounts.any(|account| lot.takes_external_sale(account.id, fiat, sats))
 }
 
-fn fiat_account_menu(lot: &Lot) -> String {
+fn fiat_account_menu(lot: &Lot, currency: Currency) -> String {
     let accounts = &lot.recorded().fiat_accounts;
     let which = match accounts {
         FiatAccounts::PaymentSlots(_) => "Which payment slot?",
@@ -281,7 +282,7 @@ fn fiat_account_menu(lot: &Lot) -> String {
     };
     let rows = accounts.each().zip(1..).map(|(account, row)| {
         let line = match account.takes {
-            Takes::Exactly(_) => fiat_accounts::line(account.id, lot),
+            Takes::Exactly(_) => fiat_accounts::line(account.id, lot, currency),
             Takes::AnyFiat | Takes::UpTo(_) => account.name.to_owned(),
         };
         // So that no line of bank details looks like a row.
@@ -291,7 +292,7 @@ fn fiat_account_menu(lot: &Lot) -> String {
     format!("{which}\n{}0. Go back", rows.collect::<String>())
 }
 
-fn confirm(lot: LotId, held: &Lot, sale: &ExternalSale) -> String {
+fn confirm(lot: LotId, held: &Lot, sale: &ExternalSale, currency: Currency) -> String {
     let price = sale.price().expect("the wizard takes only fiat above 0");
     let note = sale
         .note
@@ -309,7 +310,7 @@ fn confirm(lot: LotId, held: &Lot, sale: &ExternalSale) -> String {
         let account = account.expect("P2 picks a fiat account of the lot");
         match account.takes {
             Takes::Exactly(fiat) => {
-                let slot = fiat_accounts::payment_slot(account.name, fiat);
+                let slot = fiat_accounts::payment_slot(account.name, fiat, currency);
                 format!("Payment slot: {slot}\n")
             }
             Takes::AnyFiat | Takes::UpTo(_) => format!("Fiat account: {}\n", account.name),
@@ -326,7 +327,7 @@ fn confirm(lot: LotId, held: &Lot, sale: &ExternalSale) -> String {
          0. Go back",
         lot.0,
         sale.sats,
-        Rupees(sale.fiat),
-        Rupees(price.nearest_per_bitcoin()),
+        currency.show(sale.fiat),
+        currency.show(price.nearest_per_bitcoin()),
     )
 }

@@ -1,6 +1,5 @@
 //! Sats, fiat, and rates. Only this module converts one into another or rounds.
 
-use alloc::string::ToString;
 use core::fmt;
 use core::iter::Sum;
 use core::num::{NonZeroU64, TryFromIntError};
@@ -11,7 +10,7 @@ const SATS_PER_BITCOIN: u64 = 100_000_000;
 /// 100%, in a [`Percent`]'s hundredths.
 const ONE_HUNDRED_PERCENT: NonZeroU64 = NonZeroU64::new(10_000).unwrap();
 
-fn with_commas(f: &mut fmt::Formatter<'_>, whole: u128) -> fmt::Result {
+pub(crate) fn with_commas(f: &mut fmt::Formatter<'_>, whole: u128) -> fmt::Result {
     let mut unit = 1;
     while whole / unit >= 1000 {
         unit *= 1000;
@@ -141,26 +140,6 @@ impl Fiat {
 impl From<u64> for Fiat {
     fn from(fiat: u64) -> Self {
         Self(fiat)
-    }
-}
-
-/// A fiat amount as `Rs.` and Indian grouping, which groups the last three digits and then every
-/// two above them.
-#[derive(Clone, Copy, Debug)]
-pub struct Rupees(pub Fiat);
-
-impl fmt::Display for Rupees {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let digits = self.0.0.to_string();
-        f.write_str("Rs. ")?;
-        for (nth, digit) in digits.chars().enumerate() {
-            let left = digits.len() - nth;
-            if nth > 0 && left >= 3 && left % 2 == 1 {
-                f.write_str(",")?;
-            }
-            write!(f, "{digit}")?;
-        }
-        Ok(())
     }
 }
 

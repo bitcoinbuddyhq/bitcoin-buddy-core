@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use super::{P1_MAIN_MENU, P1Answer, P1Screen, TO_BE_IMPLEMENTED, is_digit, priced_line};
 use crate::adapters::sqlite::{Error, Write};
 use crate::domain::SignalNumber;
+use crate::domain::currency::Currency;
 use crate::domain::lot::Time;
 use crate::domain::sale::{CompletedPurchase, completed_purchases_of};
 
@@ -41,9 +42,14 @@ impl Screen {
         let lots = write.lots()?;
         let purchases = completed_purchases_of(id, &lots);
         let shown = purchases.chunks(PURCHASES_PER_PAGE).nth(page);
+        let currency = write.desk_currency()?;
+        let rows = |shown: &[CompletedPurchase<'_>]| {
+            let rows = shown.iter().map(|purchase| row(purchase, currency));
+            rows.collect::<Vec<_>>().join("\n")
+        };
         Ok(shown.map(|shown| Self {
             page,
-            rows: shown.iter().map(row).collect::<Vec<_>>().join("\n"),
+            rows: rows(shown),
         }))
     }
 
@@ -90,9 +96,9 @@ impl Screen {
     }
 }
 
-fn row(purchase: &CompletedPurchase<'_>) -> String {
+fn row(purchase: &CompletedPurchase<'_>, currency: Currency) -> String {
     let opened = purchase.opened;
-    let figures = priced_line(opened.fiat, opened.sats, opened.price);
+    let figures = priced_line(opened.fiat, opened.sats, opened.price, currency);
     format!("{figures}, {}", date(purchase.confirmed))
 }
 

@@ -4,9 +4,10 @@ use super::buy::{self, ADDRESS_PROMPT, decode_priced, decode_rate, encode_priced
 use super::{NOT_ACCEPTED, P1Answer, P1Screen, TO_BE_IMPLEMENTED, is_digit, priced_line, row};
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::sale::{self, AcceptanceOutcome};
+use crate::domain::currency::Currency;
 use crate::domain::fiat_account::FiatAccountId;
 use crate::domain::lot::{LotId, NoAcceptance, Screenshot, Time};
-use crate::domain::money::{FiatPerBitcoin, Rupees};
+use crate::domain::money::FiatPerBitcoin;
 use crate::domain::pricing::Priced;
 use crate::domain::{File, MainnetAddress, SignalNumber};
 
@@ -89,12 +90,13 @@ impl Screen {
         }
     }
 
-    pub(super) fn show(&self) -> String {
+    pub(super) fn show(&self, currency: Currency) -> String {
         if self.is_at_the_address_prompt() {
             return ADDRESS_PROMPT.to_owned();
         }
-        let line = |priced: &Priced| priced_line(priced.fiat, priced.sats(), priced.price);
-        let base_price = Rupees(self.base_price.nearest_per_bitcoin());
+        let line =
+            |priced: &Priced| priced_line(priced.fiat, priced.sats(), priced.price, currency);
+        let base_price = currency.show(self.base_price.nearest_per_bitcoin());
         let base_price = format!("Base price: {base_price} per bitcoin");
         match &self.offered {
             Offered::DefaultTradeAmount(priced) => {
@@ -177,7 +179,7 @@ impl Screen {
             (Step::Address(_), "0") => P1Answer::shows(P1Screen::Offer(self.at(Step::Offer))),
             (Step::Address(slot), _) => match text.parse() {
                 Ok(address) => self.accept(slot, Some(address), sender, write, now)?,
-                Err(_) => self.repeats_below(NOT_ACCEPTED),
+                Err(_) => self.repeats_below(NOT_ACCEPTED, write)?,
             },
             (Step::Offer, _) if is_digit(text) => P1Answer::shows(P1Screen::Offer(self)),
             (Step::Offer, _) => P1Answer::stays(Some(P1Screen::Offer(self))),
@@ -203,11 +205,14 @@ impl Screen {
                 P1Answer::shows(P1Screen::Offer(self.at(Step::Address(payment_slot))))
             }
             AcceptanceOutcome::NoOffer => panic!("this screen is the offer"),
-            AcceptanceOutcome::NoSale(why) => self.at(Step::Offer).repeats_below(match why {
-                NoAcceptance::DoesNotFit => DOES_NOT_FIT,
-                NoAcceptance::PaymentSlotTaken => PAYMENT_SLOT_TAKEN,
-                NoAcceptance::OfferExpired | NoAcceptance::ClosedAtLoss => TO_BE_IMPLEMENTED,
-            }),
+            AcceptanceOutcome::NoSale(why) => {
+                let line = match why {
+                    NoAcceptance::DoesNotFit => DOES_NOT_FIT,
+                    NoAcceptance::PaymentSlotTaken => PAYMENT_SLOT_TAKEN,
+                    NoAcceptance::OfferExpired | NoAcceptance::ClosedAtLoss => TO_BE_IMPLEMENTED,
+                };
+                self.at(Step::Offer).repeats_below(line, write)?
+            }
         })
     }
 
@@ -215,8 +220,8 @@ impl Screen {
         Self { step, ..self }
     }
 
-    fn repeats_below(self, line: &str) -> P1Answer<'static> {
-        let reply = format!("{line}\n{}", self.show());
-        P1Answer::replies(Some(P1Screen::Offer(self)), reply)
+    fn repeats_below(self, line: &str, write: &Write<'_>) -> Result<P1Answer<'static>, Error> {
+        let reply = format!("{line}\n{}", self.show(write.desk_currency()?));
+        Ok(P1Answer::replies(Some(P1Screen::Offer(self)), reply))
     }
 }

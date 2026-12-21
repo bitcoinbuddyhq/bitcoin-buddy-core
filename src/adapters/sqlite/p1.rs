@@ -1,7 +1,9 @@
 use rusqlite::{Connection, OptionalExtension, Row};
 
+use super::currency::desk_currency;
 use super::lot_event::{custody_mode, decode_custody_mode};
 use super::{ActiveSender, Database, Error, Onboarding, Write};
+use crate::domain::currency::Currency;
 use crate::domain::lot::Time;
 use crate::domain::minimum_buy::DefaultMinimumBuy;
 use crate::domain::money::{Fiat, Percent};
@@ -32,10 +34,11 @@ impl Write<'_> {
 
     /// The P1 with `number`, or none for a number that is no P1's.
     pub(crate) fn p1(&self, number: &SignalNumber) -> Result<Option<P1>, Error> {
+        let currency = desk_currency(&self.transaction)?;
         let p1 = self.transaction.query_row(
             &format!("{SELECT_P1} WHERE p1.signal_number = ?1"),
             (number.as_str(),),
-            decode,
+            |row| decode(row, currency),
         );
         Ok(p1.optional()?.map(|(_, p1)| p1))
     }
@@ -146,12 +149,14 @@ fn active_sender(connection: &Connection, sender: &Sender) -> Result<Option<Acti
 }
 
 fn p1s(connection: &Connection) -> Result<Vec<(P1Id, P1)>, Error> {
+    let currency = desk_currency(connection)?;
     let mut p1s = connection.prepare_cached(&format!("{SELECT_P1} ORDER BY p1.id"))?;
-    let rows = p1s.query_map((), decode)?;
+    let rows = p1s.query_map((), |row| decode(row, currency))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-fn decode(row: &Row<'_>) -> rusqlite::Result<(P1Id, P1)> {
+/// A P1 recorded on a desk whose currency is `currency`.
+fn decode(row: &Row<'_>, currency: Currency) -> rusqlite::Result<(P1Id, P1)> {
     let (id, signal_number, display_name, nickname, base_premium, amount, mode) =
         <(u32, String, String, String, u32, i64, String)>::try_from(row)?;
     let (referring_p1, share): (Option<String>, Option<u32>) = (row.get(7)?, row.get(8)?);
@@ -167,7 +172,7 @@ fn decode(row: &Row<'_>) -> rusqlite::Result<(P1Id, P1)> {
         nickname,
         base_premium: Percent::hundredths(base_premium).try_into().expect(wrote),
         introduction,
-        default_trade_amount: DefaultTradeAmount::new(amount, DefaultMinimumBuy::lowest())
+        default_trade_amount: DefaultTradeAmount::new(amount, DefaultMinimumBuy::lowest(currency))
             .expect(wrote),
         custody_mode: decode_custody_mode(&mode).expect(wrote),
         deactivated: row.get(9)?,

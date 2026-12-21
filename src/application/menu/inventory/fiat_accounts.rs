@@ -1,12 +1,13 @@
 use serde_json::{Value, json};
 
 use super::super::number;
+use crate::domain::currency::Currency;
 use crate::domain::fiat_account::{
     CappedAccount, FiatAccount, FiatAccountId, FiatAccounts, OneOrMore, PaymentSlot, Takes,
 };
 use crate::domain::lot::Lot;
 use crate::domain::minimum_buy::DefaultMinimumBuy;
-use crate::domain::money::{Fiat, Rupees};
+use crate::domain::money::Fiat;
 
 const HOW_PAID_MENU: &str = "\
 4/7 How is this lot paid?
@@ -187,7 +188,7 @@ impl Step {
         })
     }
 
-    pub(super) fn show(&self, purchase_cost: Fiat) -> String {
+    pub(super) fn show(&self, purchase_cost: Fiat, currency: Currency) -> String {
         match self {
             Self::HowPaid => HOW_PAID_MENU.to_owned(),
             Self::Account(_) => ACCOUNT_PROMPT.to_owned(),
@@ -199,7 +200,7 @@ impl Step {
                         "Enter the exact amount one sale pays to this fiat account, like 5,000."
                     }
                 };
-                let left = Rupees(left_to_place(purchase_cost, before));
+                let left = currency.show(left_to_place(purchase_cost, before));
                 format!("4/7 {enter} {left} left to place.\n0. Go back")
             }
         }
@@ -300,21 +301,21 @@ fn entering(stored: &Value) -> Option<Entering> {
     Some(Entering::Placed(kind, accounts))
 }
 
-pub(super) fn on_the_confirm(accounts: &FiatAccounts) -> String {
+pub(super) fn on_the_confirm(accounts: &FiatAccounts, currency: Currency) -> String {
     let line = |account: FiatAccount<'_>| match account.takes {
         Takes::AnyFiat => account.name.to_owned(),
-        Takes::UpTo(cap) => format!("{}, up to {}", account.name, Rupees(cap)),
-        Takes::Exactly(fiat) => payment_slot(account.name, fiat),
+        Takes::UpTo(cap) => format!("{}, up to {}", account.name, currency.show(cap)),
+        Takes::Exactly(fiat) => payment_slot(account.name, fiat, currency),
     };
     lines(accounts, " ", line)
 }
 
-pub(super) fn on_the_lots_screen(lot: &Lot) -> String {
+pub(super) fn on_the_lots_screen(lot: &Lot, currency: Currency) -> String {
     let accounts = &lot.recorded().fiat_accounts;
-    lines(accounts, "\n", |account| line(account.id, lot))
+    lines(accounts, "\n", |account| line(account.id, lot, currency))
 }
 
-pub(super) fn line(account: FiatAccountId, lot: &Lot) -> String {
+pub(super) fn line(account: FiatAccountId, lot: &Lot, currency: Currency) -> String {
     let account = lot.recorded().fiat_accounts.get(account);
     let account = account.expect("the fiat account is on the lot");
     match account.takes {
@@ -322,19 +323,19 @@ pub(super) fn line(account: FiatAccountId, lot: &Lot) -> String {
         Takes::UpTo(cap) => {
             let left = lot.cap_left(account.id);
             let left = left.expect("a fiat account with a cap has a cap left");
-            let (left, cap) = (Rupees(left), Rupees(cap));
+            let (left, cap) = (currency.show(left), currency.show(cap));
             format!("{}: {left} left of {cap}", account.name)
         }
         Takes::Exactly(fiat) => {
             let is_free = lot.free_payment_slots().any(|(slot, _)| slot == account.id);
             let state = if is_free { "free" } else { "taken" };
-            format!("{}: {state}", payment_slot(account.name, fiat))
+            format!("{}: {state}", payment_slot(account.name, fiat, currency))
         }
     }
 }
 
-pub(super) fn payment_slot(name: &str, fiat: Fiat) -> String {
-    format!("{name}, {}", Rupees(fiat))
+pub(super) fn payment_slot(name: &str, fiat: Fiat, currency: Currency) -> String {
+    format!("{name}, {}", currency.show(fiat))
 }
 
 fn lines(

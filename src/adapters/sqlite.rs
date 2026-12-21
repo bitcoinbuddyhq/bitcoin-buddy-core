@@ -1,10 +1,11 @@
 //! The one SQLite file.
 //!
 //! It keeps each lot ledger, each P1, each sender's screen, the messages the bot read and BB has
-//! not answered, the outbound queue, the backup key and backup holder, the kept spot, and the
-//! default minimum buy.
+//! not answered, the outbound queue, the backup key and backup holder, the kept spot, the default
+//! minimum buy, and the desk currency.
 
 mod backup;
+mod currency;
 mod lot_event;
 mod minimum_buy;
 mod outbound;
@@ -106,6 +107,10 @@ CREATE TABLE IF NOT EXISTS kept_spot (
 CREATE TABLE IF NOT EXISTS default_minimum_buy (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     fiat INTEGER NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS desk_currency (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    name TEXT NOT NULL CHECK (name IN ('rupees', 'dollars'))
 ) STRICT;
 ";
 

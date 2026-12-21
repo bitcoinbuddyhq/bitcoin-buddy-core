@@ -3,8 +3,9 @@ use serde_json::{Value, json};
 use super::{NO_OPEN_SALE, P2Screen, p2_main_menu, row};
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::sale::{self, EndedSale};
+use crate::domain::currency::Currency;
 use crate::domain::lot::{LotEventId, LotId, Time};
-use crate::domain::money::{Fiat, Rupees};
+use crate::domain::money::Fiat;
 use crate::domain::sale::{OpenSale, SaleRef, open_sales};
 use crate::domain::{P1, P1Id};
 
@@ -58,14 +59,16 @@ impl Screen {
         };
         let lots = write.lots()?;
         let p1s = write.p1s()?;
+        let currency = write.desk_currency()?;
         let named = |sale: &SaleRef| open_sales(&lots).find(|open| open.sale == *sale);
         let screen = match &state {
             Some(State::Sale(sale)) => named(sale).map(|open| {
-                let (heading, fiat_account) = (heading(open, &p1s), open.fiat_account);
+                let heading = heading(open, &p1s, currency);
+                let fiat_account = open.fiat_account;
                 format!("{heading}\nFiat account: {fiat_account}\n{SALE_ROWS}")
             }),
             Some(State::Cancel(sale)) => named(sale).map(|open| {
-                let sale = sale_of(p1_of(open, &p1s), open.opened.fiat);
+                let sale = sale_of(p1_of(open, &p1s), open.opened.fiat, currency);
                 format!("Cancel {sale}?\n1. Confirm\n0. Go back")
             }),
             Some(State::Shown(_)) | None => None,
@@ -124,7 +127,7 @@ fn after_ending(
         Some(listed) => listed,
         None => (P2Screen::Main, p2_main_menu(write)?),
     };
-    let sale = sale_of(&ended.p1, ended.fiat);
+    let sale = sale_of(&ended.p1, ended.fiat, write.desk_currency()?);
     let reply = format!("{sale} {how}.\n{below}");
     Ok((screen, reply))
 }
@@ -132,12 +135,14 @@ fn after_ending(
 fn list(write: &Write<'_>) -> Result<Option<(P2Screen, String)>, Error> {
     let lots = write.lots()?;
     let p1s = write.p1s()?;
+    let currency = write.desk_currency()?;
     let open: Vec<_> = open_sales(&lots).collect();
     if open.is_empty() {
         return Ok(None);
     }
     let lines = open.iter().zip(1..);
-    let lines = lines.map(|(open, number)| format!("\n{number}. {}", heading(*open, &p1s)));
+    let lines =
+        lines.map(|(open, number)| format!("\n{number}. {}", heading(*open, &p1s, currency)));
     let list = format!(
         "Choose the sale to open.{}\n0. Go back",
         lines.collect::<String>()
@@ -146,13 +151,13 @@ fn list(write: &Write<'_>) -> Result<Option<(P2Screen, String)>, Error> {
     Ok(Some((P2Screen::OpenSales(Screen(shown)), list)))
 }
 
-fn heading(open: OpenSale<'_>, p1s: &[(P1Id, P1)]) -> String {
+fn heading(open: OpenSale<'_>, p1s: &[(P1Id, P1)], currency: Currency) -> String {
     let nickname = &p1_of(open, p1s).nickname;
-    format!("{nickname} — {}", Rupees(open.opened.fiat))
+    format!("{nickname} — {}", currency.show(open.opened.fiat))
 }
 
-fn sale_of(p1: &P1, fiat: Fiat) -> String {
-    format!("{}'s sale of {}", p1.nickname, Rupees(fiat))
+fn sale_of(p1: &P1, fiat: Fiat, currency: Currency) -> String {
+    format!("{}'s sale of {}", p1.nickname, currency.show(fiat))
 }
 
 fn p1_of<'a>(open: OpenSale<'_>, p1s: &'a [(P1Id, P1)]) -> &'a P1 {

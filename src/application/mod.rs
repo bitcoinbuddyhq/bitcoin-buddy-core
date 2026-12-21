@@ -785,6 +785,7 @@ fn send_offers(
         .iter()
         .find(|(id, _)| *id == lot)
         .expect("BB offers only a recorded lot");
+    let currency = write.desk_currency()?;
     let mut at = now;
     for (id, p1) in write.p1s()? {
         let sender = Sender::Other(p1.signal_number.clone());
@@ -792,7 +793,7 @@ fn send_offers(
         if !active_and_onboarded || open_sale_of(id, &lots).is_some() {
             continue;
         }
-        let premium = P1Premium::new(p1.base_premium, id, &lots, at);
+        let premium = P1Premium::new(p1.base_premium, id, &lots, at, currency);
         let price = |fiat| pricing::price_offer(premium, fiat, base_price);
         let priced = match offered.recorded().fiat_accounts {
             FiatAccounts::PaymentSlots(_) => {
@@ -807,7 +808,7 @@ fn send_offers(
                 menu::Offered::DefaultTradeAmount(price(amount))
             }
         };
-        let offer = menu::offer(lot, base_price, priced, screenshot.clone());
+        let offer = menu::offer(lot, base_price, priced, screenshot.clone(), currency);
         let send = open_screen(write, &p1.signal_number, &offer)?;
         write.hold_until(send.expect("an offer is a message"), at)?;
         at = Time(at.0 + ONE_P1_AT_A_TIME_MILLIS);

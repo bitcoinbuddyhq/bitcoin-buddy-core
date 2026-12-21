@@ -2,16 +2,18 @@
 
 use alloc::vec::Vec;
 
+use crate::currency::Currency;
 use crate::lot::{Lot, LotId, LotState};
 use crate::money::Fiat;
-use crate::p1::MAXIMUM_BUY;
 use crate::sale::open_sales;
 
-const LOWEST: u64 = 1_000;
-
-/// A default minimum buy, from 1,000 through the maximum buy.
+/// A default minimum buy in the desk currency, from that currency's lowest default minimum buy
+/// through its maximum buy.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DefaultMinimumBuy(Fiat);
+pub struct DefaultMinimumBuy {
+    fiat: Fiat,
+    currency: Currency,
+}
 
 /// Why a fiat amount is not a default minimum buy, with the bound it breaks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,35 +23,42 @@ pub enum NotADefaultMinimumBuy {
 }
 
 impl DefaultMinimumBuy {
-    /// 1,000. No recorded default trade amount is lower, but a deactivated P1's can be below the
-    /// default minimum buy in force.
+    /// The default minimum buy before P2 sets it. No recorded default trade amount is lower, but
+    /// a deactivated P1's can be below the default minimum buy in force.
     #[must_use]
-    pub fn lowest() -> Self {
-        Self(LOWEST.into())
+    pub fn lowest(currency: Currency) -> Self {
+        Self {
+            fiat: currency.lowest_default_minimum_buy(),
+            currency,
+        }
+    }
+
+    /// # Errors
+    ///
+    /// `fiat` is below the lowest default minimum buy of `currency` or above its maximum buy.
+    pub fn new(fiat: Fiat, currency: Currency) -> Result<Self, NotADefaultMinimumBuy> {
+        let (lowest, most) = (
+            currency.lowest_default_minimum_buy(),
+            currency.maximum_buy(),
+        );
+        if fiat < lowest {
+            Err(NotADefaultMinimumBuy::BelowLowest(lowest))
+        } else if fiat > most {
+            Err(NotADefaultMinimumBuy::AboveMaximumBuy(most))
+        } else {
+            Ok(Self { fiat, currency })
+        }
     }
 
     #[must_use]
     pub const fn get(self) -> Fiat {
-        self.0
+        self.fiat
     }
-}
 
-/// The default minimum buy before P2 sets it.
-impl Default for DefaultMinimumBuy {
-    fn default() -> Self {
-        Self::lowest()
-    }
-}
-
-impl TryFrom<Fiat> for DefaultMinimumBuy {
-    type Error = NotADefaultMinimumBuy;
-
-    fn try_from(fiat: Fiat) -> Result<Self, NotADefaultMinimumBuy> {
-        match fiat.get() {
-            ..LOWEST => Err(NotADefaultMinimumBuy::BelowLowest(LOWEST.into())),
-            LOWEST..=MAXIMUM_BUY => Ok(Self(fiat)),
-            _ => Err(NotADefaultMinimumBuy::AboveMaximumBuy(MAXIMUM_BUY.into())),
-        }
+    /// The desk currency it is in, whose maximum buy bounds a sale.
+    #[must_use]
+    pub const fn currency(self) -> Currency {
+        self.currency
     }
 }
 

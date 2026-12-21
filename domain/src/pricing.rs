@@ -2,28 +2,21 @@
 
 use alloc::vec::Vec;
 
+use crate::currency::Currency;
 use crate::fiat_account::{FiatAccountId, FiatAccounts};
 use crate::lot::{Lot, LotId, LotState, Time};
 use crate::minimum_buy::DefaultMinimumBuy;
 use crate::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedPercent};
-use crate::p1::{MAXIMUM_BUY, outside_buy_bounds};
+use crate::p1::outside_buy_bounds;
 use crate::sale::completed_purchases_of;
 use crate::{BasePremium, P1Id};
 
-pub const LOWEST_PRICE: FiatPerBitcoin = FiatPerBitcoin::whole(100_000);
-pub const HIGHEST_PRICE: FiatPerBitcoin = FiatPerBitcoin::whole(100_000_000);
 const MINIMUM_PREMIUM: Percent = Percent::whole(1);
 /// A kept spot this old is fetched again.
 const FETCH_AT_MILLIS: i64 = 5 * 60 * 1000;
 /// When a fetch gives no spot, a kept spot up to this old stands in.
 const KEEP_FOR_MILLIS: i64 = 65 * 60 * 1000;
 const THIRTY_DAYS_MILLIS: i64 = 720 * 60 * 60 * 1000;
-
-/// Whether BB takes `price` at Record a lot and from an exchange.
-#[must_use]
-pub fn is_in_price_range(price: FiatPerBitcoin) -> bool {
-    !price.is_below(LOWEST_PRICE) && !HIGHEST_PRICE.is_below(price)
-}
 
 /// The last spot BB fetched, and when it fetched it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,19 +102,27 @@ pub struct Opening {
 pub struct P1Premium {
     base_premium: BasePremium,
     purchased_in_the_30_days: Fiat,
+    currency: Currency,
 }
 
 impl P1Premium {
     /// The premium at `now` of `p1`, whose base premium is `base_premium` and whose sales are on
-    /// `lots`.
+    /// `lots`, on a desk whose currency is `currency`.
     #[must_use]
-    pub fn new(base_premium: BasePremium, p1: P1Id, lots: &[(LotId, Lot)], now: Time) -> Self {
+    pub fn new(
+        base_premium: BasePremium,
+        p1: P1Id,
+        lots: &[(LotId, Lot)],
+        now: Time,
+        currency: Currency,
+    ) -> Self {
         let purchases = completed_purchases_of(p1, lots).into_iter();
         let in_the_30_days = purchases
             .filter(|purchase| now.0.saturating_sub(purchase.confirmed.0) < THIRTY_DAYS_MILLIS);
         Self {
             base_premium,
             purchased_in_the_30_days: in_the_30_days.map(|purchase| purchase.opened.fiat).sum(),
+            currency,
         }
     }
 
@@ -133,7 +134,7 @@ impl P1Premium {
         let adjusted = self
             .base_premium
             .get()
-            .saturating_add_signed(volume_adjustment(trailing_buy_volume));
+            .saturating_add_signed(volume_adjustment(trailing_buy_volume, self.currency));
         adjusted.max(MINIMUM_PREMIUM)
     }
 }
@@ -180,7 +181,8 @@ impl P1Price {
         minimum: DefaultMinimumBuy,
     ) -> Option<Fiat> {
         let fits_at = |fiat: u64| fitting_account(self.of(fiat.into()), lot, minimum).is_some();
-        let (mut fitting, mut over) = (minimum.get().get(), MAXIMUM_BUY + 1);
+        let most = minimum.currency().maximum_buy().get();
+        let (mut fitting, mut over) = (minimum.get().get(), most + 1);
         if !fits_at(fitting) {
             return None;
         }
@@ -315,12 +317,18 @@ pub fn price_default_minimum_buy<'l>(
     Ok(priced)
 }
 
-fn volume_adjustment(trailing_buy_volume: Fiat) -> SignedPercent {
-    SignedPercent::hundredths(match trailing_buy_volume.get() {
-        ..5_000 => 300,
-        5_000..10_000 => 100,
-        10_000..25_000 => 0,
-        25_000..=50_000 => -25,
-        50_001.. => -50,
+fn volume_adjustment(trailing_buy_volume: Fiat, currency: Currency) -> SignedPercent {
+    let [
+        plus_one_from,
+        zero_from,
+        minus_a_quarter_from,
+        minus_a_quarter_through,
+    ] = currency.volume_adjustment_bounds();
+    SignedPercent::hundredths(match trailing_buy_volume {
+        volume if volume < plus_one_from => 300,
+        volume if volume < zero_from => 100,
+        volume if volume < minus_a_quarter_from => 0,
+        volume if volume <= minus_a_quarter_through => -25,
+        _ => -50,
     })
 }

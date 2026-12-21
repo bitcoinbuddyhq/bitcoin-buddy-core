@@ -11,9 +11,10 @@ mod purchases;
 
 use super::{START_LINE, SpotSource};
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
+use crate::domain::currency::Currency;
 use crate::domain::fiat_account::FiatAccountId;
 use crate::domain::lot::{Lot, LotId, Screenshot, Time};
-use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
+use crate::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use crate::domain::pricing::{P1Premium, Priced};
 use crate::domain::sale::OpenSale;
 use crate::domain::{File, Message, OnboardingStep, SignalNumber, sale};
@@ -54,8 +55,15 @@ pub(super) struct Answer {
 #[derive(Debug)]
 struct P1Answer<'a> {
     screen: Option<P1Screen<'a>>,
-    reply: Option<String>,
+    reply: Option<Reply>,
     answered: Option<OnboardingStep>,
+}
+
+#[derive(Debug)]
+enum Reply {
+    /// The screen after the message, shown in the desk currency.
+    Screen,
+    Text(String),
 }
 
 const P1_MAIN_MENU: &str = "\
@@ -116,22 +124,20 @@ fn is_digit(text: &str) -> bool {
     matches!(text.as_bytes(), [b'0'..=b'9'])
 }
 
-fn below_default_minimum_buy(least: Fiat) -> String {
-    format!(
-        "That is below the default minimum buy of {}.",
-        Rupees(least)
-    )
+fn below_default_minimum_buy(least: Fiat, currency: Currency) -> String {
+    let least = currency.show(least);
+    format!("That is below the default minimum buy of {least}.")
 }
 
-fn above_maximum_buy(most: Fiat) -> String {
-    format!("That is above the maximum buy of {}.", Rupees(most))
+fn above_maximum_buy(most: Fiat, currency: Currency) -> String {
+    format!("That is above the maximum buy of {}.", currency.show(most))
 }
 
-fn priced_line(fiat: Fiat, sats: Sats, price: FiatPerBitcoin) -> String {
+fn priced_line(fiat: Fiat, sats: Sats, price: FiatPerBitcoin, currency: Currency) -> String {
     format!(
         "{} — {sats} sats at {} per bitcoin",
-        Rupees(fiat),
-        Rupees(price.nearest_per_bitcoin()),
+        currency.show(fiat),
+        currency.show(price.nearest_per_bitcoin()),
     )
 }
 
@@ -164,13 +170,13 @@ impl<'a> P1Screen<'a> {
     }
 
     /// The screen's message: a menu, or the step's copy.
-    fn show(&self) -> String {
+    fn show(&self, currency: Currency) -> String {
         match self {
             Self::Main => P1_MAIN_MENU.to_owned(),
             Self::More => MORE_MENU.to_owned(),
             Self::Step(onboarding) => onboarding::step(onboarding, onboarding.step),
-            Self::Buy(screen) => screen.show(),
-            Self::Offer(screen) => screen.show(),
+            Self::Buy(screen) => screen.show(currency),
+            Self::Offer(screen) => screen.show(currency),
             Self::Purchases(screen) => screen.show(),
             Self::Faq => faq::MENU.to_owned(),
         }
@@ -191,10 +197,10 @@ impl<'a> P1Screen<'a> {
 
 impl<'a> P1Answer<'a> {
     /// Opens `screen` and shows it.
-    fn shows(screen: P1Screen<'a>) -> Self {
+    const fn shows(screen: P1Screen<'a>) -> Self {
         Self {
-            reply: Some(screen.show()),
             screen: Some(screen),
+            reply: Some(Reply::Screen),
             answered: None,
         }
     }
@@ -203,7 +209,7 @@ impl<'a> P1Answer<'a> {
     fn replies(screen: Option<P1Screen<'a>>, reply: impl Into<String>) -> Self {
         Self {
             screen,
-            reply: Some(reply.into()),
+            reply: Some(Reply::Text(reply.into())),
             answered: None,
         }
     }
@@ -218,13 +224,23 @@ impl<'a> P1Answer<'a> {
     }
 }
 
-impl From<P1Answer<'_>> for Answer {
-    fn from(answer: P1Answer<'_>) -> Self {
-        let shown = answer.reply.as_ref().and(answer.screen.as_ref());
-        Self {
-            screen: answer.screen.as_ref().map(P1Screen::stored),
+impl P1Answer<'_> {
+    /// The answer, with any fiat it shows in `currency`.
+    fn in_currency(self, currency: Currency) -> Answer {
+        let shown = self.reply.as_ref().and(self.screen.as_ref());
+        let reply = self.reply.map(|reply| match reply {
+            Reply::Text(text) => text,
+            Reply::Screen => {
+                let screen = self.screen.as_ref();
+                screen
+                    .expect("a reply that shows the screen has one")
+                    .show(currency)
+            }
+        });
+        Answer {
+            screen: self.screen.as_ref().map(P1Screen::stored),
             file: shown.and_then(P1Screen::file).cloned(),
-            reply: answer.reply,
+            reply,
         }
     }
 }
@@ -234,9 +250,10 @@ pub(super) fn offer(
     base_price: FiatPerBitcoin,
     offered: Offered,
     screenshot: Screenshot,
+    currency: Currency,
 ) -> Answer {
     let screen = offer::Screen::new(lot, base_price, offered, screenshot);
-    P1Answer::shows(P1Screen::Offer(screen)).into()
+    P1Answer::shows(P1Screen::Offer(screen)).in_currency(currency)
 }
 
 fn offer_screen(write: &Write<'_>, p1: &SignalNumber) -> Result<Option<offer::Screen>, Error> {
@@ -282,8 +299,8 @@ pub(super) fn an_offer_waits(write: &Write<'_>, now: Time) -> Result<bool, Error
     Ok(false)
 }
 
-pub(super) fn pay_screen_text(open: OpenSale<'_>) -> String {
-    buy::Screen::Pay(open.into()).show()
+pub(super) fn pay_screen_text(open: OpenSale<'_>, currency: Currency) -> String {
+    buy::Screen::Pay(open.into()).show(currency)
 }
 
 impl P2Screen {
@@ -298,12 +315,13 @@ impl P2Screen {
         }
     }
 
-    fn from_stored(stored: &str) -> Option<Self> {
+    /// `currency` is the desk currency of the figures a stored screen holds.
+    fn from_stored(stored: &str, currency: Currency) -> Option<Self> {
         match stored {
             "P2 main" => Some(Self::Main),
             _ => inventory::Screen::from_stored(stored)
                 .map(Self::Inventory)
-                .or_else(|| friends::Screen::from_stored(stored).map(Self::Friends))
+                .or_else(|| friends::Screen::from_stored(stored, currency).map(Self::Friends))
                 .or_else(|| desk::Screen::from_stored(stored).map(Self::Desk))
                 .or_else(|| open_sales::Screen::from_stored(stored).map(Self::OpenSales))
                 .or_else(|| payouts::Screen::from_stored(stored).map(Self::Payouts)),
@@ -332,7 +350,8 @@ pub(super) fn answer(
     let now = oracle.now;
     Ok(match sender {
         ActiveSender::P2 if !skipping || is_menu(text) => {
-            let screen = stored.and_then(P2Screen::from_stored);
+            let currency = write.desk_currency()?;
+            let screen = stored.and_then(|stored| P2Screen::from_stored(stored, currency));
             let files = &message.files;
             let (screen, reply) = p2(screen, text, files, number, write, oracle, electrum)?;
             Answer {
@@ -353,7 +372,7 @@ pub(super) fn answer(
             if let (Some(step), Some(onboarding)) = (answer.answered, &onboarding) {
                 write.answered_step(onboarding.p1, step, now)?;
             }
-            answer.into()
+            answer.in_currency(write.desk_currency()?)
         }
         ActiveSender::P2 | ActiveSender::P1(_) => stays(),
     })
@@ -448,7 +467,7 @@ fn p1<'a>(
             };
             P1Answer {
                 screen,
-                reply: Some(reply),
+                reply: Some(Reply::Text(reply)),
                 answered: Some(onboarding.step),
             }
         }
@@ -487,10 +506,11 @@ fn check_price(
     let Some(spot) = oracle.spot(write)? else {
         return Ok(format!("{NO_PRICE}\n{P1_MAIN_MENU}"));
     };
+    let currency = write.desk_currency()?;
     Ok(format!(
         "{}\nYour price: {} per bitcoin\nYour premium: {premium}\n{P1_MAIN_MENU}",
-        spot_line(spot),
-        Rupees(spot.marked_up(premium).nearest_per_bitcoin()),
+        spot_line(spot, currency),
+        currency.show(spot.marked_up(premium).nearest_per_bitcoin()),
     ))
 }
 
@@ -503,11 +523,15 @@ fn p1_premium(
     let p1 = write.p1(number)?;
     let p1 = p1.expect("the menu answers only a recorded P1");
     let id = write.p1_id(number)?.expect("a recorded P1 has an id");
-    Ok(P1Premium::new(p1.base_premium, id, lots, now))
+    let currency = write.desk_currency()?;
+    Ok(P1Premium::new(p1.base_premium, id, lots, now, currency))
 }
 
-fn spot_line(spot: FiatPerBitcoin) -> String {
-    format!("Spot: {} per bitcoin", Rupees(spot.nearest_per_bitcoin()))
+fn spot_line(spot: FiatPerBitcoin, currency: Currency) -> String {
+    format!(
+        "Spot: {} per bitcoin",
+        currency.show(spot.nearest_per_bitcoin())
+    )
 }
 
 fn is_wake(text: &str) -> bool {

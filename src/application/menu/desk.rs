@@ -7,7 +7,6 @@ use crate::application::{DefaultMinimumBuyOutcome, SpotSource, minimum_buy};
 use crate::domain::SignalNumber;
 use crate::domain::lot::Time;
 use crate::domain::minimum_buy::{Blocker, NotADefaultMinimumBuy};
-use crate::domain::money::Rupees;
 use crate::domain::status::Status;
 use crate::ports::PriceOracle;
 
@@ -171,18 +170,17 @@ fn confirm_minimum_buy(
     let Some(fiat) = number(text) else {
         return Ok((Some(NOT_ACCEPTED.to_owned()), State::MinimumBuyPrompt));
     };
+    let currency = write.desk_currency()?;
     let above = match minimum_buy::set_default(write, fiat.into(), now)? {
         DefaultMinimumBuyOutcome::Replaced => {
             return Ok((Some(MINIMUM_BUY_SET.to_owned()), State::Desk));
         }
         DefaultMinimumBuyOutcome::OutOfRange(NotADefaultMinimumBuy::BelowLowest(lowest)) => {
-            format!(
-                "That is below the lowest default minimum buy of {}.",
-                Rupees(lowest)
-            )
+            let lowest = currency.show(lowest);
+            format!("That is below the lowest default minimum buy of {lowest}.")
         }
         DefaultMinimumBuyOutcome::OutOfRange(NotADefaultMinimumBuy::AboveMaximumBuy(most)) => {
-            above_maximum_buy(most)
+            above_maximum_buy(most, currency)
         }
         DefaultMinimumBuyOutcome::Blocked(blockers) => {
             let lines: Vec<_> = blockers.into_iter().map(blocker_line).collect();
@@ -205,9 +203,9 @@ fn status(
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
 ) -> Result<String, Error> {
-    let spot = oracle
-        .spot(write)?
-        .map_or_else(|| NO_SPOT.to_owned(), spot_line);
+    let currency = write.desk_currency()?;
+    let spot = oracle.spot(write)?;
+    let spot = spot.map_or_else(|| NO_SPOT.to_owned(), |spot| spot_line(spot, currency));
     let status = Status::of(&write.lots()?);
     Ok(format!(
         "{spot}\n\
@@ -218,8 +216,8 @@ fn status(
          0. Go back",
         status.saleable_sats,
         status.open_sales,
-        Rupees(status.reserved_fiat),
-        Rupees(status.purchase_cost_left),
+        currency.show(status.reserved_fiat),
+        currency.show(status.purchase_cost_left),
     ))
 }
 
