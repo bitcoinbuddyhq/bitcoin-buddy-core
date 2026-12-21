@@ -262,3 +262,12 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`money.rs:49`](domain/src/money.rs): `Sats::share` and `Sats::cut` multiply before they divide, so premium sats near 2^91, from a fiat amount near `u64::MAX` at a base price of about 1 fiat per bitcoin, overflow. CodeRabbit.
 - [`referral_at_lock.rs:138`](tests/referral_at_lock.rs): The P1C sales that stand alone are built by appending their lot events, the command ADR-0064 leaves to the lot ledger's seams. The sale command would need spot, base premium, and volume figures the referral seam does not state. Codex.
 - [`referral_at_lock.rs:127`](tests/referral_at_lock.rs): `P1cSale` holds fiat and sats as plain integers, not `Fiat` and `Sats`. CodeRabbit.
+
+## PR 39
+
+- [`currency.rs:185`](tests/currency.rs): Picking the currency the desk already has is asserted only on a fresh desk, so no case checks that a set default minimum buy and a kept spot stay. Codex.
+- [`desk.md:37`](.agents/skills/verify-bb/features/desk.md): The Desk recipe lists `0. Go back` after `5. Backups`, without `6. Currency`. Codex.
+- [`price_oracle.rs:173`](tests/price_oracle.rs): The fake Kraken gives its ask, bid, and latest trade one value, so no case fails if BB reads the ask or the bid. Codex.
+- [`clock.rs:41`](src/adapters/clock.rs): A `TZ` set in Termux overrides the zone Android names, so dates follow `TZ` and not the phone's calendar. Codex.
+- [`dollar_desk.rs:354`](tests/dollar_desk.rs): No dollar case prices a buy after more than $1,000 of trailing buy volume, so none pins the −0.5% band. Codex.
+- [`menu.md:1770`](docs/spec/menu.md): A case that runs with `backup` has a Desk literal that holds `6. Currency`, which lands with `dollar-desk`. CodeRabbit.
