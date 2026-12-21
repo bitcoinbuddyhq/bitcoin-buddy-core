@@ -26,7 +26,14 @@ By default, signal-cli prints decrypted message bodies to stdout after BB subscr
 
 Settle this before Code item `on-device-check`.
 
-signal-cli 0.14.9 requires Java 25 or later and a compatible native `libsignal-client` library. Its JVM distribution bundles the Linux library for x86_64. If P2's Debian proot runs on aarch64, provide a compatible Linux aarch64 library. Verify the daemon starts and BB can subscribe with the installed runtime and library on P2's phone. [Messaging](docs/spec/messaging.md) · [signal-cli requirements](https://github.com/AsamK/signal-cli/blob/v0.14.9/README.md#installation) · [Native library guide](https://github.com/AsamK/signal-cli/wiki/Provide-native-lib-for-libsignal)
+signal-cli 0.14.9 requires Java 25 or later and a compatible native `libsignal-client` library. Its JVM distribution bundles the Linux library for x86_64. If P2's Debian proot runs on aarch64, provide a compatible Linux aarch64 library. [`scripts/install.sh`](scripts/install.sh) installs Java 25, and adds the aarch64 library that [signal-libs-build](https://github.com/exquo/signal-libs-build) publishes, checked by SHA-256. On an Android 16 arm64 emulator, the daemon starts with them, with no account linked.
+
+Not settled:
+
+- Whether BB can subscribe with that runtime and library on P2's phone, with an account linked.
+- Whether P2 trusts that build of the library, which handles the account's keys, or BB builds it from Signal's source.
+
+[Messaging](docs/spec/messaging.md) · [signal-cli requirements](https://github.com/AsamK/signal-cli/blob/v0.14.9/README.md#installation) · [Native library guide](https://github.com/AsamK/signal-cli/wiki/Provide-native-lib-for-libsignal)
 
 ## 16. Does BB keep what a P1 writes to P2 as a friend out of the SQLite file?
 
@@ -248,6 +255,21 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`custody_reserve.rs:58`](src/application/menu/payouts/custody_reserve.rs): With the Electrum plugin on and every payout batch acknowledged, a custody-reserve payout that has its address still says `Acknowledge each payout batch of this lot first.`, though the lot owes none. With the plugin off, that payout is returned at once. Code item `electrum-send` builds that screen. Codex.
 - [`custody_reserve.rs:294`](src/application/menu/payouts/custody_reserve.rs): After a restart that turns the Electrum plugin on or off, a digit that repeats the reserve-address confirm keeps the line it showed about returning the payout. `1` checks again, so no payout is returned without that line. Gemini.
+
+## PR 37
+
+- [`install.sh:174`](scripts/install.sh): `bb start` returns before the loop it starts takes the lock, so a `bb stop` right after it says BB is not running, and BB then starts. Codex and Grok.
+- [`install.sh:162`](scripts/install.sh): While the loop stops signal-cli after BB exits, it ignores TERM, so a `bb stop` in that second is lost and BB starts again 10 seconds later. Codex.
+- [`install.sh:61`](scripts/install.sh): An upgrade asks for P2's name again and does not use it, because the phone is already linked. Codex.
+- [`install.sh:226`](scripts/install.sh): The link code is saved over a file named `bitcoin-buddy-link.png` already in Downloads, and that file is then deleted. Codex and Grok.
+- [`install.sh:113`](scripts/install.sh): A build stopped part way leaves its folder and partial `target`, and each rerun makes another. Codex and Grok.
+- [`install.sh:31`](scripts/install.sh): Once cargo is installed the check needs 1.5 GB, and its message says 1 GB. Grok.
+- [`install.sh:185`](scripts/install.sh): After the loop alone is killed by hand, `bb stop` says BB is not running and keeps Termux's wake lock, and signal-cli and BB can outlive it. Android stops all of Termux, wake lock included. Grok and CodeRabbit.
+- [`install.sh:249`](scripts/install.sh): Two installers run at once on one phone share `bb`, so the first can say BB is installed while the second's number runs. CodeRabbit.
+- [`install.sh:237`](scripts/install.sh): A code scanned by another account links that account, and a new code leaves that link in place. Signal lists it under that account's Linked devices. CodeRabbit.
+- [`install.sh:205`](scripts/install.sh): The boot hook and `bb` exist before Signal is linked, so a start before linking restarts signal-cli every 10 seconds. `bb start` says BB is starting, not that it answers. Grok and CodeRabbit.
+- [`install.sh:151`](scripts/install.sh): Another program that takes port 7583 after the check and before signal-cli binds it gets BB's connection. CodeRabbit.
+- Not settled: BB cannot follow a change of P2's own Signal number, as its `p2` row, P2's screen, and queued sends stay on the old number. The installer refuses a new number for an existing folder. Codex, Grok, and CodeRabbit.
 
 ## PR 38
 

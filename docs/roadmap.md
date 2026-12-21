@@ -125,7 +125,7 @@ The P1 menu is first. signal-cli on loopback and its fake follow it ([ADR-0063](
 49. `on-device-check`: On-device check on P2's phone. Local only. It first settles whether the bot answers a sender signal-cli knows only by UUID.
 50. `expire-offer`: Expire an offer that was not accepted. Specified in [`offer.md`](spec/offer.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md).
 51. `expire-sale`: Expire an open sale when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. Specified in [`lot.md`](spec/lot.md), [`sale.md`](spec/sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), [`offer.md`](spec/offer.md), and [`clock.md`](spec/clock.md).
-52. `publish-binary`: Tag a commit that contains `expire-sale`, build it in the `verifiable-build` image, and publish that binary, with its SHA-256, for P2 to install. It follows the on-device check, which verifies the Signal RPC fix. See [ADR-0079](adr/0079-publish-a-termux-binary-anyone-can-rebuild.md).
+52. `publish-binary`: Tag a commit that contains `expire-sale`, build it in the `verifiable-build` image, and publish that binary, with its SHA-256, for P2 to install. [`scripts/install.sh`](../scripts/install.sh) then downloads and checks it, and no longer builds BB on the phone. It follows the on-device check, which verifies the Signal RPC fix. See [ADR-0079](adr/0079-publish-a-termux-binary-anyone-can-rebuild.md).
 
 ## Not scheduled
 
