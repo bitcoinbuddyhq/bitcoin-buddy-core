@@ -130,18 +130,19 @@ cmd_launch() {
     sleep 0.1
   done
 
-  # Ready means usable: P2's `menu` must answer with the P2 main menu. The URL line comes
-  # before the bot subscribes, so an early probe can go unanswered: try up to 5 times.
+  # Ready means usable: P2's `menu` must answer with the P2 main menu, or with the desk currency
+  # pick on a fresh desk, which it leaves for the run to answer. The URL line comes before the
+  # bot subscribes, so an early probe can go unanswered: try up to 5 times.
   local probe="" try
   : >"$dir/evidence/launch-probe.txt"
   for try in 1 2 3 4 5; do
     probe=$(printf 'menu\n' | "$BIN" client "$P2" 2>&1) || true
     printf '# probe %s\n%s\n' "$try" "$probe" >>"$dir/evidence/launch-probe.txt"
-    case "$probe" in *"1. Open sales"*) break ;; esac
+    case "$probe" in *"1. Open sales"*|*"Pick the desk currency."*) break ;; esac
     sleep 0.5
   done
   case "$probe" in
-    *"1. Open sales"*) ;;
+    *"1. Open sales"*|*"Pick the desk currency."*) ;;
     *) printf '%s\n' "$probe" >&2; die "P2 menu probe failed 5 times; see $dir/evidence/launch-probe.txt" ;;
   esac
   echo "ready: $URL, pid $pid, run $dir"
