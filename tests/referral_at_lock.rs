@@ -123,17 +123,22 @@ fn an_acquisition_fee_of_140000_cuts_the_worked_lot_s_referral_commission_sats_t
     );
 }
 
-/// Two P1C sales that stand alone, at a base price of 8,000,000 per bitcoin, each P1C in custody
-/// mode with referral share 50% and a referring P1 of its own in custody mode: one sale has premium
-/// sats 60,000, and the other 40,000. Their lot locks when P2 acknowledges its custody-reserve
-/// payout with an on-chain fee of 1,000 sats, which leaves `gross_profit_sats`.
-struct TwoP1cSales {
+/// One P1C sale's fiat, sats, and referral share.
+type P1cSale = (u64, u64, &'static str);
+
+/// Two P1C sales with referral share 50%: one has premium sats 60,000, and the other 40,000.
+const TWO_P1C_SALES: [P1cSale; 2] = [(44_800, 500_000, "50%"), (35_200, 400_000, "50%")];
+
+/// P1C sales that stand alone on one lot, at a base price of 8,000,000 per bitcoin, each P1C in
+/// custody mode with a referring P1 of its own in custody mode. The lot locks when P2 acknowledges
+/// its custody-reserve payout with an on-chain fee of 1,000 sats, which leaves `gross_profit_sats`.
+struct P1cSales {
     desk: Desk,
-    referring_p1_of_the_60000_sat_sale: SignalNumber,
+    referring_p1s: Vec<SignalNumber>,
 }
 
-impl TwoP1cSales {
-    fn with_gross_profit_sats(gross_profit_sats: u64) -> Self {
+impl P1cSales {
+    fn with_gross_profit_sats(sales: &[P1cSale], gross_profit_sats: u64) -> Self {
         let mut desk = Desk::at("desk");
         let referring = [
             ("+910000000001", "Ada", "North"),
@@ -143,22 +148,24 @@ impl TwoP1cSales {
             ("+910000000003", "Cid", "West"),
             ("+910000000004", "Dee", "South"),
         ];
-        let p1cs = referring.into_iter().zip(p1cs).map(|(referring_p1, p1c)| {
-            add_p1(&mut desk, referring_p1, None);
-            let introduction = NewIntroduction {
-                referring_p1: number(referring_p1.0),
-                referral_share: Some("50%".parse().unwrap()),
-            };
-            add_p1(&mut desk, p1c, Some(introduction))
-        });
-        let p1cs: Vec<P1Id> = p1cs.collect();
-        let sales = [(44_800, 500_000), (35_200, 400_000)];
-        let allocated: u64 = sales.iter().map(|(_, sats)| sats).sum();
+        let parties = referring.into_iter().zip(p1cs).zip(sales);
+        let opened: Vec<(P1Id, P1cSale)> = parties
+            .map(|((referring_p1, p1c), &sale)| {
+                add_p1(&mut desk, referring_p1, None);
+                let introduction = NewIntroduction {
+                    referring_p1: number(referring_p1.0),
+                    referral_share: Some(sale.2.parse().unwrap()),
+                };
+                (add_p1(&mut desk, p1c, Some(introduction)), sale)
+            })
+            .collect();
+        let purchase_cost: u64 = sales.iter().map(|(fiat, ..)| fiat).sum();
+        let allocated: u64 = sales.iter().map(|(_, sats, _)| sats).sum();
         let net_sats = allocated + 1_000 + gross_profit_sats;
         let lot = Recorded {
             net_sats: net_sats.into(),
-            acquisition_price: rate(80_000, net_sats),
-            purchase_cost: 80_000.into(),
+            acquisition_price: rate(purchase_cost, net_sats),
+            purchase_cost: purchase_cost.into(),
             base_price: FiatPerBitcoin::per_bitcoin(8_000_000.into()).unwrap(),
             fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
             offering: Offering::NotOffered,
@@ -166,10 +173,9 @@ impl TwoP1cSales {
         };
         desk.bb.record_lot(lot, desk.now).unwrap().unwrap();
         let mut file = Database::open(&desk.path()).unwrap();
-        let opened: Vec<LotEventId> = p1cs
+        let opened: Vec<LotEventId> = opened
             .into_iter()
-            .zip(sales)
-            .map(|(p1, (fiat, sats))| {
+            .map(|(p1, (fiat, sats, _))| {
                 let sale = SaleOpened {
                     opened_by: OpenedBy::P1,
                     p1,
@@ -192,7 +198,9 @@ impl TwoP1cSales {
         assert!(given.unwrap().is_some(), "the reserve address records");
         Self {
             desk,
-            referring_p1_of_the_60000_sat_sale: number(referring[0].0),
+            referring_p1s: referring
+                .map(|(signal_number, ..)| number(signal_number))
+                .into(),
         }
     }
 
@@ -226,7 +234,7 @@ fn rate(fiat: u64, sats: u64) -> FiatPerBitcoin {
 #[test]
 fn referral_commission_sats_of_30000_and_20000_are_cut_to_24000_and_16000_by_gross_profit_sats_of_40000()
  {
-    let desk = TwoP1cSales::with_gross_profit_sats(40_000).locked();
+    let desk = P1cSales::with_gross_profit_sats(&TWO_P1C_SALES, 40_000).locked();
     assert_eq!(
         (referral_commission_sats(&desk), p2_profit_sats(&desk)),
         (Some(vec![24_000, 16_000]), Some(0))
@@ -236,7 +244,7 @@ fn referral_commission_sats_of_30000_and_20000_are_cut_to_24000_and_16000_by_gro
 #[test]
 fn gross_profit_sats_of_40001_leave_referral_commission_sats_of_24000_and_16000_and_p2_profit_sats_of_1()
  {
-    let desk = TwoP1cSales::with_gross_profit_sats(40_001).locked();
+    let desk = P1cSales::with_gross_profit_sats(&TWO_P1C_SALES, 40_001).locked();
     assert_eq!(
         (referral_commission_sats(&desk), p2_profit_sats(&desk)),
         (Some(vec![24_000, 16_000]), Some(1))
@@ -245,15 +253,23 @@ fn gross_profit_sats_of_40001_leave_referral_commission_sats_of_24000_and_16000_
 
 #[test]
 fn a_sale_whose_referring_p1_is_deactivated_before_the_lock_allocates_0_and_the_other_20000() {
-    let mut two = TwoP1cSales::with_gross_profit_sats(40_000);
-    let deactivated = two
-        .desk
-        .bb
-        .deactivate_p1(&two.referring_p1_of_the_60000_sat_sale);
+    let mut two = P1cSales::with_gross_profit_sats(&TWO_P1C_SALES, 40_000);
+    let deactivated = two.desk.bb.deactivate_p1(&two.referring_p1s[0]);
     assert!(deactivated.unwrap().is_some());
     let desk = two.locked();
     assert_eq!(
         (referral_commission_sats(&desk), p2_profit_sats(&desk)),
         (Some(vec![0, 20_000]), Some(20_000))
+    );
+}
+
+#[test]
+fn a_p1c_sale_of_10001_for_119059_sats_has_premium_sats_of_5953_and_allocates_4464_at_referral_share_75()
+ {
+    let sale = [(10_001, 119_059, "75%")];
+    let desk = P1cSales::with_gross_profit_sats(&sale, 40_000).locked();
+    assert_eq!(
+        (referral_commission_sats(&desk), p2_profit_sats(&desk)),
+        (Some(vec![4_464]), Some(35_536))
     );
 }
