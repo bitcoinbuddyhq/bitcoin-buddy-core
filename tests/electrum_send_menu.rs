@@ -213,12 +213,15 @@ fn when_the_daemon_gives_no_answer_pay_now_says_electrum_signed_no_payout_batch_
     let batches = events.filter(|(.., event)| matches!(event, LotEvent::PayoutBatch { .. }));
     assert_eq!(
         (reply.lines().next(), batches.count()),
-        (Some("Electrum signed no payout batch."), 0)
+        (
+            Some("Electrum signed no payout batch. Use Pay now to try again."),
+            0
+        )
     );
 }
 
 #[test]
-fn payouts_lists_the_send_now_batch_an_hour_after_pay_now_signed_nothing() {
+fn after_pay_now_signed_nothing_payouts_lists_the_send_now_batch_only_when_it_falls_due() {
     let mut desk = Desk::on("desk_plugin_on");
     desk.runs(&["record_worked_lot"]);
     desk.now = Time(24 * HOUR);
@@ -226,15 +229,33 @@ fn payouts_lists_the_send_now_batch_an_hour_after_pay_now_signed_nothing() {
         .record_external_sale(LotId(1), send_now(), desk.now)
         .unwrap()
         .unwrap();
+    desk.daemon().answers_sign(SignAnswer::NoAnswer);
     shown(&mut desk, "menu 3 2 7");
 
     desk.signs_as(&["small_payout_batch_sent"]);
-    desk.now = Time(25 * HOUR);
+    for time in [
+        Time(24 * HOUR + HOUR / 2),
+        Time(25 * HOUR),
+        Time(A_WEEK_LATER.0 - 1),
+    ] {
+        desk.bb.payouts_due(time).unwrap();
+        desk.now = time;
+    }
+    let before_due = (desk.daemon().told(), shown(&mut desk, "menu 2 1"));
+    desk.now = A_WEEK_LATER;
     desk.bb.payouts_due(desk.now).unwrap();
 
     assert_eq!(
-        (desk.daemon().told(), shown(&mut desk, "menu 2 1")),
         (
+            before_due,
+            desk.daemon().told(),
+            shown(&mut desk, "menu 2 1")
+        ),
+        (
+            (
+                vec![sign(&[(AR0S, 50_000)])],
+                format!("There is no payout batch.\n{PAYOUTS}")
+            ),
             vec![
                 sign(&[(AR0S, 50_000)]),
                 sign(&[(AR0S, 50_000)]),

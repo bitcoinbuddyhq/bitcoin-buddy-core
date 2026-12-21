@@ -36,6 +36,7 @@ const AAAA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 const BBBB: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
 const HOUR: i64 = 60 * 60 * 1000;
+const MINUTE: i64 = 60 * 1000;
 /// 168 hours after the lot was recorded.
 const A_WEEK_LATER: Time = Time(168 * HOUR);
 const WAIT: Duration = Duration::from_secs(4);
@@ -119,8 +120,7 @@ fn stops_in(desk: &mut OnDesk, act: impl FnOnce(&mut OnDesk)) {
     catch_unwind(AssertUnwindSafe(|| act(desk))).expect_err("BB stops");
 }
 
-/// BB starts again and sends the clock commands due at start: broadcast-again, then
-/// retry-due-payouts.
+/// BB starts again and runs the payout clock: broadcast-again, batches falling due, then retries.
 fn starts_again(desk: OnDesk) -> OnDesk {
     let mut desk = desk.restart();
     desk.bb.broadcast_again(desk.now).unwrap();
@@ -680,27 +680,44 @@ fn a_batch_the_daemon_gave_no_answer_for_records_nothing_and_is_sent_an_hour_lat
 }
 
 #[test]
-fn a_pay_now_batch_the_daemon_did_not_sign_is_sent_an_hour_later() {
+fn the_weekly_batch_includes_both_sales_after_pay_now_signed_nothing() {
     let mut desk = Desk::on("desk_plugin_on");
     desk.runs(&["record_worked_lot"]);
-    let pay_now = Time(24 * HOUR);
     desk.bb
-        .record_external_sale(LotId(1), send_now(), pay_now)
+        .record_external_sale(LotId(1), send_now(), Time(24 * HOUR))
         .unwrap()
         .unwrap();
-    desk.bb.pay_now(LotId(1), pay_now).unwrap();
+    let at_pay_now = Time(A_WEEK_LATER.0 - 5 * MINUTE);
+    desk.daemon().answers_sign(SignAnswer::NoAnswer);
+    desk.bb.pay_now(LotId(1), at_pay_now).unwrap();
+    let second_sale = ExternalSale {
+        send: Sending::Now {
+            recipient: XY2K.parse().unwrap(),
+        },
+        ..send_now()
+    };
+    desk.bb
+        .record_external_sale(LotId(1), second_sale, Time(A_WEEK_LATER.0 - 2 * MINUTE))
+        .unwrap()
+        .unwrap();
 
     desk.daemon().answers_sign(signs(AAAA, 2_000));
-    desk.bb.payouts_due(Time(25 * HOUR)).unwrap();
+    desk.now = A_WEEK_LATER;
+    desk.bb.payouts_due(desk.now).unwrap();
+    desk.p2("menu").unwrap();
+    desk.p2("2").unwrap();
 
     assert_eq!(
-        desk.daemon().told(),
-        [
-            sign(&[(AR0S, 50_000)]),
-            sign(&[(AR0S, 50_000)]),
-            add(AAAA),
-            broadcast(AAAA)
-        ]
+        (desk.daemon().told(), desk.p2("1").unwrap().as_str()),
+        (
+            vec![
+                sign(&[(AR0S, 50_000)]),
+                sign(&[(AR0S, 50_000), (XY2K, 50_000)]),
+                add(AAAA),
+                broadcast(AAAA)
+            ],
+            "Choose the payout batch to open.\n1. Lot 1 — 100,000 sats\n0. Go back"
+        )
     );
 }
 
@@ -766,6 +783,54 @@ fn a_batch_falling_due_is_signed_and_listed_before_a_batch_being_retried() {
                 sign(&[(XY2K, 50_000)]),
                 sign(&[(AR0S, 50_000)]),
                 sign(&[(XY2K, 50_000)])
+            ],
+            "Choose the payout batch to open.\n1. Lot 2 — 50,000 sats\n2. Lot 1 — 50,000 sats\n0. Go back"
+        )
+    );
+}
+
+#[test]
+fn at_start_the_batch_falling_due_is_signed_and_listed_before_the_batch_that_fell_due_while_stopped()
+ {
+    let mut desk = Desk::on("desk_plugin_on");
+    desk.runs(&["record_worked_lot"]);
+    desk.now = Time(HOUR);
+    desk.runs(&["record_later_lot"]);
+    desk.now = Time(24 * HOUR);
+    desk.bb
+        .record_external_sale(LotId(1), send_now(), desk.now)
+        .unwrap()
+        .unwrap();
+    let second_lot_sale = ExternalSale {
+        send: Sending::Now {
+            recipient: XY2K.parse().unwrap(),
+        },
+        ..send_now()
+    };
+    desk.bb
+        .record_external_sale(LotId(2), second_lot_sale, desk.now)
+        .unwrap()
+        .unwrap();
+    desk.bb.payouts_due(Time(A_WEEK_LATER.0 - 1)).unwrap();
+    desk.daemon().answers_sign(signs(AAAA, 2_000));
+    desk.daemon().answers_sign(signs(BBBB, 2_000));
+
+    desk.now = Time(A_WEEK_LATER.0 + HOUR);
+    let mut desk = starts_again(desk);
+    desk.p2("menu").unwrap();
+    desk.p2("2").unwrap();
+
+    assert_eq!(
+        (desk.daemon().told(), desk.p2("1").unwrap().as_str()),
+        (
+            vec![
+                sign(&[(XY2K, 50_000)]),
+                add(AAAA),
+                broadcast(AAAA),
+                add(AAAA),
+                sign(&[(AR0S, 50_000)]),
+                add(BBBB),
+                broadcast(BBBB)
             ],
             "Choose the payout batch to open.\n1. Lot 2 — 50,000 sats\n2. Lot 1 — 50,000 sats\n0. Go back"
         )

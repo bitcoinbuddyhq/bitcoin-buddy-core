@@ -27,15 +27,6 @@ pub(super) enum PayNow {
     Sent(LotEventId, Sats),
 }
 
-/// What BB does after a payout command's write commits.
-pub(super) enum AfterCommit {
-    PayNow {
-        lot: LotId,
-        unsigned: Vec<LotEventId>,
-    },
-    SendCustodyReserve(LotId),
-}
-
 impl PayNow {
     pub(super) const fn batch(&self) -> Option<LotEventId> {
         match self {
@@ -55,7 +46,7 @@ pub(super) struct InWrite<'e, E> {
 #[derive(Default)]
 struct Effects {
     signed: Vec<PayoutTransaction>,
-    after_commit: Option<AfterCommit>,
+    send_custody_reserve: Option<LotId>,
 }
 
 impl<'e, E: ElectrumRpc> InWrite<'e, E> {
@@ -66,8 +57,8 @@ impl<'e, E: ElectrumRpc> InWrite<'e, E> {
         }
     }
 
-    /// Step 3, once the write has committed.
-    pub(super) fn committed(self) -> Option<AfterCommit> {
+    /// Step 3, once the write has committed. Returns the lot whose custody-reserve payout is due.
+    pub(super) fn committed(self) -> Option<LotId> {
         let effects = self
             .effects
             .into_inner()
@@ -75,14 +66,14 @@ impl<'e, E: ElectrumRpc> InWrite<'e, E> {
         for transaction in effects.signed {
             add_and_broadcast(self.daemon, &transaction);
         }
-        effects.after_commit
+        effects.send_custody_reserve
     }
 
-    fn after_commit(&self, action: AfterCommit) {
+    fn send_custody_reserve_after_commit(&self, lot: LotId) {
         self.effects
             .lock()
             .expect("the write's Electrum effects")
-            .after_commit = Some(action);
+            .send_custody_reserve = Some(lot);
     }
 }
 
@@ -135,12 +126,7 @@ pub(super) fn pay_now(
     }
     let sats = unpaid.values().map(|output| output.sats).sum();
     let daemon = daemon_for(electrum, &held);
-    let allocations: Vec<_> = unpaid.keys().copied().collect();
     let made = make_batch(write, lot, &held, unpaid, electrum, now)?;
-    if let Some(daemon) = daemon {
-        let unsigned = if made.is_none() { allocations } else { vec![] };
-        daemon.after_commit(AfterCommit::PayNow { lot, unsigned });
-    }
     Ok(match made {
         None => PayNow::NotSigned,
         Some(batch) if daemon.is_some() => PayNow::Sent(batch, sats),
@@ -280,7 +266,7 @@ fn return_custody_reserve_payout_if_due(
         && let Some(daemon) = daemon_for(electrum, &held)
     {
         if held.is_custody_reserve_payout_due() {
-            daemon.after_commit(AfterCommit::SendCustodyReserve(lot));
+            daemon.send_custody_reserve_after_commit(lot);
         }
         return Ok(None);
     }

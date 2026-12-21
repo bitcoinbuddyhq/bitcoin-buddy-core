@@ -135,7 +135,7 @@ impl Above {
                 format!("Payout batch of {sats} sats sent. It is in Payouts.\n{screen}")
             }
             Self::PayoutBatchNotSigned => {
-                format!("Electrum signed no payout batch.\n{screen}")
+                format!("Electrum signed no payout batch. Use Pay now to try again.\n{screen}")
             }
             Self::NothingToPay => {
                 format!("There is nothing to pay on this lot.\n{screen}")
