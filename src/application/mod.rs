@@ -183,26 +183,20 @@ impl<E: ElectrumRpc> Bb<E> {
             let number = message.sender.number();
             let stored = self.database.screen(number)?;
             let skipping = self.database.awaiting_screen(number)?;
-            let daemon = self.electrum.as_ref().map(InWrite::new);
-            let mut write = self.database.write()?;
-            if matches!(message.sender, Sender::P2(_)) {
-                write.remember_p2(number)?;
-            }
             let spot = SpotSource { oracle, now };
-            let answer = menu::answer(
-                &message,
-                stored.as_deref(),
-                skipping,
-                &mut write,
-                spot,
-                daemon.as_ref(),
+            in_sending_write(
+                &mut self.database,
+                self.electrum.as_ref(),
+                |write, daemon| {
+                    if matches!(message.sender, Sender::P2(_)) {
+                        write.remember_p2(number)?;
+                    }
+                    let stored = stored.as_deref();
+                    let answer = menu::answer(&message, stored, skipping, write, spot, daemon)?;
+                    open_screen(write, number, &answer)?;
+                    write.answered_message(id)
+                },
             )?;
-            open_screen(&mut write, number, &answer)?;
-            write.answered_message(id)?;
-            write.commit()?;
-            if let Some(daemon) = daemon {
-                daemon.committed();
-            }
             self.send_custody_reserve_payouts_due(now)?;
         }
         Ok(())
