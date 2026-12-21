@@ -90,6 +90,11 @@ impl FixtureDaemon {
         self.fixture().signs.push_back(answer);
     }
 
+    /// Drops each sign answer set that no sign has taken.
+    pub fn drops_sign_answers(&self) {
+        self.fixture().signs.clear();
+    }
+
     /// The daemon holds its answer to the next add.
     pub fn holds_next_add(&self) {
         self.fixture().holds_add = true;
