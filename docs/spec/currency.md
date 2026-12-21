@@ -2,9 +2,9 @@
 
 ## Pick the desk currency
 
-A desk sells for rupees or for US dollars. Until P2 picks, the desk currency is rupees. Every figure and literal in another spec is for a rupee desk. This spec states what differs on a dollar desk.
+A desk sells for rupees or for US dollars. P2 picks the desk currency once, with the first message P2 sends BB on a fresh desk, and it never changes after that, because a recorded fiat amount would change meaning under it ([ADR-0083](../adr/0083-one-currency-per-desk.md)). Until P2 picks, each message from P2 shows the pick, and no other screen opens, so no lot, P1, or default minimum buy is recorded before it. Picking is not a change that makes a backup due ([backup](backup.md)).
 
-P2 picks the desk currency on Desk `6` Currency ([menu](menu.md)). BB changes it only while no inventory lot and no P1 is recorded, including a deactivated P1, because a recorded fiat amount would change meaning under it ([ADR-0083](../adr/0083-one-currency-per-desk.md)). A change sets the default minimum buy to the lowest default minimum buy of the new currency, because a minimum set in the other currency can be outside the new range. A change drops the kept spot, because that spot is in the other currency ([sale](sale.md#spot)). Picking the currency the desk already has changes nothing.
+Every case in another spec starts on a desk where P2 picked rupees, and its figures and literals are for a rupee desk. This spec states what differs on a dollar desk.
 
 ## Dollar figures
 
@@ -45,30 +45,37 @@ A date BB shows is on the phone's local calendar, in the phone's time zone at th
 
 ## Seams
 
-### Message: Currency
+### Message: desk currency pick
 
-P2 sends `6` on Desk, then a digit on Currency.
+P2 sends a message on a fresh desk, then a digit on the pick.
 
 This runs with Code item `dollar-desk` ([roadmap](../roadmap.md)).
 
-Given P2 on Desk, `6` shows Currency:
+Given a fresh desk, `menu` shows the pick:
 
 ```
-Currency: rupees
+Pick the desk currency. It cannot be changed later.
 1. Rupees
 2. US dollars
-0. Go back
 ```
 
-`0` shows Desk. `9` repeats it. Given no inventory lot and no P1, `2` replies `Currency set to US dollars.`, then Desk, and Currency then shows `Currency: US dollars` on its first line. `1` there replies `Currency set to rupees.`, then Desk. Standing alone, on a rupee desk, `1` replies `Currency set to rupees.`, then Desk. BB restarts on Currency, and `2` replies `Currency set to US dollars.`, then Desk.
+`hello`, `9`, `0`, and `menu` each repeat it. `2` replies:
 
-Given no inventory lot and no P1, with the default minimum buy `2500`, `2` sets the default minimum buy to `20`. Given spot 8,000,000 per bitcoin kept after Desk `1` Status, `2` drops it, and Desk `1` then shows Status with spot that the price oracle fake counts as a second fetch.
+```
+Desk currency set to US dollars.
+1. Open sales (0)
+2. Payouts (0)
+3. Inventory
+4. Friends
+5. Reports
+6. Desk
+```
+
+`menu` then shows the P2 main menu. Standing alone, `1` replies `Desk currency set to rupees.` above the P2 main menu. BB restarts on the pick, and `2` replies `Desk currency set to US dollars.` above the P2 main menu.
+
+Given US dollars picked, the set-the-desk-currency command for rupees records nothing, and the desk currency stays US dollars.
 
 Standing alone, given a fresh desk, `2` makes no backup or reminder due: the backup-due command 1 hour later queues nothing.
-
-Standing alone, P2 sets the default minimum buy to `2500` on a fresh desk, and the backup-due command 1 hour later queues the reminder. `2` on Currency 1 hour after that clears the default minimum buy, which is a change ([backup](backup.md)): the backup-due command 1 hour after `2` queues `No backup sent. Set the backup key and the backup holder in Desk → Backups.` to P2.
-
-Given one recorded inventory lot, `2` repeats Currency with `The currency is fixed once a lot or a friend is recorded.` on the line above it, and the desk currency stays rupees. Standing alone, given one P1, deactivated, and no inventory lot, `2` does the same.
 
 ### Message: a dollar desk
 

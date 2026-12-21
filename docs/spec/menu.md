@@ -121,6 +121,8 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
 
 ## P2
 
+On a fresh desk, each message from P2 shows the desk currency pick until P2 picks ([desk currency](currency.md)). After that:
+
 `menu`
 
 ```
@@ -240,7 +242,6 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
       3. Back up now
       4. How to make a backup key — with age-keygen, on another device
       0. Go back
-   6. Currency — rupees or US dollars, until a lot or a friend is recorded
    0. Go back
 ```
 
@@ -317,7 +318,7 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | The offers Record a lot sends for an offered lot, and the offer screen | `send-offers` |
 | Offer `1` Accept and its address prompt | `accept-offer` |
 | Desk → Default minimum buy | `default-minimum-buy` |
-| Desk → Currency, and every screen of a dollar desk | `dollar-desk` |
+| The desk currency pick on a fresh desk, and every screen of a dollar desk | `dollar-desk` |
 | Buy: there is no maximum available | `final-sale` |
 | Open a lot → Acquisition fee | `acquisition-fee` |
 | Pay screen → Cancel, and Open sales → Cancel | `cancel-sale` |
@@ -1767,7 +1768,6 @@ Given P2 on the P2 main menu, `6` shows Desk:
 3. Wallet
 4. Phone
 5. Backups
-6. Currency
 0. Go back
 ```
 

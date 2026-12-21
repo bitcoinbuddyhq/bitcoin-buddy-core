@@ -51,7 +51,7 @@ One behavior per section. Name the seam.
 35. A sale or an external sale on a split lot is on one of its fiat accounts, within that account's cap. Specified in [`fiat-account.md`](spec/fiat-account.md). See [ADR-0078](adr/0078-a-sale-names-the-fiat-account-it-pays.md).
 36. A sale or an external sale on a slot lot takes one free payment slot for its exact fiat. Specified in [`fiat-account.md`](spec/fiat-account.md).
 37. A new P1 finishes onboarding before BB offers Buy or sends an offer. Specified in [`p1.md`](spec/p1.md) and [`offer.md`](spec/offer.md).
-38. P2 picks the desk currency, rupees or US dollars, before the first lot or P1. Specified in [`currency.md`](spec/currency.md). See [ADR-0083](adr/0083-one-currency-per-desk.md).
+38. P2 picks the desk currency, rupees or US dollars, with the first message on a fresh desk. Specified in [`currency.md`](spec/currency.md). See [ADR-0083](adr/0083-one-currency-per-desk.md).
 
 ### 3. Transport specs
 
@@ -117,7 +117,7 @@ The P1 menu is first. signal-cli on loopback and its fake follow it ([ADR-0063](
 41. `custody-reserve-payout`: Return one custody-reserve payout. Specified in [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), and [`menu.md`](spec/menu.md).
 42. `lock-lot`: Lock the lot once every required payout broadcast is acknowledged. Specified in [`lot.md`](spec/lot.md), [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
 43. `referral-at-lock`: Leave referral commission sats in the inventory wallet at lock. Specified in [`referral.md`](spec/referral.md) and [`lot.md`](spec/lot.md).
-44. `dollar-desk`: Pick the desk currency on Desk → Currency, and run a dollar desk: its figures, its `$` amounts, and spot from Coinbase and Kraken. Dates follow the phone's calendar. Specified in [`currency.md`](spec/currency.md), [`menu.md`](spec/menu.md), [`sale.md`](spec/sale.md), and [`minimum-buy.md`](spec/minimum-buy.md). See [ADR-0083](adr/0083-one-currency-per-desk.md).
+44. `dollar-desk`: Pick the desk currency with P2's first message on a fresh desk, and run a dollar desk: its figures, its `$` amounts, and spot from Coinbase and Kraken. Dates follow the phone's calendar. Specified in [`currency.md`](spec/currency.md), [`menu.md`](spec/menu.md), [`sale.md`](spec/sale.md), and [`minimum-buy.md`](spec/minimum-buy.md). See [ADR-0083](adr/0083-one-currency-per-desk.md).
 45. `loss-close`: Close the lot at a loss. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`offer.md`](spec/offer.md), [`payouts.md`](spec/payouts.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
 46. `electrum-send`: With the Electrum plugin on, send the payout through the local Electrum daemon. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md), [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md). See [ADR-0039](adr/0039-an-external-wallet-builds-and-signs-every-transaction.md), [ADR-0066](adr/0066-record-the-signed-payout-transaction-before-it-is-broadcast.md), and [ADR-0067](adr/0067-a-restored-lot-pays-by-hand.md).
 47. `deposit-address`: With the Electrum plugin on, Record a lot shows a deposit address. Specified in [`inventory.md`](spec/inventory.md), [`menu.md`](spec/menu.md), and [`electrum-plugin.md`](spec/electrum-plugin.md).
