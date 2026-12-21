@@ -20,6 +20,8 @@ const DOES_NOT_FIT: &str = "The fiat or the sats do not fit.";
 
 const PAYMENT_SLOT_TAKEN: &str = "That payment slot is taken.";
 
+const CLOSED_AT_LOSS: &str = "The lot is closed at a loss.";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Screen {
     step: Step,
@@ -206,7 +208,8 @@ impl Screen {
             AcceptanceOutcome::NoSale(why) => self.at(Step::Offer).repeats_below(match why {
                 NoAcceptance::DoesNotFit => DOES_NOT_FIT,
                 NoAcceptance::PaymentSlotTaken => PAYMENT_SLOT_TAKEN,
-                NoAcceptance::OfferExpired | NoAcceptance::ClosedAtLoss => TO_BE_IMPLEMENTED,
+                NoAcceptance::ClosedAtLoss => CLOSED_AT_LOSS,
+                NoAcceptance::OfferExpired => TO_BE_IMPLEMENTED,
             }),
         })
     }

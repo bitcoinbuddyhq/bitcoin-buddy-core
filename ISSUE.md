@@ -247,7 +247,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 ## PR 36
 
 - [`custody_reserve.rs:58`](src/application/menu/payouts/custody_reserve.rs): With the Electrum plugin on and every payout batch acknowledged, a custody-reserve payout that has its address still says `Acknowledge each payout batch of this lot first.`, though the lot owes none. With the plugin off, that payout is returned at once. Code item `electrum-send` builds that screen. Codex.
-- [`external-sale.md:46`](.agents/skills/verify-bb/features/external-sale.md): The guide says the payout of a lot closed at a loss is not built. Its custody-reserve payout now is. Code item `loss-close` rewrites that line. Codex.
 - [`custody_reserve.rs:294`](src/application/menu/payouts/custody_reserve.rs): After a restart that turns the Electrum plugin on or off, a digit that repeats the reserve-address confirm keeps the line it showed about returning the payout. `1` checks again, so no payout is returned without that line. Gemini.
 
 ## PR 38
@@ -262,3 +261,7 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`money.rs:49`](domain/src/money.rs): `Sats::share` and `Sats::cut` multiply before they divide, so premium sats near 2^91, from a fiat amount near `u64::MAX` at a base price of about 1 fiat per bitcoin, overflow. CodeRabbit.
 - [`referral_at_lock.rs:138`](tests/referral_at_lock.rs): The P1C sales that stand alone are built by appending their lot events, the command ADR-0064 leaves to the lot ledger's seams. The sale command would need spot, base premium, and volume figures the referral seam does not state. Codex.
 - [`referral_at_lock.rs:127`](tests/referral_at_lock.rs): `P1cSale` holds fiat and sats as plain integers, not `Fiat` and `Sats`. CodeRabbit.
+
+## PR 41
+
+- [`external-sale.md:46`](.agents/skills/verify-bb/features/external-sale.md): The guide says a lot closed at a loss still offers `6. Acquisition fee` and returns its payout batch. A lot closed by send later returns no payout batch, and the screen drops that row once the fee is entered. Codex.
