@@ -5,6 +5,7 @@ use serde_json::{Map, Value, json};
 
 use super::{NOT_ACCEPTED, number, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
+use crate::application::currency::examples;
 use crate::application::{enter_acquisition_fee, payout, record_external_sale, record_lot};
 use crate::domain::currency::Currency;
 use crate::domain::fiat_account::FiatAccounts;
@@ -698,9 +699,13 @@ impl Step {
         let prompt = match self {
             Self::NetSats => "1/7 Enter the sats to sell.",
             Self::AcquisitionPrice(_) => {
-                "2/7 Enter the acquisition price per bitcoin, like 92,00,000."
+                let like = examples(currency).acquisition_price;
+                &format!("2/7 Enter the acquisition price per bitcoin, like {like}.")
             }
-            Self::BasePrice(_) => "3/7 Enter the base price per bitcoin, like 95,00,000.",
+            Self::BasePrice(_) => {
+                let like = examples(currency).base_price;
+                &format!("3/7 Enter the base price per bitcoin, like {like}.")
+            }
             Self::Screenshot(_) => SCREENSHOT_PROMPT,
             Self::Comment(_) => "6/7 Enter the comment.",
             Self::FiatAccounts(acquired, _, step) => {

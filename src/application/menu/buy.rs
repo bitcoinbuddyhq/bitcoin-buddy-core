@@ -6,6 +6,7 @@ use super::{
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::SpotSource;
+use crate::application::currency::examples;
 use crate::application::sale::{self, Request, SaleOutcome};
 use crate::domain::currency::Currency;
 use crate::domain::lot::{LotEventId, LotId};
@@ -14,10 +15,6 @@ use crate::domain::pricing::{self, NoSale, Priced};
 use crate::domain::sale::{OpenSale, SaleRef, open_sale_of};
 use crate::domain::{MainnetAddress, SignalNumber};
 use crate::ports::PriceOracle;
-
-const OTHER_AMOUNT: &str = "\
-Enter the amount, like 10,000.
-0. Go back";
 
 const PRICE_ROWS: &str = "\
 1. Confirm
@@ -135,10 +132,13 @@ impl Screen {
             (Self::Amounts, _) if let Some(fiat) = row(text, write.desk_currency()?) => {
                 price(fiat, sender, write, oracle)?
             }
-            (Self::OtherAmount, _) => match number(text).filter(|&fiat| fiat != 0) {
-                Some(fiat) => price(fiat.into(), sender, write, oracle)?,
-                None => P1Answer::replies(open(), format!("{NOT_ACCEPTED}\n{OTHER_AMOUNT}")),
-            },
+            (Self::OtherAmount, _) if let Some(fiat) = number(text).filter(|&fiat| fiat != 0) => {
+                price(fiat.into(), sender, write, oracle)?
+            }
+            (Self::OtherAmount, _) => {
+                let prompt = other_amount(write.desk_currency()?);
+                P1Answer::replies(open(), format!("{NOT_ACCEPTED}\n{prompt}"))
+            }
             (Self::Price(Ok(shown)), "1") => {
                 let address = shown.accepted_address.clone();
                 confirm(shown.priced, address, sender, write, oracle)?
@@ -181,7 +181,7 @@ impl Screen {
                 });
                 format!("{}5. Other amount\n0. Go back", rows.collect::<String>())
             }
-            Self::OtherAmount => OTHER_AMOUNT.to_owned(),
+            Self::OtherAmount => other_amount(currency),
             Self::Price(Ok(PriceShown { priced, .. })) => format!(
                 "{}\nYour premium: {}\n{PRICE_ROWS}",
                 priced_line(priced.fiat, priced.sats(), priced.price, currency),
@@ -440,6 +440,11 @@ fn no_sale_alerting_p2(why: NoSale, write: &mut Write<'_>) -> Result<P1Answer<'s
         write.queue(&p2, ADD_LIQUIDITY, None)?;
     }
     Ok(shows(Screen::Price(Err(why))))
+}
+
+fn other_amount(currency: Currency) -> String {
+    let like = examples(currency).fiat_amount;
+    format!("Enter the amount, like {like}.\n0. Go back")
 }
 
 const fn offers_change_amount(why: &NoSale) -> bool {

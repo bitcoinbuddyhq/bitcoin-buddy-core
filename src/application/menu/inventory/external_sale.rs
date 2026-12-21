@@ -2,6 +2,7 @@ use serde_json::{Map, Value, json};
 
 use super::super::{number, row};
 use super::fiat_accounts;
+use crate::application::currency::examples;
 use crate::domain::currency::Currency;
 use crate::domain::fiat_account::{FiatAccountId, FiatAccounts, Takes};
 use crate::domain::lot::{ExternalSale, LOWEST_SEND_NOW, Lot, LotId, Sending};
@@ -172,7 +173,10 @@ impl Step {
     pub(super) fn show(&self, lot: LotId, held: &Lot, currency: Currency) -> String {
         let prompt = match self {
             Self::Sats => "Enter the sats sold.",
-            Self::Fiat(_) => "Enter the fiat received, like 10,000.",
+            Self::Fiat(_) => {
+                let like = examples(currency).fiat_amount;
+                &format!("Enter the fiat received, like {like}.")
+            }
             Self::Note(_) => "Enter the note.",
             Self::Recipient(_) => "Enter the recipient's bitcoin address.",
             Self::NoteMenu(_) => return NOTE_MENU.to_owned(),

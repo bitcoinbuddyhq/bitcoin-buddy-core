@@ -6,6 +6,7 @@ use super::{
     NOT_ACCEPTED, TO_BE_IMPLEMENTED, above_maximum_buy, below_default_minimum_buy, number, row,
 };
 use crate::adapters::sqlite::{Error, Write};
+use crate::application::currency::examples;
 use crate::application::{Deactivation, add_p1, deactivate_p1, nickname_taken};
 use crate::domain::currency::Currency;
 use crate::domain::lot::{CustodyMode, Time};
@@ -267,7 +268,7 @@ fn show(state: State, write: &Write<'_>) -> Result<(State, String), Error> {
             Some(p1) => format!("Deactivate {}?\n1. Confirm\n0. Go back", p1.nickname),
             None => return show(State::OpenAFriend, write),
         },
-        State::Prompt(_, prompt) => prompt.show(),
+        State::Prompt(_, prompt) => prompt.show(currency),
         State::Add(step) => step.show(currency),
         State::Announce(step) => step.show(write)?,
     };
@@ -300,12 +301,16 @@ impl Prompt {
     }
 
     /// Add shows it after its step number.
-    fn show(self) -> String {
-        let prompt = match self {
-            Self::DefaultTradeAmount => "Enter the default trade amount, like 10,000.",
-            Self::BasePremium => "Enter the base premium as a number from 1 to 5, like 3.",
-        };
-        format!("{prompt}\n0. Go back")
+    fn show(self, currency: Currency) -> String {
+        match self {
+            Self::DefaultTradeAmount => {
+                let like = examples(currency).fiat_amount;
+                format!("Enter the default trade amount, like {like}.\n0. Go back")
+            }
+            Self::BasePremium => {
+                "Enter the base premium as a number from 1 to 5, like 3.\n0. Go back".to_owned()
+            }
+        }
     }
 
     /// The value `text` sets, or the line above the repeated prompt. Add's parsers, so both
@@ -486,10 +491,12 @@ impl Step {
             Self::SignalNumber => "1/8 Enter the Signal number, with the country code.",
             Self::DisplayName(_) => "2/8 Enter the display name. They see this name.",
             Self::Nickname(..) => "3/8 Enter the nickname. Only you see this name.",
-            Self::BasePremium(_) => return format!("4/8 {}", Prompt::BasePremium.show()),
+            Self::BasePremium(_) => {
+                return format!("4/8 {}", Prompt::BasePremium.show(currency));
+            }
             Self::ReferralShare(..) => "5/8 Enter the referral share, from 0% to 100%, like 50%.",
             Self::DefaultTradeAmount(..) => {
-                return format!("6/8 {}", Prompt::DefaultTradeAmount.show());
+                return format!("6/8 {}", Prompt::DefaultTradeAmount.show(currency));
             }
             Self::IntroductionMenu(_) => return INTRODUCTION_MENU.to_owned(),
             Self::FriendList(_, friends) => {

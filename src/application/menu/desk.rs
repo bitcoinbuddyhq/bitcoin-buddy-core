@@ -3,7 +3,7 @@ use crate::adapters::sqlite::{Error, Write};
 use crate::application::backup::{
     self, BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber,
 };
-use crate::application::currency::{self, DeskCurrencyOutcome};
+use crate::application::currency::{self, DeskCurrencyOutcome, examples};
 use crate::application::{DefaultMinimumBuyOutcome, SpotSource, minimum_buy};
 use crate::domain::SignalNumber;
 use crate::domain::currency::Currency;
@@ -32,10 +32,6 @@ const HOW_TO_MAKE_A_BACKUP_KEY: &str = "\
 Make the backup key on a computer, not this phone. Install age 1.3 or later from age-encryption.org, then run:
 age-keygen -pq=false -o backup-key.txt
 It prints the public key, which starts with age1. Enter that at Backups 1. Keep backup-key.txt off this phone. It holds the secret key that opens each backup.
-0. Go back";
-
-const MINIMUM_BUY_PROMPT: &str = "\
-Enter the default minimum buy, like 2,500.
 0. Go back";
 
 const KEY_PROMPT: &str = "\
@@ -152,7 +148,10 @@ impl Screen {
         let screen = match state {
             State::Desk => DESK.to_owned(),
             State::Status => status(write, oracle)?,
-            State::MinimumBuyPrompt => MINIMUM_BUY_PROMPT.to_owned(),
+            State::MinimumBuyPrompt => {
+                let like = examples(write.desk_currency()?).default_minimum_buy;
+                format!("Enter the default minimum buy, like {like}.\n0. Go back")
+            }
             State::Backups => backups(write)?,
             State::KeyPrompt => KEY_PROMPT.to_owned(),
             State::HolderPrompt => HOLDER_PROMPT.to_owned(),

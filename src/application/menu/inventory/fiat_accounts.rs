@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 
 use super::super::number;
+use crate::application::currency::examples;
 use crate::domain::currency::Currency;
 use crate::domain::fiat_account::{
     CappedAccount, FiatAccount, FiatAccountId, FiatAccounts, OneOrMore, PaymentSlot, Takes,
@@ -15,10 +16,6 @@ const HOW_PAID_MENU: &str = "\
 2. Split across fiat accounts
 3. Split, with a cap on each fiat account
 4. Payment slots, an exact amount to each fiat account
-0. Go back";
-
-const ACCOUNT_PROMPT: &str = "\
-4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.
 0. Go back";
 
 const ANOTHER_MENU: &str = "\
@@ -191,13 +188,25 @@ impl Step {
     pub(super) fn show(&self, purchase_cost: Fiat, currency: Currency) -> String {
         match self {
             Self::HowPaid => HOW_PAID_MENU.to_owned(),
-            Self::Account(_) => ACCOUNT_PROMPT.to_owned(),
+            Self::Account(_) => {
+                let such_as = examples(currency).fiat_account;
+                format!(
+                    "4/7 Enter the fiat account that receives payment, such as {such_as}.\n0. Go back"
+                )
+            }
             Self::Another(_) => ANOTHER_MENU.to_owned(),
             Self::Placing { kind, before, .. } => {
+                let examples = examples(currency);
                 let enter = match kind {
-                    Kind::AccountCap => "Enter the most this fiat account takes, like 40,000.",
+                    Kind::AccountCap => {
+                        let like = examples.account_cap;
+                        format!("Enter the most this fiat account takes, like {like}.")
+                    }
                     Kind::PaymentSlot => {
-                        "Enter the exact amount one sale pays to this fiat account, like 5,000."
+                        let like = examples.payment_slot;
+                        format!(
+                            "Enter the exact amount one sale pays to this fiat account, like {like}."
+                        )
                     }
                 };
                 let left = currency.show(left_to_place(purchase_cost, before));
