@@ -32,7 +32,7 @@ This folder is the maintained source for verifying what P2 and P1s see in BB's S
 - **Files.** The terminal sends and prints text only, and the fake passes on no attachment. So these can't be driven: an offered lot's screenshot and everything after it (offers to P1s, accepting an offer), an announcement's file, the backup file, `rate.png`, and a successful `restore`.
 - **Time.** The clock is the system clock. Sale expiry, offer expiry, and the seven-day backup can't be reached. The one-hour backup reminder needs a run kept alive an hour, and the automatic payout batch needs one kept alive 168 hours.
 - **Signal conditions only tests set.** A number off Signal, a network failure, disappearing messages, a Signal group chat, P2's messages to other numbers from the phone, and a digit sent while BB waits for signal-cli's answer. [`verify-shown-screen`](../../verify-shown-screen/SKILL.md) checks that last one.
-- **Not built yet.** Each of these answers `To be implemented.`, or has no row yet: Purchases' Add from CSV and Export to CSV, More's Refer a friend, Payouts' Referral payout and Broadcast with Electrum, a payout batch's Mark one paid and Payment failed, Reports, Wallet, Phone, SIP, Referral share, a lot's Edit the base price, Remove an external sale, and Remove lot, and Archive. [`docs/STATUS.md`](../../../../docs/STATUS.md) names the next Code item.
+- **Not built yet.** Each of these answers `To be implemented.`, or has no row yet: Purchases' Add from CSV and Export to CSV, More's Refer a friend, Payouts' Referral payout and Broadcast with Electrum, a payout batch's Mark one paid and Payment failed, Reports, Wallet, Phone, SIP, Referral share, and a lot's Edit the base price, Remove an external sale, and Remove lot. [`docs/STATUS.md`](../../../../docs/STATUS.md) names the next Code item.
 
 ## Feature entry contract
 
@@ -57,7 +57,7 @@ P2, Friends:
 P2, Inventory and sales:
 
 - [Record a lot](./record-lot.md): 7 steps, split fiat accounts, caps, and payment slots, a comment, the deposit address with the plugin on, and the offered step.
-- [Inventory and a lot's screen](./inventory.md): the list, a lot's screen, Lot sales, Pay now, and the rows not built yet.
+- [Inventory and a lot's screen](./inventory.md): the list, a lot's screen, Lot sales, Pay now, Archive, and the rows not built yet.
 - [External sale](./external-sale.md): send now and send later, the fiat account or payment slot, refusals, and the closing, settlement pending, and closed-at-a-loss states.
 
 P1:

@@ -249,3 +249,10 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`custody_reserve.rs:58`](src/application/menu/payouts/custody_reserve.rs): With the Electrum plugin on and every payout batch acknowledged, a custody-reserve payout that has its address still says `Acknowledge each payout batch of this lot first.`, though the lot owes none. With the plugin off, that payout is returned at once. Code item `electrum-send` builds that screen. Codex.
 - [`external-sale.md:46`](.agents/skills/verify-bb/features/external-sale.md): The guide says the payout of a lot closed at a loss is not built. Its custody-reserve payout now is. Code item `loss-close` rewrites that line. Codex.
 - [`custody_reserve.rs:294`](src/application/menu/payouts/custody_reserve.rs): After a restart that turns the Electrum plugin on or off, a digit that repeats the reserve-address confirm keeps the line it showed about returning the payout. `1` checks again, so no payout is returned without that line. Gemini.
+
+## PR 38
+
+- [`mod.rs:186`](tests/case_desk/mod.rs): A `payout batch due` act with no `at` runs Pay now, then reads the last unacknowledged batch, so a second Pay now that returns no batch still records and keeps the first batch's id. No case runs Pay now twice. Codex.
+- [`lock_lot.rs:175`](tests/lock_lot.rs): No lock case pins a positive P2 profit sats figure. `send_now_locked` allocates no referral commission sats, so a read of its P2 profit sats in [`lot.toml`](docs/spec/cases/lot.toml) belongs to Code item `lock-lot`. Codex.
+- [`sale.md:219`](docs/spec/sale.md): The locked-lot seam states a trailing buy volume, premium, and price that BB never computes with only that lot, because pricing stops at the lot not being open. The seam needs an open later lot to show them, or should drop them. Codex.
+- [`lock_lot_menu.rs:143`](tests/lock_lot_menu.rs): No case has two locked lots, so none checks that Archive lists them in the order the lots were recorded. Codex.
