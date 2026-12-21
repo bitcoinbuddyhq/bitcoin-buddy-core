@@ -746,7 +746,7 @@ Current: 1,066,666 sats left, Rs. 80,000 to recover
 0. Go back
 ```
 
-`9` then shows that reply without its first line. `3` then replies `To be implemented.`, then that reply without its first line. `2` then shows that lot's screen:
+`9` then shows that reply without its first line. `3` then replies `There is no locked lot.`, then that reply without its first line. `2` then shows that lot's screen:
 
 ```
 Lot 1: open

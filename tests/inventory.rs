@@ -35,8 +35,8 @@ There is no lot to open.
 3. Archive
 0. Go back";
 
-const TO_BE_IMPLEMENTED_ON_INVENTORY: &str = "\
-To be implemented.
+const NO_LOCKED_LOT: &str = "\
+There is no locked lot.
 1. Record a lot
 2. Open a lot
 3. Archive
@@ -345,12 +345,9 @@ fn open_a_lot_with_no_lot_says_there_is_no_lot_to_open() {
 }
 
 #[test]
-fn archive_answers_to_be_implemented() {
+fn archive_with_no_lot_says_there_is_no_locked_lot() {
     let (_folder, mut bb) = bb_at(TO_INVENTORY);
-    assert_eq!(
-        send(&mut bb, "3").as_deref(),
-        Some(TO_BE_IMPLEMENTED_ON_INVENTORY)
-    );
+    assert_eq!(send(&mut bb, "3").as_deref(), Some(NO_LOCKED_LOT));
 }
 
 #[test]
@@ -731,9 +728,12 @@ fn a_digit_not_on_inventory_repeats_it_with_its_lot() {
 }
 
 #[test]
-fn archive_answers_to_be_implemented_above_inventory_with_its_lot() {
+fn archive_with_an_open_lot_says_there_is_no_locked_lot_above_inventory_with_that_lot() {
     let (_folder, mut bb) = bb_at(TO_INVENTORY_WITH_LOT_1);
-    let listed = to_be_implemented(without_its_first_line(LOT_1_RECORDED));
+    let listed = format!(
+        "There is no locked lot.\n{}",
+        without_its_first_line(LOT_1_RECORDED)
+    );
     assert_eq!(send(&mut bb, "3"), Some(listed));
 }
 

@@ -63,6 +63,7 @@ pub(super) struct Screen(State);
 #[derive(Debug)]
 enum State {
     List,
+    Archive,
     LotNumber,
     Lot(LotId, RowsShown),
     LotSales(LotId),
@@ -91,6 +92,7 @@ impl RowsShown {
 enum Above {
     ToBeImplemented,
     NoLotToOpen,
+    NoLockedLot,
     NoSale,
     Recorded(LotId),
     Rejected(Rejection),
@@ -100,6 +102,41 @@ enum Above {
     PayoutBatchReturned(Sats),
     NothingToPay,
     DoesNotFit(String),
+}
+
+impl Above {
+    /// `screen` with this line above it.
+    fn over(self, screen: &str) -> String {
+        match self {
+            Self::ToBeImplemented => to_be_implemented(screen),
+            Self::NoLotToOpen => format!("There is no lot to open.\n{screen}"),
+            Self::NoLockedLot => format!("There is no locked lot.\n{screen}"),
+            Self::NoSale => format!("There is no sale on this lot.\n{screen}"),
+            Self::Recorded(lot) => format!("Lot {} recorded.\n{screen}", lot.0),
+            Self::Rejected(Rejection::NotAccepted) => format!("{NOT_ACCEPTED}\n{screen}"),
+            Self::Rejected(Rejection::OutsidePriceRange) => format!(
+                "A price is from {} to {} per bitcoin.\n{screen}",
+                Rupees(LOWEST_PRICE.nearest_per_bitcoin()),
+                Rupees(HIGHEST_PRICE.nearest_per_bitcoin()),
+            ),
+            Self::ExternalSaleRecorded => format!("External sale recorded.\n{screen}"),
+            Self::BelowLowestSendNow => {
+                format!("Send now takes {LOWEST_SEND_NOW} sats or more.\n{screen}")
+            }
+            Self::AcquisitionFeeRecorded(sats) => {
+                format!("Acquisition fee of {sats} sats recorded.\n{screen}")
+            }
+            Self::PayoutBatchReturned(sats) => {
+                format!("Payout batch of {sats} sats returned. It is in Payouts.\n{screen}")
+            }
+            Self::NothingToPay => {
+                format!("There is nothing to pay on this lot.\n{screen}")
+            }
+            Self::DoesNotFit(current) => {
+                format!("The fiat or the sats do not fit.\n{current}\n{screen}")
+            }
+        }
+    }
 }
 
 enum Rejection {
@@ -170,8 +207,20 @@ pub(super) fn open(write: &Write<'_>) -> Result<(Screen, String), Error> {
 }
 
 fn list(lots: &[(LotId, Lot)]) -> String {
-    let lots = lots.iter().map(|(id, lot)| three_lines(*id, lot) + "\n\n");
-    lots.chain([ROWS.to_owned()]).collect()
+    let listed = lots.iter().filter(|(_, lot)| is_listed(lot));
+    let listed = listed.map(|(id, lot)| three_lines(*id, lot) + "\n\n");
+    listed.chain([ROWS.to_owned()]).collect()
+}
+
+fn archive(lots: &[(LotId, Lot)]) -> String {
+    let locked = lots.iter().filter(|(_, lot)| !is_listed(lot));
+    let locked = locked.map(|(id, lot)| three_lines(*id, lot) + "\n\n");
+    locked.chain(["0. Go back".to_owned()]).collect()
+}
+
+/// Whether Inventory lists the lot. A locked lot is on Archive instead.
+fn is_listed(lot: &Lot) -> bool {
+    lot.state() != LotState::Locked
 }
 
 fn three_lines(id: LotId, lot: &Lot) -> String {
@@ -281,6 +330,7 @@ fn show(
 ) -> Result<(State, String), Error> {
     let screen = match &state {
         State::List => list(&write.lots()?),
+        State::Archive => archive(&write.lots()?),
         State::LotNumber => "Enter the lot number.".to_owned(),
         State::Lot(id, _) => match write.lot(*id)? {
             Some(lot) => {
@@ -325,15 +375,27 @@ impl Screen {
         let (above, state) = match (self.0, text) {
             (State::List, "0") => return Ok(None),
             (State::List, "1") => (None, State::RecordALot(Box::new(Step::NetSats))),
-            (State::List, "2") => match write.lots()?.as_slice() {
-                [] => (Some(Above::NoLotToOpen), State::List),
-                [(only, _)] => (None, to_lot(*only)),
-                _ => (None, State::LotNumber),
-            },
-            (State::List, "3") => (Some(Above::ToBeImplemented), State::List),
-            (State::LotNumber | State::Lot(..), "0") => (None, State::List),
+            (State::List, "2") => {
+                let lots = write.lots()?;
+                let listed: Vec<_> = lots.iter().filter(|(_, lot)| is_listed(lot)).collect();
+                match listed.as_slice() {
+                    [] => (Some(Above::NoLotToOpen), State::List),
+                    [(only, _)] => (None, to_lot(*only)),
+                    _ => (None, State::LotNumber),
+                }
+            }
+            (State::List, "3") => {
+                if write.lots()?.iter().all(|(_, lot)| is_listed(lot)) {
+                    (Some(Above::NoLockedLot), State::List)
+                } else {
+                    (None, State::Archive)
+                }
+            }
+            (State::LotNumber | State::Lot(..) | State::Archive, "0") => (None, State::List),
             (State::LotNumber, _) => match text.parse().map(LotId) {
-                Ok(lot) if write.lot(lot)?.is_some() => (None, to_lot(lot)),
+                Ok(lot) if write.lot(lot)?.is_some_and(|lot| is_listed(&lot)) => {
+                    (None, to_lot(lot))
+                }
                 _ => (
                     Some(Above::Rejected(Rejection::NotAccepted)),
                     State::LotNumber,
@@ -379,9 +441,13 @@ impl Screen {
                 };
                 (Some(above), to_lot(lot))
             }
-            (state @ (State::List | State::LotSales(_) | State::AcquisitionFeeConfirm(..)), _) => {
-                (None, state)
-            }
+            (
+                state @ (State::List
+                | State::Archive
+                | State::LotSales(_)
+                | State::AcquisitionFeeConfirm(..)),
+                _,
+            ) => (None, state),
             (State::RecordALot(step), _) => {
                 record_a_lot_answer(*step, text, files, write, now, electrum)?
             }
@@ -392,32 +458,7 @@ impl Screen {
         let (state, screen) = show(state, write, now, electrum)?;
         let reply = match above {
             None => screen,
-            Some(Above::ToBeImplemented) => to_be_implemented(&screen),
-            Some(Above::NoLotToOpen) => format!("There is no lot to open.\n{screen}"),
-            Some(Above::NoSale) => format!("There is no sale on this lot.\n{screen}"),
-            Some(Above::Recorded(lot)) => format!("Lot {} recorded.\n{screen}", lot.0),
-            Some(Above::Rejected(Rejection::NotAccepted)) => format!("{NOT_ACCEPTED}\n{screen}"),
-            Some(Above::Rejected(Rejection::OutsidePriceRange)) => format!(
-                "A price is from {} to {} per bitcoin.\n{screen}",
-                Rupees(LOWEST_PRICE.nearest_per_bitcoin()),
-                Rupees(HIGHEST_PRICE.nearest_per_bitcoin()),
-            ),
-            Some(Above::ExternalSaleRecorded) => format!("External sale recorded.\n{screen}"),
-            Some(Above::BelowLowestSendNow) => {
-                format!("Send now takes {LOWEST_SEND_NOW} sats or more.\n{screen}")
-            }
-            Some(Above::AcquisitionFeeRecorded(sats)) => {
-                format!("Acquisition fee of {sats} sats recorded.\n{screen}")
-            }
-            Some(Above::PayoutBatchReturned(sats)) => {
-                format!("Payout batch of {sats} sats returned. It is in Payouts.\n{screen}")
-            }
-            Some(Above::NothingToPay) => {
-                format!("There is nothing to pay on this lot.\n{screen}")
-            }
-            Some(Above::DoesNotFit(current)) => {
-                format!("The fiat or the sats do not fit.\n{current}\n{screen}")
-            }
+            Some(above) => above.over(&screen),
         };
         Ok(Some((Self(state), reply)))
     }
@@ -425,6 +466,7 @@ impl Screen {
     pub(super) fn stored(&self) -> String {
         match &self.0 {
             State::List => "Inventory".to_owned(),
+            State::Archive => "Archive".to_owned(),
             State::LotNumber => "Open a lot".to_owned(),
             State::Lot(lot, rows) => format!("Lot {}{}", lot.0, rows.text(FEE_ROW, PAY_NOW_ROW)),
             State::LotSales(lot) => format!("Lot sales {}", lot.0),
@@ -440,6 +482,7 @@ impl Screen {
     pub(super) fn from_stored(stored: &str) -> Option<Self> {
         let state = match (stored, stored.strip_prefix("Lot ")) {
             ("Inventory", _) => State::List,
+            ("Archive", _) => State::Archive,
             ("Open a lot", _) => State::LotNumber,
             (_, Some(sales)) if let Some(lot) = sales.strip_prefix("sales ") => {
                 State::LotSales(LotId(lot.parse().ok()?))
