@@ -2,7 +2,7 @@
 
 ## Set the default minimum buy
 
-P2 sets the default minimum buy. It is one fiat amount for the desk. Before P2 sets it, it is 1,000, and P2 cannot set it below 1,000. Opening a sale is not part of this.
+P2 sets the default minimum buy. It is one fiat amount for the desk. Before P2 sets it, it is 1,000, and P2 cannot set it below 1,000. A dollar desk's figures are in [desk currency](currency.md). Opening a sale is not part of this.
 
 P2 confirms a fiat amount. Every confirm, including the first, replaces the minimum only when no open sale exists, no offer that was not accepted and has not expired exists, and no lot is offered or open, because a sale, an offer, or a lot still for sale would have the amount changed under it. An offer its P1 left, with Back or a wake word, is not one of these, because that P1 can no longer accept it. The first such confirm replaces 1,000. Otherwise that confirm does not replace the minimum and does not change a default trade amount. A confirm below 1,000, or above the maximum buy, 50,000, does not replace the minimum and does not change a default trade amount.
 

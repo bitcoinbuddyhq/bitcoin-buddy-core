@@ -15,7 +15,7 @@ On an offer, Back does not accept, and nothing is reserved. The reply is `trade 
 
 A prompt asks for one field: a fiat amount, a count of sats, a mainnet address, a Signal number, a display name, a nickname, a base premium, a referral share, a message, a file, a note, a screenshot, a reserve address, an on-chain fee, or a backup key. The next message is that field. `0` goes back one screen. A value the prompt rejects repeats the prompt. From Code item `add-p1`, when the prompt gives no reason of its own, the reply is `That was not accepted.` on the line above the repeated prompt. A prompt that says why it rejects a value shows that reason instead.
 
-Every message BB sends, to a P1 or to P2, shows a fiat amount as `Rs.` and that amount in Indian grouping, as in `Rs. 75,00,000`. Sats are grouped in thousands. A prompt's example of what to type shows the number as P2 types it, as in `like 92,00,000`.
+Every message BB sends, to a P1 or to P2, shows a fiat amount as `Rs.` and that amount in Indian grouping, as in `Rs. 75,00,000`. A dollar desk shows it as `$75,000` ([desk currency](currency.md)). Sats are grouped in thousands. A prompt's example of what to type shows the number as P2 types it, as in `like 92,00,000`.
 
 The lot comment, the external-sale note, the announcement file, and the introduction are each this menu before that prompt, because `0` is Back on every screen and so cannot skip, and a comment or a note can be the word `skip`:
 
@@ -92,7 +92,7 @@ When a sale expires ([lot](lot.md)), that P1's screen becomes the P1 main menu, 
 
 Check bitcoin price shows spot, this P1's price, and this P1's premium, then the P1 main menu. No sale opens. When the oracle has no spot, the screen says there is no price. A spot or a price that is not a whole fiat amount shows as the nearest whole fiat, with a half rounded up.
 
-Purchases lists that P1's completed purchases, newest first, ten per page: fiat, sats, the price, and the date P2 confirmed the fiat. The price is the sale's price, kept from when it opened. With no completed purchase, BB says there are no purchases yet and shows the P1 main menu. Next page shows the next ten. On the last page it says there are no more, and the page stays. Back on any page shows the P1 main menu. Add from CSV and Export to CSV answer `To be implemented.`.
+Purchases lists that P1's completed purchases, newest first, ten per page: fiat, sats, the price, and the date P2 confirmed the fiat, on the phone's calendar ([desk currency](currency.md#phones-calendar)). The price is the sale's price, kept from when it opened. With no completed purchase, BB says there are no purchases yet and shows the P1 main menu. Next page shows the next ten. On the last page it says there are no more, and the page stays. Back on any page shows the P1 main menu. Add from CSV and Export to CSV answer `To be implemented.`.
 
 FAQ `1` shows that the premium is that P1's base premium plus the volume adjustment, and at least 1% ([sale](sale.md)). FAQ `2` shows that the desk runs on P2's phone and that any other message stays a chat with P2. FAQ `3` shows that a SIP is a recurring buy, and that P2 configures it when the P1 asks. This screen does not configure one. No sale opens. The schedule stays unsettled in [roadmap](../roadmap.md). Each answer shows FAQ below it. `0` returns to the P1 main menu.
 
@@ -240,6 +240,7 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
       3. Back up now
       4. How to make a backup key — with age-keygen, on another device
       0. Go back
+   6. Currency — rupees or US dollars, until a lot or a friend is recorded
    0. Go back
 ```
 
@@ -316,6 +317,7 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | The offers Record a lot sends for an offered lot, and the offer screen | `send-offers` |
 | Offer `1` Accept and its address prompt | `accept-offer` |
 | Desk → Default minimum buy | `default-minimum-buy` |
+| Desk → Currency, and every screen of a dollar desk | `dollar-desk` |
 | Buy: there is no maximum available | `final-sale` |
 | Open a lot → Acquisition fee | `acquisition-fee` |
 | Pay screen → Cancel, and Open sales → Cancel | `cancel-sale` |
@@ -1765,6 +1767,7 @@ Given P2 on the P2 main menu, `6` shows Desk:
 3. Wallet
 4. Phone
 5. Backups
+6. Currency
 0. Go back
 ```
 

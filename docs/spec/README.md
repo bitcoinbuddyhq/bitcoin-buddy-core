@@ -28,6 +28,7 @@ A block's heading starts with Message or Command, then its name. The line under 
 | [electrum plugin](electrum-plugin.md) | Electrum-specific integration and plugin-on behavior |
 | [referral](referral.md) | Referral commission allocation |
 | [minimum buy](minimum-buy.md) | The desk-wide default minimum buy |
+| [desk currency](currency.md) | Rupees or US dollars, the figures that differ on a dollar desk, and the phone's calendar |
 | [messaging](messaging.md) | Signal transport: the signal-cli loopback seam and the fake signal-cli seam |
 | [clock](clock.md) | When each clock command is sent, in what order, and once across a restart |
 | [backup](backup.md) | Backups, the backup key, the backup holder, and restore |
