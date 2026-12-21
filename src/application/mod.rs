@@ -1,6 +1,7 @@
 //! Use cases. They call ports and contain no transport code.
 
 mod backup;
+mod currency;
 mod menu;
 mod minimum_buy;
 mod outbound;
@@ -13,6 +14,7 @@ use std::path::Path;
 use crate::adapters::clock;
 use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
 use crate::adapters::sqlite::{self, ActiveSender, Database, SendId, Write};
+use crate::domain::currency::Currency;
 use crate::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use crate::domain::lot::{
     ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, Recorded, Screenshot, Time,
@@ -28,6 +30,7 @@ use crate::domain::{
 use crate::ports::{ElectrumRpc, PriceOracle};
 
 pub use backup::{BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber, Reminder};
+pub use currency::DeskCurrencyOutcome;
 pub use minimum_buy::DefaultMinimumBuyOutcome;
 pub use outbound::{Due, Outbound};
 pub use restore::{NotRestored, restore};
@@ -527,6 +530,25 @@ impl<E: ElectrumRpc> Bb<E> {
     ) -> Result<DefaultMinimumBuyOutcome, sqlite::Error> {
         let mut write = self.database.write()?;
         let outcome = minimum_buy::set_default(&mut write, fiat, now)?;
+        write.commit()?;
+        Ok(outcome)
+    }
+
+    /// P2's set-the-desk-currency command. Nothing is recorded for the desk currency in force, or
+    /// while an inventory lot or a P1 is recorded, a deactivated P1 included. A change also sets
+    /// the default minimum buy to the lowest of `currency`, and drops the kept spot.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The desk currency, the default minimum buy, and the kept spot
+    /// then stay as they were.
+    pub fn set_desk_currency(
+        &mut self,
+        currency: Currency,
+        now: Time,
+    ) -> Result<DeskCurrencyOutcome, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let outcome = currency::set_desk(&mut write, currency, now)?;
         write.commit()?;
         Ok(outcome)
     }

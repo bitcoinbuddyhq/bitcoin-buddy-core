@@ -35,6 +35,7 @@ const DESK: &str = "\
 3. Wallet
 4. Phone
 5. Backups
+6. Currency
 0. Go back";
 
 const AFTER_THE_30_DAYS: Time = Time(31 * 24 * 60 * 60 * 1_000);

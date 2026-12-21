@@ -3,8 +3,10 @@ use crate::adapters::sqlite::{Error, Write};
 use crate::application::backup::{
     self, BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber,
 };
+use crate::application::currency::{self, DeskCurrencyOutcome};
 use crate::application::{DefaultMinimumBuyOutcome, SpotSource, minimum_buy};
 use crate::domain::SignalNumber;
+use crate::domain::currency::Currency;
 use crate::domain::lot::Time;
 use crate::domain::minimum_buy::{Blocker, NotADefaultMinimumBuy};
 use crate::domain::status::Status;
@@ -16,6 +18,7 @@ const DESK: &str = "\
 3. Wallet
 4. Phone
 5. Backups
+6. Currency
 0. Go back";
 
 const BACKUPS_ROWS: &str = "\
@@ -51,6 +54,12 @@ const OWN_NUMBER: &str = "The backup holder must be another number.";
 const KEY_SET: &str = "Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.";
 const HOLDER_SET: &str = "Backup holder set. Turn off disappearing messages in that chat.";
 const BACKING_UP: &str = "Backing up now.";
+const CURRENCY_FIXED: &str = "The currency is fixed once a lot or a friend is recorded.";
+
+const CURRENCY_ROWS: &str = "\
+1. Rupees
+2. US dollars
+0. Go back";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
@@ -61,10 +70,11 @@ enum State {
     KeyPrompt,
     HolderPrompt,
     HowToMakeABackupKey,
+    Currency,
 }
 
 /// Each screen with the name BB stores it by.
-const NAMES: [(State, &str); 7] = [
+const NAMES: [(State, &str); 8] = [
     (State::Desk, "Desk"),
     (State::Status, "Status"),
     (State::MinimumBuyPrompt, "Default minimum buy"),
@@ -72,6 +82,7 @@ const NAMES: [(State, &str); 7] = [
     (State::KeyPrompt, "Backup key"),
     (State::HolderPrompt, "Backup holder"),
     (State::HowToMakeABackupKey, "How to make a backup key"),
+    (State::Currency, "Currency"),
 ];
 
 #[derive(Debug)]
@@ -95,9 +106,12 @@ impl Screen {
             (State::Desk, "3" | "4") => {
                 return Ok(Some((Self(State::Desk), to_be_implemented(DESK))));
             }
-            (State::Status | State::MinimumBuyPrompt, "0") => (None, State::Desk),
+            (State::Status | State::MinimumBuyPrompt | State::Currency, "0") => (None, State::Desk),
             (State::Desk, "1") | (State::Status, _) => (None, State::Status),
             (State::Desk, "2") => (None, State::MinimumBuyPrompt),
+            (State::Currency, "1") => set_currency(Currency::Rupees, write, oracle.now)?,
+            (State::Currency, "2") => set_currency(Currency::Dollars, write, oracle.now)?,
+            (State::Desk, "6") | (State::Currency, _) => (None, State::Currency),
             (State::MinimumBuyPrompt, _) => confirm_minimum_buy(text, write, oracle.now)?,
             (State::Desk, "5")
             | (State::KeyPrompt | State::HolderPrompt | State::HowToMakeABackupKey, "0") => {
@@ -143,6 +157,10 @@ impl Screen {
             State::KeyPrompt => KEY_PROMPT.to_owned(),
             State::HolderPrompt => HOLDER_PROMPT.to_owned(),
             State::HowToMakeABackupKey => HOW_TO_MAKE_A_BACKUP_KEY.to_owned(),
+            State::Currency => {
+                let name = name(write.desk_currency()?);
+                format!("Currency: {name}\n{CURRENCY_ROWS}")
+            }
         };
         let reply = match above {
             Some(line) => format!("{line}\n{screen}"),
@@ -188,6 +206,27 @@ fn confirm_minimum_buy(
         }
     };
     Ok((Some(above), State::MinimumBuyPrompt))
+}
+
+fn set_currency(
+    currency: Currency,
+    write: &mut Write<'_>,
+    now: Time,
+) -> Result<(Option<String>, State), Error> {
+    Ok(match currency::set_desk(write, currency, now)? {
+        DeskCurrencyOutcome::Set => {
+            let set = format!("Currency set to {}.", name(currency));
+            (Some(set), State::Desk)
+        }
+        DeskCurrencyOutcome::Fixed => (Some(CURRENCY_FIXED.to_owned()), State::Currency),
+    })
+}
+
+const fn name(currency: Currency) -> &'static str {
+    match currency {
+        Currency::Rupees => "rupees",
+        Currency::Dollars => "US dollars",
+    }
 }
 
 const fn blocker_line(blocker: Blocker) -> &'static str {
