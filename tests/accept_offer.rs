@@ -615,14 +615,23 @@ fn one_on_the_offer_24_hours_after_the_lot_was_offered_answers_to_be_implemented
 }
 
 #[test]
-fn one_on_the_offer_of_the_lot_closed_at_a_loss_answers_to_be_implemented_above_the_offer_and_opens_no_sale()
- {
+fn one_on_the_offer_of_the_lot_closed_at_a_loss_says_so_above_the_offer_and_the_offer_stays() {
     let folder = Folder::fresh();
     let mut bb = on_their_offers(&folder, [wren()]);
     closes_at_a_loss(&mut bb);
     assert_eq!(
-        (reply_to(&mut bb, WREN, "1"), open_sales(&bb)),
-        (Some(above_wren_s_offer("To be implemented.")), vec![vec![]])
+        (
+            reply_to(&mut bb, WREN, "1"),
+            reply_to(&mut bb, WREN, "9"),
+            open_sales(&bb),
+            recovered_reserved_and_state(&bb)
+        ),
+        (
+            Some(above_wren_s_offer("The lot is closed at a loss.")),
+            Some(with_rate_png(OFFER_TO_WREN)),
+            vec![vec![]],
+            vec![(63_961, 0, LotState::ClosedAtLoss)]
+        )
     );
 }
 

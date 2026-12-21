@@ -247,7 +247,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 ## PR 36
 
 - [`custody_reserve.rs:58`](src/application/menu/payouts/custody_reserve.rs): With the Electrum plugin on and every payout batch acknowledged, a custody-reserve payout that has its address still says `Acknowledge each payout batch of this lot first.`, though the lot owes none. With the plugin off, that payout is returned at once. Code item `electrum-send` builds that screen. Codex.
-- [`external-sale.md:46`](.agents/skills/verify-bb/features/external-sale.md): The guide says the payout of a lot closed at a loss is not built. Its custody-reserve payout now is. Code item `loss-close` rewrites that line. Codex.
 - [`custody_reserve.rs:294`](src/application/menu/payouts/custody_reserve.rs): After a restart that turns the Electrum plugin on or off, a digit that repeats the reserve-address confirm keeps the line it showed about returning the payout. `1` checks again, so no payout is returned without that line. Gemini.
 
 ## PR 38
@@ -268,3 +267,7 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`price_oracle.rs:173`](tests/price_oracle.rs): The fake Kraken gives its ask, bid, and latest trade one value, so no case fails if BB reads the ask or the bid. Codex.
 - [`clock.rs:41`](src/adapters/clock.rs): A `TZ` set in Termux overrides the zone Android names, so dates follow `TZ` and not the phone's calendar. Codex.
 - [`dollar_desk.rs:354`](tests/dollar_desk.rs): No dollar case prices a buy after more than $1,000 of trailing buy volume, so none pins the −0.5% band. Codex.
+
+## PR 41
+
+- [`external-sale.md:46`](.agents/skills/verify-bb/features/external-sale.md): The guide says a lot closed at a loss still offers `6. Acquisition fee` and returns its payout batch. A lot closed by send later returns no payout batch, and the screen drops that row once the fee is entered. Codex.
