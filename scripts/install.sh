@@ -24,7 +24,10 @@ in_debian() { proot-distro login "$BOX" -- "$@"; }
 check_phone() {
   [ -n "${TERMUX_VERSION:-}" ] && [ -n "${PREFIX:-}" ] || die 'Run this in Termux, on the phone.'
   [ "$(uname -m)" = aarch64 ] || die "BB needs a 64-bit ARM phone. This one is $(uname -m)."
-  [ "$(df -Pk "$HOME" | awk 'NR == 2 { print $4 }')" -ge 4000000 ] || die 'BB needs 4 GB of free space to install.'
+  # A run that goes on from an earlier one needs less.
+  local need=4000000
+  if command -v cargo >/dev/null; then need=1500000; fi
+  [ "$(df -Pk "$HOME" | awk 'NR == 2 { print $4 }')" -ge "$need" ] || die "BB needs $((need / 1000000)) GB of free space to install."
 }
 
 ask_p2() {
@@ -44,6 +47,9 @@ ask_p2() {
     [[ $NUMBER =~ ^\+[1-9][0-9]{6,14}$ ]] && break
     echo 'That is not a Signal number. Example: +91 and 10 digits.'
   done
+  if [[ -n $saved && $NUMBER != "$saved" && -e $HOME/.bitcoin-buddy ]]; then
+    die "BB on this phone keeps the friends and lots of $saved, so it does not run as $NUMBER. To start again as $NUMBER, move ~/.bitcoin-buddy away first."
+  fi
   while :; do
     ask NAME 'Your name, to label this phone in Signal, under Linked devices:'
     [[ -n $NAME && ${#NAME} -le 30 && ! $NAME =~ [[:cntrl:]] ]] && break
@@ -54,6 +60,7 @@ ask_p2() {
 install_packages() {
   say 'Installing Termux packages'
   export DEBIAN_FRONTEND=noninteractive
+  dpkg --configure -a # finishes a package install that Android stopped
   apt-get update -y
   apt-get -y -o Dpkg::Options::=--force-confold full-upgrade
   apt-get -y -o Dpkg::Options::=--force-confold install curl rust proot-distro libqrencode util-linux
@@ -66,6 +73,7 @@ install_signal_cli() {
 version=0.14.9
 libsignal=0.103.0
 export DEBIAN_FRONTEND=noninteractive
+dpkg --configure -a </dev/null
 apt-get update -qq </dev/null
 apt-get install -y -qq --no-install-recommends openjdk-25-jre-headless ca-certificates curl unzip zip </dev/null >/dev/null
 home=/opt/signal-cli-$version
@@ -123,21 +131,29 @@ run() {
   flock -n 9 || exit 0
   echo $$ >"$LOCK"
   while :; do
-    signal_cli -a "$NUMBER" --trust-new-identities always \
-      daemon --tcp 127.0.0.1:7583 --receive-mode=manual --no-receive-stdout 9>&- &
-    for _ in $(seq 60); do
-      (exec 8<>/dev/tcp/127.0.0.1/7583) 2>/dev/null && break
-      kill -0 $! 2>/dev/null || break
-      sleep 1
-    done
-    bitcoin-buddy 9>&-
-    # proot ignores TERM, so signal-cli gets it through the process group. This shell outlives it.
-    trap : TERM
-    kill 0
-    wait
-    trap - TERM
-    echo "$(date '+%F %T') BB stopped. Starting it again in 10 seconds."
-    sleep 10 9>&-
+    if (exec 8<>/dev/tcp/127.0.0.1/7583) 2>/dev/null; then
+      echo "$(date '+%F %T') Another program uses port 7583, so BB waits for it to stop."
+    else
+      signal_cli -a "$NUMBER" --trust-new-identities always \
+        daemon --tcp 127.0.0.1:7583 --receive-mode=manual --no-receive-stdout 9>&- &
+      daemon=$!
+      for _ in $(seq 60); do
+        kill -0 "$daemon" 2>/dev/null || break
+        if (exec 8<>/dev/tcp/127.0.0.1/7583) 2>/dev/null; then
+          bitcoin-buddy 9>&-
+          break
+        fi
+        sleep 1
+      done
+      # proot ignores TERM, so signal-cli gets it through the process group. This shell outlives it.
+      trap : TERM
+      kill 0
+      wait
+      trap - TERM
+      echo "$(date '+%F %T') BB stopped."
+    fi
+    sleep 10 9>&- &
+    wait $!
   done
 }
 
