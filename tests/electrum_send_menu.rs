@@ -73,6 +73,17 @@ Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
 1. Change the reserve address
 0. Go back";
 
+const SENDING_30000: &str = "\
+Reserve address recorded.
+Lot 1 — custody-reserve payout of 30,000 sats
+No payout is returned yet.
+Custodial sats: 0
+Send-later sats: 0
+Acquisition fee: 30,000 sats
+Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+1. Change the reserve address
+0. Go back";
+
 const SENT_WITH_A_FEE: &str = "\
 Lot 1 — custody-reserve payout of 350,000 sats
 Custodial sats: 320,000
@@ -409,9 +420,9 @@ fn the_reserve_address_confirm_on_that_lot_records_it_and_sends_30000_sats_to_it
         _ => false,
     };
     assert_eq!(
-        (reply.lines().next(), signs, sent, desk.lot().state()),
+        (reply.as_str(), signs, sent, desk.lot().state()),
         (
-            Some("Reserve address recorded."),
+            SENDING_30000,
             vec![sign(&[(RESERVE_ADDRESS, 30_000)])],
             true,
             LotState::ClosedAtLoss
