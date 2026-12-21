@@ -216,7 +216,7 @@ fn give_address(
     lot: LotId,
     address: MainnetAddress,
     write: &mut Write<'_>,
-    electrum: Option<&impl ElectrumRpc>,
+    electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
     now: Time,
 ) -> Result<(Payouts, String), Error> {
     let given = payout::give_reserve_address(write, lot, address, electrum, now)?;
@@ -234,7 +234,7 @@ fn acknowledge(
     onchain_fee: Option<Sats>,
     lots: &[(LotId, Lot)],
     write: &mut Write<'_>,
-    electrum: Option<&impl ElectrumRpc>,
+    electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
     now: Time,
 ) -> Result<(Payouts, String), Error> {
     let mut reply = NOT_ACCEPTED.to_owned();
@@ -258,7 +258,7 @@ impl State {
         text: &str,
         lots: &[(LotId, Lot)],
         write: &mut Write<'_>,
-        electrum: Option<&impl ElectrumRpc>,
+        electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
         now: Time,
     ) -> Result<(Payouts, String), Error> {
         let (lot, step) = match (self, text) {

@@ -35,7 +35,7 @@ pub use outbound::{Due, Outbound};
 pub use restore::{NotRestored, restore};
 pub use sale::{AcceptanceOutcome, Request, SaleOutcome};
 
-use payout::InWrite;
+use payout::{AfterCommit, InWrite};
 
 const RETRY_AFTER_MILLIS: i64 = 60_000;
 const ONE_P1_AT_A_TIME_MILLIS: i64 = 15_000;
@@ -76,9 +76,24 @@ pub struct Bb<E = PluginOff> {
     backup_file: Option<(SendId, Attachment)>,
     /// None while the Electrum plugin is off.
     electrum: Option<E>,
-    /// Each lot whose due payout the daemon last signed nothing for, with when. BB keeps it in
-    /// memory only, so retry-due-payouts sends that payout at start, or an hour after then.
-    unsigned: BTreeMap<LotId, Time>,
+    /// What the daemon did not sign, with the time of the last attempt. BB keeps this in memory.
+    unsigned: BTreeMap<LotId, PayoutRetry>,
+}
+
+#[derive(Debug)]
+enum PayoutRetry {
+    Batch(BTreeMap<LotEventId, Time>),
+    CustodyReserve(Time),
+}
+
+impl PayoutRetry {
+    fn next(&self) -> Time {
+        let last_attempt = match self {
+            Self::Batch(allocations) => *allocations.values().min().expect("an unsigned batch"),
+            Self::CustodyReserve(at) => *at,
+        };
+        Time(last_attempt.0 + HOUR_MILLIS)
+    }
 }
 
 /// What the record command recorded.
@@ -169,7 +184,8 @@ impl<E: ElectrumRpc> Bb<E> {
     /// A message whose sender BB no longer answers gets no reply and leaves that sender's screen.
     ///
     /// With the Electrum plugin on, a payout the message's write sends is added and broadcast once
-    /// that write commits, and each custody-reserve payout then due is sent in a write of its own.
+    /// that write commits, and a due custody-reserve payout for an addressed lot or an acknowledged
+    /// batch is sent in a write of its own.
     ///
     /// # Errors
     ///
@@ -184,20 +200,15 @@ impl<E: ElectrumRpc> Bb<E> {
             let stored = self.database.screen(number)?;
             let skipping = self.database.awaiting_screen(number)?;
             let spot = SpotSource { oracle, now };
-            in_sending_write(
-                &mut self.database,
-                self.electrum.as_ref(),
-                |write, daemon| {
-                    if matches!(message.sender, Sender::P2(_)) {
-                        write.remember_p2(number)?;
-                    }
-                    let stored = stored.as_deref();
-                    let answer = menu::answer(&message, stored, skipping, write, spot, daemon)?;
-                    open_screen(write, number, &answer)?;
-                    write.answered_message(id)
-                },
-            )?;
-            self.send_custody_reserve_payouts_due(now)?;
+            self.in_sending_write(now, |write, daemon| {
+                if matches!(message.sender, Sender::P2(_)) {
+                    write.remember_p2(number)?;
+                }
+                let stored = stored.as_deref();
+                let answer = menu::answer(&message, stored, skipping, write, spot, daemon)?;
+                open_screen(write, number, &answer)?;
+                write.answered_message(id)
+            })?;
         }
         Ok(())
     }
@@ -276,11 +287,9 @@ impl<E: ElectrumRpc> Bb<E> {
     ///
     /// The write does not complete. No payout batch is then returned or sent.
     pub fn pay_now(&mut self, lot: LotId, now: Time) -> Result<Option<LotEventId>, sqlite::Error> {
-        let paid = in_sending_write(
-            &mut self.database,
-            self.electrum.as_ref(),
-            |write, daemon| payout::pay_now(write, lot, daemon, now),
-        )?;
+        let paid = self.in_sending_write(now, |write, daemon| {
+            payout::pay_now(write, lot, daemon, now)
+        })?;
         Ok(paid.batch())
     }
 
@@ -300,11 +309,9 @@ impl<E: ElectrumRpc> Bb<E> {
         address: MainnetAddress,
         now: Time,
     ) -> Result<Option<LotEventId>, sqlite::Error> {
-        let mut write = self.database.write()?;
-        let electrum = self.electrum.as_ref();
-        let given = payout::give_reserve_address(&mut write, lot, address, electrum, now)?;
-        write.commit()?;
-        self.send_custody_reserve_payouts_due(now)?;
+        let given = self.in_sending_write(now, |write, daemon| {
+            payout::give_reserve_address(write, lot, address, daemon, now)
+        })?;
         Ok(given.map(|given| given.id))
     }
 
@@ -324,21 +331,16 @@ impl<E: ElectrumRpc> Bb<E> {
         onchain_fee: Option<Sats>,
         now: Time,
     ) -> Result<Option<LotEventId>, sqlite::Error> {
-        let mut write = self.database.write()?;
-        let electrum = self.electrum.as_ref();
-        let acknowledged =
-            payout::acknowledge(&mut write, lot, payout, onchain_fee, electrum, now)?;
-        write.commit()?;
-        self.send_custody_reserve_payouts_due(now)?;
+        let acknowledged = self.in_sending_write(now, |write, daemon| {
+            payout::acknowledge(write, lot, payout, onchain_fee, daemon, now)
+        })?;
         Ok(acknowledged.map(|acknowledged| acknowledged.id))
     }
 
-    /// The payout-batch-due clock command, and the retry-due-payouts one. For each lot it returns
-    /// one manual payout batch of the sale allocations that have fallen due and are in none, or its
-    /// custody-reserve payout when that is due, in one write. With the Electrum plugin on, the
-    /// daemon sends it instead, except a restored lot's. A payout the daemon signs nothing for
-    /// stays due, and is sent again an hour later. Returns when the next payout batch falls due,
-    /// or that hour ends.
+    /// Run payout-batch-due before retry-due-payouts. For each lot, return a payout batch of the
+    /// new due allocations, then retry its unsigned allocations or make its due custody-reserve
+    /// payout. Each payout has its own write. With the Electrum plugin on, the daemon sends it
+    /// instead, except a restored lot's. Returns when the next batch or hourly retry falls due.
     ///
     /// # Errors
     ///
@@ -346,25 +348,73 @@ impl<E: ElectrumRpc> Bb<E> {
     pub fn payouts_due(&mut self, now: Time) -> Result<Option<Time>, sqlite::Error> {
         let lots = self.database.lots()?;
         for (id, lot) in &lots {
-            let due = lot.due_allocations(now);
-            if due.is_empty() && !lot.is_custody_reserve_payout_due() {
-                self.unsigned.remove(id);
-                continue;
+            let mut due = lot.due_allocations(now);
+            if let Some(PayoutRetry::Batch(unsigned)) = self.unsigned.get(id) {
+                due.retain(|allocation, _| !unsigned.contains_key(allocation));
             }
-            self.make_due_payout(*id, now, |write, daemon| {
-                let made = if due.is_empty() {
-                    payout::make_custody_reserve_payout_if_due(write, *id, daemon, now)?.is_some()
-                } else {
-                    payout::make_batch(write, *id, lot, due, daemon, now)?.is_some()
-                };
-                Ok(made)
-            })?;
+            if !due.is_empty() {
+                self.send_batch(*id, lot, due, now)?;
+            }
         }
-        let next = lots
-            .iter()
-            .filter_map(|(_, lot)| lot.next_payout_batch_due(now));
-        let retry = self.unsigned.values().map(|at| Time(at.0 + HOUR_MILLIS));
-        Ok(next.chain(retry).min())
+        let mut next = None;
+        for (id, lot) in &lots {
+            let mut next_batch = lot.next_payout_batch_due(now);
+            match self.unsigned.get(id) {
+                Some(retry) if now < retry.next() => {}
+                Some(PayoutRetry::Batch(unsigned)) => {
+                    let mut due = lot.unpaid_allocations();
+                    due.retain(|allocation, _| {
+                        unsigned
+                            .get(allocation)
+                            .is_some_and(|at| at.0 + HOUR_MILLIS <= now.0)
+                    });
+                    if !due.is_empty()
+                        && self.send_batch(*id, lot, due, now)?
+                        && next_batch.is_some()
+                    {
+                        next_batch = self
+                            .database
+                            .lot(*id)?
+                            .and_then(|lot| lot.next_payout_batch_due(now));
+                    }
+                }
+                _ if lot.is_custody_reserve_payout_due() => {
+                    self.send_custody_reserve_payout(*id, now)?;
+                }
+                _ => {}
+            }
+            next = next.into_iter().chain(next_batch).min();
+        }
+        let retry = self.unsigned.values().map(PayoutRetry::next);
+        Ok(next.into_iter().chain(retry).min())
+    }
+
+    fn send_batch(
+        &mut self,
+        id: LotId,
+        lot: &Lot,
+        due: BTreeMap<LotEventId, PayoutOutput<'_>>,
+        now: Time,
+    ) -> Result<bool, sqlite::Error> {
+        let attempted: Vec<_> = due.keys().copied().collect();
+        let made = self.in_sending_write(now, |write, daemon| {
+            payout::make_batch(write, id, lot, due, daemon, now)
+        })?;
+        let mut unsigned = match self.unsigned.remove(&id) {
+            Some(PayoutRetry::Batch(unsigned)) => unsigned,
+            _ => BTreeMap::new(),
+        };
+        if made.is_some() {
+            for allocation in attempted {
+                unsigned.remove(&allocation);
+            }
+        } else {
+            unsigned.extend(attempted.into_iter().map(|allocation| (allocation, now)));
+        }
+        if !unsigned.is_empty() {
+            self.unsigned.insert(id, PayoutRetry::Batch(unsigned));
+        }
+        Ok(made.is_some())
     }
 
     /// The broadcast-again clock command. The daemon adds and broadcasts again each recorded payout
@@ -382,41 +432,44 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(Some(Time(now.0 + HOUR_MILLIS)))
     }
 
-    /// Each custody-reserve payout that is due, sent through the daemon in a write of its own.
-    /// With the Electrum plugin off, the write that made it due returned it.
-    fn send_custody_reserve_payouts_due(&mut self, now: Time) -> Result<(), sqlite::Error> {
-        if self.electrum.is_none() {
-            return Ok(());
-        }
-        for (id, lot) in self.database.lots()? {
-            if lot.is_custody_reserve_payout_due() {
-                self.make_due_payout(id, now, |write, daemon| {
-                    let made = payout::make_custody_reserve_payout_if_due(write, id, daemon, now)?;
-                    Ok(made.is_some())
-                })?;
-            }
+    fn send_custody_reserve_payout(&mut self, lot: LotId, now: Time) -> Result<(), sqlite::Error> {
+        let made = self.in_sending_write(now, |write, daemon| {
+            payout::make_custody_reserve_payout_if_due(write, lot, daemon, now)
+        })?;
+        if made.is_some() {
+            self.unsigned.remove(&lot);
+        } else {
+            self.unsigned.insert(lot, PayoutRetry::CustodyReserve(now));
         }
         Ok(())
     }
 
-    /// Makes `lot`'s due payout in one write, unless the daemon signed nothing for it less than an
-    /// hour before `now`. `make` says whether it made the payout.
-    fn make_due_payout(
+    /// Once a sending write commits, broadcast what the daemon signed, update Pay now's retry,
+    /// or send the custody-reserve payout the command made due.
+    fn in_sending_write<T>(
         &mut self,
-        lot: LotId,
         now: Time,
-        make: impl FnOnce(&mut Write<'_>, Option<&InWrite<'_, E>>) -> Result<bool, sqlite::Error>,
-    ) -> Result<(), sqlite::Error> {
-        let unsigned = self.unsigned.get(&lot);
-        if unsigned.is_some_and(|at| now.0 < at.0 + HOUR_MILLIS) {
-            return Ok(());
+        act: impl FnOnce(&mut Write<'_>, Option<&InWrite<'_, E>>) -> Result<T, sqlite::Error>,
+    ) -> Result<T, sqlite::Error> {
+        let daemon = self.electrum.as_ref().map(InWrite::new);
+        let mut write = self.database.write()?;
+        let done = act(&mut write, daemon.as_ref())?;
+        write.commit()?;
+        match daemon.and_then(InWrite::committed) {
+            Some(AfterCommit::PayNow { lot, unsigned }) if unsigned.is_empty() => {
+                self.unsigned.remove(&lot);
+            }
+            Some(AfterCommit::PayNow { lot, unsigned }) => {
+                let unsigned = unsigned.into_iter().map(|id| (id, now));
+                self.unsigned
+                    .insert(lot, PayoutRetry::Batch(unsigned.collect()));
+            }
+            Some(AfterCommit::SendCustodyReserve(lot)) => {
+                self.send_custody_reserve_payout(lot, now)?;
+            }
+            None => {}
         }
-        if in_sending_write(&mut self.database, self.electrum.as_ref(), make)? {
-            self.unsigned.remove(&lot);
-        } else {
-            self.unsigned.insert(lot, now);
-        }
-        Ok(())
+        Ok(done)
     }
 
     /// Each lot, in the order the lots were recorded, with its state and figures.
@@ -834,23 +887,6 @@ impl<E: ElectrumRpc> Bb<E> {
         }
         self.database.backup_due_at()
     }
-}
-
-/// One write whose `act` can have the daemon sign a payout transaction. Once it commits, the daemon
-/// adds each transaction it signed there and broadcasts it (ADR-0066).
-fn in_sending_write<E: ElectrumRpc, T>(
-    database: &mut Database,
-    electrum: Option<&E>,
-    act: impl FnOnce(&mut Write<'_>, Option<&InWrite<'_, E>>) -> Result<T, sqlite::Error>,
-) -> Result<T, sqlite::Error> {
-    let daemon = electrum.map(InWrite::new);
-    let mut write = database.write()?;
-    let done = act(&mut write, daemon.as_ref())?;
-    write.commit()?;
-    if let Some(daemon) = daemon {
-        daemon.committed();
-    }
-    Ok(done)
 }
 
 /// The price oracle at the time BB answers one message, through the kept spot.

@@ -374,7 +374,7 @@ impl Screen {
         files: &[File],
         write: &mut Write<'_>,
         now: Time,
-        electrum: Option<&impl ElectrumRpc>,
+        electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
     ) -> Result<Option<(Self, String)>, Error> {
         let (above, state) = match (self.0, text) {
             (State::List, "0") => return Ok(None),

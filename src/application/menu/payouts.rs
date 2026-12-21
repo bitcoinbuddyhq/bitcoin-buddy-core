@@ -158,7 +158,7 @@ fn acknowledge(
     onchain_fee: Option<Sats>,
     batches: &[Batch<'_>],
     write: &mut Write<'_>,
-    electrum: Option<&impl ElectrumRpc>,
+    electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
     now: Time,
 ) -> Result<(State, String), Error> {
     let mut reply = NOT_ACCEPTED.to_owned();
@@ -191,7 +191,7 @@ impl Screen {
         text: &str,
         write: &mut Write<'_>,
         now: Time,
-        electrum: Option<&impl ElectrumRpc>,
+        electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
     ) -> Result<(P2Screen, String), Error> {
         let lots = write.lots()?;
         let batches = unacknowledged(&lots);

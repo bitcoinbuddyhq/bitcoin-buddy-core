@@ -8,6 +8,7 @@ mod sends;
 mod support;
 
 use std::error::Error;
+use std::future::pending;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Duration;
 
@@ -24,6 +25,7 @@ use bitcoin_buddy::domain::lot::{
     CustodyReservePayout, ExternalSale, LotEvent, LotEventId, LotId, LotState, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Sats, SignedSats};
+use bitcoin_buddy::ports::Clock;
 use case_desk::{Desk, P2};
 use tokio::time::{sleep, timeout};
 
@@ -678,6 +680,31 @@ fn a_batch_the_daemon_gave_no_answer_for_records_nothing_and_is_sent_an_hour_lat
 }
 
 #[test]
+fn a_pay_now_batch_the_daemon_did_not_sign_is_sent_an_hour_later() {
+    let mut desk = Desk::on("desk_plugin_on");
+    desk.runs(&["record_worked_lot"]);
+    let pay_now = Time(24 * HOUR);
+    desk.bb
+        .record_external_sale(LotId(1), send_now(), pay_now)
+        .unwrap()
+        .unwrap();
+    desk.bb.pay_now(LotId(1), pay_now).unwrap();
+
+    desk.daemon().answers_sign(signs(AAAA, 2_000));
+    desk.bb.payouts_due(Time(25 * HOUR)).unwrap();
+
+    assert_eq!(
+        desk.daemon().told(),
+        [
+            sign(&[(AR0S, 50_000)]),
+            sign(&[(AR0S, 50_000)]),
+            add(AAAA),
+            broadcast(AAAA)
+        ]
+    );
+}
+
+#[test]
 fn retry_due_payouts_does_not_send_a_payout_the_daemon_gave_no_answer_for_again_within_the_hour() {
     let mut desk = with_the_purchase();
     desk.daemon().answers_sign(SignAnswer::NoAnswer);
@@ -705,6 +732,47 @@ fn once_pay_now_sends_a_batch_the_daemon_gave_no_answer_for_retry_due_payouts_no
 }
 
 #[test]
+fn a_batch_falling_due_is_signed_and_listed_before_a_batch_being_retried() {
+    let mut desk = Desk::on("desk_plugin_on");
+    desk.runs(&["record_worked_lot"]);
+    desk.now = Time(HOUR);
+    desk.runs(&["record_later_lot"]);
+    let first_sale = ExternalSale {
+        send: Sending::Now {
+            recipient: XY2K.parse().unwrap(),
+        },
+        ..send_now()
+    };
+    desk.bb
+        .record_external_sale(LotId(1), first_sale, desk.now)
+        .unwrap()
+        .unwrap();
+    desk.bb
+        .record_external_sale(LotId(2), send_now(), desk.now)
+        .unwrap()
+        .unwrap();
+    desk.bb.payouts_due(A_WEEK_LATER).unwrap();
+
+    desk.daemon().signs_each_with(2_000.into());
+    desk.now = Time(A_WEEK_LATER.0 + HOUR);
+    desk.bb.payouts_due(desk.now).unwrap();
+    desk.p2("menu").unwrap();
+    desk.p2("2").unwrap();
+
+    assert_eq!(
+        (told_to_sign(&desk), desk.p2("1").unwrap().as_str()),
+        (
+            vec![
+                sign(&[(XY2K, 50_000)]),
+                sign(&[(AR0S, 50_000)]),
+                sign(&[(XY2K, 50_000)])
+            ],
+            "Choose the payout batch to open.\n1. Lot 2 — 50,000 sats\n2. Lot 1 — 50,000 sats\n0. Go back"
+        )
+    );
+}
+
+#[test]
 fn before_the_second_lot_s_batch_is_signed_the_daemon_is_told_to_add_the_unconfirmed_first() {
     let (mut desk, _) = with_the_purchase_sent_as(AAAA);
     desk.runs(&["record_later_lot"]);
@@ -726,7 +794,10 @@ fn before_the_second_lot_s_batch_is_signed_the_daemon_is_told_to_add_the_unconfi
 }
 
 /// The bot on `desk`'s database file and daemon, once P2 has written to BB.
-async fn bot_on(desk: &mut OnDesk, clock: &FakeClock) -> Result<FakeSignalCli, Box<dyn Error>> {
+async fn bot_on(
+    desk: &mut OnDesk,
+    clock: &(impl Clock + Clone + 'static),
+) -> Result<FakeSignalCli, Box<dyn Error>> {
     desk.p2("menu");
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, P2.parse()?).await?;
     let signal = SignalCli::connect(fake.url()).await?;
@@ -749,6 +820,56 @@ async fn once_told(desk: &OnDesk, told: &Told, times: usize) -> Vec<Told> {
     };
     let _ = timeout(WAIT, waits).await;
     so_far().1
+}
+
+/// A clock whose timer is still pending when the message branch reads the new time.
+#[derive(Clone)]
+struct MessageFirstClock(FakeClock);
+
+impl Clock for MessageFirstClock {
+    fn now(&self) -> Time {
+        self.0.now()
+    }
+
+    fn at(&self, _: Time) -> impl Future<Output = ()> + Send {
+        pending()
+    }
+}
+
+#[tokio::test]
+async fn a_message_runs_broadcast_again_before_signing_a_batch_that_fell_due()
+-> Result<(), Box<dyn Error>> {
+    let mut desk = with_the_purchase();
+    desk.now = Time(HOUR);
+    desk.runs(&["record_later_lot"]);
+    desk.bb
+        .record_external_sale(LotId(2), send_now(), desk.now)?
+        .unwrap();
+    desk.daemon().answers_sign(signs(AAAA, 2_000));
+    desk.bb.payouts_due(A_WEEK_LATER)?;
+    let clock = MessageFirstClock(FakeClock::new(A_WEEK_LATER));
+    let fake = bot_on(&mut desk, &clock).await?;
+    let before = once_told(&desk, &broadcast(AAAA), 2).await.len();
+    desk.daemon().answers_sign(signs(BBBB, 2_000));
+
+    clock.0.advance(Duration::from_hours(1));
+    fake.send_from_p2s_phone(&P2.parse()?, "menu");
+
+    once_told(&desk, &broadcast(BBBB), 1).await;
+    let told = once_told(&desk, &broadcast(AAAA), 3).await;
+    let told = told.into_iter().skip(before).take(6).collect::<Vec<_>>();
+    assert_eq!(
+        told,
+        [
+            add(AAAA),
+            broadcast(AAAA),
+            add(AAAA),
+            sign(&[(AR0S, 50_000)]),
+            add(BBBB),
+            broadcast(BBBB)
+        ]
+    );
+    Ok(())
 }
 
 #[tokio::test]

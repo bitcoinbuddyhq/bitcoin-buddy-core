@@ -27,6 +27,15 @@ pub(super) enum PayNow {
     Sent(LotEventId, Sats),
 }
 
+/// What BB does after a payout command's write commits.
+pub(super) enum AfterCommit {
+    PayNow {
+        lot: LotId,
+        unsigned: Vec<LotEventId>,
+    },
+    SendCustodyReserve(LotId),
+}
+
 impl PayNow {
     pub(super) const fn batch(&self) -> Option<LotEventId> {
         match self {
@@ -40,23 +49,40 @@ impl PayNow {
 /// [`InWrite::committed`] to add and broadcast.
 pub(super) struct InWrite<'e, E> {
     daemon: &'e E,
-    signed: Mutex<Vec<PayoutTransaction>>,
+    effects: Mutex<Effects>,
+}
+
+#[derive(Default)]
+struct Effects {
+    signed: Vec<PayoutTransaction>,
+    after_commit: Option<AfterCommit>,
 }
 
 impl<'e, E: ElectrumRpc> InWrite<'e, E> {
-    pub(super) const fn new(daemon: &'e E) -> Self {
+    pub(super) fn new(daemon: &'e E) -> Self {
         Self {
             daemon,
-            signed: Mutex::new(vec![]),
+            effects: Mutex::default(),
         }
     }
 
     /// Step 3, once the write has committed.
-    pub(super) fn committed(self) {
-        let signed = self.signed.into_inner();
-        for transaction in signed.expect("nothing panics while holding the signed transactions") {
+    pub(super) fn committed(self) -> Option<AfterCommit> {
+        let effects = self
+            .effects
+            .into_inner()
+            .expect("the write's Electrum effects");
+        for transaction in effects.signed {
             add_and_broadcast(self.daemon, &transaction);
         }
+        effects.after_commit
+    }
+
+    fn after_commit(&self, action: AfterCommit) {
+        self.effects
+            .lock()
+            .expect("the write's Electrum effects")
+            .after_commit = Some(action);
     }
 }
 
@@ -67,9 +93,10 @@ impl<E: ElectrumRpc> ElectrumRpc for InWrite<'_, E> {
 
     fn sign(&self, outputs: &[PayoutOutput<'_>]) -> Option<PayoutTransaction> {
         let transaction = self.daemon.sign(outputs)?;
-        self.signed
+        self.effects
             .lock()
-            .expect("nothing panics while holding the signed transactions")
+            .expect("the write's Electrum effects")
+            .signed
             .push(transaction.clone());
         Some(transaction)
     }
@@ -96,7 +123,7 @@ fn daemon_for<'e, E>(electrum: Option<&'e E>, lot: &Lot) -> Option<&'e E> {
 pub(super) fn pay_now(
     write: &mut Write<'_>,
     lot: LotId,
-    electrum: Option<&impl ElectrumRpc>,
+    electrum: Option<&InWrite<'_, impl ElectrumRpc>>,
     now: Time,
 ) -> Result<PayNow, Error> {
     let Some(held) = write.lot(lot)? else {
@@ -107,14 +134,18 @@ pub(super) fn pay_now(
         return Ok(PayNow::NothingUnpaid);
     }
     let sats = unpaid.values().map(|output| output.sats).sum();
-    let sends = daemon_for(electrum, &held).is_some();
-    Ok(
-        match make_batch(write, lot, &held, unpaid, electrum, now)? {
-            None => PayNow::NotSigned,
-            Some(batch) if sends => PayNow::Sent(batch, sats),
-            Some(batch) => PayNow::Returned(batch, sats),
-        },
-    )
+    let daemon = daemon_for(electrum, &held);
+    let allocations: Vec<_> = unpaid.keys().copied().collect();
+    let made = make_batch(write, lot, &held, unpaid, electrum, now)?;
+    if let Some(daemon) = daemon {
+        let unsigned = if made.is_none() { allocations } else { vec![] };
+        daemon.after_commit(AfterCommit::PayNow { lot, unsigned });
+    }
+    Ok(match made {
+        None => PayNow::NotSigned,
+        Some(batch) if daemon.is_some() => PayNow::Sent(batch, sats),
+        Some(batch) => PayNow::Returned(batch, sats),
+    })
 }
 
 /// Returns one payout batch of `allocations`, or has the daemon send it. None, and nothing
@@ -219,7 +250,7 @@ pub(super) fn give_reserve_address(
     write: &mut Write<'_>,
     lot: LotId,
     address: MainnetAddress,
-    electrum: Option<&impl ElectrumRpc>,
+    electrum: Option<&InWrite<'_, impl ElectrumRpc>>,
     now: Time,
 ) -> Result<Option<Recorded>, Error> {
     let held = write.lot(lot)?;
@@ -241,11 +272,16 @@ pub(super) fn give_reserve_address(
 fn return_custody_reserve_payout_if_due(
     write: &mut Write<'_>,
     lot: LotId,
-    electrum: Option<&impl ElectrumRpc>,
+    electrum: Option<&InWrite<'_, impl ElectrumRpc>>,
     now: Time,
 ) -> Result<Option<Sats>, Error> {
     let held = write.lot(lot)?;
-    if held.is_some_and(|held| daemon_for(electrum, &held).is_some()) {
+    if let Some(held) = held
+        && let Some(daemon) = daemon_for(electrum, &held)
+    {
+        if held.is_custody_reserve_payout_due() {
+            daemon.after_commit(AfterCommit::SendCustodyReserve(lot));
+        }
         return Ok(None);
     }
     make_custody_reserve_payout_if_due(write, lot, electrum, now)
@@ -256,7 +292,7 @@ pub(super) fn acknowledge(
     lot: LotId,
     payout: LotEventId,
     onchain_fee: Option<Sats>,
-    electrum: Option<&impl ElectrumRpc>,
+    electrum: Option<&InWrite<'_, impl ElectrumRpc>>,
     now: Time,
 ) -> Result<Option<Recorded>, Error> {
     let held = write.lot(lot)?;

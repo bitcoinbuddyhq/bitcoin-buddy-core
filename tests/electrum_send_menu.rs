@@ -218,6 +218,35 @@ fn when_the_daemon_gives_no_answer_pay_now_says_electrum_signed_no_payout_batch_
 }
 
 #[test]
+fn payouts_lists_the_send_now_batch_an_hour_after_pay_now_signed_nothing() {
+    let mut desk = Desk::on("desk_plugin_on");
+    desk.runs(&["record_worked_lot"]);
+    desk.now = Time(24 * HOUR);
+    desk.bb
+        .record_external_sale(LotId(1), send_now(), desk.now)
+        .unwrap()
+        .unwrap();
+    shown(&mut desk, "menu 3 2 7");
+
+    desk.signs_as(&["small_payout_batch_sent"]);
+    desk.now = Time(25 * HOUR);
+    desk.bb.payouts_due(desk.now).unwrap();
+
+    assert_eq!(
+        (desk.daemon().told(), shown(&mut desk, "menu 2 1")),
+        (
+            vec![
+                sign(&[(AR0S, 50_000)]),
+                sign(&[(AR0S, 50_000)]),
+                Told::Add(AAAA.to_owned()),
+                Told::Broadcast(AAAA.to_owned())
+            ],
+            THE_PURCHASE_S_BATCHES.to_owned()
+        )
+    );
+}
+
+#[test]
 fn payouts_1_lists_the_purchase_sent_by_pay_now_and_acknowledge_omits_the_fee_without_asking() {
     let mut desk = with_the_purchase();
     shown(&mut desk, "menu 3 2 7");
@@ -357,6 +386,35 @@ fn the_reserve_address_before_the_sent_batch_is_acknowledged_records_and_sends_n
     shown(&mut desk, RESERVE_ADDRESS);
     let (reply, signs) = signs_while(&mut desk, "1");
     assert_eq!((reply.as_str(), signs), (NOT_RETURNED_YET, vec![]));
+}
+
+#[test]
+fn confirming_a_replacement_reserve_address_sends_the_due_payout_within_the_hour() {
+    let mut desk = Desk::on("on_both_sales_open");
+    desk.runs(&[
+        "confirm_p1",
+        "confirm_p1c",
+        "p1_payout_batch_sent",
+        "acknowledge_sent_p1_payout_batch",
+    ]);
+    shown(&mut desk, "menu 2 2 1");
+    shown(&mut desk, RESERVE_ADDRESS);
+    let (_, first) = signs_while(&mut desk, "1");
+    desk.now = Time(desk.now.0 + HOUR / 2);
+    desk.daemon().signs_each_with(1_000.into());
+    let replacement = "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3";
+    let (_, before_confirm) = signs_while(&mut desk, &format!("menu 2 2 1 1 {replacement}"));
+
+    let (_, at_confirm) = signs_while(&mut desk, "1");
+
+    assert_eq!(
+        (first, before_confirm, at_confirm),
+        (
+            vec![sign(&[(RESERVE_ADDRESS, 320_000)])],
+            vec![],
+            vec![sign(&[(replacement, 320_000)])]
+        )
+    );
 }
 
 #[test]
