@@ -55,11 +55,11 @@ Given a fresh desk, `menu` shows the pick:
 
 ```
 Pick the desk currency. It cannot be changed later.
-1. Rupees
-2. US dollars
+1. US dollars
+2. Indian rupees
 ```
 
-`hello`, `9`, `0`, and `menu` each repeat it. `2` replies:
+`hello`, `9`, `0`, and `menu` each repeat it. `1` replies:
 
 ```
 Desk currency set to US dollars.
@@ -71,11 +71,11 @@ Desk currency set to US dollars.
 6. Desk
 ```
 
-`menu` then shows the P2 main menu. Standing alone, `1` replies `Desk currency set to rupees.` above the P2 main menu. BB restarts on the pick, and `2` replies `Desk currency set to US dollars.` above the P2 main menu.
+`menu` then shows the P2 main menu. Standing alone, `2` replies `Desk currency set to Indian rupees.` above the P2 main menu. BB restarts on the pick, and `1` replies `Desk currency set to US dollars.` above the P2 main menu.
 
 Given US dollars picked, the set-the-desk-currency command for rupees records nothing, and the desk currency stays US dollars.
 
-Standing alone, given a fresh desk, `2` makes no backup or reminder due: the backup-due command 1 hour later queues nothing.
+Standing alone, given a fresh desk, `1` makes no backup or reminder due: the backup-due command 1 hour later queues nothing.
 
 ### Message: a dollar desk
 
