@@ -11,15 +11,16 @@ impl Write<'_> {
         desk_currency(&self.transaction)
     }
 
-    pub(crate) fn replace_desk_currency(&mut self, currency: Currency) -> Result<(), Error> {
+    /// Records `currency` as the desk currency unless P2 picked one before, and says whether it
+    /// did.
+    pub(crate) fn pick_desk_currency(&mut self, currency: Currency) -> Result<bool, Error> {
         let named = NAMES.iter().find(|(each, _)| *each == currency);
         let name = named.expect("NAMES lists every desk currency").1;
-        self.transaction.execute(
-            "INSERT INTO desk_currency (id, name) VALUES (1, ?1)
-            ON CONFLICT (id) DO UPDATE SET name = excluded.name",
+        let picked = self.transaction.execute(
+            "INSERT INTO desk_currency (id, name) VALUES (1, ?1) ON CONFLICT (id) DO NOTHING",
             (name,),
         )?;
-        Ok(())
+        Ok(picked == 1)
     }
 }
 

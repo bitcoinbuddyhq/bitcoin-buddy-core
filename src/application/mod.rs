@@ -561,23 +561,24 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(outcome)
     }
 
-    /// P2's set-the-desk-currency command. Nothing is recorded for the desk currency in force, or
-    /// while an inventory lot or a P1 is recorded, a deactivated P1 included. A change also sets
-    /// the default minimum buy to the lowest of `currency`, and drops the kept spot.
+    /// P2's set-the-desk-currency command. Nothing is recorded once P2 has picked the desk
+    /// currency.
     ///
     /// # Errors
     ///
-    /// The write does not complete. The desk currency, the default minimum buy, and the kept spot
-    /// then stay as they were.
+    /// The write does not complete. The desk currency then stays as it was.
     pub fn set_desk_currency(
         &mut self,
         currency: Currency,
-        now: Time,
     ) -> Result<DeskCurrencyOutcome, sqlite::Error> {
         let mut write = self.database.write()?;
-        let outcome = currency::set_desk(&mut write, currency, now)?;
+        let picked = write.pick_desk_currency(currency)?;
         write.commit()?;
-        Ok(outcome)
+        Ok(if picked {
+            DeskCurrencyOutcome::Set
+        } else {
+            DeskCurrencyOutcome::AlreadyPicked
+        })
     }
 
     /// The default minimum buy in force.

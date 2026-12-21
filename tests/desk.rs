@@ -28,7 +28,6 @@ const DESK: &str = "\
 3. Wallet
 4. Phone
 5. Backups
-6. Currency
 0. Go back";
 
 const BACKUPS_WITH_NOTHING_SET: &str = "\

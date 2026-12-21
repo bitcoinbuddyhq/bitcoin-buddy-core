@@ -17,16 +17,6 @@ impl Write<'_> {
         default_minimum_buy(&self.transaction)
     }
 
-    pub(crate) fn forget_default_minimum_buy(&mut self, at: Time) -> Result<(), Error> {
-        let forgotten = self
-            .transaction
-            .execute("DELETE FROM default_minimum_buy", ())?;
-        if forgotten > 0 {
-            self.changed(at)?;
-        }
-        Ok(())
-    }
-
     /// Also raises each lower default trade amount to `minimum`, except a deactivated P1's.
     pub(crate) fn replace_default_minimum_buy(
         &mut self,

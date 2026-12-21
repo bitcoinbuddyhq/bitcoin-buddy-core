@@ -33,7 +33,6 @@ Default minimum buy set.
 3. Wallet
 4. Phone
 5. Backups
-6. Currency
 0. Go back";
 
 const NET_SATS_PROMPT: &str = "1/7 Enter the sats to sell.\n0. Go back";
@@ -101,7 +100,7 @@ fn open(folder: &Folder) -> Bb {
 fn dollar_desk() -> (Folder, Bb) {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
-    bb.set_desk_currency(Currency::Dollars, Time(0)).unwrap();
+    bb.set_desk_currency(Currency::Dollars).unwrap();
     (folder, bb)
 }
 

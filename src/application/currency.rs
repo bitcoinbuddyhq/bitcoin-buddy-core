@@ -1,6 +1,4 @@
-use crate::adapters::sqlite::{Error, Write};
 use crate::domain::currency::Currency;
-use crate::domain::lot::Time;
 
 /// The examples the prompts give, which differ with the desk currency.
 pub(super) struct Examples {
@@ -44,25 +42,8 @@ pub(super) const fn examples(currency: Currency) -> &'static Examples {
 /// What P2's set-the-desk-currency command did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DeskCurrencyOutcome {
-    /// The desk currency is the one asked for.
+    /// P2 picked the desk currency.
     Set,
-    /// An inventory lot or a P1 is recorded, so the desk currency stays as it was.
-    Fixed,
-}
-
-pub(super) fn set_desk(
-    write: &mut Write<'_>,
-    currency: Currency,
-    now: Time,
-) -> Result<DeskCurrencyOutcome, Error> {
-    if write.desk_currency()? == currency {
-        return Ok(DeskCurrencyOutcome::Set);
-    }
-    if !write.lots()?.is_empty() || !write.p1s()?.is_empty() {
-        return Ok(DeskCurrencyOutcome::Fixed);
-    }
-    write.replace_desk_currency(currency)?;
-    write.forget_default_minimum_buy(now)?;
-    write.forget_kept_spot()?;
-    Ok(DeskCurrencyOutcome::Set)
+    /// P2 had picked the desk currency, so it stays as it was.
+    AlreadyPicked,
 }

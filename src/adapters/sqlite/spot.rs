@@ -23,11 +23,6 @@ impl Write<'_> {
         }))
     }
 
-    pub(crate) fn forget_kept_spot(&mut self) -> Result<(), Error> {
-        self.transaction.execute("DELETE FROM kept_spot", ())?;
-        Ok(())
-    }
-
     /// Keeps `kept` in place of the spot kept before it.
     pub(crate) fn keep_spot(&mut self, kept: KeptSpot) -> Result<(), Error> {
         let (fiat, sats) = kept.spot.ratio();
