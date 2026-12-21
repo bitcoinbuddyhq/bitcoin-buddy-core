@@ -63,7 +63,11 @@ impl Owed<'_> {
             CustodyReservePayout::NotMade { address } => (
                 Step::NotMade,
                 address,
-                "No payout is returned yet. Acknowledge each payout batch of this lot first.\n",
+                if self.lot.is_custody_reserve_payout_due() {
+                    "No payout is returned yet.\n"
+                } else {
+                    "No payout is returned yet. Acknowledge each payout batch of this lot first.\n"
+                },
                 "1. Change the reserve address",
             ),
             CustodyReservePayout::Made { address, .. } => (
