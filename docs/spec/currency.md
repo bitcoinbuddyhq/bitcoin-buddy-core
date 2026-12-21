@@ -66,6 +66,8 @@ Given no inventory lot and no P1, with the default minimum buy `2500`, `2` sets 
 
 Standing alone, given a fresh desk, `2` makes no backup or reminder due: the backup-due command 1 hour later queues nothing.
 
+Standing alone, P2 sets the default minimum buy to `2500` on a fresh desk, and the backup-due command 1 hour later queues the reminder. `2` on Currency 1 hour after that clears the default minimum buy, which is a change ([backup](backup.md)): the backup-due command 1 hour after `2` queues `No backup sent. Set the backup key and the backup holder in Desk → Backups.` to P2.
+
 Given one recorded inventory lot, `2` repeats Currency with `The currency is fixed once a lot or a friend is recorded.` on the line above it, and the desk currency stays rupees. Standing alone, given one P1, deactivated, and no inventory lot, `2` does the same.
 
 ### Message: a dollar desk

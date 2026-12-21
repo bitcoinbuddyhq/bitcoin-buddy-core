@@ -66,14 +66,19 @@ fn send(bb: &mut Bb, text: &str) -> Option<String> {
 }
 
 fn send_with(bb: &mut Bb, text: &str, oracle: &impl PriceOracle) -> Option<String> {
+    send_at(bb, text, oracle, Time(0))
+}
+
+fn send_at(bb: &mut Bb, text: &str, oracle: &impl PriceOracle, now: Time) -> Option<String> {
     let message = Message {
         sender: Sender::P2(P2.parse().unwrap()),
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, &FakeClock::new(Time(0)), oracle)
-        .unwrap();
-    answer_sends(bb).pop()
+    bb.receive(&message, &FakeClock::new(now), oracle).unwrap();
+    answer_sends_until(bb, None, now)
+        .pop()
+        .map(|(_, _, body, _)| body)
 }
 
 /// P2 on Desk.
@@ -236,4 +241,26 @@ fn on_a_fresh_desk_2_on_currency_makes_no_backup_or_reminder_due() {
     let an_hour_later = Time(60 * 60 * 1000);
     bb.backup_due(an_hour_later).unwrap();
     assert_eq!(answer_sends_until(&mut bb, None, an_hour_later), vec![]);
+}
+
+#[test]
+fn after_a_set_default_minimum_buy_2_on_currency_makes_the_reminder_due_an_hour_later() {
+    let hour = |hours: i64| Time(hours * 60 * 60 * 1000);
+    let (_folder, mut bb) = fresh();
+    for text in ["menu", "6", "2", "2500"] {
+        send_at(&mut bb, text, &NoSpot, hour(0));
+    }
+    bb.backup_due(hour(1)).unwrap();
+    answer_sends_until(&mut bb, None, hour(1));
+    for text in ["menu", "6", "6", "2"] {
+        send_at(&mut bb, text, &NoSpot, hour(2));
+    }
+    bb.backup_due(hour(3)).unwrap();
+    let queued = answer_sends_until(&mut bb, None, hour(3));
+    let queued: Vec<_> = queued
+        .into_iter()
+        .map(|(_, to, body, _)| (to, body))
+        .collect();
+    let reminder = "No backup sent. Set the backup key and the backup holder in Desk → Backups.";
+    assert_eq!(queued, vec![(P2.to_owned(), reminder.to_owned())]);
 }

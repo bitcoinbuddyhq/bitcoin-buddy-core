@@ -1,3 +1,5 @@
+use std::env;
+use std::ffi::OsStr;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use jiff::Timestamp;
@@ -31,9 +33,13 @@ impl Clock for SystemClock {
         sleep(Duration::from_millis(wait).min(LONGEST_SLEEP))
     }
 
-    /// The time zone the phone names, or UTC when jiff finds none.
+    /// The time zone the phone names now, or UTC when jiff finds none. jiff caches the zone it
+    /// reads for 5 minutes unless it is given `TZ`.
     fn offset_from_utc(&self, at: Time) -> OffsetFromUtc {
         let at = Timestamp::from_millisecond(at.0).expect("a time BB records is in jiff's range");
-        OffsetFromUtc::from_seconds(TimeZone::system().to_offset(at).seconds())
+        let tz = env::var_os("TZ");
+        let zone = TimeZone::try_system_with_tz_env(tz.as_deref().map(OsStr::as_encoded_bytes));
+        let zone = zone.unwrap_or(TimeZone::UTC);
+        OffsetFromUtc::from_seconds(zone.to_offset(at).seconds())
     }
 }

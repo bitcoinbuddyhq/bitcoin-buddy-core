@@ -202,7 +202,7 @@ fn check_price_on(currency: Currency, exchanges: [&Fake; 4]) -> Reply {
     let [coindcx, zebpay, coinbase, kraken] = exchanges.map(|fake| fake.origin.as_str());
     let oracle = HttpPriceOracle::new(coindcx, zebpay, coinbase, kraken);
     let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
-    bb.set_desk_currency(currency).unwrap();
+    bb.set_desk_currency(currency, Time(0)).unwrap();
     let default_trade_amount = match currency {
         Currency::Rupees => 46_480,
         Currency::Dollars => 200,

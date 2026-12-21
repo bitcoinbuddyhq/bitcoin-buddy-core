@@ -1,5 +1,6 @@
 use crate::adapters::sqlite::{Error, Write};
 use crate::domain::currency::Currency;
+use crate::domain::lot::Time;
 
 /// The examples the prompts give, which differ with the desk currency.
 pub(super) struct Examples {
@@ -52,6 +53,7 @@ pub enum DeskCurrencyOutcome {
 pub(super) fn set_desk(
     write: &mut Write<'_>,
     currency: Currency,
+    now: Time,
 ) -> Result<DeskCurrencyOutcome, Error> {
     if write.desk_currency()? == currency {
         return Ok(DeskCurrencyOutcome::Set);
@@ -60,7 +62,7 @@ pub(super) fn set_desk(
         return Ok(DeskCurrencyOutcome::Fixed);
     }
     write.replace_desk_currency(currency)?;
-    write.forget_default_minimum_buy()?;
+    write.forget_default_minimum_buy(now)?;
     write.forget_kept_spot()?;
     Ok(DeskCurrencyOutcome::Set)
 }

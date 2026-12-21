@@ -548,9 +548,10 @@ impl<E: ElectrumRpc> Bb<E> {
     pub fn set_desk_currency(
         &mut self,
         currency: Currency,
+        now: Time,
     ) -> Result<DeskCurrencyOutcome, sqlite::Error> {
         let mut write = self.database.write()?;
-        let outcome = currency::set_desk(&mut write, currency)?;
+        let outcome = currency::set_desk(&mut write, currency, now)?;
         write.commit()?;
         Ok(outcome)
     }

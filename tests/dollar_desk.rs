@@ -101,7 +101,7 @@ fn open(folder: &Folder) -> Bb {
 fn dollar_desk() -> (Folder, Bb) {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
-    bb.set_desk_currency(Currency::Dollars).unwrap();
+    bb.set_desk_currency(Currency::Dollars, Time(0)).unwrap();
     (folder, bb)
 }
 
