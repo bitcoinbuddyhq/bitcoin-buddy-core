@@ -197,7 +197,6 @@ fn check_dollar_price(coinbase: &Fake, kraken: &Fake) -> Reply {
     )
 }
 
-/// `exchanges` are `CoinDCX`, Zebpay, Coinbase, and Kraken.
 fn check_price_on(currency: Currency, exchanges: [&Fake; 4]) -> Reply {
     let folder = Folder::fresh();
     let [coindcx, zebpay, coinbase, kraken] = exchanges.map(|fake| fake.origin.as_str());

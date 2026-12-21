@@ -62,5 +62,7 @@ pub(super) fn set_desk(
         return Ok(DeskCurrencyOutcome::Fixed);
     }
     write.replace_desk_currency(currency, now)?;
+    write.forget_default_minimum_buy()?;
+    write.forget_kept_spot()?;
     Ok(DeskCurrencyOutcome::Set)
 }

@@ -5,7 +5,7 @@ use core::fmt;
 
 use crate::money::{Fiat, FiatPerBitcoin, with_commas};
 
-/// The fiat every fiat amount and fiat-per-bitcoin rate on the desk is in. Rupees until P2 picks.
+/// The fiat every fiat amount and fiat-per-bitcoin rate on the desk is in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Currency {
     #[default]

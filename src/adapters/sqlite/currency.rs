@@ -12,7 +12,6 @@ impl Write<'_> {
         desk_currency(&self.transaction)
     }
 
-    /// Also sets the default minimum buy to the lowest of `currency`, and drops the kept spot.
     pub(crate) fn replace_desk_currency(
         &mut self,
         currency: Currency,
@@ -25,9 +24,6 @@ impl Write<'_> {
             ON CONFLICT (id) DO UPDATE SET name = excluded.name",
             (name,),
         )?;
-        self.transaction
-            .execute("DELETE FROM default_minimum_buy", ())?;
-        self.transaction.execute("DELETE FROM kept_spot", ())?;
         self.changed(at)
     }
 }
