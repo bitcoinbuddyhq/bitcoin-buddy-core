@@ -1,5 +1,9 @@
 # Lot 1: 1,000,000 net sats, acquisition price 85,00,000, base price 88,00,000,
 # fiat account p2@upi, not offered, no comment. From features/record-lot.md.
+# P2 picks Indian rupees, the first answer on a fresh launch. On a desk already picked, `2`
+# opens Payouts and the `menu` after it leaves.
+say +910000000000 menu
+say +910000000000 2
 say +910000000000 menu
 say +910000000000 3
 say +910000000000 1

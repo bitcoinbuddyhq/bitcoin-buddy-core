@@ -4,7 +4,7 @@ mod onboarded;
 mod sends;
 mod support;
 
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{Message, Sender};
 use case_desk::{Desk, WREN, last_to};
@@ -84,7 +84,9 @@ fn wren_at_spot_8000000(desk: &mut Desk, text: &str) -> Option<String> {
     };
     let spot = FiatPerBitcoin::per_bitcoin(8_000_000.into()).unwrap();
     let oracle = FixedSpot::new(Some(spot));
-    desk.bb.receive(&message, desk.now, &oracle).unwrap();
+    desk.bb
+        .receive(&message, &FakeClock::new(desk.now), &oracle)
+        .unwrap();
     last_to(WREN, answer_sends_with_recipients(&mut desk.bb))
 }
 

@@ -5,7 +5,6 @@ use crate::lot::CustodyMode;
 use crate::minimum_buy::DefaultMinimumBuy;
 use crate::money::{Fiat, Percent};
 
-pub(crate) const MAXIMUM_BUY: u64 = 50_000;
 const OMITTED_REFERRAL_SHARE: Percent = Percent::whole(50);
 
 /// A P1, by the order P2 added them.
@@ -140,7 +139,7 @@ pub(crate) fn outside_buy_bounds(
     fiat: Fiat,
     minimum: DefaultMinimumBuy,
 ) -> Option<OutsideBuyBounds> {
-    let (least, most) = (minimum.get(), MAXIMUM_BUY.into());
+    let (least, most) = (minimum.get(), minimum.currency().maximum_buy());
     if fiat < least {
         Some(OutsideBuyBounds::BelowDefaultMinimumBuy(least))
     } else if fiat > most {

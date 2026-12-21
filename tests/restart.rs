@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::dev::FakeClock;
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
@@ -137,8 +139,11 @@ const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lo
 const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2 2";
 const A_SECOND_LOT_THEN_OPEN_A_LOT: &str = "1 1 266666 7500000 8000000 1 p2-lot@fixture 2 2 1 2";
 
+/// A desk where P2 picked rupees.
 fn open(folder: &Folder) -> Bb {
-    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    bb.set_desk_currency(Currency::Rupees).unwrap();
+    bb
 }
 
 fn restart(bb: Bb, folder: &Folder) -> Bb {
@@ -159,7 +164,8 @@ fn send(bb: &mut Bb, sender: &Sender, text: &str) -> Option<String> {
 }
 
 fn receive(bb: &mut Bb, message: &Message) -> Option<String> {
-    bb.receive(message, Time(0), &NoSpot).unwrap();
+    bb.receive(message, &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     answer_sends(bb).pop()
 }
 
@@ -488,7 +494,9 @@ fn a_fault_before_the_write_completes_records_no_lot_and_leaves_p2_at_the_confir
         BEGIN SELECT RAISE(FAIL, 'fault'); END";
     file.execute_batch(fault).unwrap();
 
-    let stopped = bb.receive(&message(&p2, "1"), Time(0), &NoSpot).is_err();
+    let stopped = bb
+        .receive(&message(&p2, "1"), &FakeClock::new(Time(0)), &NoSpot)
+        .is_err();
 
     let after_the_fault = lots(&bb);
     file.execute_batch("DROP TRIGGER fault").unwrap();

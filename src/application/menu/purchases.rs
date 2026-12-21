@@ -3,8 +3,10 @@ use serde_json::{Value, json};
 use super::{P1_MAIN_MENU, P1Answer, P1Screen, TO_BE_IMPLEMENTED, is_digit, priced_line};
 use crate::adapters::sqlite::{Error, Write};
 use crate::domain::SignalNumber;
+use crate::domain::currency::Currency;
 use crate::domain::lot::Time;
 use crate::domain::sale::{CompletedPurchase, completed_purchases_of};
+use crate::ports::Clock;
 
 const PURCHASES_PER_PAGE: usize = 10;
 
@@ -19,7 +21,6 @@ const NONE_YET: &str = "There are no purchases yet.";
 const NO_MORE: &str = "There are no more purchases.";
 
 const DAY_MILLIS: i64 = 24 * 60 * 60 * 1000;
-const INDIA_STANDARD_TIME_MILLIS: i64 = (5 * 60 + 30) * 60 * 1000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Screen {
@@ -27,23 +28,38 @@ pub(super) struct Screen {
     rows: String,
 }
 
-pub(super) fn open(number: &SignalNumber, write: &Write<'_>) -> Result<P1Answer<'static>, Error> {
-    Ok(match Screen::at(0, number, write)? {
+pub(super) fn open(
+    number: &SignalNumber,
+    write: &Write<'_>,
+    clock: &impl Clock,
+) -> Result<P1Answer<'static>, Error> {
+    Ok(match Screen::at(0, number, write, clock)? {
         Some(first) => P1Answer::shows(P1Screen::Purchases(first)),
         None => P1Answer::replies(Some(P1Screen::Main), format!("{NONE_YET}\n{P1_MAIN_MENU}")),
     })
 }
 
 impl Screen {
-    fn at(page: usize, number: &SignalNumber, write: &Write<'_>) -> Result<Option<Self>, Error> {
+    /// `clock` reads the phone's calendar each date is on.
+    fn at(
+        page: usize,
+        number: &SignalNumber,
+        write: &Write<'_>,
+        clock: &impl Clock,
+    ) -> Result<Option<Self>, Error> {
         let id = write.p1_id(number)?;
         let id = id.expect("the menu answers only a recorded P1");
         let lots = write.lots()?;
         let purchases = completed_purchases_of(id, &lots);
         let shown = purchases.chunks(PURCHASES_PER_PAGE).nth(page);
+        let currency = write.desk_currency()?;
+        let rows = |shown: &[CompletedPurchase<'_>]| {
+            let rows = shown.iter().map(|purchase| row(purchase, currency, clock));
+            rows.collect::<Vec<_>>().join("\n")
+        };
         Ok(shown.map(|shown| Self {
             page,
-            rows: shown.iter().map(row).collect::<Vec<_>>().join("\n"),
+            rows: rows(shown),
         }))
     }
 
@@ -52,10 +68,11 @@ impl Screen {
         text: &str,
         number: &SignalNumber,
         write: &Write<'_>,
+        clock: &impl Clock,
     ) -> Result<P1Answer<'static>, Error> {
         Ok(match text {
             "0" => P1Answer::shows(P1Screen::Main),
-            "1" => match Self::at(self.page + 1, number, write)? {
+            "1" => match Self::at(self.page + 1, number, write, clock)? {
                 Some(next) => P1Answer::shows(P1Screen::Purchases(next)),
                 None => self.repeats_below(NO_MORE),
             },
@@ -90,14 +107,16 @@ impl Screen {
     }
 }
 
-fn row(purchase: &CompletedPurchase<'_>) -> String {
+fn row(purchase: &CompletedPurchase<'_>, currency: Currency, clock: &impl Clock) -> String {
     let opened = purchase.opened;
-    let figures = priced_line(opened.fiat, opened.sats, opened.price);
-    format!("{figures}, {}", date(purchase.confirmed))
+    let figures = priced_line(opened.fiat, opened.sats, opened.price, currency);
+    format!("{figures}, {}", date(purchase.confirmed, clock))
 }
 
-fn date(time: Time) -> String {
-    let mut day = (time.0 + INDIA_STANDARD_TIME_MILLIS) / DAY_MILLIS;
+/// The date on the phone's calendar at `time`.
+fn date(time: Time, clock: &impl Clock) -> String {
+    let local = time.0 + clock.offset_from_utc(time).millis();
+    let mut day = local.div_euclid(DAY_MILLIS);
     for (year, month, days) in months_from_january_1970() {
         if day < days {
             return format!("{} {month} {year}", day + 1);

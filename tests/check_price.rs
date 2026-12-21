@@ -3,7 +3,7 @@ mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
@@ -76,7 +76,7 @@ fn send(bb: &mut Bb, oracle: &impl PriceOracle, now: Time, text: &str) -> Option
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, now, oracle).unwrap();
+    bb.receive(&message, &FakeClock::new(now), oracle).unwrap();
     answer_sends(bb).pop()
 }
 

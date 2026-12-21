@@ -7,7 +7,7 @@ mod support;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::dev::FixtureDaemon;
+use bitcoin_buddy::dev::{FakeClock, FixtureDaemon};
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyReservePayout, ExternalSale, LotEvent, LotEventId, LotId, LotState, Offering, Recorded,
@@ -178,7 +178,8 @@ fn sends(bb: &mut Bb<impl ElectrumRpc>, text: &str) -> String {
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, Time(0), &NoSpot).unwrap();
+    bb.receive(&message, &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     answer_sends(bb).pop().unwrap()
 }
 

@@ -26,7 +26,14 @@ By default, signal-cli prints decrypted message bodies to stdout after BB subscr
 
 Settle this before Code item `on-device-check`.
 
-signal-cli 0.14.9 requires Java 25 or later and a compatible native `libsignal-client` library. Its JVM distribution bundles the Linux library for x86_64. If P2's Debian proot runs on aarch64, provide a compatible Linux aarch64 library. Verify the daemon starts and BB can subscribe with the installed runtime and library on P2's phone. [Messaging](docs/spec/messaging.md) · [signal-cli requirements](https://github.com/AsamK/signal-cli/blob/v0.14.9/README.md#installation) · [Native library guide](https://github.com/AsamK/signal-cli/wiki/Provide-native-lib-for-libsignal)
+signal-cli 0.14.9 requires Java 25 or later and a compatible native `libsignal-client` library. Its JVM distribution bundles the Linux library for x86_64. If P2's Debian proot runs on aarch64, provide a compatible Linux aarch64 library. [`scripts/install.sh`](scripts/install.sh) installs Java 25, and adds the aarch64 library that [signal-libs-build](https://github.com/exquo/signal-libs-build) publishes, checked by SHA-256. On an Android 16 arm64 emulator, the daemon starts with them, with no account linked.
+
+Not settled:
+
+- Whether BB can subscribe with that runtime and library on P2's phone, with an account linked.
+- Whether P2 trusts that build of the library, which handles the account's keys, or BB builds it from Signal's source.
+
+[Messaging](docs/spec/messaging.md) · [signal-cli requirements](https://github.com/AsamK/signal-cli/blob/v0.14.9/README.md#installation) · [Native library guide](https://github.com/AsamK/signal-cli/wiki/Provide-native-lib-for-libsignal)
 
 ## 16. Does BB keep what a P1 writes to P2 as a friend out of the SQLite file?
 
@@ -249,6 +256,21 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`custody_reserve.rs:58`](src/application/menu/payouts/custody_reserve.rs): With the Electrum plugin on and every payout batch acknowledged, a custody-reserve payout that has its address still says `Acknowledge each payout batch of this lot first.`, though the lot owes none. With the plugin off, that payout is returned at once. Code item `electrum-send` builds that screen. Codex.
 - [`custody_reserve.rs:294`](src/application/menu/payouts/custody_reserve.rs): After a restart that turns the Electrum plugin on or off, a digit that repeats the reserve-address confirm keeps the line it showed about returning the payout. `1` checks again, so no payout is returned without that line. Gemini.
 
+## PR 37
+
+- [`install.sh:174`](scripts/install.sh): `bb start` returns before the loop it starts takes the lock, so a `bb stop` right after it says BB is not running, and BB then starts. Codex and Grok.
+- [`install.sh:162`](scripts/install.sh): While the loop stops signal-cli after BB exits, it ignores TERM, so a `bb stop` in that second is lost and BB starts again 10 seconds later. Codex.
+- [`install.sh:61`](scripts/install.sh): An upgrade asks for P2's name again and does not use it, because the phone is already linked. Codex.
+- [`install.sh:226`](scripts/install.sh): The link code is saved over a file named `bitcoin-buddy-link.png` already in Downloads, and that file is then deleted. Codex and Grok.
+- [`install.sh:113`](scripts/install.sh): A build stopped part way leaves its folder and partial `target`, and each rerun makes another. Codex and Grok.
+- [`install.sh:31`](scripts/install.sh): Once cargo is installed the check needs 1.5 GB, and its message says 1 GB. Grok.
+- [`install.sh:185`](scripts/install.sh): After the loop alone is killed by hand, `bb stop` says BB is not running and keeps Termux's wake lock, and signal-cli and BB can outlive it. Android stops all of Termux, wake lock included. Grok and CodeRabbit.
+- [`install.sh:249`](scripts/install.sh): Two installers run at once on one phone share `bb`, so the first can say BB is installed while the second's number runs. CodeRabbit.
+- [`install.sh:237`](scripts/install.sh): A code scanned by another account links that account, and a new code leaves that link in place. Signal lists it under that account's Linked devices. CodeRabbit.
+- [`install.sh:205`](scripts/install.sh): The boot hook and `bb` exist before Signal is linked, so a start before linking restarts signal-cli every 10 seconds. `bb start` says BB is starting, not that it answers. Grok and CodeRabbit.
+- [`install.sh:151`](scripts/install.sh): Another program that takes port 7583 after the check and before signal-cli binds it gets BB's connection. CodeRabbit.
+- Not settled: BB cannot follow a change of P2's own Signal number, as its `p2` row, P2's screen, and queued sends stay on the old number. The installer refuses a new number for an existing folder. Codex, Grok, and CodeRabbit.
+
 ## PR 38
 
 - [`mod.rs:186`](tests/case_desk/mod.rs): A `payout batch due` act with no `at` runs Pay now, then reads the last unacknowledged batch, so a second Pay now that returns no batch still records and keeps the first batch's id. No case runs Pay now twice. Codex.
@@ -261,6 +283,14 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`money.rs:49`](domain/src/money.rs): `Sats::share` and `Sats::cut` multiply before they divide, so premium sats near 2^91, from a fiat amount near `u64::MAX` at a base price of about 1 fiat per bitcoin, overflow. CodeRabbit.
 - [`referral_at_lock.rs:138`](tests/referral_at_lock.rs): The P1C sales that stand alone are built by appending their lot events, the command ADR-0064 leaves to the lot ledger's seams. The sale command would need spot, base premium, and volume figures the referral seam does not state. Codex.
 - [`referral_at_lock.rs:127`](tests/referral_at_lock.rs): `P1cSale` holds fiat and sats as plain integers, not `Fiat` and `Sats`. CodeRabbit.
+
+## PR 39
+
+- [`price_oracle.rs:173`](tests/price_oracle.rs): The fake Kraken gives its ask, bid, and latest trade one value, so no case fails if BB reads the ask or the bid. Codex.
+- [`clock.rs:41`](src/adapters/clock.rs): A `TZ` set in Termux overrides the zone Android names, so dates follow `TZ` and not the phone's calendar. Codex.
+- [`dollar_desk.rs:353`](tests/dollar_desk.rs): No dollar case prices a buy after more than $1,000 of trailing buy volume, so none pins the −0.5% band. Codex.
+- [`clock.md:7`](docs/spec/clock.md): The spec says every time in the specs is India Standard Time, but the dollar-desk purchase case gives UTC times. The code and its test follow the UTC label. Codex and Grok.
+- [`price_oracle.rs:455`](tests/price_oracle.rs): A Coinbase quote of 80,000.5 gives the same price whether BB rounds spot before or after the premium. A quote of 80,007.50 would tell them apart. Codex and Grok.
 
 ## PR 41
 

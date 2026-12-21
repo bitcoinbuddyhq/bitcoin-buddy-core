@@ -6,19 +6,15 @@ use super::{
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::SpotSource;
+use crate::application::currency::examples;
 use crate::application::sale::{self, Request, SaleOutcome};
+use crate::domain::currency::Currency;
 use crate::domain::lot::{LotEventId, LotId};
-use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees};
+use crate::domain::money::{Fiat, FiatPerBitcoin};
 use crate::domain::pricing::{self, NoSale, Priced};
 use crate::domain::sale::{OpenSale, SaleRef, open_sale_of};
 use crate::domain::{MainnetAddress, SignalNumber};
 use crate::ports::PriceOracle;
-
-const AMOUNTS: [u64; 4] = [2_500, 5_000, 10_000, 25_000];
-
-const OTHER_AMOUNT: &str = "\
-Enter the amount, like 10,000.
-0. Go back";
 
 const PRICE_ROWS: &str = "\
 1. Confirm
@@ -133,11 +129,16 @@ impl Screen {
             (Self::Price(Err(why)), "2") if offers_change_amount(why) => shows(Self::OtherAmount),
             (Self::OtherAmount | Self::Price(_), "0") => shows(Self::Amounts),
             (Self::Address(priced), "0") => shows(Self::shown(*priced, None)),
-            (Self::Amounts, _) if let Some(fiat) = row(text) => price(fiat, sender, write, oracle)?,
-            (Self::OtherAmount, _) => match number(text).filter(|&fiat| fiat != 0) {
-                Some(fiat) => price(fiat.into(), sender, write, oracle)?,
-                None => P1Answer::replies(open(), format!("{NOT_ACCEPTED}\n{OTHER_AMOUNT}")),
-            },
+            (Self::Amounts, _) if let Some(fiat) = row(text, write.desk_currency()?) => {
+                price(fiat, sender, write, oracle)?
+            }
+            (Self::OtherAmount, _) if let Some(fiat) = number(text).filter(|&fiat| fiat != 0) => {
+                price(fiat.into(), sender, write, oracle)?
+            }
+            (Self::OtherAmount, _) => {
+                let prompt = other_amount(write.desk_currency()?);
+                P1Answer::replies(open(), format!("{NOT_ACCEPTED}\n{prompt}"))
+            }
             (Self::Price(Ok(shown)), "1") => {
                 let address = shown.accepted_address.clone();
                 confirm(shown.priced, address, sender, write, oracle)?
@@ -152,7 +153,7 @@ impl Screen {
             }
             (Self::Pay(_), "2") => match sale::cancel_own_sale(write, sender, oracle.now)? {
                 Some(cancelled) => {
-                    let fiat = Rupees(cancelled.fiat);
+                    let fiat = write.desk_currency()?.show(cancelled.fiat);
                     let reply =
                         format!("You cancelled your sale of {fiat}.\ntrade or buy opens the menu");
                     P1Answer::replies(None, reply)
@@ -171,39 +172,43 @@ impl Screen {
         }))
     }
 
-    pub(super) fn show(&self) -> String {
+    pub(super) fn show(&self, currency: Currency) -> String {
         match self {
             Self::Amounts => {
-                let rows = (1..).zip(AMOUNTS).map(|(row, fiat)| {
-                    let fiat = Rupees(Fiat::from(fiat));
+                let rows = (1..).zip(currency.buy_amounts()).map(|(row, fiat)| {
+                    let fiat = currency.show(fiat);
                     format!("{row}. {fiat}\n")
                 });
                 format!("{}5. Other amount\n0. Go back", rows.collect::<String>())
             }
-            Self::OtherAmount => OTHER_AMOUNT.to_owned(),
+            Self::OtherAmount => other_amount(currency),
             Self::Price(Ok(PriceShown { priced, .. })) => format!(
                 "{}\nYour premium: {}\n{PRICE_ROWS}",
-                priced_line(priced.fiat, priced.sats(), priced.price),
+                priced_line(priced.fiat, priced.sats(), priced.price, currency),
                 priced.premium,
             ),
             Self::Address(_) => ADDRESS_PROMPT.to_owned(),
             Self::Pay(Paying { fiat, account, .. }) => {
-                format!("Pay {} to {account}.\n{PAY_ROWS}", Rupees(*fiat))
+                format!("Pay {} to {account}.\n{PAY_ROWS}", currency.show(*fiat))
             }
             Self::Paid(Paying { fiat, account, .. }) => format!(
                 "You marked I've paid {} to {account}. I'll confirm once it arrives.",
-                Rupees(*fiat)
+                currency.show(*fiat)
             ),
             Self::Price(Err(why)) => {
                 let line = match why {
                     NoSale::NoSpot => NO_PRICE.to_owned(),
-                    NoSale::BelowDefaultMinimumBuy(least) => below_default_minimum_buy(*least),
+                    NoSale::BelowDefaultMinimumBuy(least) => {
+                        below_default_minimum_buy(*least, currency)
+                    }
                     NoSale::OversizedRequest { maximum_available } => format!(
                         "That is above the maximum available of {}.",
-                        Rupees(*maximum_available)
+                        currency.show(*maximum_available)
                     ),
                     NoSale::NoFreePaymentSlot { free } => {
-                        let free = free.iter().map(|fiat| format!("\n{}", Rupees(*fiat)));
+                        let free = free
+                            .iter()
+                            .map(|fiat| format!("\n{}", currency.show(*fiat)));
                         format!("{NO_FREE_PAYMENT_SLOT}{}", free.collect::<String>())
                     }
                     NoSale::BelowBasePrice | NoSale::OnlyOfferedLots => {
@@ -437,11 +442,16 @@ fn no_sale_alerting_p2(why: NoSale, write: &mut Write<'_>) -> Result<P1Answer<'s
     Ok(shows(Screen::Price(Err(why))))
 }
 
+fn other_amount(currency: Currency) -> String {
+    let like = examples(currency).fiat_amount;
+    format!("Enter the amount, like {like}.\n0. Go back")
+}
+
 const fn offers_change_amount(why: &NoSale) -> bool {
     !matches!(why, NoSale::BelowBasePrice | NoSale::OnlyOfferedLots)
 }
 
-fn row(text: &str) -> Option<Fiat> {
-    let mut rows = (1..).zip(AMOUNTS);
-    rows.find_map(|(row, fiat)| (text == row.to_string()).then(|| Fiat::from(fiat)))
+fn row(text: &str, currency: Currency) -> Option<Fiat> {
+    let mut rows = (1..).zip(currency.buy_amounts());
+    rows.find_map(|(row, fiat)| (text == row.to_string()).then_some(fiat))
 }

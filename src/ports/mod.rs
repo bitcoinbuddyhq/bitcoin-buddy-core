@@ -1,6 +1,7 @@
 //! Boundaries: Signal transport, price oracle, clock, persistence, Electrum RPC.
 
 use crate::domain::MainnetAddress;
+use crate::domain::currency::Currency;
 use crate::domain::lot::{PayoutOutput, PayoutTransaction, Time};
 use crate::domain::money::FiatPerBitcoin;
 
@@ -13,13 +14,34 @@ pub trait Clock: Send + Sync {
     /// Resolves once [`Clock::now`] is `time` or later. It may resolve early, so a caller reads
     /// [`Clock::now`] again.
     fn at(&self, time: Time) -> impl Future<Output = ()> + Send;
+
+    /// The phone's offset from UTC at `at`, in the phone's time zone.
+    fn offset_from_utc(&self, at: Time) -> OffsetFromUtc;
+}
+
+/// How far the phone's clock is ahead of UTC, below zero when it is behind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OffsetFromUtc {
+    seconds: i32,
+}
+
+impl OffsetFromUtc {
+    #[must_use]
+    pub const fn from_seconds(seconds: i32) -> Self {
+        Self { seconds }
+    }
+
+    #[must_use]
+    pub const fn millis(self) -> i64 {
+        self.seconds as i64 * 1000
+    }
 }
 
 /// The price oracle port. BB fetches spot through it inside the write of the message whose screen
 /// needs spot (ADR-0080).
 pub trait PriceOracle: Send + Sync {
-    /// Spot at `now`, or none when the oracle has no spot.
-    fn spot(&self, now: Time) -> Option<FiatPerBitcoin>;
+    /// Spot in `currency` at `now`, or none when the oracle has no spot.
+    fn spot(&self, now: Time, currency: Currency) -> Option<FiatPerBitcoin>;
 }
 
 /// The Electrum RPC port. BB asks the local Electrum daemon through it inside the write of the

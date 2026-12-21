@@ -112,6 +112,10 @@ Settlement on the Bitcoin base layer.
 
 ## Pricing
 
+**Desk currency**:
+The fiat every fiat amount and fiat-per-bitcoin rate on the desk is in: rupees or US dollars. A desk has one.
+_Avoid_: country, locale
+
 **Spot**:
 The fiat-per-bitcoin rate from the price oracle.
 
@@ -188,11 +192,11 @@ The end of an open sale 24 hours after it opens, when the P1 has not marked the 
 _Avoid_: cancellation, refund
 
 **Default minimum buy**:
-The smallest fiat amount P2 accepts for a sale or an offer, aside from a final sale. Before P2 sets it, it is 1,000, and it is at least 1,000.
+The smallest fiat amount P2 accepts for a sale or an offer, aside from a final sale. Before P2 sets it, it is the lowest default minimum buy of the desk currency, and it is at least that.
 _Avoid_: minimum trade, floor
 
 **Maximum buy**:
-The largest fiat amount of one sale, 50,000.
+The largest fiat amount of one sale in the desk currency.
 _Avoid_: maximum trade
 
 **Maximum available**:

@@ -5,7 +5,8 @@ mod support;
 
 use batches::{batch, batches};
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, CustodyReservePayout, ExternalSale, Lot, LotId, LotState, Offering, Recorded,
@@ -93,8 +94,11 @@ fn send_now(sats: u64, fiat: u64) -> ExternalSale {
     }
 }
 
+/// A desk where P2 picked rupees.
 fn open(folder: &Folder) -> Bb {
-    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    bb.set_desk_currency(Currency::Rupees).unwrap();
+    bb
 }
 
 fn worked_lot_with_428_left_to_recover(folder: &Folder) -> Bb {
@@ -157,7 +161,7 @@ fn send(bb: &mut Bb, sender: Sender, now: Time, oracle: &FixedSpot, text: &str) 
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, now, oracle).unwrap();
+    bb.receive(&message, &FakeClock::new(now), oracle).unwrap();
     answer_sends(bb).pop()
 }
 

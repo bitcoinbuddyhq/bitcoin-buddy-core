@@ -1,6 +1,7 @@
 //! Use cases. They call ports and contain no transport code.
 
 mod backup;
+mod currency;
 mod menu;
 mod minimum_buy;
 mod outbound;
@@ -14,6 +15,7 @@ use std::path::Path;
 use crate::adapters::clock;
 use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
 use crate::adapters::sqlite::{self, ActiveSender, Database, SendId, Write};
+use crate::domain::currency::Currency;
 use crate::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use crate::domain::lot::{
     ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, PayoutOutput,
@@ -27,9 +29,10 @@ use crate::domain::{
     Attachment, BasePremium, DefaultTradeAmount, File, MainnetAddress, Message, NewP1, P1, P1Id,
     P1Setting, Sender, SignalNumber,
 };
-use crate::ports::{ElectrumRpc, PriceOracle};
+use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
 pub use backup::{BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber, Reminder};
+pub use currency::DeskCurrencyOutcome;
 pub use minimum_buy::DefaultMinimumBuyOutcome;
 pub use outbound::{Due, Outbound};
 pub use restore::{NotRestored, restore};
@@ -149,11 +152,11 @@ impl<E: ElectrumRpc> Bb<E> {
     pub fn receive(
         &mut self,
         message: &Message,
-        now: Time,
+        clock: &impl Clock,
         oracle: &impl PriceOracle,
     ) -> Result<(), sqlite::Error> {
         self.read(message)?;
-        self.answer_read(now, oracle)
+        self.answer_read(clock.now(), clock, oracle)
     }
 
     /// Record `message`, for [`Bb::answer_read`] to answer.
@@ -179,7 +182,8 @@ impl<E: ElectrumRpc> Bb<E> {
     /// screen, except a P1's wake word, which sends that screen again, and P2's `menu`.
     ///
     /// A screen that needs spot reads the kept spot at `now`, or fetches spot from `oracle` in
-    /// that message's write (ADR-0080).
+    /// that message's write (ADR-0080). A date a screen shows is on the phone's calendar that
+    /// `clock` reads.
     ///
     /// A message whose sender BB no longer answers gets no reply and leaves that sender's screen.
     ///
@@ -193,6 +197,7 @@ impl<E: ElectrumRpc> Bb<E> {
     pub fn answer_read(
         &mut self,
         now: Time,
+        clock: &impl Clock,
         oracle: &impl PriceOracle,
     ) -> Result<(), sqlite::Error> {
         while let Some((id, message)) = self.database.oldest_unanswered()? {
@@ -205,7 +210,7 @@ impl<E: ElectrumRpc> Bb<E> {
                     write.remember_p2(number)?;
                 }
                 let stored = stored.as_deref();
-                let answer = menu::answer(&message, stored, skipping, write, spot, daemon)?;
+                let answer = menu::answer(&message, stored, skipping, write, spot, clock, daemon)?;
                 open_screen(write, number, &answer)?;
                 write.answered_message(id)
             })?;
@@ -693,6 +698,26 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(outcome)
     }
 
+    /// P2's set-the-desk-currency command. Nothing is recorded once P2 has picked the desk
+    /// currency.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The desk currency then stays as it was.
+    pub fn set_desk_currency(
+        &mut self,
+        currency: Currency,
+    ) -> Result<DeskCurrencyOutcome, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let picked = write.pick_desk_currency(currency)?;
+        write.commit()?;
+        Ok(if picked {
+            DeskCurrencyOutcome::Set
+        } else {
+            DeskCurrencyOutcome::AlreadyPicked
+        })
+    }
+
     /// The default minimum buy in force.
     ///
     /// # Errors
@@ -900,7 +925,8 @@ impl<O: PriceOracle> SpotSource<'_, O> {
     fn spot(self, write: &mut Write<'_>) -> Result<Option<FiatPerBitcoin>, sqlite::Error> {
         Ok(match pricing::spot_need(write.kept_spot()?, self.now) {
             SpotNeed::Kept(spot) => Some(spot),
-            SpotNeed::Fetch { or_kept } => match self.oracle.spot(self.now) {
+            SpotNeed::Fetch { or_kept } => match self.oracle.spot(self.now, write.desk_currency()?)
+            {
                 Some(spot) => {
                     write.keep_spot(KeptSpot {
                         spot,
@@ -947,6 +973,7 @@ fn send_offers(
         .iter()
         .find(|(id, _)| *id == lot)
         .expect("BB offers only a recorded lot");
+    let currency = write.desk_currency()?;
     let mut at = now;
     for (id, p1) in write.p1s()? {
         let sender = Sender::Other(p1.signal_number.clone());
@@ -954,7 +981,7 @@ fn send_offers(
         if !active_and_onboarded || open_sale_of(id, &lots).is_some() {
             continue;
         }
-        let premium = P1Premium::new(p1.base_premium, id, &lots, at);
+        let premium = P1Premium::new(p1.base_premium, id, &lots, at, currency);
         let price = |fiat| pricing::price_offer(premium, fiat, base_price);
         let priced = match offered.recorded().fiat_accounts {
             FiatAccounts::PaymentSlots(_) => {
@@ -969,7 +996,7 @@ fn send_offers(
                 menu::Offered::DefaultTradeAmount(price(amount))
             }
         };
-        let offer = menu::offer(lot, base_price, priced, screenshot.clone());
+        let offer = menu::offer(lot, base_price, priced, screenshot.clone(), currency);
         let send = open_screen(write, &p1.signal_number, &offer)?;
         write.hold_until(send.expect("an offer is a message"), at)?;
         at = Time(at.0 + ONE_P1_AT_A_TIME_MILLIS);

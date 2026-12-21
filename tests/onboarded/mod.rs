@@ -1,5 +1,6 @@
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::dev::FakeClock;
 use bitcoin_buddy::domain::lot::{CustodyMode, Time};
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
 use bitcoin_buddy::ports::ElectrumRpc;
@@ -27,7 +28,8 @@ pub fn add_onboarded(bb: &mut Bb<impl ElectrumRpc>, p1: NewP1) {
             text: Some(text.to_owned()),
             files: vec![],
         };
-        bb.receive(&message, Time(0), &NoSpot).unwrap();
+        bb.receive(&message, &FakeClock::new(Time(0)), &NoSpot)
+            .unwrap();
         answer_sends(bb);
     }
 }

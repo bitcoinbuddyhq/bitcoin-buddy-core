@@ -3,6 +3,8 @@ mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::dev::FakeClock;
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
@@ -170,8 +172,11 @@ const TO_INVENTORY_WITH_LOT_1: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot
 const TO_LOT_1S_SCREEN: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2 2 1 2";
 const A_SECOND_LOT: &str = "1 266666 7500000 8000000 1 p2-lot@fixture 2 2 1";
 
+/// A desk where P2 picked rupees.
 fn open(folder: &Folder) -> Bb {
-    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    bb.set_desk_currency(Currency::Rupees).unwrap();
+    bb
 }
 
 fn receive(bb: &mut Bb, text: Option<&str>, files: Vec<File>) -> Option<String> {
@@ -183,7 +188,7 @@ fn receive(bb: &mut Bb, text: Option<&str>, files: Vec<File>) -> Option<String> 
             text,
             files,
         },
-        Time(0),
+        &FakeClock::new(Time(0)),
         &NoSpot,
     )
     .unwrap();

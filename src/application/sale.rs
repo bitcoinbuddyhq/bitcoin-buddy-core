@@ -5,7 +5,7 @@ use crate::domain::lot::{
     CancelledBy, CustodyMode, LotEvent, LotId, NoAcceptance, OpenedBy, SaleCustody, SaleOpened,
     Time,
 };
-use crate::domain::money::{Fiat, Rupees};
+use crate::domain::money::Fiat;
 use crate::domain::pricing::{self, NoSale, P1Premium, Priced};
 use crate::domain::sale::{self, OpenSale, SaleRef};
 use crate::domain::{MainnetAddress, P1, SignalNumber};
@@ -94,7 +94,7 @@ pub(super) fn open_sale(
     let now = spot.now;
     let spot = spot.spot(write)?;
     let minimum = write.default_minimum_buy()?;
-    let premium = P1Premium::new(p1.base_premium, id, &lots, now);
+    let premium = P1Premium::new(p1.base_premium, id, &lots, now, minimum.currency());
     let opening = match pricing::opening(premium, request.fiat(), minimum, spot, &lots) {
         Ok(opening) => opening,
         Err(why) => return Ok(Some(SaleOutcome::NoSale(why))),
@@ -195,7 +195,7 @@ pub(super) fn mark_paid(
     let notice = format!(
         "{} marked I've paid on a sale of {}. Check {}, then confirm the fiat in Open sales.",
         p1.nickname,
-        Rupees(open.opened.fiat),
+        write.desk_currency()?.show(open.opened.fiat),
         open.fiat_account,
     );
     let sale = open.sale;
@@ -241,7 +241,7 @@ pub(super) fn cancel_sale(
     let cancelled = end(write, open, cancellation, now)?;
     let told = format!(
         "I cancelled your sale of {}. Do not pay it. If you already paid, message me.",
-        Rupees(cancelled.fiat)
+        write.desk_currency()?.show(cancelled.fiat)
     );
     tell(write, &cancelled.p1, &told)?;
     Ok(Some(cancelled))
@@ -265,7 +265,8 @@ pub(super) fn confirm_fiat(
             format!("Your {sats} sats go to your address in my next payout.")
         }
     };
-    let told = format!("I received your {}. {sats}", Rupees(confirmed.fiat));
+    let fiat = write.desk_currency()?.show(confirmed.fiat);
+    let told = format!("I received your {fiat}. {sats}");
     tell(write, &confirmed.p1, &told)?;
     Ok(Some(confirmed))
 }
@@ -291,7 +292,8 @@ fn end(
     let p1 = p1s.into_iter().find(|(id, _)| *id == open.opened.p1);
     let (_, p1) = p1.expect("an open sale's P1 is recorded");
     write.append(sale.lot, now, ending)?;
-    write.dequeue_each(&p1.signal_number, &menu::pay_screen_text(open))?;
+    let pay_screen = menu::pay_screen_text(open, write.desk_currency()?);
+    write.dequeue_each(&p1.signal_number, &pay_screen)?;
     write.screen(&p1.signal_number, None)?;
     Ok(EndedSale {
         sale,

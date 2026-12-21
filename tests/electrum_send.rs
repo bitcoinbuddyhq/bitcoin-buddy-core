@@ -25,7 +25,7 @@ use bitcoin_buddy::domain::lot::{
     CustodyReservePayout, ExternalSale, LotEvent, LotEventId, LotId, LotState, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Sats, SignedSats};
-use bitcoin_buddy::ports::Clock;
+use bitcoin_buddy::ports::{Clock, OffsetFromUtc};
 use case_desk::{Desk, P2};
 use tokio::time::{sleep, timeout};
 
@@ -833,6 +833,10 @@ impl Clock for MessageFirstClock {
 
     fn at(&self, _: Time) -> impl Future<Output = ()> + Send {
         pending()
+    }
+
+    fn offset_from_utc(&self, at: Time) -> OffsetFromUtc {
+        self.0.offset_from_utc(at)
     }
 }
 

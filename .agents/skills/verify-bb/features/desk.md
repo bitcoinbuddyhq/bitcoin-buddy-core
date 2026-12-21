@@ -1,9 +1,10 @@
 # Desk, Reports, and Payouts
 
-P2's Desk shows Status (spot, saleable sats, open sales, reserved fiat, purchase cost left) and Backups ([backups.md](./backups.md)). Its other rows, the main menu's Payouts and Reports, and Open sales with no sale are covered here too.
+P2's first message on a fresh desk gets the desk currency pick, which stays until P2 picks. P2's Desk shows Status (spot, saleable sats, open sales, reserved fiat, purchase cost left) and Backups ([backups.md](./backups.md)). Its other rows, the main menu's Payouts and Reports, and Open sales with no sale are covered here too.
 
 ## Sub-features
 
+- `desk-currency-pick`: the pick on a fresh desk, the texts that repeat it, a pick, and the pick across a restart.
 - `desk-status`: Status with a spot, and with none.
 - `desk-minimum`: Default minimum buy: its prompt, the amounts it refuses, a confirm that a lot or a sale blocks, and a new minimum.
 - `desk-later`: Wallet and Phone. Not built: `To be implemented.`.
@@ -17,6 +18,7 @@ P2's Desk shows Status (spot, saleable sats, open sales, reserved fiat, purchase
 
 ## How to get to it (user POV)
 
+- P2, on a fresh desk: any message, then `1` (US dollars) or `2` (Indian rupees).
 - P2: `menu`, then `6` (Desk), `2` (Payouts), `5` (Reports), or `1` (Open sales).
 
 ## Driving it with bb.sh
@@ -25,6 +27,7 @@ Preconditions:
 
 - A launch with `--spot 9000000`, and nothing recorded yet, unless a step says otherwise.
 
+- **Desk currency pick (`desk-currency-pick`).** Right after launch, as P2: `menu` gets `Pick the desk currency. It cannot be changed later.`, `1. US dollars`, `2. Indian rupees`. `hello`, `9`, `0`, and `menu` each get it again. Run `$B restart`, then `2` gets `Desk currency set to Indian rupees.` above the main menu, which shows `1. Open sales (0)`. `$B db "select * from desk_currency;"` prints `1|rupees`. `menu` then gets the main menu. Every step below needs this pick.
 - **No open sale (`main-no-sale`).** As P2: `menu`, then `1`. P2 gets `There is no open sale.` above the main menu.
 - **Reports (`main-reports`).** `5` gets `To be implemented.` above the main menu.
 - **Payouts (`main-payouts`).** `2` gets `1. Payout batches`, `2. Custody-reserve payouts`, `3. Referral payout`, `4. Broadcast with Electrum`, `0. Go back`. `1` gets `There is no payout batch.` above those rows, `2` gets `There is no custody-reserve payout.` above them, and `3` and `4` each get `To be implemented.` above them. `0` gets the main menu.
