@@ -266,7 +266,9 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`price_oracle.rs:173`](tests/price_oracle.rs): The fake Kraken gives its ask, bid, and latest trade one value, so no case fails if BB reads the ask or the bid. Codex.
 - [`clock.rs:41`](src/adapters/clock.rs): A `TZ` set in Termux overrides the zone Android names, so dates follow `TZ` and not the phone's calendar. Codex.
-- [`dollar_desk.rs:354`](tests/dollar_desk.rs): No dollar case prices a buy after more than $1,000 of trailing buy volume, so none pins the −0.5% band. Codex.
+- [`dollar_desk.rs:353`](tests/dollar_desk.rs): No dollar case prices a buy after more than $1,000 of trailing buy volume, so none pins the −0.5% band. Codex.
+- [`clock.md:7`](docs/spec/clock.md): The spec says every time in the specs is India Standard Time, but the dollar-desk purchase case gives UTC times. The code and its test follow the UTC label. Codex and Grok.
+- [`price_oracle.rs:455`](tests/price_oracle.rs): A Coinbase quote of 80,000.5 gives the same price whether BB rounds spot before or after the premium. A quote of 80,007.50 would tell them apart. Codex and Grok.
 
 ## PR 41
 
