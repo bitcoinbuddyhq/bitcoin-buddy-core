@@ -41,7 +41,7 @@ On a dollar desk, the price oracle asks Coinbase for spot in US dollars, and ask
 
 ## Phone's calendar
 
-A date BB shows is on the phone's local calendar, in the phone's time zone at that time. This holds on both desks. The clock port reads the phone's offset from UTC. Outside the case in the a-dollar-desk seam that sets it, the phone's clock is 5 hours 30 minutes ahead of UTC, and the times in every other spec are its times.
+A date BB shows is on the phone's local calendar: the time it dates, in the time zone the phone has when BB shows it. After P2 changes the phone's time zone, a date near midnight can move a day. This holds on both desks. The clock port reads the phone's offset from UTC. Outside the case in the a-dollar-desk seam that sets it, the phone's clock is 5 hours 30 minutes ahead of UTC, and the times in every other spec are its times.
 
 ## Seams
 
