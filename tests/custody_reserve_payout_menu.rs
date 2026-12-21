@@ -10,8 +10,8 @@ use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::dev::FixtureDaemon;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
-    CustodyReservePayout, ExternalSale, LotEvent, LotEventId, LotId, Offering, Recorded, Sending,
-    Time,
+    CustodyReservePayout, ExternalSale, LotEvent, LotEventId, LotId, LotState, Offering, Recorded,
+    Sending, Time,
 };
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{Message, Sender};
@@ -436,21 +436,25 @@ fn zero_on_the_fee_confirm_shows_the_prompt_and_0_there_shows_the_payout() {
 }
 
 #[test]
-fn confirm_acknowledges_the_payout_with_1000_sats_and_none_is_counted_or_listed_after_it() {
+fn confirm_acknowledges_the_payout_with_1000_sats_locks_the_lot_and_none_is_counted_or_listed_after_it()
+ {
     let mut desk = with_the_payout_returned();
     let payout = the_returned_payout(&desk).unwrap();
     let reply = shown(&mut desk, "menu 2 2 1 1 1000 2");
     let menu = shown(&mut desk, "menu");
+    let lot = desk.lot();
     assert_eq!(
         (
             reply,
-            desk.lot().payout(payout).unwrap().onchain_fee(),
+            lot.payout(payout).unwrap().onchain_fee(),
+            lot.state(),
             menu.lines().nth(1),
             shown(&mut desk, "2 2")
         ),
         (
             format!("Custody-reserve payout of 320,000 sats acknowledged.\n{PAYOUTS}"),
             Some(1_000.into()),
+            LotState::Locked,
             Some("2. Payouts (0)"),
             no_payout()
         )

@@ -15,10 +15,10 @@ use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
 use crate::adapters::sqlite::{self, ActiveSender, Database, SendId, Write};
 use crate::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use crate::domain::lot::{
-    ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, Recorded, Screenshot, Time,
+    ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, Recorded, Screenshot, Time,
 };
 use crate::domain::minimum_buy::DefaultMinimumBuy;
-use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats};
+use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedSats};
 use crate::domain::pricing::{self, KeptSpot, P1Premium, SpotNeed};
 use crate::domain::sale::{SaleRef, open_sale_of};
 use crate::domain::{
@@ -340,6 +340,19 @@ impl<E: ElectrumRpc> Bb<E> {
     /// A lot ledger cannot be read.
     pub fn lots(&self) -> Result<Vec<(LotId, Lot)>, sqlite::Error> {
         self.database.lots()
+    }
+
+    /// P2 profit sats of `lot` once it is locked or closed at a loss, and None before. BB counts
+    /// no referral commission sats yet, so they are its gross profit sats.
+    ///
+    /// # Errors
+    ///
+    /// The lot ledger cannot be read.
+    pub fn p2_profit_sats(&self, lot: LotId) -> Result<Option<SignedSats>, sqlite::Error> {
+        let lot = self.database.lot(lot)?;
+        let at_lock =
+            lot.filter(|lot| matches!(lot.state(), LotState::Locked | LotState::ClosedAtLoss));
+        Ok(at_lock.map(|lot| lot.gross_profit_sats()))
     }
 
     /// P2's add-a-P1 command. The welcome to that P1 goes on the outbound queue in the same write.

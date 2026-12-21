@@ -282,11 +282,14 @@ fn with_a_send_now_external_sale_only_the_entered_fee_of_30000_sats_is_returned_
 }
 
 #[test]
-fn with_a_send_now_external_sale_and_no_fee_acknowledging_its_batch_returns_no_custody_reserve_payout()
+fn with_a_send_now_external_sale_and_no_fee_acknowledging_its_batch_returns_no_custody_reserve_payout_and_locks_the_lot()
  {
     let mut desk = sold_whole(to_the_recipient());
     returns_and_acknowledges_its_batch(&mut desk);
-    assert_eq!(how_many_returned(&desk), 0);
+    assert_eq!(
+        (how_many_returned(&desk), desk.lot().state()),
+        (0, LotState::Locked)
+    );
 }
 
 #[test]

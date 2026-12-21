@@ -11,7 +11,7 @@ use bitcoin_buddy::domain::lot::{
     CustodyReservePayout, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering,
     Recorded, SaleState, Screenshot, Sending, Time,
 };
-use bitcoin_buddy::domain::money::FiatPerBitcoin;
+use bitcoin_buddy::domain::money::{FiatPerBitcoin, SignedSats};
 use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{
     File, MainnetAddress, Message, NewIntroduction, NewP1, Sender, SignalNumber,
@@ -32,6 +32,7 @@ pub struct Desk {
     ran: BTreeMap<String, Time>,
     sales: BTreeMap<String, SaleRef>,
     payouts: BTreeMap<String, LotEventId>,
+    lots: BTreeMap<String, LotId>,
     folder: Folder,
 }
 
@@ -49,6 +50,7 @@ impl Desk {
             ran: BTreeMap::new(),
             sales: BTreeMap::new(),
             payouts: BTreeMap::new(),
+            lots: BTreeMap::new(),
             folder,
         }
     }
@@ -91,10 +93,7 @@ impl Desk {
         }
         self.ran.insert(name.to_owned(), self.now);
         let opened = match text(&act["kind"]) {
-            "record an inventory lot" => {
-                let lot = self.lot_terms(&act);
-                return self.bb.record_lot(lot, self.now).unwrap().is_some();
-            }
+            "record an inventory lot" => return self.records_lot(name, &act),
             "add a P1" => {
                 self.add_after_the_referring_p1(text(&act["party"]));
                 return true;
@@ -132,12 +131,7 @@ impl Desk {
                 let given = self.bb.give_reserve_address(LotId(1), address, self.now);
                 return given.unwrap().is_some();
             }
-            "payout batch due" => {
-                self.bb.payouts_due(self.now).unwrap();
-                let lot = self.lot();
-                let returned = lot.unacknowledged_payout_batches().last();
-                return self.keeps_payout(name, returned.map(|(batch, _)| batch));
-            }
+            "payout batch due" => return self.returns_batch(name, &act),
             "custody-reserve payout" => {
                 let lot = self.lot();
                 let returned = match lot.custody_reserve_payout() {
@@ -178,6 +172,26 @@ impl Desk {
         };
         self.sales.insert(name.to_owned(), opened);
         true
+    }
+
+    fn records_lot(&mut self, name: &str, act: &Value) -> bool {
+        let lot = self.lot_terms(act);
+        let recorded = self.bb.record_lot(lot, self.now).unwrap();
+        let lot = recorded.map(|recorded| recorded.lot);
+        self.lots.extend(lot.map(|lot| (name.to_owned(), lot)));
+        lot.is_some()
+    }
+
+    /// Before the clock makes the batch due, P2 asks for it with Pay now.
+    fn returns_batch(&mut self, name: &str, act: &Value) -> bool {
+        if act.get("at").is_some() {
+            self.bb.payouts_due(self.now).unwrap();
+        } else {
+            self.bb.pay_now(LotId(1), self.now).unwrap();
+        }
+        let lot = self.lot();
+        let returned = lot.unacknowledged_payout_batches().last();
+        self.keeps_payout(name, returned.map(|(batch, _)| batch))
     }
 
     fn keeps_payout(&mut self, name: &str, returned: Option<LotEventId>) -> bool {
@@ -291,19 +305,44 @@ impl Desk {
     }
 
     pub fn reads(&self, given: &str) -> (Table, Table) {
-        let expected = self.cases["given"][given]["read"].as_table().unwrap();
+        self.reads_but(given, &[])
+    }
+
+    /// The reads of `given` other than `later`, which a later Code item gives, with what the case
+    /// file expects of them. The reads of another lot are under `read_lot`.
+    pub fn reads_but(&self, given: &str, later: &[&str]) -> (Table, Table) {
+        let given = &self.cases["given"][given];
+        let mut expected = given["read"].as_table().unwrap().clone();
+        expected.retain(|read, _| !later.contains(&read));
         let lot = self.lot();
         let read = |(read, value): (&String, &Value)| {
-            let now = match value.as_table() {
-                Some(sales) => {
+            let now = match (read.as_str(), value.as_table()) {
+                ("p2_profit_sats", _) => {
+                    let p2_profit_sats = self.bb.p2_profit_sats(LotId(1)).unwrap();
+                    p2_profit_sats.map_or_else(|| "none".into(), signed)
+                }
+                (_, Some(sales)) => {
                     let state = |sale: &String| (sale.clone(), sale_state(self.state_of(sale)));
                     Value::Table(sales.keys().map(state).collect())
                 }
-                None => figure(&lot, read),
+                (_, None) => figure(&lot, read),
             };
             (read.clone(), now)
         };
-        (expected.iter().map(read).collect(), expected.clone())
+        let mut reads: Table = expected.iter().map(read).collect();
+        if let Some(other_lots) = given.get("read_lot").and_then(Value::as_table) {
+            let lots = self.bb.lots().unwrap();
+            let of_lot = |(act, expected): (&String, &Value)| {
+                let (_, lot) = lots.iter().find(|(id, _)| *id == self.lots[act]).unwrap();
+                let figures = expected.as_table().unwrap().keys();
+                let figures = figures.map(|read| (read.clone(), figure(lot, read)));
+                (act.clone(), Value::Table(figures.collect()))
+            };
+            let now = other_lots.iter().map(of_lot).collect();
+            reads.insert("read_lot".to_owned(), Value::Table(now));
+            expected.insert("read_lot".to_owned(), Value::Table(other_lots.clone()));
+        }
+        (reads, expected)
     }
 
     pub fn receive(&mut self, from: &str, text: &str) {
@@ -391,7 +430,8 @@ fn figure(lot: &Lot, read: &str) -> Value {
                 LotState::Open => "open".into(),
                 LotState::Closing => "closing".into(),
                 LotState::SettlementPending => "settlement pending".into(),
-                state => format!("{state:?}").into(),
+                LotState::Locked => "locked".into(),
+                LotState::ClosedAtLoss => "closed at a loss".into(),
             };
         }
         "acquisition_fee" => lot.acquisition_fee().unwrap().get(),
@@ -401,9 +441,14 @@ fn figure(lot: &Lot, read: &str) -> Value {
         "custody_reserve_payout" => lot.custody_reserve_payout_sats().get(),
         "reserved_fiat" => lot.reserved_fiat().get().into(),
         "recovered_fiat" => lot.recovered_fiat().get().into(),
+        "gross_profit_sats" => return signed(lot.gross_profit_sats()),
         _ => panic!("{read}"),
     };
     i64::try_from(figure).unwrap().into()
+}
+
+fn signed(sats: SignedSats) -> Value {
+    i64::try_from(sats.get()).unwrap().into()
 }
 
 fn sale_state(state: SaleState) -> Value {
