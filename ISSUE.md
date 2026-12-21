@@ -260,3 +260,5 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`referral_at_lock.rs:72`](tests/referral_at_lock.rs): No case locks a lot with a P1C sale and gross profit sats that are not positive, so no P1C sale pins the referral commission sats of 0 there. Codex.
 - [`money.rs:49`](domain/src/money.rs): `Sats::share` and `Sats::cut` multiply before they divide, so premium sats near 2^91, from a fiat amount near `u64::MAX` at a base price of about 1 fiat per bitcoin, overflow. CodeRabbit.
+- [`referral_at_lock.rs:138`](tests/referral_at_lock.rs): The P1C sales that stand alone are built by appending their lot events, the command ADR-0064 leaves to the lot ledger's seams. The sale command would need spot, base premium, and volume figures the referral seam does not state. Codex.
+- [`referral_at_lock.rs:127`](tests/referral_at_lock.rs): `P1cSale` holds fiat and sats as plain integers, not `Fiat` and `Sats`. CodeRabbit.
