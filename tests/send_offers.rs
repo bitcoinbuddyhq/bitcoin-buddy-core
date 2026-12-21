@@ -5,7 +5,7 @@ mod support;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{Answer, Reason};
 use bitcoin_buddy::application::{Bb, Due, Request, SaleOutcome};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Screenshot, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
@@ -191,7 +191,8 @@ fn reply_to(bb: &mut Bb, p1: &str, text: &str) -> Option<(String, Option<SendFil
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, Time(0), &NoSpot).unwrap();
+    bb.receive(&message, &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     let sent = answer_sends_with_files(bb, None).into_iter();
     let to_p1 = sent.filter(|(to, ..)| to == p1);
     to_p1.map(|(_, body, file)| (body, file)).next_back()
@@ -221,14 +222,19 @@ fn p2_at_the_confirm_of_the_offered_lot(bb: &mut Bb, oracle: &impl PriceOracle) 
     messages.push(p2_message(None, vec![rate_png()]));
     messages.push(p2_message(Some("2"), vec![]));
     for message in messages {
-        bb.receive(&message, Time(0), oracle).unwrap();
+        bb.receive(&message, &FakeClock::new(Time(0)), oracle)
+            .unwrap();
         answer_sends(bb);
     }
 }
 
 fn p2_confirms(bb: &mut Bb, oracle: &impl PriceOracle) {
-    bb.receive(&p2_message(Some("1"), vec![]), Time(0), oracle)
-        .unwrap();
+    bb.receive(
+        &p2_message(Some("1"), vec![]),
+        &FakeClock::new(Time(0)),
+        oracle,
+    )
+    .unwrap();
 }
 
 fn reject_the_next_send(bb: &mut Bb, to: &str) {
@@ -505,7 +511,7 @@ fn when_signal_cli_rejects_the_offer_s_address_prompt_the_offer_stays_and_wren_s
         text: Some("1".to_owned()),
         files: vec![],
     };
-    bb.receive(&one, Time(0), &NoSpot).unwrap();
+    bb.receive(&one, &FakeClock::new(Time(0)), &NoSpot).unwrap();
     reject_the_next_send(&mut bb, WREN);
     assert_eq!(
         (
@@ -524,12 +530,20 @@ fn when_signal_cli_rejects_an_announcement_to_wren_on_her_offer_the_offer_stays(
     let folder = Folder::fresh();
     let mut bb = wren_on_her_offer(&folder);
     for text in ["menu", "4", "3", "Desk note", "2"] {
-        bb.receive(&p2_message(Some(text), vec![]), Time(0), &NoSpot)
-            .unwrap();
+        bb.receive(
+            &p2_message(Some(text), vec![]),
+            &FakeClock::new(Time(0)),
+            &NoSpot,
+        )
+        .unwrap();
         answer_sends(&mut bb);
     }
-    bb.receive(&p2_message(Some("1"), vec![]), Time(0), &NoSpot)
-        .unwrap();
+    bb.receive(
+        &p2_message(Some("1"), vec![]),
+        &FakeClock::new(Time(0)),
+        &NoSpot,
+    )
+    .unwrap();
     reject_the_next_send(&mut bb, WREN);
     answer_sends(&mut bb);
     assert_eq!(

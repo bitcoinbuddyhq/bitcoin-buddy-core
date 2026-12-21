@@ -27,7 +27,7 @@ use crate::domain::{
     Attachment, BasePremium, DefaultTradeAmount, File, MainnetAddress, Message, NewP1, P1, P1Id,
     P1Setting, Sender, SignalNumber,
 };
-use crate::ports::{ElectrumRpc, PriceOracle};
+use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
 pub use backup::{BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber, Reminder};
 pub use currency::DeskCurrencyOutcome;
@@ -111,11 +111,11 @@ impl<E: ElectrumRpc> Bb<E> {
     pub fn receive(
         &mut self,
         message: &Message,
-        now: Time,
+        clock: &impl Clock,
         oracle: &impl PriceOracle,
     ) -> Result<(), sqlite::Error> {
         self.read(message)?;
-        self.answer_read(now, oracle)
+        self.answer_read(clock, oracle)
     }
 
     /// Record `message`, for [`Bb::answer_read`] to answer.
@@ -140,8 +140,9 @@ impl<E: ElectrumRpc> Bb<E> {
     /// that shows that sender the screen BB holds. A skipped message gets no reply and leaves that
     /// screen, except a P1's wake word, which sends that screen again, and P2's `menu`.
     ///
-    /// A screen that needs spot reads the kept spot at `now`, or fetches spot from `oracle` in
-    /// that message's write (ADR-0080).
+    /// BB reads the time from `clock` once. A screen that needs spot reads the kept spot at that
+    /// time, or fetches spot from `oracle` in that message's write (ADR-0080). A date a screen
+    /// shows is on the phone's calendar that `clock` reads.
     ///
     /// A message whose sender BB no longer answers gets no reply and leaves that sender's screen.
     ///
@@ -150,9 +151,10 @@ impl<E: ElectrumRpc> Bb<E> {
     /// A write does not complete. That message stays, and BB answers it first the next time.
     pub fn answer_read(
         &mut self,
-        now: Time,
+        clock: &impl Clock,
         oracle: &impl PriceOracle,
     ) -> Result<(), sqlite::Error> {
+        let now = clock.now();
         while let Some((id, message)) = self.database.oldest_unanswered()? {
             let number = message.sender.number();
             let stored = self.database.screen(number)?;
@@ -168,6 +170,7 @@ impl<E: ElectrumRpc> Bb<E> {
                 skipping,
                 &mut write,
                 spot,
+                clock,
                 self.electrum.as_ref(),
             )?;
             open_screen(&mut write, number, &answer)?;

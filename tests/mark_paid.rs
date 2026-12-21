@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{
     CustodyMode, LotEvent, LotId, Offering, Recorded, SaleState, Time,
@@ -154,7 +154,9 @@ impl Chat {
             text: Some(text.to_owned()),
             files: vec![],
         };
-        self.bb.receive(&message, Time(0), &self.oracle).unwrap();
+        self.bb
+            .receive(&message, &FakeClock::new(Time(0)), &self.oracle)
+            .unwrap();
         answer_sends_with_recipients(&mut self.bb)
     }
 

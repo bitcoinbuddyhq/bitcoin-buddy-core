@@ -9,7 +9,7 @@ use batches::{Batch, batch, batches};
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::dev::FixtureDaemon;
+use bitcoin_buddy::dev::{FakeClock, FixtureDaemon};
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     ExternalSale, LotEvent, LotEventId, LotId, LotState, Offering, Recorded, Sending, Time,
@@ -174,7 +174,7 @@ fn send_at(bb: &mut Bb<impl ElectrumRpc>, text: &str, now: Time) -> String {
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, now, &NoSpot).unwrap();
+    bb.receive(&message, &FakeClock::new(now), &NoSpot).unwrap();
     answer_sends(bb).pop().unwrap()
 }
 

@@ -40,7 +40,7 @@ pub async fn serve(
     clock: impl Clock,
     oracle: impl PriceOracle,
 ) -> Result<Infallible, Error> {
-    bb.answer_read(clock.now(), &oracle)?;
+    bb.answer_read(&clock, &oracle)?;
     let mut in_flight = None;
     loop {
         let now = clock.now();
@@ -62,9 +62,8 @@ pub async fn serve(
                         message.files = signal.held_files(message.files).await?;
                     }
                     bb.read(&message)?;
-                    let now = clock.now();
-                    bb.payouts_due(now)?;
-                    bb.answer_read(now, &oracle)?;
+                    bb.payouts_due(clock.now())?;
+                    bb.answer_read(&clock, &oracle)?;
                 }
                 Event::SendReady => signal.post_ready_send().await?,
                 Event::Answered(answer) => {

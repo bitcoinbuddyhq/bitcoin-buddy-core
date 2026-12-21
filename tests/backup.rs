@@ -11,7 +11,7 @@ use age::x25519::Identity;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{Answer, MessageTimer, Reason, SignalCli};
 use bitcoin_buddy::application::{BackupHolder, BackupKey, Bb, Due};
-use bitcoin_buddy::dev::FakeSignalCli;
+use bitcoin_buddy::dev::{FakeClock, FakeSignalCli};
 use bitcoin_buddy::domain::lot::{CustodyMode, LotId, LotState, Time};
 use bitcoin_buddy::domain::money::{Fiat, Sats};
 use bitcoin_buddy::domain::{Attachment, Message, NewP1, SendFile, Sender, SignalNumber};
@@ -128,7 +128,8 @@ fn reply(bb: &mut Bb, sender: &Sender, text: &str) -> Option<String> {
 }
 
 fn reply_at(bb: &mut Bb, sender: &Sender, text: &str, now: Time) -> Option<String> {
-    bb.receive(&message(sender, text), now, &NoSpot).unwrap();
+    bb.receive(&message(sender, text), &FakeClock::new(now), &NoSpot)
+        .unwrap();
     sends::answer_sends(bb).pop()
 }
 
@@ -350,7 +351,7 @@ async fn a_restore_waiting_for_the_secret_key() -> (Folder, Vec<u8>, Identity, F
 /// database and answers each message it had read and not answered.
 fn started_next(data: &Path) -> Bb {
     let mut bb = Bb::open(&data.join("bitcoin-buddy.db")).unwrap();
-    bb.answer_read(Time(0), &NoSpot).unwrap();
+    bb.answer_read(&FakeClock::new(Time(0)), &NoSpot).unwrap();
     bb
 }
 
@@ -417,7 +418,7 @@ fn from_ada() -> Sender {
 /// the outbound queue behind it when the 15:20 backup is made.
 fn a_backup_made_while_adas_welcome_waits_behind_another_send() -> (Vec<u8>, Identity) {
     let (_folder, mut bb, secret) = bb_with_a_backup_sent();
-    bb.receive(&message(&p2(), "menu"), Time(0), &NoSpot)
+    bb.receive(&message(&p2(), "menu"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
     bb.add_p1(ada()).unwrap().unwrap();
     bb.back_up_now().unwrap();
@@ -446,11 +447,11 @@ fn a_backup_made_while_a_message_from_p2_is_read_and_not_answered(
     let fault = "CREATE TRIGGER fault BEFORE INSERT ON screen
         BEGIN SELECT RAISE(FAIL, 'fault'); END";
     file.execute_batch(fault).unwrap();
-    let stopped = bb.receive(&message(&p2(), text), Time(0), &NoSpot);
+    let stopped = bb.receive(&message(&p2(), text), &FakeClock::new(Time(0)), &NoSpot);
     file.execute_batch("DROP TRIGGER fault").unwrap();
     bb.back_up_now().unwrap();
     bb.backup_due(at(15, 20)).unwrap();
-    bb.answer_read(Time(0), &NoSpot).unwrap();
+    bb.answer_read(&FakeClock::new(Time(0)), &NoSpot).unwrap();
     let (shown, mut files) = answer_sends(&mut bb, None);
     assert_eq!(
         (stopped.is_err(), shown),

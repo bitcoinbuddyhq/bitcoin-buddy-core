@@ -3,6 +3,7 @@ mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::dev::FakeClock;
 use bitcoin_buddy::domain::lot::Time;
 use bitcoin_buddy::domain::{Message, Sender};
 use sends::answer_sends;
@@ -49,7 +50,7 @@ fn send(bb: &mut Bb, text: &str) -> Option<String> {
             text,
             files: vec![],
         },
-        Time(0),
+        &FakeClock::new(Time(0)),
         &NoSpot,
     )
     .unwrap();

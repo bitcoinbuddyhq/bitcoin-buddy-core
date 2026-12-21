@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use bitcoin_buddy::adapters::price_oracle::HttpPriceOracle;
 use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::dev::FakeClock;
 use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::lot::{CustodyMode, Time};
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
@@ -238,7 +239,8 @@ fn send(bb: &mut Bb, oracle: &HttpPriceOracle, text: &str) -> String {
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, ASKED, oracle).unwrap();
+    bb.receive(&message, &FakeClock::new(ASKED), oracle)
+        .unwrap();
     answer_sends(bb).pop().unwrap()
 }
 

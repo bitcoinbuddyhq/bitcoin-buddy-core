@@ -5,7 +5,7 @@ mod support;
 
 use batches::{batch, batches};
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, CustodyReservePayout, ExternalSale, Lot, LotId, LotState, Offering, Recorded,
@@ -157,7 +157,7 @@ fn send(bb: &mut Bb, sender: Sender, now: Time, oracle: &FixedSpot, text: &str) 
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, now, oracle).unwrap();
+    bb.receive(&message, &FakeClock::new(now), oracle).unwrap();
     answer_sends(bb).pop()
 }
 

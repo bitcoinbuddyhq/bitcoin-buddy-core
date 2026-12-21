@@ -3,6 +3,7 @@ mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::dev::FakeClock;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
@@ -183,7 +184,7 @@ fn receive(bb: &mut Bb, text: Option<&str>, files: Vec<File>) -> Option<String> 
             text,
             files,
         },
-        Time(0),
+        &FakeClock::new(Time(0)),
         &NoSpot,
     )
     .unwrap();

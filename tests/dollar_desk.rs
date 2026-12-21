@@ -3,20 +3,24 @@ mod sends;
 mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
-use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{CustodyMode, LotId, LotState, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
-use bitcoin_buddy::ports::PriceOracle;
+use bitcoin_buddy::ports::{OffsetFromUtc, PriceOracle};
 use onboarded::add_onboarded;
 use sends::answer_sends;
 use support::Folder;
 
 const P2: &str = "+910000000000";
 const WREN: &str = "+910000000005";
+const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
+
+const AT_045959_UTC_ON_1_JANUARY_2027: i64 = 1_798_779_599_000;
+const SECOND: i64 = 1_000;
 
 const MINIMUM_BUY_PROMPT: &str = "\
 Enter the default minimum buy, like 50.
@@ -107,7 +111,8 @@ fn receive(bb: &mut Bb, sender: Sender, text: &str, oracle: &impl PriceOracle) -
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, Time(0), oracle).unwrap();
+    bb.receive(&message, &FakeClock::new(Time(0)), oracle)
+        .unwrap();
     answer_sends(bb).pop()
 }
 
@@ -358,4 +363,46 @@ fn other_amount_1001_is_above_the_maximum_available_of_1000_dollars() {
     }
     let shown = wren_sends(&mut bb, &oracle, "1001");
     assert_eq!(shown.as_deref(), Some(ABOVE_THE_MAXIMUM_AVAILABLE));
+}
+
+/// Wren's purchase of $100 at $84,000 per bitcoin, its fiat confirmed at `confirmed`, then her
+/// Purchases row with the phone's clock 5 hours behind UTC.
+fn purchases_row_of_100_confirmed_at(confirmed: i64) -> Option<String> {
+    let (_folder, mut bb, oracle) = wren_on_the_p1_main_menu();
+    let wren = WREN.parse().unwrap();
+    let (request, destination) = (Request::Fiat(100.into()), Some(ADDRESS.parse().unwrap()));
+    let opened = bb.open_sale(&wren, request, destination, Time(confirmed), &oracle);
+    let Some(SaleOutcome::Opened { sale, .. }) = opened.unwrap() else {
+        panic!("no sale of $100 opened");
+    };
+    bb.confirm_fiat(sale, Time(confirmed)).unwrap();
+    answer_sends(&mut bb);
+    let five_hours_behind = OffsetFromUtc::from_seconds(-5 * 60 * 60);
+    let clock = FakeClock::new(Time(confirmed)).with_offset_from_utc(five_hours_behind);
+    let mut shown = None;
+    for text in ["trade", "3"] {
+        let message = Message {
+            sender: Sender::Other(wren.clone()),
+            text: Some(text.to_owned()),
+            files: vec![],
+        };
+        bb.receive(&message, &clock, &oracle).unwrap();
+        shown = answer_sends(&mut bb).pop();
+    }
+    shown.and_then(|shown| shown.lines().next().map(str::to_owned))
+}
+
+#[test]
+fn a_purchase_confirmed_at_045959_utc_on_1_january_2027_is_on_31_december_2026_5_hours_behind() {
+    assert_eq!(
+        purchases_row_of_100_confirmed_at(AT_045959_UTC_ON_1_JANUARY_2027).as_deref(),
+        Some("$100 — 119,047 sats at $84,000 per bitcoin, 31 Dec 2026")
+    );
+}
+
+#[test]
+fn a_purchase_confirmed_1_second_later_is_on_1_january_2027_5_hours_behind() {
+    let row = purchases_row_of_100_confirmed_at(AT_045959_UTC_ON_1_JANUARY_2027 + SECOND);
+    let date = row.as_deref().and_then(|row| row.rsplit(", ").next());
+    assert_eq!(date, Some("1 Jan 2027"));
 }

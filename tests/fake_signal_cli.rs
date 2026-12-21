@@ -22,7 +22,7 @@ use bitcoin_buddy::domain::lot::{
 };
 use bitcoin_buddy::domain::money::{FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::{Attachment, File, Message, NewP1, Sender, SignalNumber};
-use bitcoin_buddy::ports::{Clock, PriceOracle};
+use bitcoin_buddy::ports::{Clock, OffsetFromUtc, PriceOracle};
 use onboarded::add_onboarded;
 use sends::answer_sends;
 use support::Folder;
@@ -229,7 +229,7 @@ fn p2_wrote_at(
             text: Some(text.to_owned()),
             files: vec![],
         };
-        bb.receive(&message, now, &NoSpot)?;
+        bb.receive(&message, &FakeClock::new(now), &NoSpot)?;
         answer_sends(bb);
     }
     Ok(())
@@ -278,7 +278,7 @@ fn wren_on_the_pay_screen_of_46480(
             text: Some(text.to_owned()),
             files: vec![],
         };
-        bb.receive(&message, Time(0), &oracle)?;
+        bb.receive(&message, &FakeClock::new(Time(0)), &oracle)?;
         answer_sends(&mut bb);
     }
     Ok(())
@@ -998,10 +998,10 @@ async fn a_stop_right_after_the_write_that_adds_ada_sends_the_welcome_once_after
     };
     let (to_the_confirm, confirm) = ADD_ADA.rsplit_once(' ').ok_or("no confirm")?;
     for text in to_the_confirm.split(' ') {
-        bb.receive(&from_p2(text), Time(0), &NoSpot)?;
+        bb.receive(&from_p2(text), &FakeClock::new(Time(0)), &NoSpot)?;
         answer_sends(&mut bb);
     }
-    bb.receive(&from_p2(confirm), Time(0), &NoSpot)?;
+    bb.receive(&from_p2(confirm), &FakeClock::new(Time(0)), &NoSpot)?;
     drop(bb);
 
     let mut note_to_self = SignalCli::connect_as(fake.url(), p2.clone()).await?;
@@ -1358,6 +1358,10 @@ impl Clock for MovesAtEachRead {
 
     fn at(&self, _: Time) -> impl Future<Output = ()> + Send {
         sleep(Duration::from_millis(1))
+    }
+
+    fn offset_from_utc(&self, _: Time) -> OffsetFromUtc {
+        OffsetFromUtc::from_seconds((5 * 60 + 30) * 60)
     }
 }
 

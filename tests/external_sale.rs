@@ -6,7 +6,7 @@ mod support;
 use batches::{batch, batches};
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
@@ -330,7 +330,8 @@ fn send(bb: &mut Bb, text: &str) -> Option<String> {
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, Time(0), &NoSpot).unwrap();
+    bb.receive(&message, &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     answer_sends(bb).pop()
 }
 

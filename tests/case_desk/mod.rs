@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{AcceptanceOutcome, Bb, Request, SaleOutcome};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyReservePayout, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering,
@@ -356,7 +356,9 @@ impl Desk {
             text: Some(text.to_owned()),
             files: vec![],
         };
-        self.bb.receive(&message, self.now, &NoSpot).unwrap();
+        self.bb
+            .receive(&message, &FakeClock::new(self.now), &NoSpot)
+            .unwrap();
     }
 
     pub fn sends(&mut self, from: &str, text: &str) -> Vec<(String, String)> {

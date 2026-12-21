@@ -18,7 +18,7 @@ use crate::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use crate::domain::pricing::{P1Premium, Priced};
 use crate::domain::sale::OpenSale;
 use crate::domain::{File, Message, OnboardingStep, SignalNumber, sale};
-use crate::ports::{ElectrumRpc, PriceOracle};
+use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
 pub(super) use offer::Offered;
 
@@ -335,6 +335,7 @@ pub(super) fn answer(
     skipping: bool,
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
+    clock: &impl Clock,
     electrum: Option<&impl ElectrumRpc>,
 ) -> Result<Answer, Error> {
     let text = message.text.as_deref().unwrap_or_default().trim();
@@ -364,7 +365,7 @@ pub(super) fn answer(
             let screen =
                 stored.and_then(|stored| P1Screen::from_stored(stored, onboarding.as_ref()));
             let answer = match (skipping, onboarding.as_ref()) {
-                (false, onboarding) => p1(screen, text, onboarding, number, write, oracle)?,
+                (false, onboarding) => p1(screen, text, onboarding, number, write, oracle, clock)?,
                 (true, _) if is_wake(text) => P1Answer::shows(screen.unwrap_or(P1Screen::Main)),
                 (true, Some(onboarding)) => P1Answer::shows(P1Screen::Step(onboarding)),
                 (true, None) => return Ok(stays()),
@@ -449,6 +450,7 @@ fn p1<'a>(
     number: &SignalNumber,
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
+    clock: &impl Clock,
 ) -> Result<P1Answer<'a>, Error> {
     if is_wake(text) {
         let pay = buy::open_sale_screen(number, write)?;
@@ -479,7 +481,7 @@ fn p1<'a>(
         (Some(P1Screen::Main), "2") => {
             P1Answer::replies(screen, check_price(number, write, oracle)?)
         }
-        (Some(P1Screen::Main), "3") => purchases::open(number, write)?,
+        (Some(P1Screen::Main), "3") => purchases::open(number, write, clock)?,
         (Some(P1Screen::Main), "4") => P1Answer::shows(P1Screen::Faq),
         (Some(P1Screen::Main), "5") => P1Answer::shows(P1Screen::More),
         (Some(P1Screen::Main), "6" | "7" | "8" | "9") => P1Answer::replies(screen, P1_MAIN_MENU),
@@ -487,7 +489,9 @@ fn p1<'a>(
         (Some(P1Screen::More), "1") => P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_MORE),
         (Some(P1Screen::More), _) if is_digit(text) => P1Answer::replies(screen, MORE_MENU),
         (Some(P1Screen::Buy(buy)), _) => buy.answer(text, number, write, oracle)?,
-        (Some(P1Screen::Purchases(purchases)), _) => purchases.answer(text, number, write)?,
+        (Some(P1Screen::Purchases(purchases)), _) => {
+            purchases.answer(text, number, write, clock)?
+        }
         (Some(P1Screen::Faq), _) => faq::answer(text),
         (Some(P1Screen::Offer(offer)), _) => offer.answer(text, number, write, oracle.now)?,
         (Some(P1Screen::Main | P1Screen::More | P1Screen::Step(_)) | None, _) => {

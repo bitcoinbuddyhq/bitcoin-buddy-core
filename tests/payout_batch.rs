@@ -21,7 +21,7 @@ use bitcoin_buddy::domain::lot::{
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{Message, NewP1, Sender, SignalNumber};
-use bitcoin_buddy::ports::Clock;
+use bitcoin_buddy::ports::{Clock, OffsetFromUtc};
 use onboarded::add_onboarded;
 use rusqlite::Connection;
 use sends::answer_sends;
@@ -402,7 +402,7 @@ async fn stopped_after_a_purchase(
         text: Some("menu".to_owned()),
         files: vec![],
     };
-    bb.receive(&menu, confirmed, &NoSpot)?;
+    bb.receive(&menu, &FakeClock::new(confirmed), &NoSpot)?;
     answer_sends(&mut bb);
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, P2.parse()?).await?;
     Ok((fake, folder))
@@ -473,6 +473,10 @@ impl Clock for SuspendedClock {
 
     fn at(&self, _: Time) -> impl Future<Output = ()> + Send {
         pending()
+    }
+
+    fn offset_from_utc(&self, at: Time) -> OffsetFromUtc {
+        self.0.offset_from_utc(at)
     }
 }
 

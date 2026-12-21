@@ -4,7 +4,7 @@ mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
@@ -289,7 +289,8 @@ fn send(bb: &mut Bb, sender: &Sender, text: &str, oracle: &impl PriceOracle) -> 
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, Time(0), oracle).unwrap();
+    bb.receive(&message, &FakeClock::new(Time(0)), oracle)
+        .unwrap();
     answer_sends(bb).pop()
 }
 
@@ -608,7 +609,8 @@ fn at_the_default_minimum_buy_2500_with_two_offered_lots_other_amount_2499_says_
         text: Some("2499".to_owned()),
         files: vec![],
     };
-    bb.receive(&message, Time(0), &at_8000000()).unwrap();
+    bb.receive(&message, &FakeClock::new(Time(0)), &at_8000000())
+        .unwrap();
     let mut sends = answer_sends_with_recipients(&mut bb);
     sends.sort();
     assert_eq!(

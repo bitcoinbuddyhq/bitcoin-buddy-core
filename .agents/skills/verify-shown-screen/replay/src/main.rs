@@ -10,7 +10,7 @@ use std::{env, fs, process};
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{Answer, Reason};
 use bitcoin_buddy::application::{Bb, Due, Outbound, Request, SaleOutcome};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{CustodyMode, LotId, Offering, Recorded, Screenshot, Time};
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
@@ -149,15 +149,15 @@ impl Replay {
             }
             ["ignore", from, text] => {
                 let (now, message) = (self.now, message(from, text));
-                let ignored = self.running().receive(&message, now, &NoSpot);
+                let ignored = self.running().receive(&message, &FakeClock::new(now), &NoSpot);
                 ignored.map_err(|err| format!("BB did not read it: {err}"))?;
             }
             ["answer" | "act" | "accept" | "ive-paid" | "cancel"] => {
                 let (now, read) = (self.now, self.read.take());
                 let bb = self.running();
                 match read {
-                    Some(message) => bb.receive(&message, now, &NoSpot),
-                    None => bb.answer_read(now, &NoSpot),
+                    Some(message) => bb.receive(&message, &FakeClock::new(now), &NoSpot),
+                    None => bb.answer_read(&FakeClock::new(now), &NoSpot),
                 }
                 .map_err(|err| format!("BB did not answer: {err}"))?;
             }
@@ -262,7 +262,7 @@ impl Replay {
                 BEGIN SELECT RAISE(ABORT, 'BB stops'); END";
             self.tables.execute_batch(fault).expect("the fault is set");
             let now = self.now;
-            let stopped = self.running().receive(&message, now, &NoSpot);
+            let stopped = self.running().receive(&message, &FakeClock::new(now), &NoSpot);
             assert!(stopped.is_err(), "the fault stops the write");
             self.tables
                 .execute_batch("DROP TRIGGER fault")
@@ -385,7 +385,7 @@ fn set_up(path: &Path) -> i64 {
         ] {
             accept_every_send(&mut bb);
             let message = message_from(number, text);
-            bb.receive(&message, Time(0), &NoSpot).expect("it writes");
+            bb.receive(&message, &FakeClock::new(Time(0)), &NoSpot).expect("it writes");
         }
         accept_every_send(&mut bb);
     }

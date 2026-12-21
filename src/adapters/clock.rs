@@ -1,9 +1,11 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use tokio::time::sleep;
 
 use crate::domain::lot::Time;
-use crate::ports::Clock;
+use crate::ports::{Clock, OffsetFromUtc};
 
 /// A sleep does not count the time the phone is suspended, so the clock port sleeps at most this
 /// long before the bot reads the clock again.
@@ -15,7 +17,7 @@ pub(crate) fn now() -> Time {
     Time(i64::try_from(millis).expect("an i64 holds the milliseconds since 1970"))
 }
 
-/// The clock port on the phone's clock.
+/// The clock port on the phone's clock, in the phone's time zone.
 #[derive(Clone, Copy, Debug)]
 pub struct SystemClock;
 
@@ -27,5 +29,11 @@ impl Clock for SystemClock {
     fn at(&self, time: Time) -> impl Future<Output = ()> + Send {
         let wait = u64::try_from(time.0 - now().0).unwrap_or(0);
         sleep(Duration::from_millis(wait).min(LONGEST_SLEEP))
+    }
+
+    /// The time zone the phone names, or UTC when jiff finds none.
+    fn offset_from_utc(&self, at: Time) -> OffsetFromUtc {
+        let at = Timestamp::from_millisecond(at.0).expect("a time BB records is in jiff's range");
+        OffsetFromUtc::from_seconds(TimeZone::system().to_offset(at).seconds())
     }
 }

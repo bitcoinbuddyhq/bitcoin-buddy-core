@@ -3,7 +3,7 @@ mod sends;
 mod support;
 
 use bitcoin_buddy::application::{Bb, Request};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, Offering, Recorded, Screenshot, Sending, Time,
@@ -178,7 +178,8 @@ fn send(bb: &mut Bb, oracle: &FixedSpot, text: &str) -> Option<String> {
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, Time(0), oracle).unwrap();
+    bb.receive(&message, &FakeClock::new(Time(0)), oracle)
+        .unwrap();
     answer_sends(bb).pop()
 }
 

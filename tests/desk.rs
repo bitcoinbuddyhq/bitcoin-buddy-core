@@ -5,6 +5,7 @@ use age::secrecy::ExposeSecret;
 use age::x25519::Identity;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::dev::FakeClock;
 use bitcoin_buddy::domain::lot::Time;
 use bitcoin_buddy::domain::{Message, Sender};
 use sends::{answer_sends, answer_sends_with_recipients};
@@ -72,7 +73,8 @@ fn send(bb: &mut Bb, text: &str) -> Option<String> {
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, Time(0), &NoSpot).unwrap();
+    bb.receive(&message, &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     answer_sends(bb).pop()
 }
 

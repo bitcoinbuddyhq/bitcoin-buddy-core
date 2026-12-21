@@ -6,7 +6,7 @@ use std::path::Path;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
@@ -193,7 +193,9 @@ impl Desk {
             text: Some(text.to_owned()),
             files: vec![],
         };
-        self.bb.receive(&message, Time(0), &NoSpot).unwrap();
+        self.bb
+            .receive(&message, &FakeClock::new(Time(0)), &NoSpot)
+            .unwrap();
         answer_sends(&mut self.bb).pop()
     }
 
