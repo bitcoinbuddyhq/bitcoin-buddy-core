@@ -6,9 +6,13 @@ Payout batches, custody-reserve payouts, acknowledgements, fees, and lock behavi
 
 ## Plugin on
 
-With the plugin on, seeded `electrum_rpc_url = "auto"`, and a fixture daemon that returns confirmed `0.001` BTC, BB reports that confirmed balance and does not read a seed. RPC stays on a Unix socket discovered from the Electrum datadir, or on an explicit loopback TCP URL.
+With the plugin on, seeded `electrum_rpc_url = "auto"`, and a fixture daemon that returns confirmed `0.001` BTC, BB reports that confirmed balance and does not read a seed.
 
 This behavior is [not scheduled](../roadmap.md#not-scheduled). It is not a seam until the roadmap schedules it. Do not test it until then.
+
+## RPC
+
+`electrum_rpc_url` turns the plugin on. BB then reaches the local Electrum daemon over its JSON-RPC, and over nothing else. With `auto`, BB uses the Unix socket in the Electrum datadir. Otherwise the URL is an explicit loopback TCP URL. How P2 sets it, the daemon's RPC credentials, and what BB does when the daemon cannot be reached at start are open ([ISSUE.md](../../ISSUE.md)).
 
 ## Payout send
 
@@ -63,3 +67,11 @@ Standing alone, the daemon answers the broadcast of `aaaaaaaaaaaaaaaaaaaaaaaaaaa
 Standing alone, the daemon gives no answer when that batch falls due. Nothing is recorded. A clock one hour later, when the daemon answers again, sends that batch.
 
 Standing alone, that batch is sent as `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`, and a second open lot's payout batch falls due. The daemon is told to add `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` before it is told to sign the second batch.
+
+### Command: reach the daemon — plugin enabled
+
+BB starts with `electrum_rpc_url` set, and a payout falls due. The effect under test is where BB sends the daemon's calls.
+
+This runs with Code item `electrum-rpc` ([roadmap](../roadmap.md)).
+
+Given seeded `electrum_rpc_url = "auto"`, a fake Electrum daemon on the Unix socket in a seeded Electrum datadir, and an open lot with one completed self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, when that batch falls due 168 hours after the lot was recorded, the fake daemon is told through that socket to sign that output, and then to add and broadcast the transaction it signed. No seed is read. Standing alone, given `electrum_rpc_url = "http://127.0.0.1:7777"` and the fake daemon on that port, the same calls reach that port.
