@@ -7,7 +7,7 @@ mod sends;
 mod support;
 
 use bitcoin_buddy::adapters::sqlite::Database;
-use bitcoin_buddy::dev::{FixtureDaemon, Told};
+use bitcoin_buddy::dev::{FixtureDaemon, SignAnswer, Told};
 use bitcoin_buddy::domain::fiat_account::FiatAccountId;
 use bitcoin_buddy::domain::lot::{
     CustodyReservePayout, ExternalSale, LotEvent, LotEventId, LotId, LotState, Sending, Time,
@@ -18,6 +18,8 @@ use case_desk::Desk;
 const XY2K: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 const AR0S: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 const RESERVE_ADDRESS: &str = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
+
+const AAAA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 const HOUR: i64 = 60 * 60 * 1000;
 const A_WEEK_LATER: Time = Time(168 * HOUR);
@@ -84,6 +86,16 @@ Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
 1. Change the reserve address
 0. Go back";
 
+const RETURNED_ON_CONFIRM: &str = "\
+Confirm this reserve address for lot 1.
+bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+Custodial sats: 320,000
+Send-later sats: 0
+Acquisition fee: none
+Confirm returns this payout. Its address and the acquisition fee cannot change after that.
+1. Confirm
+0. Go back";
+
 const SENT_WITH_A_FEE: &str = "\
 Lot 1 — custody-reserve payout of 350,000 sats
 Custodial sats: 320,000
@@ -115,12 +127,19 @@ fn sign(outputs: &[(&str, u64)]) -> Told {
     Told::Sign(outputs.collect())
 }
 
-/// Each sign BB tells the daemon while `texts` are sent.
-fn signs_while(desk: &mut OnDesk, texts: &str) -> (String, Vec<Told>) {
+/// Each sign, add, and broadcast BB tells the daemon while `texts` are sent.
+fn told_while(desk: &mut OnDesk, texts: &str) -> (String, Vec<Told>) {
     let before = desk.daemon().told().len();
     let reply = shown(desk, texts);
-    let told = desk.daemon().told().split_off(before).into_iter();
-    let signs = told.filter(|told| matches!(told, Told::Sign(_)));
+    (reply, desk.daemon().told().split_off(before))
+}
+
+/// Each sign BB tells the daemon while `texts` are sent.
+fn signs_while(desk: &mut OnDesk, texts: &str) -> (String, Vec<Told>) {
+    let (reply, told) = told_while(desk, texts);
+    let signs = told
+        .into_iter()
+        .filter(|told| matches!(told, Told::Sign(_)));
     (reply, signs.collect())
 }
 
@@ -169,13 +188,32 @@ fn send_now() -> ExternalSale {
 #[test]
 fn pay_now_on_the_lot_s_screen_sends_the_purchase_and_says_so_above_that_screen() {
     let mut desk = with_the_purchase();
-    let (reply, signs) = signs_while(&mut desk, "menu 3 2 7");
+    desk.signs_as(&["small_payout_batch_sent"]);
+    let (reply, told) = told_while(&mut desk, "menu 3 2 7");
     assert_eq!(
-        (reply.lines().next(), signs),
+        (reply.lines().next(), told),
         (
             Some("Payout batch of 50,000 sats sent. It is in Payouts."),
-            vec![sign(&[(XY2K, 50_000)])]
+            vec![
+                sign(&[(XY2K, 50_000)]),
+                Told::Add(AAAA.to_owned()),
+                Told::Broadcast(AAAA.to_owned())
+            ]
         )
+    );
+}
+
+#[test]
+fn when_the_daemon_gives_no_answer_pay_now_says_electrum_signed_no_payout_batch_and_records_nothing()
+ {
+    let mut desk = with_the_purchase();
+    desk.daemon().answers_sign(SignAnswer::NoAnswer);
+    let reply = shown(&mut desk, "menu 3 2 7");
+    let events = desk.lot_events().into_iter();
+    let batches = events.filter(|(.., event)| matches!(event, LotEvent::PayoutBatch { .. }));
+    assert_eq!(
+        (reply.lines().next(), batches.count()),
+        (Some("Electrum signed no payout batch."), 0)
     );
 }
 
@@ -426,6 +464,31 @@ fn the_reserve_address_confirm_on_that_lot_records_it_and_sends_30000_sats_to_it
             vec![sign(&[(RESERVE_ADDRESS, 30_000)])],
             true,
             LotState::ClosedAtLoss
+        )
+    );
+}
+
+#[test]
+fn on_the_restored_worked_lot_the_reserve_address_confirm_says_it_returns_the_payout_and_1_returns_320000_sats()
+ {
+    let mut desk = Desk::on("on_both_sales_open");
+    let mut file = Database::open(&desk.path()).unwrap();
+    file.append(LotId(1), desk.now, LotEvent::Restored).unwrap();
+    desk.runs(&[
+        "confirm_p1",
+        "confirm_p1c",
+        "p1_payout_batch",
+        "acknowledge_p1_payout_batch",
+    ]);
+    shown(&mut desk, "menu 2 2 1");
+    let confirm = shown(&mut desk, RESERVE_ADDRESS);
+    let (reply, signs) = signs_while(&mut desk, "1");
+    assert_eq!(
+        (confirm.as_str(), reply.lines().next(), signs),
+        (
+            RETURNED_ON_CONFIRM,
+            Some("Custody-reserve payout of 320,000 sats returned."),
+            vec![]
         )
     );
 }

@@ -354,6 +354,7 @@ impl<E: ElectrumRpc> Bb<E> {
         for (id, lot) in &lots {
             let due = lot.due_allocations(now);
             if due.is_empty() && !lot.is_custody_reserve_payout_due() {
+                self.unsigned.remove(id);
                 continue;
             }
             self.make_due_payout(*id, now, |write, daemon| {

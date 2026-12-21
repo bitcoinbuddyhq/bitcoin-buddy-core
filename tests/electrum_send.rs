@@ -693,6 +693,18 @@ fn retry_due_payouts_does_not_send_a_payout_the_daemon_gave_no_answer_for_again_
 }
 
 #[test]
+fn once_pay_now_sends_a_batch_the_daemon_gave_no_answer_for_retry_due_payouts_no_longer_wakes_for_it()
+ {
+    let mut desk = with_the_purchase();
+    desk.daemon().answers_sign(SignAnswer::NoAnswer);
+    desk.bb.payouts_due(A_WEEK_LATER).unwrap();
+    desk.daemon().signs_each_with(2_000.into());
+    desk.bb.pay_now(LotId(1), A_WEEK_LATER).unwrap();
+    let next = desk.bb.payouts_due(Time(A_WEEK_LATER.0 + 2 * HOUR));
+    assert_eq!(next.unwrap(), None);
+}
+
+#[test]
 fn before_the_second_lot_s_batch_is_signed_the_daemon_is_told_to_add_the_unconfirmed_first() {
     let (mut desk, _) = with_the_purchase_sent_as(AAAA);
     desk.runs(&["record_later_lot"]);
