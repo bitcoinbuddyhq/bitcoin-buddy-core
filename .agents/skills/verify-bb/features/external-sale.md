@@ -43,5 +43,5 @@ Preconditions:
 
 - Fiat must not be above the purchase cost left, and sats must not be above the sats left. Otherwise the reply is the does-not-fit lines.
 - No message goes to P2 or any P1 when a lot's state changes. Inventory and the lot screen are the only proof.
-- `closed at a loss` can be reached before Code item `loss-close` lands. The loss close itself (the payout) is not built.
+- A lot closed at a loss stays on Inventory and never locks. Its screen still offers `6. Acquisition fee`, and BB still returns its payout batch and, when it owes one, its custody-reserve payout ([desk.md](./desk.md)).
 - A lot that is closing, settlement pending, or closed at a loss takes no new P1 sale: Buy says `The lot is not open.`.
