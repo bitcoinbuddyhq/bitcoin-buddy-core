@@ -144,7 +144,10 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
       0. Go back
    2. Custody-reserve payouts — one row for each lot that owes one, including a lot with no reserve address
       No address yet: P2 gives the reserve address
+         1. Confirm
       Address recorded, payout not yet returned or sent: the reserve address, and no payout is returned yet
+         1. Change the reserve address
+         0. Go back
       Returned or sent: custodial sats, send-later allocations, the acquisition fee in that payout, and the reserve address
          1. Acknowledge
             On-chain fee, for a returned payout
@@ -244,9 +247,9 @@ From Code item `onboarding`, the welcome's last line is `Type start to begin you
 
 Open sales lists each open sale by nickname and fiat. Opening one shows that sale's fiat account above Confirm fiat ([fiat account](fiat-account.md)). There is no comment row. Confirm fiat sends the confirm-fiat command at once, with no confirm. Cancel shows a confirm, so a repeated `2` never cancels a sale P2 only meant to open. Confirm there sends the cancel-a-sale command. After either, BB shows Open sales, or the P2 main menu when no sale is open. BB does not tell P2 when a P1 cancels. The Note to Self alert for that sale is a notice that names its fiat account. It leaves P2's screen as it is, so one digit never confirms fiat P2 did not open.
 
-Payouts `1` lists each payout batch already returned or sent and not yet acknowledged. A returned batch is the one the payout-batch-due command returns ([payouts](payouts.md)). A sent batch is the one BB tells the daemon to send ([electrum plugin](electrum-plugin.md)). A lot with two such batches has two rows, and the rows are in the order the batches were returned or sent. A row shows its lot and the batch's sats. Opening it shows each destination and its sats, one line for each sale and external sale in the batch. For a restored lot, that screen also says that the lot was restored and to check the inventory wallet before paying, and its returned batch asks for the on-chain fee with the plugin on too ([payouts](payouts.md#restored-lot)). Acknowledge on a returned batch prompts for the on-chain fee, a whole number of sats above 0, in digits with or without commas, then shows a confirm, because P2 cannot change a recorded fee. Confirm is `2` there, and not `1` as on the other confirms, because a repeated `1` from that batch's screen would otherwise acknowledge it with a fee of 1 sat. Confirm sends the acknowledge-a-payout command for that batch. After it, BB shows Payout batches, or Payouts when none is left. The on-chain fee argument is optional. With the plugin off, the command includes the fee P2 entered. For a sent batch, the command omits it, the fee is the one Electrum reports, and the screen does not ask. An omitted fee does not record zero. Acknowledging that batch leaves an offered lot offered, an open lot open, and a closing lot closing. An offered lot's offers are not expired, and the 24 hours do not move. Mark one paid and Payment failed answer `To be implemented.`.
+Payouts `1` lists each payout batch already returned or sent and not yet acknowledged. A returned batch is the one the payout-batch-due command returns ([payouts](payouts.md)). A sent batch is the one BB tells the daemon to send ([electrum plugin](electrum-plugin.md)). A lot with two such batches has two rows, and the rows are in the order the batches were returned or sent. A row shows its lot and the batch's sats. Opening it shows each destination and its sats, one line for each sale and external sale in the batch. For a restored lot, that screen also says that the lot was restored and to check the inventory wallet before paying, and its returned batch asks for the on-chain fee with the plugin on too ([payouts](payouts.md#restored-lot)). Acknowledge on a returned batch prompts for the on-chain fee, a whole number of sats above 0, in digits with or without commas, then shows a confirm, because P2 cannot change a recorded fee. Confirm is `2` there and on a custody-reserve payout's acknowledgement, and not `1` as on the other confirms, because a repeated `1` from that payout's screen would otherwise acknowledge it with a fee of 1 sat. Confirm sends the acknowledge-a-payout command for that batch. After it, BB shows Payout batches, or Payouts when none is left. The on-chain fee argument is optional. With the plugin off, the command includes the fee P2 entered. For a sent batch, the command omits it, the fee is the one Electrum reports, and the screen does not ask. An omitted fee does not record zero. Acknowledging that batch leaves an offered lot offered, an open lot open, and a closing lot closing. An offered lot's offers are not expired, and the 24 hours do not move. Mark one paid and Payment failed answer `To be implemented.`.
 
-Payouts `2` lists each settlement-pending lot, and each lot closed at a loss, that has custodial sats, a send-later allocation, or an entered acquisition fee, and has not acknowledged its custody-reserve payout. A lot with no reserve address is on that list. Opening it prompts for the address. The address sends the give-the-reserve-address command in both modes ([payouts](payouts.md)). That command records the address when the lot is settlement pending or closed at a loss and has custodial sats, a send-later allocation, or an entered acquisition fee. An open lot, a closing lot, and a lot with none of those sources record no address and return no payout. With the plugin off, the command returns the manual payout when it is due. When it returns no payout, the screen says no payout is returned and the lot stays listed. With the plugin on, the command returns no manual payout. If the payout is already due, BB tells the daemon to send it at that moment. If it is not due yet, the address stays recorded and BB tells the daemon to send it when it becomes due. While the address is recorded and the payout is not yet returned or sent, the row shows the reserve address and says no payout is returned yet. Acknowledge is not on that row. When the payout has been returned or sent, the row shows the custodial sats, the send-later allocations, the acquisition fee in that payout, and the reserve address. A restored lot's row says the same as that lot's payout batch on `1`. Acknowledge sends the acknowledge-a-payout command, and the fee is entered the same way as a payout batch. With the plugin off, P2 enters the on-chain fee. For a sent payout, the fee is the one Electrum reports, and the screen does not ask.
+Payouts `2` lists each settlement-pending lot, and each lot closed at a loss, that has custodial sats, a send-later allocation, or an entered acquisition fee, and has not acknowledged its custody-reserve payout. The lots are in the order they were recorded. A lot with no reserve address is on that list. Opening it prompts for the address. A value that is not a mainnet address repeats the prompt. An accepted address shows a confirm, because the payout can be returned or sent as soon as the address records, and P2 cannot change it after that ([ADR-0082](../adr/0082-replace-a-reserve-address-until-its-payout-is-made.md)). When Confirm returns the payout, that confirm says so. Confirm sends the give-the-reserve-address command in both modes ([payouts](payouts.md)). That command records the address when the lot is settlement pending or closed at a loss and has custodial sats, a send-later allocation, or an entered acquisition fee. An open lot, a closing lot, and a lot with none of those sources record no address and return no payout. With the plugin off, the command returns the manual payout when it is due. When it returns no payout, the screen says no payout is returned and the lot stays listed. With the plugin on, the command returns no manual payout. If the payout is already due, BB tells the daemon to send it at that moment. If it is not due yet, the address stays recorded and BB tells the daemon to send it when it becomes due. While the address is recorded and the payout is not yet returned or sent, the row shows the reserve address and says no payout is returned yet. Change the reserve address is on that row, and prompts for another. Acknowledge is not on that row. When the payout has been returned or sent, the row shows the custodial sats, the send-later allocations, the acquisition fee in that payout, and the reserve address. A restored lot's row says the same as that lot's payout batch on `1`. Acknowledge sends the acknowledge-a-payout command, and the fee is entered the same way as a payout batch. After it, BB shows Custody-reserve payouts, or Payouts when none is left. When acknowledging a payout batch returns the custody-reserve payout, that reply says so. With the plugin off, P2 enters the on-chain fee. For a sent payout, the fee is the one Electrum reports, and the screen does not ask.
 
 Payouts `3` answers `To be implemented.`. It does not open, and it does not send the run-the-referral-payout command. The referral payout is in [future](../future.md#5-referral-payout).
 
@@ -617,9 +620,9 @@ Given an external sale of 795,720 sats for 79,572 fiat, Other amount `1000` says
 
 Given the worked lot locked, Other amount `46480` says the lot is not open. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Recovered fiat stays 80,000. Given one offered lot and no open lot, Other amount `2500` says `The lot is not open.`, with `2. Change amount` and `0. Go back` on the lines below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Given two offered lots and no open lot, Other amount `2500` says sats are not available for sale now. Confirm is not on the screen. No sale opens. Reserved fiat on both lots stays 0. P2's Note to Self says `Sats are not available for sale now. Add liquidity by recording an open lot.`, and P2's screen stays as it is. Given that the worked P1 and the P1C each got an offer on the older lot and then on the newer one, and that P1 named `2500` after `trade`, that P1 has left their offer, and an acceptance by that P1 does not open a sale. Reserved fiat on both lots stays 0. The P1C is still on the newer lot's offer. `1` there opens a sale of 33,520 on the newer lot and shows `Pay Rs. 33,520 to p2-lot@fixture.` above `1. I've paid` and `2. Cancel`. The older lot's reserved fiat stays 0. Standing alone, the default minimum buy is 2,500. Given two offered lots and no open lot, Other amount `2499` says the same to the P1 and in P2's Note to Self.
 
-Given the worked lot settlement pending, custodial sats 320,000, the 560,000 sats not yet paid, and no reserve address, Payouts counts that custody-reserve payout and `2` lists the lot. The reserve-address prompt accepts `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` and sends the give-the-reserve-address command. The payout batch is not yet acknowledged, so no payout is returned and the daemon is not told to send. The lot stays listed. That command records the address in both modes. The row shows the reserve address and says no payout is returned yet. Acknowledge is not on that row. With the plugin off, acknowledging that payout batch sends the acknowledge-a-payout command with an on-chain fee of 2,000 sats. That command returns one custody-reserve payout of 320,000 sats to that address, and the row shows it. Opening that lot then does not offer the acquisition fee, and the row stays 320,000 sats. Acknowledge sends the acknowledge-a-payout command. With the plugin on, when that payout batch is acknowledged and the 30,000 was entered before that moment, BB tells the daemon to send 350,000 sats and the row shows that sent payout. Standing alone, no acquisition fee was entered, so BB tells the daemon to send 320,000 sats. Entering 30,000 after that send does not record. The row stays 320,000 sats. No further custody-reserve payout is sent. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The lot locks. Standing alone, the lot closed at a loss by send-now allocations of 946,416 sats and 120,250 sats, the entire net sats, with an entered acquisition fee of 30,000 sats, no custodial sats, and no send-later allocation, is on Payouts `2`. None of that fee is withheld from the lot.
+Given the worked lot settlement pending, custodial sats 320,000, the 560,000 sats not yet paid, and no reserve address, Payouts counts that custody-reserve payout and `2` lists the lot. The reserve-address prompt accepts `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4`, and its confirm sends the give-the-reserve-address command. The payout batch is not yet acknowledged, so no payout is returned and the daemon is not told to send. The lot stays listed. That command records the address in both modes. The row shows the reserve address and says no payout is returned yet. Acknowledge is not on that row. With the plugin off, acknowledging that payout batch sends the acknowledge-a-payout command with an on-chain fee of 2,000 sats. That command returns one custody-reserve payout of 320,000 sats to that address, and the row shows it. Opening that lot then does not offer the acquisition fee, and the row stays 320,000 sats. Acknowledge sends the acknowledge-a-payout command. With the plugin on, when that payout batch is acknowledged and the 30,000 was entered before that moment, BB tells the daemon to send 350,000 sats and the row shows that sent payout. Standing alone, no acquisition fee was entered, so BB tells the daemon to send 320,000 sats. Entering 30,000 after that send does not record. The row stays 320,000 sats. No further custody-reserve payout is sent. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The lot locks. Standing alone, the lot closed at a loss by send-now allocations of 946,416 sats and 120,250 sats, the entire net sats, with an entered acquisition fee of 30,000 sats, no custodial sats, and no send-later allocation, is on Payouts `2`. None of that fee is withheld from the lot.
 
-Opening the worked lot closed at a loss offers `6` Acquisition fee. Entering 30,000, then Confirm, sends the enter-the-acquisition-fee command. The acquisition fee is 30,000 sats. Opening that lot again does not offer the acquisition fee. Standing alone, the lot is closed at a loss by send-now allocations of 946,416 sats and 120,250 sats, the entire net sats, with no custodial sats and no send-later allocation. That payout batch is acknowledged. Entering 30,000, then Confirm, sends the enter-the-acquisition-fee command. The acquisition fee is 30,000 sats. No payout is returned and the daemon is not told to send. The lot is on Payouts `2`. The reserve-address prompt accepts `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` and sends the give-the-reserve-address command. With the plugin on, that command records the address and BB tells the daemon to send 30,000 sats to that address. No manual payout is returned. With the plugin off, that command returns 30,000 sats to that address. The lot stays closed at a loss.
+Opening the worked lot closed at a loss offers `6` Acquisition fee. Entering 30,000, then Confirm, sends the enter-the-acquisition-fee command. The acquisition fee is 30,000 sats. Opening that lot again does not offer the acquisition fee. Standing alone, the lot is closed at a loss by send-now allocations of 946,416 sats and 120,250 sats, the entire net sats, with no custodial sats and no send-later allocation. That payout batch is acknowledged. Entering 30,000, then Confirm, sends the enter-the-acquisition-fee command. The acquisition fee is 30,000 sats. No payout is returned and the daemon is not told to send. The lot is on Payouts `2`. The reserve-address prompt accepts `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4`, and its confirm sends the give-the-reserve-address command. With the plugin on, that command records the address and BB tells the daemon to send 30,000 sats to that address. No manual payout is returned. With the plugin off, that command returns 30,000 sats to that address. The lot stays closed at a loss.
 
 Given the worked lot closing, the acquisition fee not yet entered, and the P1's completed self-custody purchase of 46,480 not yet in a payout batch, opening the lot shows `6` Acquisition fee and `7` Pay now. `7` asks for that payout batch. With the plugin off, BB returns the manual batch for that purchase, and the lot is then on Payouts `1`.
 
@@ -1034,7 +1037,7 @@ Given no payout batch, P2 main `2` shows Payouts:
 0. Go back
 ```
 
-`9` and `hello` each repeat it. `0` shows the P2 main menu. `1` replies `There is no payout batch.`, then Payouts. `3` and `4`, and `2` until Code item `custody-reserve-payout` lands, each reply `To be implemented.`, then Payouts.
+`9` and `hello` each repeat it. `0` shows the P2 main menu. `1` replies `There is no payout batch.`, then Payouts. `3` and `4` each reply `To be implemented.`, then Payouts. `2` is in [Custody-reserve payouts](#message-custody-reserve-payouts).
 
 Given the open P1 sale and the open P1C sale of [sale](sale.md), P1 nickname `Wren`, and P2's confirmation of Wren's fiat 46,480, the lot's screen is:
 
@@ -1160,6 +1163,111 @@ Choose the payout batch to open.
 The batch of 60,000 sats stays unacknowledged, and the lot stays open.
 
 Standing alone, P2 is on the confirm for 2,000 sats when Wren's batch is acknowledged with 3,000 sats. `2` records nothing, and replies `That was not accepted.`, then Payouts. The recorded fee stays 3,000 sats. Standing alone, P2 is at the prompt then. `2000` shows Payouts, with `There is no payout batch.` on the line above it.
+
+### Message: Custody-reserve payouts
+
+P2 sends a digit on Payouts, on Custody-reserve payouts, or on one custody-reserve payout, or sends the reserve address or the on-chain fee.
+
+This runs with Code item `custody-reserve-payout` ([roadmap](../roadmap.md)). The lot is the worked lot settlement pending, with the Electrum plugin off, custodial sats 320,000, no acquisition fee, no reserve address, and Wren's payout batch of 560,000 sats returned. What the commands record is in [payouts](payouts.md).
+
+P2 main shows `2. Payouts (2)`. Payouts `2` shows Custody-reserve payouts:
+
+```
+Choose the custody-reserve payout to open.
+1. Lot 1 — 320,000 sats
+0. Go back
+```
+
+`2` and `hello` each repeat it. `0` shows Payouts. `1` prompts:
+
+```
+Enter lot 1's reserve address, a new address outside the inventory wallet.
+0. Go back
+```
+
+`0` shows Custody-reserve payouts. The prompt repeats on `1`, `hello`, and a Lightning invoice, with `That was not accepted.` on the line above it, and no address is recorded. `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` shows the confirm, and no address is recorded:
+
+```
+Confirm this reserve address for lot 1.
+bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+Custodial sats: 320,000
+Send-later sats: 0
+Acquisition fee: none
+1. Confirm
+0. Go back
+```
+
+`9` repeats it. `0` shows the prompt. `1` records the address, returns no payout, and replies `Reserve address recorded.`, then that payout:
+
+```
+Lot 1 — custody-reserve payout of 320,000 sats
+No payout is returned yet. Acknowledge each payout batch of this lot first.
+Custodial sats: 320,000
+Send-later sats: 0
+Acquisition fee: none
+Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+1. Change the reserve address
+0. Go back
+```
+
+`9` repeats it. `0` shows Custody-reserve payouts, and `1` there shows that payout again. `1` on that payout shows the prompt, and `0` there shows that payout. `bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3`, then `1`, records that address, and that payout then shows `Reserve address: bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3`.
+
+Given `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` recorded, acknowledging Wren's batch with `2000` replies:
+
+```
+Payout batch of 560,000 sats acknowledged.
+Custody-reserve payout of 320,000 sats returned. It is in Payouts.
+1. Payout batches
+2. Custody-reserve payouts
+3. Referral payout
+4. Broadcast with Electrum
+0. Go back
+```
+
+`menu` then shows `2. Payouts (1)`. The lot's screen has no `6` row. Custody-reserve payouts `1` shows:
+
+```
+Lot 1 — custody-reserve payout of 320,000 sats
+Custodial sats: 320,000
+Send-later sats: 0
+Acquisition fee: none
+Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+1. Acknowledge
+0. Go back
+```
+
+`1` shows the prompt for the on-chain fee, as for a payout batch. `1000` shows the confirm, and no fee is recorded:
+
+```
+Acknowledge this custody-reserve payout of lot 1.
+Custody-reserve payout: 320,000 sats
+On-chain fee: 1,000 sats
+2. Confirm
+0. Go back
+```
+
+`1` repeats it. `0` shows the prompt, and `0` there shows that payout. `2` sends the acknowledge-a-payout command with 1,000 sats. The recorded fee is 1,000 sats. The reply is `Custody-reserve payout of 320,000 sats acknowledged.`, then Payouts. `menu` then shows `2. Payouts (0)`, and Payouts `2` replies `There is no custody-reserve payout.`, then Payouts.
+
+Standing alone, Wren's batch is already acknowledged. The confirm then has one more line, and `1` returns the payout:
+
+```
+Confirm this reserve address for lot 1.
+bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+Custodial sats: 320,000
+Send-later sats: 0
+Acquisition fee: none
+Confirm returns this payout. Its address and the acquisition fee cannot change after that.
+1. Confirm
+0. Go back
+```
+
+The reply is `Custody-reserve payout of 320,000 sats returned.`, then that payout with `1. Acknowledge`. Standing alone, with an acquisition fee of 30,000 sats entered, that payout is 350,000 sats, and its line is `Acquisition fee: 30,000 sats`.
+
+Standing alone, the offered lot's external sale of 1,000,000 sats for 80,000 fiat is send later ([external sale](external-sale.md)). Its payout is 1,000,000 sats, with `Custodial sats: 0` and `Send-later sats: 1,000,000`. Standing alone, that external sale is send now, and no acquisition fee is entered. Payouts `2` replies `There is no custody-reserve payout.`, then Payouts. Standing alone, an open lot and a closing lot are not on Custody-reserve payouts either.
+
+Standing alone, the lot is a restored lot. Its returned payout has `This lot was restored. Check the inventory wallet before you pay.` on the line above `Custodial sats`.
+
+Standing alone, P2 is on that payout with `1. Change the reserve address` when Wren's batch is acknowledged. `1` shows that payout as it is now, with `1. Acknowledge`. Standing alone, P2 is on the confirm for `bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3` then. `1` records nothing, and replies `That was not accepted.`, then that payout as it is now. Standing alone, P2 is on the confirm for an on-chain fee of 1,000 sats when that payout is acknowledged with 3,000 sats. `2` records nothing, and replies `That was not accepted.`, then Payouts. The recorded fee stays 3,000 sats.
 
 ### Message: Record a lot — fiat accounts
 
@@ -1875,4 +1983,4 @@ This runs with Code item `accept-offer`. Given the worked P1's offer, `1` prompt
 
 With Code item `confirm-fiat`, given that P1's eleven completed purchases and the second page of Purchases, `1` replies `There are no more purchases.`, then that page.
 
-With Code item `payout-batch`, BB restarts before every message from the closing lot's screen with its `7` row through Pay now, P2 main `2`, Payout batches, and that batch to its `0`. No reply changes, and one payout batch is returned.
+With Code item `payout-batch`, BB restarts before every message from the closing lot's screen with its `7` row through Pay now, P2 main `2`, Payout batches, and that batch to its `0`. No reply changes, and one payout batch is returned. With Code item `custody-reserve-payout`, BB restarts before every message from Payouts `2` through the reserve address and its confirm, Wren's batch's acknowledgement, and the custody-reserve payout's acknowledgement. No reply changes, and one custody-reserve payout is returned.

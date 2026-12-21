@@ -451,7 +451,10 @@ impl Ledger {
                 sats: draw.fee().into(),
             },
             18 => LotEvent::ReserveAddress {
-                address: address("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"),
+                address: address(draw.pick(&[
+                    "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+                    "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3",
+                ])),
             },
             19..=21 => LotEvent::PayoutBatch {
                 allocations: (0..=draw.below(3))

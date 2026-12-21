@@ -19,6 +19,7 @@ referral_share = "50%"
 xy2k = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
 ar0s = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
 reserve_address = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+other_reserve_address = "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3"
 
 [terms.worked]
 net_sats = 1_066_666
@@ -217,6 +218,10 @@ send = { now = "xy2k" }
 [act.give_reserve_address]
 kind = "give the reserve address"
 address = "reserve_address"
+
+[act.give_other_reserve_address]
+kind = "give the reserve address"
+address = "other_reserve_address"
 
 [act.p1_payout_batch]
 kind = "payout batch due"

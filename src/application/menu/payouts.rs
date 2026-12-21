@@ -1,3 +1,5 @@
+mod custody_reserve;
+
 use serde_json::{Value, json};
 
 use super::{NOT_ACCEPTED, P2Screen, number, p2_main_menu, row, to_be_implemented};
@@ -5,6 +7,7 @@ use crate::adapters::sqlite::{Error, Write};
 use crate::application::payout;
 use crate::domain::lot::{Lot, LotEventId, LotId, PayoutOutput, Time};
 use crate::domain::money::Sats;
+use crate::ports::ElectrumRpc;
 
 const PAYOUTS: &str = "\
 1. Payout batches
@@ -33,6 +36,7 @@ enum State {
     Batch(LotEventId),
     OnchainFee(LotEventId),
     Confirm(LotEventId, Sats),
+    CustodyReserve(custody_reserve::State),
 }
 
 /// A payout batch P2 has not acknowledged.
@@ -49,11 +53,7 @@ impl Batch<'_> {
     }
 
     fn show(&self) -> String {
-        let restored = if self.is_restored {
-            "This lot was restored. Check the inventory wallet before you pay.\n"
-        } else {
-            ""
-        };
+        let restored = restored_line(self.is_restored);
         let outputs = self.outputs.iter();
         let outputs = outputs.map(|output| format!("{} — {} sats\n", output.address, output.sats));
         format!(
@@ -77,12 +77,24 @@ impl Batch<'_> {
     }
 }
 
+const fn restored_line(is_restored: bool) -> &'static str {
+    if is_restored {
+        "This lot was restored. Check the inventory wallet before you pay.\n"
+    } else {
+        ""
+    }
+}
+
+fn onchain_fee(text: &str) -> Option<Sats> {
+    number(text).filter(|sats| *sats > 0).map(Sats::from)
+}
+
 pub(super) fn open() -> (Screen, String) {
     (Screen(State::Payouts), PAYOUTS.to_owned())
 }
 
 pub(super) fn count(lots: &[(LotId, Lot)]) -> usize {
-    unacknowledged(lots).len()
+    unacknowledged(lots).len() + custody_reserve::count(lots)
 }
 
 /// In the order BB returned them, which can take turns between lots.
@@ -123,7 +135,7 @@ fn show_or_list(state: State, batches: &[Batch<'_>]) -> (State, String) {
     let find = |id: &LotEventId| batches.iter().find(|batch| batch.id == *id);
     let screen = match &state {
         State::Payouts => Some(PAYOUTS.to_owned()),
-        State::Batches(_) => None,
+        State::Batches(_) | State::CustodyReserve(_) => None,
         State::Batch(id) => find(id).map(Batch::show),
         State::OnchainFee(id) => find(id).map(|_| ONCHAIN_FEE_PROMPT.to_owned()),
         State::Confirm(id, onchain_fee) => find(id).map(|batch| batch.confirm(*onchain_fee)),
@@ -139,13 +151,22 @@ fn acknowledge(
     onchain_fee: Sats,
     batches: &[Batch<'_>],
     write: &mut Write<'_>,
+    electrum: Option<&impl ElectrumRpc>,
     now: Time,
 ) -> Result<(State, String), Error> {
     let mut reply = NOT_ACCEPTED.to_owned();
     if let Some(batch) = batches.iter().find(|batch| batch.id == id)
-        && payout::acknowledge(write, batch.lot, id, Some(onchain_fee), now)?.is_some()
+        && let Some(recorded) =
+            payout::acknowledge(write, batch.lot, id, Some(onchain_fee), electrum, now)?
     {
-        reply = format!("Payout batch of {} sats acknowledged.", batch.sats());
+        let returned = recorded.returned_custody_reserve_sats;
+        let returned = returned.map_or_else(String::new, |sats| {
+            format!("\nCustody-reserve payout of {sats} sats returned. It is in Payouts.")
+        });
+        reply = format!(
+            "Payout batch of {} sats acknowledged.{returned}",
+            batch.sats()
+        );
     }
     let lots = write.lots()?;
     let left = unacknowledged(&lots);
@@ -163,13 +184,15 @@ impl Screen {
         text: &str,
         write: &mut Write<'_>,
         now: Time,
+        electrum: Option<&impl ElectrumRpc>,
     ) -> Result<(P2Screen, String), Error> {
         let lots = write.lots()?;
         let batches = unacknowledged(&lots);
         let (state, screen) = match (self.0, text) {
             (State::Payouts, "0") => return Ok((P2Screen::Main, p2_main_menu(write)?)),
             (State::Payouts, "1") | (State::Batch(_), "0") => list(&batches),
-            (State::Payouts, "2" | "3" | "4") => (State::Payouts, to_be_implemented(PAYOUTS)),
+            (State::Payouts, "2") => custody_reserve::open(&lots),
+            (State::Payouts, "3" | "4") => (State::Payouts, to_be_implemented(PAYOUTS)),
             (State::Payouts, _) | (State::Batches(_), "0") => {
                 show_or_list(State::Payouts, &batches)
             }
@@ -185,16 +208,17 @@ impl Screen {
                 (state, to_be_implemented(&screen))
             }
             (State::OnchainFee(batch), "0") => show_or_list(State::Batch(batch), &batches),
-            (State::OnchainFee(batch), _) => match number(text) {
-                None | Some(0) => {
+            (State::OnchainFee(batch), _) => match onchain_fee(text) {
+                None => {
                     let (state, screen) = show_or_list(State::OnchainFee(batch), &batches);
                     (state, format!("{NOT_ACCEPTED}\n{screen}"))
                 }
-                Some(sats) => show_or_list(State::Confirm(batch, sats.into()), &batches),
+                Some(sats) => show_or_list(State::Confirm(batch, sats), &batches),
             },
             (State::Confirm(batch, onchain_fee), "2") => {
-                acknowledge(batch, onchain_fee, &batches, write, now)?
+                acknowledge(batch, onchain_fee, &batches, write, electrum, now)?
             }
+            (State::CustodyReserve(state), _) => state.answer(text, &lots, write, electrum, now)?,
             (state @ (State::Batch(_) | State::Confirm(..)), _) => show_or_list(state, &batches),
         };
         Ok((P2Screen::Payouts(Self(state)), screen))
@@ -214,6 +238,7 @@ impl Screen {
                 "batch": batch.0,
                 "onchain fee": onchain_fee.get(),
             }),
+            State::CustodyReserve(state) => state.stored(),
         };
         stored.to_string()
     }
@@ -233,7 +258,7 @@ impl Screen {
                 batch(row.get("batch")?)?,
                 row.get("onchain fee")?.as_u64()?.into(),
             ),
-            _ => return None,
+            screen => State::CustodyReserve(custody_reserve::State::from_stored(screen, &row)?),
         };
         Some(Self(state))
     }

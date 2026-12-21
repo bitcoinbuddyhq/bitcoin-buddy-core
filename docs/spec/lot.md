@@ -18,7 +18,7 @@ A lot event is one of these:
 - An external sale, send now with its recipient address or send later, on one fiat account ([external sale](external-sale.md)).
 - An offer expiry.
 - The acquisition fee entered.
-- The reserve address given ([payouts](payouts.md)).
+- The reserve address given ([payouts](payouts.md)). A later one replaces it ([ADR-0082](../adr/0082-replace-a-reserve-address-until-its-payout-is-made.md)).
 - A payout batch returned, with the Electrum plugin off or for a restored lot, or sent, with it on ([payouts](payouts.md#restored-lot)). A sent payout batch carries the signed payout transaction, its txid, and the on-chain fee the daemon reported. It is appended before that transaction is broadcast ([electrum plugin](electrum-plugin.md)).
 - A custody-reserve payout returned or sent the same way. It carries no amount of its own. Its amount is the replay figure, and a sent one's transaction pays that figure. It stays fixed once the payout is returned or sent, because that happens only once the lot is settlement pending or closed at a loss, where no sale, external sale, or fiat confirmation can follow, and the lot ledger then refuses an acquisition fee.
 - A payout acknowledgement, with the on-chain fee P2 entered when the payout was returned.
@@ -50,7 +50,7 @@ The lot ledger refuses a lot event the lot's own lot events do not accept, under
 - an offer expiry before it is due, or a second offer expiry
 - an acquisition fee of 0 sats, one outside closing, settlement pending, and closed at a loss, a second one, or one after the custody-reserve payout is returned or sent ([Acquisition fee](#acquisition-fee))
 - a reserve address or a custody-reserve payout the payout rules do not allow ([payouts](payouts.md))
-- a second reserve address, or a second custody-reserve payout
+- a reserve address after the custody-reserve payout is returned or sent, or a second custody-reserve payout
 - an acknowledgement of a returned payout with no on-chain fee, or of a sent payout with one ([payouts](payouts.md))
 - a second acknowledgement of one payout
 - a payout batch with no sale allocation, with one that no payout batch pays, or with one already in a payout batch ([payouts](payouts.md))

@@ -1,0 +1,353 @@
+use serde_json::{Value, json};
+
+use super::{ONCHAIN_FEE_PROMPT, PAYOUTS, State as Payouts, onchain_fee, restored_line};
+use crate::adapters::sqlite::{Error, Write};
+use crate::application::menu::{NOT_ACCEPTED, row};
+use crate::application::payout;
+use crate::domain::MainnetAddress;
+use crate::domain::lot::{CustodyReservePayout, Lot, LotId, Time};
+use crate::domain::money::Sats;
+use crate::ports::ElectrumRpc;
+
+#[derive(Debug)]
+pub(super) enum State {
+    List(Vec<LotId>),
+    Payout(LotId, Step),
+}
+
+#[derive(Debug)]
+pub(super) enum Step {
+    Address,
+    ConfirmAddress {
+        address: MainnetAddress,
+        says_it_returns_payout: bool,
+    },
+    NotMade,
+    Made,
+    OnchainFee,
+    ConfirmFee(Sats),
+}
+
+struct Owed<'a> {
+    id: LotId,
+    lot: &'a Lot,
+    payout: CustodyReservePayout<'a>,
+}
+
+impl Owed<'_> {
+    fn sats(&self) -> Sats {
+        self.lot.custody_reserve_payout_sats()
+    }
+
+    fn sources(&self) -> String {
+        let fee = self.lot.acquisition_fee();
+        let fee = fee.map_or_else(|| "none".to_owned(), |sats| format!("{sats} sats"));
+        format!(
+            "Custodial sats: {}\nSend-later sats: {}\nAcquisition fee: {fee}",
+            self.lot.custodial_sats(),
+            self.lot.send_later_sats()
+        )
+    }
+
+    fn open(&self) -> (Step, String) {
+        let (step, address, line, row) = match self.payout {
+            CustodyReservePayout::NoAddress => return (Step::Address, self.address_prompt()),
+            CustodyReservePayout::NotMade { address } => (
+                Step::NotMade,
+                address,
+                "No payout is returned yet. Acknowledge each payout batch of this lot first.\n",
+                "1. Change the reserve address",
+            ),
+            CustodyReservePayout::Made { address, .. } => (
+                Step::Made,
+                address,
+                restored_line(self.lot.is_restored()),
+                "1. Acknowledge",
+            ),
+        };
+        let screen = format!(
+            "Lot {} — custody-reserve payout of {} sats\n\
+             {line}{}\n\
+             Reserve address: {address}\n\
+             {row}\n\
+             0. Go back",
+            self.id.0,
+            self.sats(),
+            self.sources()
+        );
+        (step, screen)
+    }
+
+    fn prompt_or_confirm(&self, step: &Step) -> Option<String> {
+        let is_made = matches!(self.payout, CustodyReservePayout::Made { .. });
+        match step {
+            Step::Address if !is_made => Some(self.address_prompt()),
+            Step::ConfirmAddress {
+                address,
+                says_it_returns_payout,
+            } if !is_made => Some(self.confirm_address(address, *says_it_returns_payout)),
+            Step::OnchainFee if is_made => Some(ONCHAIN_FEE_PROMPT.to_owned()),
+            Step::ConfirmFee(onchain_fee) if is_made => Some(self.confirm_fee(*onchain_fee)),
+            _ => None,
+        }
+    }
+
+    fn address_prompt(&self) -> String {
+        format!(
+            "Enter lot {}'s reserve address, a new address outside the inventory wallet.\n\
+             0. Go back",
+            self.id.0
+        )
+    }
+
+    fn confirm_address(&self, address: &MainnetAddress, returns_payout: bool) -> String {
+        let returns = if returns_payout {
+            "Confirm returns this payout. \
+             Its address and the acquisition fee cannot change after that.\n"
+        } else {
+            ""
+        };
+        format!(
+            "Confirm this reserve address for lot {}.\n\
+             {address}\n\
+             {}\n\
+             {returns}1. Confirm\n\
+             0. Go back",
+            self.id.0,
+            self.sources()
+        )
+    }
+
+    fn confirm_fee(&self, onchain_fee: Sats) -> String {
+        format!(
+            "Acknowledge this custody-reserve payout of lot {}.\n\
+             Custody-reserve payout: {} sats\n\
+             On-chain fee: {onchain_fee} sats\n\
+             2. Confirm\n\
+             0. Go back",
+            self.id.0,
+            self.sats()
+        )
+    }
+}
+
+fn owed(lots: &[(LotId, Lot)]) -> impl Iterator<Item = Owed<'_>> {
+    lots.iter().filter_map(|(id, lot)| {
+        let payout = lot.custody_reserve_payout()?;
+        let id = *id;
+        Some(Owed { id, lot, payout })
+    })
+}
+
+fn owed_by(lot: LotId, lots: &[(LotId, Lot)]) -> Option<Owed<'_>> {
+    owed(lots).find(|owed| owed.id == lot)
+}
+
+pub(super) fn count(lots: &[(LotId, Lot)]) -> usize {
+    owed(lots).count()
+}
+
+fn list(lots: &[(LotId, Lot)]) -> Option<(Payouts, String)> {
+    let lines = owed(lots).zip(1..);
+    let lines =
+        lines.map(|(owed, number)| format!("\n{number}. Lot {} — {} sats", owed.id.0, owed.sats()));
+    let screen = format!(
+        "Choose the custody-reserve payout to open.{}\n0. Go back",
+        lines.collect::<String>()
+    );
+    let rows: Vec<_> = owed(lots).map(|owed| owed.id).collect();
+    (!rows.is_empty()).then_some((Payouts::CustodyReserve(State::List(rows)), screen))
+}
+
+pub(super) fn open(lots: &[(LotId, Lot)]) -> (Payouts, String) {
+    list(lots).unwrap_or_else(|| {
+        let screen = format!("There is no custody-reserve payout.\n{PAYOUTS}");
+        (Payouts::Payouts, screen)
+    })
+}
+
+const fn at(lot: LotId, step: Step) -> Payouts {
+    Payouts::CustodyReserve(State::Payout(lot, step))
+}
+
+fn open_payout(lot: LotId, lots: &[(LotId, Lot)]) -> (Payouts, String) {
+    let Some(owed) = owed_by(lot, lots) else {
+        return open(lots);
+    };
+    let (step, screen) = owed.open();
+    (at(lot, step), screen)
+}
+
+fn show(lot: LotId, step: Step, lots: &[(LotId, Lot)]) -> (Payouts, String) {
+    let screen = owed_by(lot, lots).and_then(|owed| owed.prompt_or_confirm(&step));
+    match screen {
+        Some(screen) => (at(lot, step), screen),
+        None => open_payout(lot, lots),
+    }
+}
+
+fn not_accepted((state, screen): (Payouts, String)) -> (Payouts, String) {
+    (state, format!("{NOT_ACCEPTED}\n{screen}"))
+}
+
+fn returns_payout(lot: LotId, lots: &[(LotId, Lot)], electrum: Option<&impl ElectrumRpc>) -> bool {
+    let owed = owed_by(lot, lots);
+    electrum.is_none() && owed.is_some_and(|owed| owed.lot.reserve_address_makes_payout_due())
+}
+
+fn give_address(
+    lot: LotId,
+    address: MainnetAddress,
+    write: &mut Write<'_>,
+    electrum: Option<&impl ElectrumRpc>,
+    now: Time,
+) -> Result<(Payouts, String), Error> {
+    let given = payout::give_reserve_address(write, lot, address, electrum, now)?;
+    let reply = match given.map(|given| given.returned_custody_reserve_sats) {
+        None => NOT_ACCEPTED.to_owned(),
+        Some(None) => "Reserve address recorded.".to_owned(),
+        Some(Some(sats)) => format!("Custody-reserve payout of {sats} sats returned."),
+    };
+    let (state, screen) = open_payout(lot, &write.lots()?);
+    Ok((state, format!("{reply}\n{screen}")))
+}
+
+fn acknowledge(
+    lot: LotId,
+    onchain_fee: Sats,
+    lots: &[(LotId, Lot)],
+    write: &mut Write<'_>,
+    electrum: Option<&impl ElectrumRpc>,
+    now: Time,
+) -> Result<(Payouts, String), Error> {
+    let mut reply = NOT_ACCEPTED.to_owned();
+    if let Some(owed) = owed_by(lot, lots)
+        && let CustodyReservePayout::Made { id, .. } = owed.payout
+        && payout::acknowledge(write, lot, id, Some(onchain_fee), electrum, now)?.is_some()
+    {
+        reply = format!(
+            "Custody-reserve payout of {} sats acknowledged.",
+            owed.sats()
+        );
+    }
+    let left = list(&write.lots()?);
+    let (state, screen) = left.unwrap_or_else(|| (Payouts::Payouts, PAYOUTS.to_owned()));
+    Ok((state, format!("{reply}\n{screen}")))
+}
+
+impl State {
+    pub(super) fn answer(
+        self,
+        text: &str,
+        lots: &[(LotId, Lot)],
+        write: &mut Write<'_>,
+        electrum: Option<&impl ElectrumRpc>,
+        now: Time,
+    ) -> Result<(Payouts, String), Error> {
+        let (lot, step) = match (self, text) {
+            (Self::List(_), "0") => return Ok((Payouts::Payouts, PAYOUTS.to_owned())),
+            (Self::List(rows), _) => {
+                let opened = row(&rows, text).map(|lot| open_payout(*lot, lots));
+                return Ok(opened.unwrap_or_else(|| open(lots)));
+            }
+            (Self::Payout(lot, step), _) => (lot, step),
+        };
+        let confirm = |address| {
+            let step = Step::ConfirmAddress {
+                address,
+                says_it_returns_payout: returns_payout(lot, lots, electrum),
+            };
+            show(lot, step, lots)
+        };
+        Ok(match (step, text) {
+            (Step::NotMade | Step::Made, "0") => open(lots),
+            (Step::NotMade, "1") | (Step::ConfirmAddress { .. }, "0") => {
+                show(lot, Step::Address, lots)
+            }
+            (Step::Made, "1") | (Step::ConfirmFee(_), "0") => show(lot, Step::OnchainFee, lots),
+            (Step::Address, "0") => match owed_by(lot, lots).map(|owed| owed.payout) {
+                Some(CustodyReservePayout::NoAddress) => open(lots),
+                _ => open_payout(lot, lots),
+            },
+            (Step::Address, _) => match text.parse() {
+                Ok(address) => confirm(address),
+                Err(_) => not_accepted(show(lot, Step::Address, lots)),
+            },
+            (
+                Step::ConfirmAddress {
+                    address,
+                    says_it_returns_payout: false,
+                },
+                "1",
+            ) if returns_payout(lot, lots, electrum) => confirm(address),
+            (Step::ConfirmAddress { address, .. }, "1") => {
+                give_address(lot, address, write, electrum, now)?
+            }
+            (Step::OnchainFee, "0") => open_payout(lot, lots),
+            (Step::OnchainFee, _) => match onchain_fee(text) {
+                Some(onchain_fee) => show(lot, Step::ConfirmFee(onchain_fee), lots),
+                None => not_accepted(show(lot, Step::OnchainFee, lots)),
+            },
+            (Step::ConfirmFee(onchain_fee), "2") => {
+                acknowledge(lot, onchain_fee, lots, write, electrum, now)?
+            }
+            (step, _) => show(lot, step, lots),
+        })
+    }
+
+    pub(super) fn stored(&self) -> Value {
+        let (lot, step) = match self {
+            Self::List(rows) => {
+                let rows = rows.iter().map(|lot| lot.0);
+                return json!({
+                    "screen": "Custody-reserve payouts",
+                    "rows": rows.collect::<Vec<_>>(),
+                });
+            }
+            Self::Payout(lot, step) => (lot.0, step),
+        };
+        match step {
+            Step::Address => json!({ "screen": "Reserve address", "lot": lot }),
+            Step::ConfirmAddress {
+                address,
+                says_it_returns_payout,
+            } => json!({
+                "screen": "Reserve address confirm",
+                "lot": lot,
+                "address": address.as_str(),
+                "returns payout": says_it_returns_payout,
+            }),
+            Step::NotMade => json!({ "screen": "Custody-reserve payout not made", "lot": lot }),
+            Step::Made => json!({ "screen": "Custody-reserve payout", "lot": lot }),
+            Step::OnchainFee => json!({ "screen": "Custody-reserve on-chain fee", "lot": lot }),
+            Step::ConfirmFee(onchain_fee) => json!({
+                "screen": "Custody-reserve payout acknowledgement",
+                "lot": lot,
+                "onchain fee": onchain_fee.get(),
+            }),
+        }
+    }
+
+    pub(super) fn from_stored(screen: &str, stored: &Value) -> Option<Self> {
+        let lot = |value: &Value| Some(LotId(u32::try_from(value.as_u64()?).ok()?));
+        if screen == "Custody-reserve payouts" {
+            let rows = stored.get("rows")?.as_array()?.iter();
+            return Some(Self::List(rows.map(lot).collect::<Option<_>>()?));
+        }
+        let step = match screen {
+            "Reserve address" => Step::Address,
+            "Reserve address confirm" => Step::ConfirmAddress {
+                address: stored.get("address")?.as_str()?.parse().ok()?,
+                says_it_returns_payout: stored.get("returns payout")?.as_bool()?,
+            },
+            "Custody-reserve payout not made" => Step::NotMade,
+            "Custody-reserve payout" => Step::Made,
+            "Custody-reserve on-chain fee" => Step::OnchainFee,
+            "Custody-reserve payout acknowledgement" => {
+                Step::ConfirmFee(stored.get("onchain fee")?.as_u64()?.into())
+            }
+            _ => return None,
+        };
+        Some(Self::Payout(lot(stored.get("lot")?)?, step))
+    }
+}

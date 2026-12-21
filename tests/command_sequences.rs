@@ -13,8 +13,8 @@ use bitcoin_buddy::domain::fiat_account::{
     CappedAccount, FiatAccountId, FiatAccounts, OneOrMore, PaymentSlot, Takes,
 };
 use bitcoin_buddy::domain::lot::{
-    CancelledBy, CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, Offering, OpenedBy,
-    Payout, Recorded, SaleOpened, SaleState, Screenshot, Sending, Time,
+    CancelledBy, CustodyMode, CustodyReservePayout, ExternalSale, Lot, LotEvent, LotEventId, LotId,
+    Offering, OpenedBy, Payout, Recorded, SaleOpened, SaleState, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::sale::SaleRef;
@@ -22,9 +22,14 @@ use bitcoin_buddy::domain::{File, NewP1, SignalNumber};
 use onboarded::add_onboarded;
 use support::Folder;
 
-const FIXED_SEEDS: RangeInclusive<u64> = 0..=15;
+const FIXED_SEEDS: RangeInclusive<u64> = 0..=23;
 
 const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
+
+const RESERVE_ADDRESSES: [&str; 2] = [
+    "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+    "bc1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3qccfmv3",
+];
 
 const P1S: u64 = 12;
 
@@ -32,7 +37,7 @@ const HOUR: i64 = 60 * 60 * 1000;
 
 type IsALotEvent = fn(Step, &Lot, &LotEvent) -> bool;
 
-const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 13] = [
+const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 18] = [
     (
         "sale on a later fiat account of a split lot",
         |_, lot, event| matches!(event, LotEvent::SaleOpened(sale) if sale.fiat_account > FiatAccountId(0) && !is_a_slot_lot(lot)),
@@ -74,6 +79,33 @@ const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 13] = [
     ("payout acknowledgement", |_, _, event| {
         matches!(event, LotEvent::PayoutAcknowledgement { .. })
     }),
+    ("reserve address", |_, was, event| {
+        matches!(event, LotEvent::ReserveAddress { .. })
+            && was.custody_reserve_payout() == Some(CustodyReservePayout::NoAddress)
+    }),
+    ("replaced reserve address", |_, was, event| {
+        matches!(
+            (was.custody_reserve_payout(), event),
+            (Some(CustodyReservePayout::NotMade { address: earlier }), LotEvent::ReserveAddress { address })
+                if earlier != address
+        )
+    }),
+    (
+        "custody-reserve payout returned as its reserve address is given",
+        |step, _, event| {
+            step == Step::GiveTheReserveAddress && is_a_returned_custody_reserve_payout(event)
+        },
+    ),
+    (
+        "custody-reserve payout returned as a payout batch is acknowledged",
+        |step, _, event| {
+            step == Step::AcknowledgeAPayout && is_a_returned_custody_reserve_payout(event)
+        },
+    ),
+    (
+        "custody-reserve payout acknowledgement",
+        |_, was, event| matches!(event, LotEvent::PayoutAcknowledgement { payout, .. } if returned_custody_reserve_payout(was) == Some(*payout)),
+    ),
 ];
 
 type Lots = Vec<(LotId, Lot, Vec<(LotEventId, Time, LotEvent)>)>;
@@ -92,6 +124,7 @@ enum Step {
     PayNow,
     PayoutsDue,
     AcknowledgeAPayout,
+    GiveTheReserveAddress,
     StopAndStart,
 }
 
@@ -126,9 +159,16 @@ fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
             let is = |_: &Lot, event: &LotEvent| is_a_returned_payout_batch(event);
             lots_with_one_more(before, after, is).is_some()
         }
-        Step::AcknowledgeAPayout => {
-            appends_at_most_one(before, after, acknowledges_a_returned_payout_with_a_fee)
-        }
+        Step::AcknowledgeAPayout => appends_at_most_one_and_the_payout_it_makes_due(
+            before,
+            after,
+            acknowledges_a_returned_payout_with_a_fee,
+        ),
+        Step::GiveTheReserveAddress => appends_at_most_one_and_the_payout_it_makes_due(
+            before,
+            after,
+            gives_a_reserve_address_before_the_payout_is_made,
+        ),
         Step::StopAndStart => true,
     });
 }
@@ -194,11 +234,40 @@ fn appends_at_most_one(before: &Lots, after: &Lots, is: fn(&Lot, &LotEvent) -> b
     lots_with_one_more(before, after, is).is_some_and(|lots| lots <= 1)
 }
 
+fn appends_at_most_one_and_the_payout_it_makes_due(
+    before: &Lots,
+    after: &Lots,
+    is: fn(&Lot, &LotEvent) -> bool,
+) -> bool {
+    let lots = lots_with_more(before, after, |was, events| match events {
+        [(_, _, event)] => is(was, event),
+        [(_, _, event), (_, _, payout)] => {
+            is(was, event)
+                && returned_custody_reserve_payout(was).is_none()
+                && is_a_returned_custody_reserve_payout(payout)
+        }
+        _ => false,
+    });
+    lots.is_some_and(|lots| lots <= 1)
+}
+
 /// How many lots gained one lot event, which `is` takes. None when anything else changed.
 fn lots_with_one_more(
     before: &Lots,
     after: &Lots,
     is: fn(&Lot, &LotEvent) -> bool,
+) -> Option<usize> {
+    lots_with_more(
+        before,
+        after,
+        |was, events| matches!(events, [(_, _, event)] if is(was, event)),
+    )
+}
+
+fn lots_with_more(
+    before: &Lots,
+    after: &Lots,
+    are: impl Fn(&Lot, &[(LotEventId, Time, LotEvent)]) -> bool,
 ) -> Option<usize> {
     let pairs = before.iter().zip(after);
     let mut gained = 0;
@@ -208,7 +277,7 @@ fn lots_with_one_more(
         }
         match &now_events[events.len()..] {
             [] if was == now => {}
-            [(_, _, event)] if is(was, event) => gained += 1,
+            more if are(was, more) => gained += 1,
             _ => return None,
         }
     }
@@ -217,6 +286,21 @@ fn lots_with_one_more(
 
 const fn is_a_returned_payout_batch(event: &LotEvent) -> bool {
     matches!(event, LotEvent::PayoutBatch { sent: None, .. })
+}
+
+const fn is_a_returned_custody_reserve_payout(event: &LotEvent) -> bool {
+    matches!(event, LotEvent::CustodyReservePayout { sent: None })
+}
+
+const fn is_a_returned_payout(event: &LotEvent) -> bool {
+    is_a_returned_payout_batch(event) || is_a_returned_custody_reserve_payout(event)
+}
+
+fn returned_custody_reserve_payout(lot: &Lot) -> Option<LotEventId> {
+    match lot.custody_reserve_payout() {
+        Some(CustodyReservePayout::Made { id, .. }) => Some(id),
+        _ => None,
+    }
 }
 
 const fn is_a_slot_lot(lot: &Lot) -> bool {
@@ -274,8 +358,16 @@ fn acknowledges_a_returned_payout_with_a_fee(was: &Lot, event: &LotEvent) -> boo
         return false;
     };
     let is_returned = |payout: &Payout| payout.transaction().is_none();
-    let mut unacknowledged = was.unacknowledged_payout_batches();
-    was.payout(*payout).is_some_and(is_returned) && unacknowledged.any(|(id, _)| id == *payout)
+    let batches = was.unacknowledged_payout_batches().map(|(id, _)| id);
+    let mut unacknowledged = batches.chain(returned_custody_reserve_payout(was));
+    was.payout(*payout).is_some_and(is_returned) && unacknowledged.any(|id| id == *payout)
+}
+
+fn gives_a_reserve_address_before_the_payout_is_made(was: &Lot, event: &LotEvent) -> bool {
+    use CustodyReservePayout::{NoAddress, NotMade};
+    let owed = was.custody_reserve_payout();
+    matches!(event, LotEvent::ReserveAddress { .. })
+        && matches!(owed, Some(NoAddress | NotMade { .. }))
 }
 
 fn allocated(lot: &Lot, events: &[(LotEventId, Time, LotEvent)]) -> u128 {
@@ -314,8 +406,8 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
         let mut now = Time(0);
         for nth in 0..90 {
             let bits = split_mix_64(&mut state);
-            let rest = bits / 22;
-            let step = match bits % 22 {
+            let rest = bits / 25;
+            let step = match bits % 25 {
                 0 => {
                     drop(bb);
                     bb = Bb::open(&path).unwrap();
@@ -381,6 +473,7 @@ fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
                     Step::PayoutsDue
                 }
                 18..=19 => acknowledge_a_payout(&mut bb, &before, rest, now),
+                20..=22 => give_the_reserve_address(&mut bb, &before, rest, now),
                 _ => {
                     let destination = Some(ADDRESS.parse().unwrap());
                     let slot = u32::try_from(rest / P1S % 4).unwrap().checked_sub(1);
@@ -414,10 +507,12 @@ fn with_each_p1_added(path: &Path) -> Bb {
 
 fn count_what_it_recorded(step: Step, before: &Lots, after: &Lots, recorded: &mut [u32]) {
     for (nth, (_, lot, events)) in after.iter().enumerate() {
-        let earlier = before.get(nth).map_or(0, |(_, _, events)| events.len());
+        let before = before.get(nth);
+        let was = before.map_or(lot, |(_, was, _)| was);
+        let earlier = before.map_or(0, |(_, _, events)| events.len());
         for (_, _, event) in &events[earlier..] {
             for ((_, is), count) in EACH_MUST_BE_RECORDED.iter().zip(&mut *recorded) {
-                *count += u32::from(is(step, lot, event));
+                *count += u32::from(is(step, was, event));
             }
         }
     }
@@ -430,7 +525,7 @@ fn one_of_the_opened_sales(lots: &Lots, bits: u64) -> Option<SaleRef> {
 }
 
 fn acknowledge_a_payout(bb: &mut Bb, lots: &Lots, bits: u64, now: Time) -> Step {
-    if let Some((lot, payout)) = one_of_the_lot_events(lots, bits / 4, is_a_returned_payout_batch) {
+    if let Some((lot, payout)) = one_of_the_lot_events(lots, bits / 4, is_a_returned_payout) {
         let onchain_fee = (bits % 4)
             .checked_sub(1)
             .map(|fee| Sats::from(1 + fee * 1_000));
@@ -438,6 +533,20 @@ fn acknowledge_a_payout(bb: &mut Bb, lots: &Lots, bits: u64, now: Time) -> Step 
             .unwrap();
     }
     Step::AcknowledgeAPayout
+}
+
+fn give_the_reserve_address(bb: &mut Bb, lots: &Lots, bits: u64, now: Time) -> Step {
+    let address = RESERVE_ADDRESSES[usize::from(bits.is_multiple_of(2))];
+    let owes = lots.iter();
+    let owes = owes.filter(|(_, lot, _)| lot.custody_reserve_payout().is_some());
+    let owes: Vec<_> = owes.map(|(lot, ..)| *lot).collect();
+    let lot = match (bits / 8).checked_rem(u64::try_from(owes.len()).unwrap()) {
+        Some(nth) if !(bits / 2).is_multiple_of(4) => owes[usize::try_from(nth).unwrap()],
+        _ => one_of_4_lots(bits / 8),
+    };
+    bb.give_reserve_address(lot, address.parse().unwrap(), now)
+        .unwrap();
+    Step::GiveTheReserveAddress
 }
 
 fn one_of_the_lot_events(

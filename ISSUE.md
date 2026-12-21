@@ -4,14 +4,6 @@ Open questions to settle later.
 
 A settled item is removed. The others keep their numbers.
 
-## 3. Can P2 correct a reserve address?
-
-Settle this before Code item `custody-reserve-payout`, whose reserve address P2 gives.
-
-A checksum does not catch a valid address that is the wrong one. A mistyped reserve address cannot be replaced, because the lot ledger refuses a second one. P2 cannot correct a send-now recipient either ([external sale](docs/spec/external-sale.md)).
-
-Proposal: P2 can replace the reserve address until the custody-reserve payout is returned or sent.
-
 ## 13. How does BB restrict access to P2's Signal RPC?
 
 **Review severity** Critical
@@ -241,7 +233,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`payout.rs:51`](src/application/payout.rs): The acknowledgement command panics on an on-chain fee wider than 64 bits, where the lot event is encoded. P2 cannot type one, and the acquisition fee has the same limit. Codex.
 - [`payouts.rs:190`](src/application/menu/payouts.rs): If a payout batch is acknowledged outside P2's chat while P2 is at its fee prompt, an invalid fee shows `That was not accepted.` above the list. Nothing in the bot does that today. Gemini.
-- [`menu.md:247`](docs/spec/menu.md): The Payouts `1` text says that the other confirms are on `1`, but the menu tree puts the custody-reserve payout's Confirm on `2`. The tree is right. Code item `custody-reserve-payout` builds that screen. Codex.
 
 ## PR 33
 
@@ -252,3 +243,9 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`findings.jq:15`](.agents/skills/review-loop/findings.jq): In a CodeRabbit thread with no badge line, a badge quoted as code, such as `_🟠 Major_`, sets the severity before a later marker does. No thread seen so far lacks its badge line. Codex.
 - [`review.sh:72`](.agents/skills/review-loop/review.sh): The PR 16 notes on `review.sh` cite lines 66, 171, and 197. That code is now at lines 72, 181, and 207. Grok.
+
+## PR 36
+
+- [`custody_reserve.rs:58`](src/application/menu/payouts/custody_reserve.rs): With the Electrum plugin on and every payout batch acknowledged, a custody-reserve payout that has its address still says `Acknowledge each payout batch of this lot first.`, though the lot owes none. With the plugin off, that payout is returned at once. Code item `electrum-send` builds that screen. Codex.
+- [`external-sale.md:46`](.agents/skills/verify-bb/features/external-sale.md): The guide says the payout of a lot closed at a loss is not built. Its custody-reserve payout now is. Code item `loss-close` rewrites that line. Codex.
+- [`custody_reserve.rs:294`](src/application/menu/payouts/custody_reserve.rs): After a restart that turns the Electrum plugin on or off, a digit that repeats the reserve-address confirm keeps the line it showed about returning the payout. `1` checks again, so no payout is returned without that line. Gemini.

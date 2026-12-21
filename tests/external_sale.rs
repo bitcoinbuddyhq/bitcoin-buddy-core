@@ -470,6 +470,15 @@ fn a_send_later_external_sale_of_100000_sats_is_in_no_payout_batch() {
 }
 
 #[test]
+fn the_lots_custody_reserve_payout_is_the_100000_sats_sent_later_and_none_of_the_50000_sent_now() {
+    let payouts = [send_later(100_000, 8_000), send_now(50_000, 4_000)].map(|sale| {
+        let (_, lot) = record(the_worked_lot, sale);
+        lot.custody_reserve_payout_sats().get()
+    });
+    assert_eq!(payouts, [100_000, 0]);
+}
+
+#[test]
 fn send_now_of_545_sats_for_40_fiat_does_not_record_and_recovered_fiat_stays_0() {
     let (recorded, lot) = record(the_worked_lot, send_now(545, 40));
     assert_eq!((recorded, lot.recovered_fiat().get()), (false, 0));
