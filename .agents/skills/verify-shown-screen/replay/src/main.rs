@@ -157,7 +157,7 @@ impl Replay {
                 let bb = self.running();
                 match read {
                     Some(message) => bb.receive(&message, &FakeClock::new(now), &NoSpot),
-                    None => bb.answer_read(&FakeClock::new(now), &NoSpot),
+                    None => bb.answer_read(now, &FakeClock::new(now), &NoSpot),
                 }
                 .map_err(|err| format!("BB did not answer: {err}"))?;
             }

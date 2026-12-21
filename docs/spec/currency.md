@@ -64,6 +64,8 @@ Currency: rupees
 
 Given no inventory lot and no P1, with the default minimum buy `2500`, `2` sets the default minimum buy to `20`. Given spot 8,000,000 per bitcoin kept after Desk `1` Status, `2` drops it, and Desk `1` then shows Status with spot that the price oracle fake counts as a second fetch.
 
+Standing alone, given a fresh desk, `2` makes no backup or reminder due: the backup-due command 1 hour later queues nothing.
+
 Given one recorded inventory lot, `2` repeats Currency with `The currency is fixed once a lot or a friend is recorded.` on the line above it, and the desk currency stays rupees. Standing alone, given one P1, deactivated, and no inventory lot, `2` does the same.
 
 ### Message: a dollar desk

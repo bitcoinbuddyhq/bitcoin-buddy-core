@@ -351,7 +351,8 @@ async fn a_restore_waiting_for_the_secret_key() -> (Folder, Vec<u8>, Identity, F
 /// database and answers each message it had read and not answered.
 fn started_next(data: &Path) -> Bb {
     let mut bb = Bb::open(&data.join("bitcoin-buddy.db")).unwrap();
-    bb.answer_read(&FakeClock::new(Time(0)), &NoSpot).unwrap();
+    bb.answer_read(Time(0), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     bb
 }
 
@@ -451,7 +452,8 @@ fn a_backup_made_while_a_message_from_p2_is_read_and_not_answered(
     file.execute_batch("DROP TRIGGER fault").unwrap();
     bb.back_up_now().unwrap();
     bb.backup_due(at(15, 20)).unwrap();
-    bb.answer_read(&FakeClock::new(Time(0)), &NoSpot).unwrap();
+    bb.answer_read(Time(0), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     let (shown, mut files) = answer_sends(&mut bb, None);
     assert_eq!(
         (stopped.is_err(), shown),

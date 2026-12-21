@@ -2,7 +2,6 @@ use rusqlite::{Connection, OptionalExtension};
 
 use super::{Error, Write};
 use crate::domain::currency::Currency;
-use crate::domain::lot::Time;
 
 /// Each desk currency with the name BB stores it by.
 const NAMES: [(Currency, &str); 2] = [(Currency::Rupees, "rupees"), (Currency::Dollars, "dollars")];
@@ -12,11 +11,7 @@ impl Write<'_> {
         desk_currency(&self.transaction)
     }
 
-    pub(crate) fn replace_desk_currency(
-        &mut self,
-        currency: Currency,
-        at: Time,
-    ) -> Result<(), Error> {
+    pub(crate) fn replace_desk_currency(&mut self, currency: Currency) -> Result<(), Error> {
         let named = NAMES.iter().find(|(each, _)| *each == currency);
         let name = named.expect("NAMES lists every desk currency").1;
         self.transaction.execute(
@@ -24,7 +19,7 @@ impl Write<'_> {
             ON CONFLICT (id) DO UPDATE SET name = excluded.name",
             (name,),
         )?;
-        self.changed(at)
+        Ok(())
     }
 }
 

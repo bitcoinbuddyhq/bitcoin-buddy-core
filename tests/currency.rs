@@ -9,7 +9,7 @@ use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
 use bitcoin_buddy::ports::PriceOracle;
-use sends::answer_sends;
+use sends::{answer_sends, answer_sends_until};
 use support::Folder;
 
 const P2: &str = "+910000000000";
@@ -226,4 +226,14 @@ fn with_one_deactivated_p1_and_no_lot_2_repeats_currency_and_it_stays_rupees() {
     answer_sends(&mut bb);
     on_currency(&mut bb);
     assert_eq!(send(&mut bb, "2").as_deref(), Some(FIXED));
+}
+
+#[test]
+fn on_a_fresh_desk_2_on_currency_makes_no_backup_or_reminder_due() {
+    let (_folder, mut bb) = fresh();
+    on_currency(&mut bb);
+    send(&mut bb, "2");
+    let an_hour_later = Time(60 * 60 * 1000);
+    bb.backup_due(an_hour_later).unwrap();
+    assert_eq!(answer_sends_until(&mut bb, None, an_hour_later), vec![]);
 }

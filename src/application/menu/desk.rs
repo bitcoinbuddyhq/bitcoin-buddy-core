@@ -105,8 +105,8 @@ impl Screen {
             (State::Status | State::MinimumBuyPrompt | State::Currency, "0") => (None, State::Desk),
             (State::Desk, "1") | (State::Status, _) => (None, State::Status),
             (State::Desk, "2") => (None, State::MinimumBuyPrompt),
-            (State::Currency, "1") => set_currency(Currency::Rupees, write, oracle.now)?,
-            (State::Currency, "2") => set_currency(Currency::Dollars, write, oracle.now)?,
+            (State::Currency, "1") => set_currency(Currency::Rupees, write)?,
+            (State::Currency, "2") => set_currency(Currency::Dollars, write)?,
             (State::Desk, "6") | (State::Currency, _) => (None, State::Currency),
             (State::MinimumBuyPrompt, _) => confirm_minimum_buy(text, write, oracle.now)?,
             (State::Desk, "5")
@@ -210,9 +210,8 @@ fn confirm_minimum_buy(
 fn set_currency(
     currency: Currency,
     write: &mut Write<'_>,
-    now: Time,
 ) -> Result<(Option<String>, State), Error> {
-    Ok(match currency::set_desk(write, currency, now)? {
+    Ok(match currency::set_desk(write, currency)? {
         DeskCurrencyOutcome::Set => {
             let set = format!("Currency set to {}.", name(currency));
             (Some(set), State::Desk)
