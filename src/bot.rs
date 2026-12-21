@@ -15,6 +15,8 @@ use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 /// Give BB each message signal-cli delivers, run the payout and backup clock commands, and send what
 /// the clock driver finds due.
 ///
+/// With the Electrum plugin on, the broadcast-again command runs at start and every hour.
+///
 /// One send waits for signal-cli's answer at a time, and the bot reads on meanwhile. It runs
 /// until the connection or a write fails.
 ///
@@ -42,9 +44,13 @@ pub async fn serve(
 ) -> Result<Infallible, Error> {
     bb.answer_read(clock.now(), &oracle)?;
     let mut in_flight = None;
+    let mut broadcast_again = Some(clock.now());
     loop {
         let now = clock.now();
-        let mut wake = vec![bb.payouts_due(now)?, bb.backup_due(now)?];
+        if broadcast_again.is_some_and(|due| due <= now) {
+            broadcast_again = bb.broadcast_again(now)?;
+        }
+        let mut wake = vec![broadcast_again, bb.payouts_due(now)?, bb.backup_due(now)?];
         if in_flight.is_none() {
             match bb.due(now)? {
                 Due::Send(send) => {

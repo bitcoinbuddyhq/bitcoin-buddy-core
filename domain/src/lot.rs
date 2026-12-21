@@ -11,7 +11,7 @@ use crate::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedSats};
 use crate::{File, MainnetAddress, P1Id};
 
 /// An inventory lot, by the order the lots were recorded in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct LotId(pub u32);
 
 /// A lot event, by its place in the append order of every lot's lot events.
@@ -807,6 +807,11 @@ impl Lot {
     #[must_use]
     pub fn payout(&self, id: LotEventId) -> Option<&Payout> {
         self.payouts.get(&id)
+    }
+
+    /// The payout transaction of each sent payout, acknowledged or not, in append order.
+    pub fn payout_transactions(&self) -> impl Iterator<Item = &PayoutTransaction> {
+        self.payouts.values().filter_map(Payout::transaction)
     }
 
     /// Each sale allocation that a payout batch pays and that is in none, in the order the sales

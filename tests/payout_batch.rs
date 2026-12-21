@@ -13,7 +13,7 @@ use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::SignalCli;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::bot;
-use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, FixedSpot, FixtureDaemon};
+use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, Offering, Recorded, Sending, Time,
@@ -377,17 +377,6 @@ fn a_custody_purchase_is_in_no_payout_batch() {
     bb.pay_now(LOT_1, march(7, 12, 0)).unwrap();
     bb.payouts_due(march(8, 15, 0)).unwrap();
     assert_eq!(batches(&bb), []);
-}
-
-#[test]
-fn with_the_electrum_plugin_on_pay_now_and_the_clock_return_no_manual_payout_batch() {
-    let folder = Folder::fresh();
-    let mut bb = the_worked_lot_recorded_on_1_march(&folder);
-    wren_completes_a_purchase(&mut bb, CustodyMode::SelfCustody, march(7, 10, 0));
-    let mut bb = bb.with_electrum_plugin(FixtureDaemon::new(None));
-    let returned = bb.pay_now(LOT_1, march(7, 12, 0)).unwrap();
-    let next = bb.payouts_due(march(8, 15, 0)).unwrap();
-    assert_eq!((returned, next, batches(&bb)), (None, None, vec![]));
 }
 
 /// A fake signal-cli, and BB stopped with that lot and Wren's purchase confirmed at `confirmed`.

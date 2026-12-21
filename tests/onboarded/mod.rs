@@ -2,10 +2,11 @@ use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::domain::lot::{CustodyMode, Time};
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
+use bitcoin_buddy::ports::ElectrumRpc;
 
 use crate::sends::answer_sends;
 
-pub fn add_onboarded(bb: &mut Bb, p1: NewP1) {
+pub fn add_onboarded(bb: &mut Bb<impl ElectrumRpc>, p1: NewP1) {
     let sender = Sender::Other(p1.signal_number.clone());
     let fifth = match p1.custody_mode {
         CustodyMode::Custody => "You hold it",

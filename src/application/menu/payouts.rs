@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use super::{NOT_ACCEPTED, P2Screen, number, p2_main_menu, row, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::payout;
-use crate::domain::lot::{Lot, LotEventId, LotId, PayoutOutput, Time};
+use crate::domain::lot::{Lot, LotEventId, LotId, Payout, PayoutOutput, Time};
 use crate::domain::money::Sats;
 use crate::ports::ElectrumRpc;
 
@@ -44,6 +44,8 @@ struct Batch<'a> {
     id: LotEventId,
     lot: LotId,
     is_restored: bool,
+    /// Sent through the daemon, which reported its on-chain fee, so P2 enters none.
+    is_sent: bool,
     outputs: Vec<PayoutOutput<'a>>,
 }
 
@@ -105,6 +107,7 @@ fn unacknowledged(lots: &[(LotId, Lot)]) -> Vec<Batch<'_>> {
             id: batch,
             lot: *id,
             is_restored: lot.is_restored(),
+            is_sent: lot.payout(batch).and_then(Payout::transaction).is_some(),
             outputs,
         })
     });
@@ -131,6 +134,10 @@ fn list(batches: &[Batch<'_>]) -> (State, String) {
     (State::Batches(rows), screen)
 }
 
+fn is_sent(id: LotEventId, batches: &[Batch<'_>]) -> bool {
+    batches.iter().any(|batch| batch.id == id && batch.is_sent)
+}
+
 fn show_or_list(state: State, batches: &[Batch<'_>]) -> (State, String) {
     let find = |id: &LotEventId| batches.iter().find(|batch| batch.id == *id);
     let screen = match &state {
@@ -148,7 +155,7 @@ fn show_or_list(state: State, batches: &[Batch<'_>]) -> (State, String) {
 
 fn acknowledge(
     id: LotEventId,
-    onchain_fee: Sats,
+    onchain_fee: Option<Sats>,
     batches: &[Batch<'_>],
     write: &mut Write<'_>,
     electrum: Option<&impl ElectrumRpc>,
@@ -157,7 +164,7 @@ fn acknowledge(
     let mut reply = NOT_ACCEPTED.to_owned();
     if let Some(batch) = batches.iter().find(|batch| batch.id == id)
         && let Some(recorded) =
-            payout::acknowledge(write, batch.lot, id, Some(onchain_fee), electrum, now)?
+            payout::acknowledge(write, batch.lot, id, onchain_fee, electrum, now)?
     {
         let returned = recorded.returned_custody_reserve_sats;
         let returned = returned.map_or_else(String::new, |sats| {
@@ -200,6 +207,9 @@ impl Screen {
                 Some(batch) => show_or_list(State::Batch(*batch), &batches),
                 None => list(&batches),
             },
+            (State::Batch(batch), "1") if is_sent(batch, &batches) => {
+                acknowledge(batch, None, &batches, write, electrum, now)?
+            }
             (State::Batch(batch), "1") | (State::Confirm(batch, _), "0") => {
                 show_or_list(State::OnchainFee(batch), &batches)
             }
@@ -216,7 +226,7 @@ impl Screen {
                 Some(sats) => show_or_list(State::Confirm(batch, sats), &batches),
             },
             (State::Confirm(batch, onchain_fee), "2") => {
-                acknowledge(batch, onchain_fee, &batches, write, electrum, now)?
+                acknowledge(batch, Some(onchain_fee), &batches, write, electrum, now)?
             }
             (State::CustodyReserve(state), _) => state.answer(text, &lots, write, electrum, now)?,
             (state @ (State::Batch(_) | State::Confirm(..)), _) => show_or_list(state, &batches),
