@@ -5,14 +5,15 @@ use serde_json::{Map, Value, json};
 
 use super::{NOT_ACCEPTED, number, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
+use crate::application::currency::examples;
 use crate::application::{enter_acquisition_fee, payout, record_external_sale, record_lot};
+use crate::domain::currency::Currency;
 use crate::domain::fiat_account::FiatAccounts;
 use crate::domain::lot::{
     self, LOWEST_SEND_NOW, Lot, LotId, LotSale, LotState, Offering, Recorded, Sending, Time,
 };
 use crate::domain::minimum_buy::DefaultMinimumBuy;
-use crate::domain::money::{Fiat, FiatPerBitcoin, Rupees, Sats};
-use crate::domain::pricing::{HIGHEST_PRICE, LOWEST_PRICE, is_in_price_range};
+use crate::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use crate::domain::{File, MainnetAddress, P1, P1Id};
 use crate::ports::ElectrumRpc;
 
@@ -106,7 +107,7 @@ enum Above {
 
 impl Above {
     /// `screen` with this line above it.
-    fn over(self, screen: &str) -> String {
+    fn over(self, screen: &str, currency: Currency) -> String {
         match self {
             Self::ToBeImplemented => to_be_implemented(screen),
             Self::NoLotToOpen => format!("There is no lot to open.\n{screen}"),
@@ -114,11 +115,9 @@ impl Above {
             Self::NoSale => format!("There is no sale on this lot.\n{screen}"),
             Self::Recorded(lot) => format!("Lot {} recorded.\n{screen}", lot.0),
             Self::Rejected(Rejection::NotAccepted) => format!("{NOT_ACCEPTED}\n{screen}"),
-            Self::Rejected(Rejection::OutsidePriceRange) => format!(
-                "A price is from {} to {} per bitcoin.\n{screen}",
-                Rupees(LOWEST_PRICE.nearest_per_bitcoin()),
-                Rupees(HIGHEST_PRICE.nearest_per_bitcoin()),
-            ),
+            Self::Rejected(Rejection::OutsidePriceRange) => {
+                format!("{}\n{screen}", price_range(currency))
+            }
             Self::ExternalSaleRecorded => format!("External sale recorded.\n{screen}"),
             Self::BelowLowestSendNow => {
                 format!("Send now takes {LOWEST_SEND_NOW} sats or more.\n{screen}")
@@ -203,18 +202,19 @@ enum Next {
 }
 
 pub(super) fn open(write: &Write<'_>) -> Result<(Screen, String), Error> {
-    Ok((Screen(State::List), list(&write.lots()?)))
+    let list = list(&write.lots()?, write.desk_currency()?);
+    Ok((Screen(State::List), list))
 }
 
-fn list(lots: &[(LotId, Lot)]) -> String {
+fn list(lots: &[(LotId, Lot)], currency: Currency) -> String {
     let listed = lots.iter().filter(|(_, lot)| is_listed(lot));
-    let listed = listed.map(|(id, lot)| three_lines(*id, lot) + "\n\n");
+    let listed = listed.map(|(id, lot)| three_lines(*id, lot, currency) + "\n\n");
     listed.chain([ROWS.to_owned()]).collect()
 }
 
-fn archive(lots: &[(LotId, Lot)]) -> String {
+fn archive(lots: &[(LotId, Lot)], currency: Currency) -> String {
     let locked = lots.iter().filter(|(_, lot)| !is_listed(lot));
-    let locked = locked.map(|(id, lot)| three_lines(*id, lot) + "\n\n");
+    let locked = locked.map(|(id, lot)| three_lines(*id, lot, currency) + "\n\n");
     locked.chain(["0. Go back".to_owned()]).collect()
 }
 
@@ -223,7 +223,7 @@ fn is_listed(lot: &Lot) -> bool {
     lot.state() != LotState::Locked
 }
 
-fn three_lines(id: LotId, lot: &Lot) -> String {
+fn three_lines(id: LotId, lot: &Lot, currency: Currency) -> String {
     let state = match lot.state() {
         LotState::Offered => "offered",
         LotState::Open => "open",
@@ -238,33 +238,33 @@ fn three_lines(id: LotId, lot: &Lot) -> String {
          {}",
         id.0,
         lot.net_sats(),
-        Rupees(lot.recorded().purchase_cost),
-        current(lot),
+        currency.show(lot.recorded().purchase_cost),
+        current(lot, currency),
     )
 }
 
-fn current(lot: &Lot) -> String {
+fn current(lot: &Lot, currency: Currency) -> String {
     format!(
         "Current: {} sats left, {} to recover",
         lot.saleable_sats(),
-        Rupees(lot.purchase_cost_left()),
+        currency.show(lot.purchase_cost_left()),
     )
 }
 
-fn current_with_payment_slots(lot: &Lot) -> String {
+fn current_with_payment_slots(lot: &Lot, currency: Currency) -> String {
     match lot.recorded().fiat_accounts {
         FiatAccounts::PaymentSlots(_) => {
-            let slots = fiat_accounts::on_the_lots_screen(lot);
-            format!("{}\n{slots}", current(lot))
+            let slots = fiat_accounts::on_the_lots_screen(lot, currency);
+            format!("{}\n{slots}", current(lot, currency))
         }
-        FiatAccounts::Uncapped(_) | FiatAccounts::Capped(_) => current(lot),
+        FiatAccounts::Uncapped(_) | FiatAccounts::Capped(_) => current(lot, currency),
     }
 }
 
-fn lot_screen(id: LotId, lot: &Lot, rows: RowsShown) -> String {
+fn lot_screen(id: LotId, lot: &Lot, rows: RowsShown, currency: Currency) -> String {
     let recorded = lot.recorded();
     let comment = recorded.comment.as_ref();
-    let fiat_accounts = fiat_accounts::on_the_lots_screen(lot);
+    let fiat_accounts = fiat_accounts::on_the_lots_screen(lot, currency);
     let comment = comment.map_or_else(String::new, |comment| format!("Comment: {comment}\n"));
     let rows = rows.text("6. Acquisition fee\n", "7. Pay now\n");
     format!(
@@ -274,14 +274,16 @@ fn lot_screen(id: LotId, lot: &Lot, rows: RowsShown) -> String {
          {fiat_accounts}\n\
          {comment}\n\
          {LOT_ROWS}{rows}0. Go back",
-        three_lines(id, lot),
-        Rupees(whole(recorded.base_price)),
-        Rupees(whole(recorded.acquisition_price)),
+        three_lines(id, lot, currency),
+        currency.show(whole(recorded.base_price)),
+        currency.show(whole(recorded.acquisition_price)),
     )
 }
 
-fn lot_sales(id: LotId, lot: &Lot, p1s: &[(P1Id, P1)]) -> String {
-    let rows = lot.lot_sales().map(|sale| sale_row(sale, p1s) + "\n");
+fn lot_sales(id: LotId, lot: &Lot, p1s: &[(P1Id, P1)], currency: Currency) -> String {
+    let rows = lot
+        .lot_sales()
+        .map(|sale| sale_row(sale, p1s, currency) + "\n");
     format!(
         "Sales on lot {}:\n{}0. Go back",
         id.0,
@@ -289,7 +291,7 @@ fn lot_sales(id: LotId, lot: &Lot, p1s: &[(P1Id, P1)]) -> String {
     )
 }
 
-fn sale_row(sale: LotSale<'_>, p1s: &[(P1Id, P1)]) -> String {
+fn sale_row(sale: LotSale<'_>, p1s: &[(P1Id, P1)], currency: Currency) -> String {
     let nickname = |p1: P1Id| {
         let recorded = p1s.iter().find(|(id, _)| *id == p1);
         let (_, recorded) = recorded.expect("a sale's P1 is recorded");
@@ -314,7 +316,7 @@ fn sale_row(sale: LotSale<'_>, p1s: &[(P1Id, P1)]) -> String {
             ("External sale", sale.fiat, sale.sats, state)
         }
     };
-    format!("{by} — {}, {sats} sats, {state}", Rupees(fiat))
+    format!("{by} — {}, {sats} sats, {state}", currency.show(fiat))
 }
 
 /// The lot's screen. [`show`] finds which rows it has.
@@ -328,9 +330,10 @@ fn show(
     now: Time,
     electrum: Option<&impl ElectrumRpc>,
 ) -> Result<(State, String), Error> {
+    let currency = write.desk_currency()?;
     let screen = match &state {
-        State::List => list(&write.lots()?),
-        State::Archive => archive(&write.lots()?),
+        State::List => list(&write.lots()?, currency),
+        State::Archive => archive(&write.lots()?, currency),
         State::LotNumber => "Enter the lot number.".to_owned(),
         State::Lot(id, _) => match write.lot(*id)? {
             Some(lot) => {
@@ -338,17 +341,18 @@ fn show(
                     acquisition_fee: lot.awaits_acquisition_fee(),
                     pay_now: electrum.is_none() && lot.takes_pay_now(now),
                 };
-                return Ok((State::Lot(*id, rows), lot_screen(*id, &lot, rows)));
+                let screen = lot_screen(*id, &lot, rows, currency);
+                return Ok((State::Lot(*id, rows), screen));
             }
             None => return show(State::LotNumber, write, now, electrum),
         },
         State::LotSales(id) => match write.lot(*id)? {
-            Some(lot) => lot_sales(*id, &lot, &write.p1s()?),
+            Some(lot) => lot_sales(*id, &lot, &write.p1s()?, currency),
             None => return show(State::LotNumber, write, now, electrum),
         },
-        State::RecordALot(step) => step.show(),
+        State::RecordALot(step) => step.show(currency),
         State::ExternalSale(lot, step) => match write.lot(*lot)? {
-            Some(held) => step.show(*lot, &held),
+            Some(held) => step.show(*lot, &held, currency),
             None => return show(State::LotNumber, write, now, electrum),
         },
         State::AcquisitionFee(_) => ACQUISITION_FEE_PROMPT.to_owned(),
@@ -458,7 +462,7 @@ impl Screen {
         let (state, screen) = show(state, write, now, electrum)?;
         let reply = match above {
             None => screen,
-            Some(above) => above.over(&screen),
+            Some(above) => above.over(&screen, write.desk_currency()?),
         };
         Ok(Some((Self(state), reply)))
     }
@@ -559,6 +563,7 @@ fn external_sale_answer(
         return Ok((None, State::LotNumber));
     };
     let at = |step| State::ExternalSale(lot, Box::new(step));
+    let currency = write.desk_currency()?;
     Ok(match step.answer(text, &held) {
         external_sale::Next::Lot => (None, to_lot(lot)),
         external_sale::Next::Step(step) => (None, at(step)),
@@ -566,10 +571,10 @@ fn external_sale_answer(
             let above = match rejection {
                 external_sale::Rejection::NotAccepted => Above::Rejected(Rejection::NotAccepted),
                 external_sale::Rejection::DoesNotFit => {
-                    Above::DoesNotFit(current_with_payment_slots(&held))
+                    Above::DoesNotFit(current_with_payment_slots(&held, currency))
                 }
                 external_sale::Rejection::DoesNotFitOn(account) => {
-                    Above::DoesNotFit(fiat_accounts::line(account, &held))
+                    Above::DoesNotFit(fiat_accounts::line(account, &held, currency))
                 }
                 external_sale::Rejection::BelowLowestSendNow => Above::BelowLowestSendNow,
             };
@@ -580,7 +585,9 @@ fn external_sale_answer(
             match record_external_sale(write, lot, sale, now)? {
                 Some(_) => (Some(Above::ExternalSaleRecorded), to_lot(lot)),
                 None => (
-                    Some(Above::DoesNotFit(current_with_payment_slots(&held))),
+                    Some(Above::DoesNotFit(current_with_payment_slots(
+                        &held, currency,
+                    ))),
                     at(external_sale::Step::Fiat(sats)),
                 ),
             }
@@ -607,7 +614,7 @@ impl Step {
             },
             (Self::AcquisitionPrice(_), "0") => Self::NetSats,
             (Self::AcquisitionPrice(net_sats), _) => {
-                let acquired = price(text)
+                let acquired = price(text, minimum.currency())
                     .and_then(|price| Acquired::new(net_sats, price).ok_or(Rejection::NotAccepted));
                 match acquired {
                     Ok(acquired) => Self::BasePrice(acquired),
@@ -617,7 +624,7 @@ impl Step {
                 }
             }
             (Self::BasePrice(acquired), "0") => Self::AcquisitionPrice(acquired.net_sats),
-            (Self::BasePrice(acquired), _) => match price(text) {
+            (Self::BasePrice(acquired), _) => match price(text, minimum.currency()) {
                 Ok(base) => Self::FiatAccounts(acquired, base, fiat_accounts::Step::HowPaid),
                 Err(rejection) => return Next::Rejected(Self::BasePrice(acquired), rejection),
             },
@@ -688,21 +695,27 @@ impl Step {
         })
     }
 
-    fn show(&self) -> String {
+    fn show(&self, currency: Currency) -> String {
         let prompt = match self {
             Self::NetSats => "1/7 Enter the sats to sell.",
             Self::AcquisitionPrice(_) => {
-                "2/7 Enter the acquisition price per bitcoin, like 92,00,000."
+                let like = examples(currency).acquisition_price;
+                &format!("2/7 Enter the acquisition price per bitcoin, like {like}.")
             }
-            Self::BasePrice(_) => "3/7 Enter the base price per bitcoin, like 95,00,000.",
+            Self::BasePrice(_) => {
+                let like = examples(currency).base_price;
+                &format!("3/7 Enter the base price per bitcoin, like {like}.")
+            }
             Self::Screenshot(_) => SCREENSHOT_PROMPT,
             Self::Comment(_) => "6/7 Enter the comment.",
-            Self::FiatAccounts(acquired, _, step) => return step.show(acquired.purchase_cost),
+            Self::FiatAccounts(acquired, _, step) => {
+                return step.show(acquired.purchase_cost, currency);
+            }
             Self::Offered(_) => return OFFERED_MENU.to_owned(),
             Self::CommentMenu(_) => return COMMENT_MENU.to_owned(),
             Self::NoDepositAddress(..) => return NO_DEPOSIT_ADDRESS.to_owned(),
             Self::Confirm(draft, comment, address) => {
-                return confirm(draft, comment.as_deref(), address.as_ref());
+                return confirm(draft, comment.as_deref(), address.as_ref(), currency);
             }
         };
         format!("{prompt}\n0. Go back")
@@ -818,14 +831,24 @@ impl Step {
     }
 }
 
-fn price(text: &str) -> Result<FiatPerBitcoin, Rejection> {
+fn price(text: &str, currency: Currency) -> Result<FiatPerBitcoin, Rejection> {
     let fiat = number(text).ok_or(Rejection::NotAccepted)?;
     let price = FiatPerBitcoin::per_bitcoin(fiat.into()).or(Err(Rejection::NotAccepted))?;
-    if is_in_price_range(price) {
+    if currency.takes_price(price) {
         Ok(price)
     } else {
         Err(Rejection::OutsidePriceRange)
     }
+}
+
+fn price_range(currency: Currency) -> String {
+    let show = |price: FiatPerBitcoin| currency.show(price.nearest_per_bitcoin());
+    let (lowest, highest) = (currency.lowest_price(), currency.highest_price());
+    format!(
+        "A price is from {} to {} per bitcoin.",
+        show(lowest),
+        show(highest)
+    )
 }
 
 fn whole(price: FiatPerBitcoin) -> Fiat {
@@ -837,6 +860,7 @@ fn confirm(
     draft: &Draft,
     comment: Option<&str>,
     deposit_address: Option<&MainnetAddress>,
+    currency: Currency,
 ) -> String {
     let offered = draft.offered.as_ref().map_or_else(
         || "Not offered".to_owned(),
@@ -851,7 +875,8 @@ fn confirm(
     });
     let terms = &draft.terms;
     let acquired = &terms.acquired;
-    let fiat_accounts = fiat_accounts::on_the_confirm(&terms.fiat_accounts.to_fiat_accounts());
+    let fiat_accounts = terms.fiat_accounts.to_fiat_accounts();
+    let fiat_accounts = fiat_accounts::on_the_confirm(&fiat_accounts, currency);
     format!(
         "7/7 Confirm this lot.\n\
          Net sats: {}\n\
@@ -864,8 +889,8 @@ fn confirm(
          {deposit_address}1. Confirm\n\
          0. Go back",
         acquired.net_sats,
-        Rupees(whole(acquired.acquisition_price)),
-        Rupees(acquired.purchase_cost),
-        Rupees(whole(terms.base_price)),
+        currency.show(whole(acquired.acquisition_price)),
+        currency.show(acquired.purchase_cost),
+        currency.show(whole(terms.base_price)),
     )
 }

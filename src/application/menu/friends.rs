@@ -6,10 +6,12 @@ use super::{
     NOT_ACCEPTED, TO_BE_IMPLEMENTED, above_maximum_buy, below_default_minimum_buy, number, row,
 };
 use crate::adapters::sqlite::{Error, Write};
+use crate::application::currency::examples;
 use crate::application::{Deactivation, add_p1, deactivate_p1, nickname_taken};
+use crate::domain::currency::Currency;
 use crate::domain::lot::{CustodyMode, Time};
 use crate::domain::minimum_buy::DefaultMinimumBuy;
-use crate::domain::money::{Fiat, Percent, Rupees};
+use crate::domain::money::{Fiat, Percent};
 use crate::domain::{
     BasePremium, DefaultTradeAmount, File, Introduction, NotADefaultTradeAmount, P1, P1Id,
     P1Setting, ReferralShare, SignalNumber,
@@ -233,7 +235,8 @@ impl Screen {
         }
     }
 
-    pub(super) fn from_stored(stored: &str) -> Option<Self> {
+    /// `currency` is the desk currency of the default trade amount a stored step holds.
+    pub(super) fn from_stored(stored: &str, currency: Currency) -> Option<Self> {
         let id = |id: &str| Some(P1Id(id.parse().ok()?));
         let state = match stored {
             "Friends" => State::Friends,
@@ -246,26 +249,27 @@ impl Screen {
                 State::Prompt(id(p1)?, prompt)
             }
             _ if let Some(step) = announce::Step::from_stored(stored) => State::Announce(step),
-            _ => State::Add(Box::new(Step::from_stored(stored)?)),
+            _ => State::Add(Box::new(Step::from_stored(stored, currency)?)),
         };
         Some(Self(state))
     }
 }
 
 fn show(state: State, write: &Write<'_>) -> Result<(State, String), Error> {
+    let currency = write.desk_currency()?;
     let screen = match &state {
         State::Friends => ROWS.to_owned(),
         State::OpenAFriend => open_a_friend(&write.p1s()?),
         State::Friend(id) => match friend(write, *id)? {
-            Some(p1) => friend_screen(&p1),
+            Some(p1) => friend_screen(&p1, currency),
             None => return show(State::OpenAFriend, write),
         },
         State::Deactivate(id) => match friend(write, *id)? {
             Some(p1) => format!("Deactivate {}?\n1. Confirm\n0. Go back", p1.nickname),
             None => return show(State::OpenAFriend, write),
         },
-        State::Prompt(_, prompt) => prompt.show(),
-        State::Add(step) => step.show(),
+        State::Prompt(_, prompt) => prompt.show(currency),
+        State::Add(step) => step.show(currency),
         State::Announce(step) => step.show(write)?,
     };
     Ok((state, screen))
@@ -297,12 +301,16 @@ impl Prompt {
     }
 
     /// Add shows it after its step number.
-    fn show(self) -> String {
-        let prompt = match self {
-            Self::DefaultTradeAmount => "Enter the default trade amount, like 10,000.",
-            Self::BasePremium => "Enter the base premium as a number from 1 to 5, like 3.",
-        };
-        format!("{prompt}\n0. Go back")
+    fn show(self, currency: Currency) -> String {
+        match self {
+            Self::DefaultTradeAmount => {
+                let like = examples(currency).fiat_amount;
+                format!("Enter the default trade amount, like {like}.\n0. Go back")
+            }
+            Self::BasePremium => {
+                "Enter the base premium as a number from 1 to 5, like 3.\n0. Go back".to_owned()
+            }
+        }
     }
 
     /// The value `text` sets, or the line above the repeated prompt. Add's parsers, so both
@@ -347,7 +355,7 @@ fn open_a_friend(p1s: &[(P1Id, P1)]) -> String {
     format!("Choose the friend to open.{rows}\n0. Go back")
 }
 
-fn friend_screen(p1: &P1) -> String {
+fn friend_screen(p1: &P1, currency: Currency) -> String {
     let referral_share = if is_a_p1c(p1) {
         "\n5. Referral share"
     } else {
@@ -372,7 +380,7 @@ fn friend_screen(p1: &P1) -> String {
         p1.display_name,
         p1.signal_number,
         p1.base_premium.get(),
-        Rupees(p1.default_trade_amount.get()),
+        currency.show(p1.default_trade_amount.get()),
         p1.custody_mode,
     )
 }
@@ -478,15 +486,17 @@ impl Step {
         }))
     }
 
-    fn show(&self) -> String {
+    fn show(&self, currency: Currency) -> String {
         let prompt = match self {
             Self::SignalNumber => "1/8 Enter the Signal number, with the country code.",
             Self::DisplayName(_) => "2/8 Enter the display name. They see this name.",
             Self::Nickname(..) => "3/8 Enter the nickname. Only you see this name.",
-            Self::BasePremium(_) => return format!("4/8 {}", Prompt::BasePremium.show()),
+            Self::BasePremium(_) => {
+                return format!("4/8 {}", Prompt::BasePremium.show(currency));
+            }
             Self::ReferralShare(..) => "5/8 Enter the referral share, from 0% to 100%, like 50%.",
             Self::DefaultTradeAmount(..) => {
-                return format!("6/8 {}", Prompt::DefaultTradeAmount.show());
+                return format!("6/8 {}", Prompt::DefaultTradeAmount.show(currency));
             }
             Self::IntroductionMenu(_) => return INTRODUCTION_MENU.to_owned(),
             Self::FriendList(_, friends) => {
@@ -496,7 +506,7 @@ impl Step {
                 return format!("5/8 Choose the friend who introduced them.{rows}\n0. Go back");
             }
             Self::CustodyMode(_) => return CUSTODY_MODE_MENU.to_owned(),
-            Self::Confirm(terms, custody_mode) => return confirm(terms, *custody_mode),
+            Self::Confirm(terms, custody_mode) => return confirm(terms, *custody_mode, currency),
         };
         format!("{prompt}\n0. Go back")
     }
@@ -572,7 +582,7 @@ impl Step {
         stored.to_string()
     }
 
-    fn from_stored(stored: &str) -> Option<Self> {
+    fn from_stored(stored: &str, currency: Currency) -> Option<Self> {
         let row: Map<String, Value> = serde_json::from_str(stored).ok()?;
         let text = |key: &str| Some(row.get(key)?.as_str()?.to_owned());
         let signal_number = || text("signal_number")?.parse().ok();
@@ -618,8 +628,11 @@ impl Step {
             Some(Terms {
                 profile: profile()?,
                 introduction: introduction()?,
-                default_trade_amount: DefaultTradeAmount::new(amount, DefaultMinimumBuy::lowest())
-                    .ok()?,
+                default_trade_amount: DefaultTradeAmount::new(
+                    amount,
+                    DefaultMinimumBuy::lowest(currency),
+                )
+                .ok()?,
             })
         };
         Some(match text("screen")?.strip_prefix("Add: ")? {
@@ -677,9 +690,12 @@ fn default_trade_amount(
     minimum: DefaultMinimumBuy,
 ) -> Result<DefaultTradeAmount, String> {
     let fiat = Fiat::from(number(text).ok_or_else(|| NOT_ACCEPTED.to_owned())?);
+    let currency = minimum.currency();
     DefaultTradeAmount::new(fiat, minimum).map_err(|why| match why {
-        NotADefaultTradeAmount::BelowDefaultMinimumBuy(least) => below_default_minimum_buy(least),
-        NotADefaultTradeAmount::AboveMaximumBuy(most) => above_maximum_buy(most),
+        NotADefaultTradeAmount::BelowDefaultMinimumBuy(least) => {
+            below_default_minimum_buy(least, currency)
+        }
+        NotADefaultTradeAmount::AboveMaximumBuy(most) => above_maximum_buy(most, currency),
     })
 }
 
@@ -703,7 +719,7 @@ fn p1(terms: Terms, custody_mode: CustodyMode) -> P1 {
     }
 }
 
-fn confirm(terms: &Terms, custody_mode: CustodyMode) -> String {
+fn confirm(terms: &Terms, custody_mode: CustodyMode, currency: Currency) -> String {
     let Profile {
         names,
         base_premium,
@@ -733,6 +749,6 @@ fn confirm(terms: &Terms, custody_mode: CustodyMode) -> String {
         names.display_name,
         names.nickname,
         base_premium.get(),
-        Rupees(terms.default_trade_amount.get()),
+        currency.show(terms.default_trade_amount.get()),
     )
 }

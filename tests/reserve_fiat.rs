@@ -2,7 +2,8 @@ mod sends;
 mod support;
 
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
@@ -205,8 +206,11 @@ fn number(text: &str) -> SignalNumber {
     text.parse().unwrap()
 }
 
+/// A desk where P2 picked rupees.
 fn open(folder: &Folder) -> Bb {
-    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    bb.set_desk_currency(Currency::Rupees).unwrap();
+    bb
 }
 
 type OpenSale = (u64, u128, Option<String>);
@@ -254,7 +258,9 @@ impl<O: PriceOracle> Chat<O> {
             text: Some(text.to_owned()),
             files: vec![],
         };
-        self.bb.receive(&message, now, &self.oracle).unwrap();
+        self.bb
+            .receive(&message, &FakeClock::new(now), &self.oracle)
+            .unwrap();
         answer_sends(&mut self.bb).pop()
     }
 
@@ -270,7 +276,9 @@ impl<O: PriceOracle> Chat<O> {
             text: Some(text.to_owned()),
             files: vec![],
         };
-        self.bb.receive(&message, Time(0), &self.oracle).unwrap();
+        self.bb
+            .receive(&message, &FakeClock::new(Time(0)), &self.oracle)
+            .unwrap();
         answer_sends(&mut self.bb).pop()
     }
 
@@ -830,7 +838,9 @@ fn with_two_offered_lots_and_no_open_lot_other_amount_2500_says_sats_are_not_ava
         text: Some("2500".to_owned()),
         files: vec![],
     };
-    chat.bb.receive(&message, Time(0), &chat.oracle).unwrap();
+    chat.bb
+        .receive(&message, &FakeClock::new(Time(0)), &chat.oracle)
+        .unwrap();
     let sends = answer_sends_with_recipients(&mut chat.bb);
     let to = |number: &str| {
         let sends = sends.iter().filter(|(to, _)| to == number);

@@ -3,7 +3,7 @@ mod support;
 
 use bitcoin_buddy::adapters::signal_cli::{Answer, Reason};
 use bitcoin_buddy::application::{Bb, Due};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::lot::{CustodyMode, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
@@ -124,7 +124,7 @@ fn receive(bb: &mut Bb, from: &str, text: &str) {
             text: Some(text.to_owned()),
             files: vec![],
         },
-        Time(0),
+        &FakeClock::new(Time(0)),
         &at_8000000(),
     )
     .unwrap();

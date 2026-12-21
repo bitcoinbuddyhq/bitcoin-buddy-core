@@ -3,7 +3,8 @@ mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
@@ -256,8 +257,11 @@ const TO_CID_S_REFERRAL_SHARE_PROMPT: &str = "1 +910000000003 Cid West 3 1 1";
 const TO_CID_S_CONFIRM: &str = "1 +910000000003 Cid West 3 1 1 50% 10000 1";
 const BEA_ADDED_AS_EAST: &str = "1 +910000000002 Bea east 3 2 10000 1 1";
 
+/// A desk where P2 picked rupees.
 fn open(folder: &Folder) -> Bb {
-    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    bb.set_desk_currency(Currency::Rupees).unwrap();
+    bb
 }
 
 fn message(text: &str) -> Message {
@@ -269,7 +273,8 @@ fn message(text: &str) -> Message {
 }
 
 fn send(bb: &mut Bb, text: &str) -> Option<String> {
-    bb.receive(&message(text), Time(0), &NoSpot).unwrap();
+    bb.receive(&message(text), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     answer_sends(bb).pop()
 }
 
@@ -279,7 +284,8 @@ fn send_files(bb: &mut Bb, files: Vec<File>) -> Option<String> {
         files,
         ..message("")
     };
-    bb.receive(&message, Time(0), &NoSpot).unwrap();
+    bb.receive(&message, &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     answer_sends(bb).pop()
 }
 
@@ -417,7 +423,8 @@ fn add_shows_its_eight_steps_in_order() {
 #[test]
 fn confirm_queues_the_welcome_to_ada_and_replies_north_added_then_friends() {
     let (_folder, mut bb) = bb_at(TO_THE_CONFIRM);
-    bb.receive(&message("1"), Time(0), &NoSpot).unwrap();
+    bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     let added = above("North added.", FRIENDS);
     assert_eq!(
         answer_sends_with_recipients(&mut bb),
@@ -653,7 +660,8 @@ fn adding_cid_shows_the_introduction_menu_the_friend_list_and_prompts_then_cid_s
 #[test]
 fn confirm_queues_the_welcome_to_cid_and_replies_west_added_then_friends() {
     let (_folder, mut bb) = after_ada(TO_CID_S_CONFIRM);
-    bb.receive(&message("1"), Time(0), &NoSpot).unwrap();
+    bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     let added = above("West added.", FRIENDS);
     assert_eq!(
         answer_sends_with_recipients(&mut bb),
@@ -1018,7 +1026,8 @@ fn given_ada_s_open_sale_2_then_1_on_ada_s_screen_says_north_has_an_open_sale_an
 fn confirming_bea_s_deactivation_removes_desk_note_queued_to_bea_and_ada_and_cid_get_theirs() {
     let (_folder, mut bb) = after_ada_bea_and_cid("2 2 2");
     bb.announce("Desk note", None, Time(0)).unwrap();
-    bb.receive(&message("1"), Time(0), &NoSpot).unwrap();
+    bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     let sent = answer_sends_until(&mut bb, None, Time(30_000)).into_iter();
     let desk_notes = sent.filter(|(_, _, body, _)| body == "Desk note");
     let recipients: Vec<_> = desk_notes.map(|(_, to, ..)| to).collect();
@@ -1277,7 +1286,8 @@ fn confirm_queues_desk_note_to_910000000001_at_once_and_to_910000000003_15_secon
  {
     let (_folder, mut bb) = on_the_file_menu();
     send(&mut bb, "2");
-    bb.receive(&message("1"), Time(0), &NoSpot).unwrap();
+    bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     let announced = above("Announced.", FRIENDS);
     assert_eq!(
         answer_sends_until(&mut bb, None, Time(15_000)),
@@ -1310,7 +1320,8 @@ fn confirm_with_note_png_queues_desk_note_with_that_file_to_910000000001_and_910
     let (_folder, mut bb) = on_the_file_menu();
     send(&mut bb, "1");
     send_files(&mut bb, vec![note_png()]);
-    bb.receive(&message("1"), Time(0), &NoSpot).unwrap();
+    bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     let note_png = Some(SendFile::Held(note_png()));
     let announced = above("Announced.", FRIENDS);
     assert_eq!(
@@ -1355,7 +1366,8 @@ fn with_ada_and_cid_deactivated_as_well_confirm_queues_nothing_and_replies_annou
 {
     let (_folder, mut bb) = on_the_file_menu_with_ada_and_cid_deactivated_as_well();
     send(&mut bb, "2");
-    bb.receive(&message("1"), Time(0), &NoSpot).unwrap();
+    bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     let announced = above("Announced.", FRIENDS);
     assert_eq!(
         answer_sends_with_recipients(&mut bb),
@@ -1433,7 +1445,8 @@ fn a_restart_before_every_message_of_announce_with_note_png_changes_no_reply_and
     }
     let confirm = send_files(&mut open(&folder), vec![note_png()]);
     let mut bb = open(&folder);
-    bb.receive(&message("1"), Time(0), &NoSpot).unwrap();
+    bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     let note_png = Some(SendFile::Held(note_png()));
     let announced = above("Announced.", FRIENDS);
     let sent = answer_sends_until(&mut bb, None, Time(15_000)).into_iter();

@@ -3,7 +3,8 @@ mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Deposit, RecordedLot};
-use bitcoin_buddy::dev::FixtureDaemon;
+use bitcoin_buddy::dev::{FakeClock, FixtureDaemon};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{Lot, LotId, LotState, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
@@ -68,8 +69,11 @@ fn daemon_giving(address: Option<&str>) -> FixtureDaemon {
     FixtureDaemon::new(address.map(|address| address.parse().unwrap()))
 }
 
+/// A desk where P2 picked rupees.
 fn database(folder: &Folder) -> Bb {
-    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    bb.set_desk_currency(Currency::Rupees).unwrap();
+    bb
 }
 
 fn open_on(folder: &Folder, daemon: &FixtureDaemon) -> Bb<FixtureDaemon> {
@@ -82,7 +86,8 @@ fn send(bb: &mut Bb<FixtureDaemon>, text: &str) -> Option<String> {
         text: Some(text.to_owned()),
         files: vec![],
     };
-    bb.receive(&message, Time(0), &NoSpot).unwrap();
+    bb.receive(&message, &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     answer_sends(bb).pop()
 }
 

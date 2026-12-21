@@ -23,6 +23,7 @@ ADRs stay flat and sequential because decisions can cross capability boundaries.
 - [ADR-0070 — One clock driver reads what is due from the records](0070-one-clock-driver-reads-what-is-due-from-the-records.md)
 - [ADR-0075 — A message's screen, reply, and lot events share one write](0075-a-messages-screen-reply-and-lot-events-share-one-write.md)
 - [ADR-0080 — Fetch spot inside the message's write](0080-fetch-spot-inside-the-messages-write.md)
+- [ADR-0083 — One currency per desk](0083-one-currency-per-desk.md)
 
 ## Inventory and settlement
 

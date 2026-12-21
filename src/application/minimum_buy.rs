@@ -18,7 +18,7 @@ pub(super) fn set_default(
     fiat: Fiat,
     now: Time,
 ) -> Result<DefaultMinimumBuyOutcome, Error> {
-    let minimum = match DefaultMinimumBuy::try_from(fiat) {
+    let minimum = match DefaultMinimumBuy::new(fiat, write.desk_currency()?) {
         Ok(minimum) => minimum,
         Err(why) => return Ok(DefaultMinimumBuyOutcome::OutOfRange(why)),
     };

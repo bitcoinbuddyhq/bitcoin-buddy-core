@@ -5,7 +5,7 @@ mod support;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{AcceptanceOutcome, Bb, Request};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotEvent, LotId, LotState, NoAcceptance, Offering, Recorded,
@@ -206,7 +206,8 @@ fn reply_to(bb: &mut Bb, p1: &str, text: &str) -> Option<Reply> {
 }
 
 fn reply_at(bb: &mut Bb, p1: &str, text: &str, now: Time) -> Option<Reply> {
-    bb.receive(&message(other(p1), text), now, &NoSpot).unwrap();
+    bb.receive(&message(other(p1), text), &FakeClock::new(now), &NoSpot)
+        .unwrap();
     let sent = answer_sends_with_files(bb, None).into_iter();
     let to_p1 = sent.filter(|(to, ..)| to == p1);
     to_p1.map(|(_, body, file)| (body, file)).next_back()
@@ -517,11 +518,16 @@ fn i_ve_paid_after_wren_accepts_her_offer_tells_p2_and_the_sale_stays_open() {
     let folder = Folder::fresh();
     let mut bb = on_their_offers(&folder, [wren_in_custody()]);
     let menu = message(Sender::P2(P2.parse().unwrap()), "menu");
-    bb.receive(&menu, Time(0), &NoSpot).unwrap();
+    bb.receive(&menu, &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
     answer_sends(&mut bb);
     reply_to(&mut bb, WREN, "1");
-    bb.receive(&message(other(WREN), "1"), Time(0), &NoSpot)
-        .unwrap();
+    bb.receive(
+        &message(other(WREN), "1"),
+        &FakeClock::new(Time(0)),
+        &NoSpot,
+    )
+    .unwrap();
     let mut sent = answer_sends_with_recipients(&mut bb);
     sent.retain(|(to, _)| to == P2);
     let (_, lot) = &bb.lots().unwrap()[0];
@@ -658,8 +664,12 @@ fn with_two_offered_lots_after_wren_names_2500(folder: &Folder) -> Bb {
     record_the_offered_lot_and_answer_its_offers(&mut bb);
     let oracle = FixedSpot::new(Some(spot(8_000_000)));
     for text in ["trade", "1", "5", "2500"] {
-        bb.receive(&message(other(WREN), text), Time(0), &oracle)
-            .unwrap();
+        bb.receive(
+            &message(other(WREN), text),
+            &FakeClock::new(Time(0)),
+            &oracle,
+        )
+        .unwrap();
         answer_sends(&mut bb);
     }
     bb

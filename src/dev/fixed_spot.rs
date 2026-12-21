@@ -1,11 +1,12 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use crate::domain::currency::Currency;
 use crate::domain::lot::Time;
 use crate::domain::money::FiatPerBitcoin;
 use crate::ports::PriceOracle;
 
 /// A price oracle whose clones share one spot and one fetch count, so a BB that stops and starts
-/// again sees them.
+/// again sees them. Its spot is in whichever currency BB asks for.
 #[derive(Clone, Debug)]
 pub struct FixedSpot(Arc<Mutex<Fixed>>);
 
@@ -40,7 +41,7 @@ impl FixedSpot {
 }
 
 impl PriceOracle for FixedSpot {
-    fn spot(&self, _: Time) -> Option<FiatPerBitcoin> {
+    fn spot(&self, _: Time, _: Currency) -> Option<FiatPerBitcoin> {
         let mut fixed = self.fixed();
         fixed.fetches += 1;
         fixed.spot

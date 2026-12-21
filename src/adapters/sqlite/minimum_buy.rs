@@ -1,5 +1,6 @@
 use rusqlite::{Connection, OptionalExtension};
 
+use super::currency::desk_currency;
 use super::{Database, Error, Write};
 use crate::domain::lot::Time;
 use crate::domain::minimum_buy::DefaultMinimumBuy;
@@ -41,9 +42,10 @@ fn default_minimum_buy(connection: &Connection) -> Result<DefaultMinimumBuy, Err
     let fiat = connection.query_row("SELECT fiat FROM default_minimum_buy", (), |row| {
         row.get::<_, i64>(0)
     });
+    let currency = desk_currency(connection)?;
     let Some(fiat) = fiat.optional()? else {
-        return Ok(DefaultMinimumBuy::default());
+        return Ok(DefaultMinimumBuy::lowest(currency));
     };
-    let minimum = DefaultMinimumBuy::try_from(Fiat::from(fiat.cast_unsigned()));
+    let minimum = DefaultMinimumBuy::new(Fiat::from(fiat.cast_unsigned()), currency);
     Ok(minimum.expect("BB reads only the default minimum buy it wrote"))
 }

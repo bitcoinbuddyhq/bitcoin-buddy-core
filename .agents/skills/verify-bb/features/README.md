@@ -5,6 +5,7 @@ This folder is the maintained source for verifying what P2 and P1s see in BB's S
 ## Baseline preconditions
 
 - Launch with `bb.sh launch --spot 9000000`, unless a recipe names other flags. Each run starts from an empty dev database.
+- P2 then picks the desk currency: `menu`, then `2` for Indian rupees ([desk.md](./desk.md)). Each baseline starts with that pick. The recipes are for a rupee desk.
 - `bb.sh doctor` exits 0.
 - P2 is `+910000000000`. P1s are `+910000000001` upward. Use only these seeded fixture numbers.
 - Never drive a `bitcoin-buddy dev` that this run did not launch.

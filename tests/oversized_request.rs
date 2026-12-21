@@ -2,7 +2,7 @@ mod sends;
 mod support;
 
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, LotState, Offering, Recorded, Sending, Time,
@@ -153,7 +153,9 @@ impl<O: PriceOracle> Chat<O> {
             text: Some(text.to_owned()),
             files: vec![],
         };
-        self.bb.receive(&message, Time(0), &self.oracle).unwrap();
+        self.bb
+            .receive(&message, &FakeClock::new(Time(0)), &self.oracle)
+            .unwrap();
         answer_sends(&mut self.bb).pop()
     }
 

@@ -262,6 +262,14 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`referral_at_lock.rs:138`](tests/referral_at_lock.rs): The P1C sales that stand alone are built by appending their lot events, the command ADR-0064 leaves to the lot ledger's seams. The sale command would need spot, base premium, and volume figures the referral seam does not state. Codex.
 - [`referral_at_lock.rs:127`](tests/referral_at_lock.rs): `P1cSale` holds fiat and sats as plain integers, not `Fiat` and `Sats`. CodeRabbit.
 
+## PR 39
+
+- [`price_oracle.rs:173`](tests/price_oracle.rs): The fake Kraken gives its ask, bid, and latest trade one value, so no case fails if BB reads the ask or the bid. Codex.
+- [`clock.rs:41`](src/adapters/clock.rs): A `TZ` set in Termux overrides the zone Android names, so dates follow `TZ` and not the phone's calendar. Codex.
+- [`dollar_desk.rs:353`](tests/dollar_desk.rs): No dollar case prices a buy after more than $1,000 of trailing buy volume, so none pins the −0.5% band. Codex.
+- [`clock.md:7`](docs/spec/clock.md): The spec says every time in the specs is India Standard Time, but the dollar-desk purchase case gives UTC times. The code and its test follow the UTC label. Codex and Grok.
+- [`price_oracle.rs:455`](tests/price_oracle.rs): A Coinbase quote of 80,000.5 gives the same price whether BB rounds spot before or after the premium. A quote of 80,007.50 would tell them apart. Codex and Grok.
+
 ## PR 41
 
 - [`external-sale.md:46`](.agents/skills/verify-bb/features/external-sale.md): The guide says a lot closed at a loss still offers `6. Acquisition fee` and returns its payout batch. A lot closed by send later returns no payout batch, and the screen drops that row once the fee is entered. Codex.
