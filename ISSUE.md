@@ -253,6 +253,10 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 ## PR 38
 
 - [`mod.rs:186`](tests/case_desk/mod.rs): A `payout batch due` act with no `at` runs Pay now, then reads the last unacknowledged batch, so a second Pay now that returns no batch still records and keeps the first batch's id. No case runs Pay now twice. Codex.
-- [`lock_lot.rs:175`](tests/lock_lot.rs): No lock case pins a positive P2 profit sats figure. `send_now_locked` allocates no referral commission sats, so a read of its P2 profit sats in [`lot.toml`](docs/spec/cases/lot.toml) belongs to Code item `lock-lot`. Codex.
 - [`sale.md:219`](docs/spec/sale.md): The locked-lot seam states a trailing buy volume, premium, and price that BB never computes with only that lot, because pricing stops at the lot not being open. The seam needs an open later lot to show them, or should drop them. Codex.
 - [`lock_lot_menu.rs:143`](tests/lock_lot_menu.rs): No case has two locked lots, so none checks that Archive lists them in the order the lots were recorded. Codex.
+
+## PR 40
+
+- [`referral_at_lock.rs:72`](tests/referral_at_lock.rs): No case locks a lot with a P1C sale and gross profit sats that are not positive, so no P1C sale pins the referral commission sats of 0 there. Codex.
+- [`money.rs:49`](domain/src/money.rs): `Sats::share` and `Sats::cut` multiply before they divide, so premium sats near 2^91, from a fiat amount near `u64::MAX` at a base price of about 1 fiat per bitcoin, overflow. CodeRabbit.
