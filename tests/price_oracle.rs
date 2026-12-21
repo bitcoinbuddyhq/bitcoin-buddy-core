@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use bitcoin_buddy::adapters::price_oracle::HttpPriceOracle;
 use bitcoin_buddy::application::Bb;
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::lot::{CustodyMode, Time};
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
 use sends::answer_sends;
@@ -20,6 +21,10 @@ const ASKED: Time = Time(1_797_361_747_000);
 
 const COINDCX_TAKES: &str = "/market_data/trade_history?pair=I-BTC_INR&limit=1";
 const ZEBPAY_TAKES: &str = "/pro/v1/market/BTC-INR/ticker";
+const COINBASE_TAKES: &str = "/products/BTC-USD/ticker";
+const KRAKEN_TAKES: &str = "/0/public/Ticker?pair=XBTUSD";
+/// `ASKED`, as Coinbase gives a ticker time.
+const ASKED_ON_COINBASE: &str = "2026-12-15T19:09:07.000000000Z";
 
 enum Answer {
     Whole { status: String, body: String },
@@ -144,22 +149,71 @@ fn zebpay_ticker_at(price: &str) -> String {
     )
 }
 
+fn coinbase(answer: Answer) -> Fake {
+    Fake::start(COINBASE_TAKES, answer)
+}
+
+fn kraken(answer: Answer) -> Fake {
+    Fake::start(KRAKEN_TAKES, answer)
+}
+
+fn kraken_at_100_000() -> Fake {
+    kraken(Answer::ok(kraken_ticker_at("100000.00000")))
+}
+
+fn coinbase_ticker_at(price: &str) -> String {
+    format!(
+        r#"{{"ask":"{price}","bid":"{price}","volume":"7296.83763784","trade_id":1195848958,"price":"{price}","size":"0.00000009","time":"{ASKED_ON_COINBASE}","rfq_volume":"48.180971"}}"#
+    )
+}
+
+fn kraken_ticker_at(price: &str) -> String {
+    format!(
+        r#"{{"error":[],"result":{{"XXBTZUSD":{{"a":["{price}","1","1.000"],"b":["{price}","1","1.000"],"c":["{price}","0.14100113"],"v":["1000.0","2000.0"],"p":["{price}","{price}"],"t":[1000,2000],"l":["{price}","{price}"],"h":["{price}","{price}"],"o":"{price}"}}}}}}"#
+    )
+}
+
 struct Reply {
     lines: Vec<String>,
     after: Duration,
 }
 
+/// Check bitcoin price on a rupee desk, with a fake Coinbase and a fake Kraken that each give a
+/// price if asked.
 fn check_price(coindcx: &Fake, zebpay: &Fake) -> Reply {
+    let coinbase = coinbase(Answer::ok(coinbase_ticker_at("80000")));
+    let exchanges = [coindcx, zebpay, &coinbase, &kraken_at_100_000()];
+    check_price_on(Currency::Rupees, exchanges)
+}
+
+/// Check bitcoin price on a dollar desk, with a fake `CoinDCX` and a fake Zebpay that each give
+/// a price if asked.
+fn check_dollar_price(coinbase: &Fake, kraken: &Fake) -> Reply {
+    let coindcx = coindcx(Answer::ok(coindcx_trade_at("8000000")));
+    check_price_on(
+        Currency::Dollars,
+        [&coindcx, &zebpay_at_10_000_000(), coinbase, kraken],
+    )
+}
+
+/// `exchanges` are `CoinDCX`, Zebpay, Coinbase, and Kraken.
+fn check_price_on(currency: Currency, exchanges: [&Fake; 4]) -> Reply {
     let folder = Folder::fresh();
-    let oracle = HttpPriceOracle::new(&coindcx.origin, &zebpay.origin);
+    let [coindcx, zebpay, coinbase, kraken] = exchanges.map(|fake| fake.origin.as_str());
+    let oracle = HttpPriceOracle::new(coindcx, zebpay, coinbase, kraken);
     let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    bb.set_desk_currency(currency, Time(0)).unwrap();
+    let default_trade_amount = match currency {
+        Currency::Rupees => 46_480,
+        Currency::Dollars => 200,
+    };
     bb.add_p1(NewP1 {
         signal_number: WREN.parse().unwrap(),
         display_name: "Wren".to_owned(),
         nickname: "Wren".to_owned(),
         base_premium: "4%".parse().unwrap(),
         introduction: None,
-        default_trade_amount: 46_480.into(),
+        default_trade_amount: default_trade_amount.into(),
         custody_mode: CustodyMode::SelfCustody,
     })
     .unwrap()
@@ -172,6 +226,10 @@ fn check_price(coindcx: &Fake, zebpay: &Fake) -> Reply {
         lines: reply.lines().map(str::to_owned).collect(),
         after: sent.elapsed(),
     }
+}
+
+fn requests(fake: &Fake) -> u32 {
+    fake.requests.load(Ordering::Relaxed)
 }
 
 fn send(bb: &mut Bb, oracle: &HttpPriceOracle, text: &str) -> String {
@@ -375,4 +433,140 @@ fn there_is_no_price_when_coindcx_gives_none_and_zebpays_ticker_is_for_another_m
     let ticker_for_eth_inr = zebpay_ticker_at("300000.00").replace("BTC-INR", "ETH-INR");
     let reply = check_price(&coindcx, &zebpay(Answer::ok(ticker_for_eth_inr)));
     assert_eq!(reply.lines[0], "There is no price now.");
+}
+
+#[test]
+fn on_a_dollar_desk_spot_is_coinbases_price_and_kraken_coindcx_and_zebpay_get_no_request() {
+    let coinbase = coinbase(Answer::ok(coinbase_ticker_at("80000")));
+    let kraken = kraken_at_100_000();
+    let coindcx = coindcx(Answer::ok(coindcx_trade_at("8000000")));
+    let zebpay = zebpay_at_10_000_000();
+    let reply = check_price_on(Currency::Dollars, [&coindcx, &zebpay, &coinbase, &kraken]);
+    let asked = [requests(&kraken), requests(&coindcx), requests(&zebpay)];
+    assert_eq!(
+        (reply.lines[0].as_str(), asked),
+        ("Spot: $80,000 per bitcoin", [0, 0, 0])
+    );
+}
+
+#[test]
+fn spot_is_coinbases_price_to_the_nearest_whole_dollar_a_half_rounded_up_and_prices_a_sale() {
+    let coinbase = coinbase(Answer::ok(coinbase_ticker_at("80000.5")));
+    let reply = check_dollar_price(&coinbase, &kraken_at_100_000());
+    assert_eq!(
+        reply.lines[..2],
+        [
+            "Spot: $80,001 per bitcoin",
+            "Your price: $85,601 per bitcoin"
+        ]
+    );
+}
+
+#[test]
+fn spot_is_coinbases_price_at_1_000_per_bitcoin() {
+    let coinbase = coinbase(Answer::ok(coinbase_ticker_at("1000")));
+    let reply = check_dollar_price(&coinbase, &kraken_at_100_000());
+    assert_eq!(reply.lines[0], "Spot: $1,000 per bitcoin");
+}
+
+#[test]
+fn spot_is_coinbases_price_at_10_000_000_per_bitcoin() {
+    let coinbase = coinbase(Answer::ok(coinbase_ticker_at("10000000")));
+    let reply = check_dollar_price(&coinbase, &kraken_at_100_000());
+    assert_eq!(reply.lines[0], "Spot: $10,000,000 per bitcoin");
+}
+
+#[test]
+fn spot_is_coinbases_price_when_its_ticker_is_1_millisecond_under_5_minutes_old() {
+    let ticker = coinbase_ticker_at("80000").replace(ASKED_ON_COINBASE, "2026-12-15T19:04:07.001Z");
+    let reply = check_dollar_price(&coinbase(Answer::ok(ticker)), &kraken_at_100_000());
+    assert_eq!(reply.lines[0], "Spot: $80,000 per bitcoin");
+}
+
+#[test]
+fn spot_is_krakens_price_when_coinbase_answers_status_503() {
+    let coinbase = coinbase(Answer::status_503(coinbase_ticker_at("80000")));
+    let reply = check_dollar_price(&coinbase, &kraken_at_100_000());
+    assert_eq!(reply.lines[0], "Spot: $100,000 per bitcoin");
+}
+
+#[test]
+fn spot_is_krakens_price_when_coinbase_answers_with_an_html_page() {
+    let coinbase = coinbase(Answer::ok("<!DOCTYPE html><title>Coinbase</title>"));
+    let reply = check_dollar_price(&coinbase, &kraken_at_100_000());
+    assert_eq!(reply.lines[0], "Spot: $100,000 per bitcoin");
+}
+
+#[test]
+fn spot_is_krakens_price_when_coinbases_is_999_per_bitcoin() {
+    let coinbase = coinbase(Answer::ok(coinbase_ticker_at("999")));
+    let reply = check_dollar_price(&coinbase, &kraken_at_100_000());
+    assert_eq!(reply.lines[0], "Spot: $100,000 per bitcoin");
+}
+
+#[test]
+fn spot_is_krakens_price_when_coinbases_is_10_000_001_per_bitcoin() {
+    let coinbase = coinbase(Answer::ok(coinbase_ticker_at("10000001")));
+    let reply = check_dollar_price(&coinbase, &kraken_at_100_000());
+    assert_eq!(reply.lines[0], "Spot: $100,000 per bitcoin");
+}
+
+#[test]
+fn spot_is_krakens_price_when_coinbases_ticker_is_5_minutes_old() {
+    let ticker = coinbase_ticker_at("80000").replace(ASKED_ON_COINBASE, "2026-12-15T19:04:07Z");
+    let reply = check_dollar_price(&coinbase(Answer::ok(ticker)), &kraken_at_100_000());
+    assert_eq!(reply.lines[0], "Spot: $100,000 per bitcoin");
+}
+
+#[test]
+fn spot_is_krakens_price_when_coinbases_ticker_has_no_time() {
+    let time = format!(r#","time":"{ASKED_ON_COINBASE}""#);
+    let ticker = coinbase_ticker_at("80000").replace(&time, "");
+    let reply = check_dollar_price(&coinbase(Answer::ok(ticker)), &kraken_at_100_000());
+    assert_eq!(reply.lines[0], "Spot: $100,000 per bitcoin");
+}
+
+#[test]
+fn spot_is_krakens_price_when_coinbases_ticker_has_no_price() {
+    let ticker = coinbase_ticker_at("80000").replace(r#""price":"80000","#, "");
+    let reply = check_dollar_price(&coinbase(Answer::ok(ticker)), &kraken_at_100_000());
+    assert_eq!(reply.lines[0], "Spot: $100,000 per bitcoin");
+}
+
+#[test]
+fn spot_is_krakens_latest_trade_price_to_the_nearest_whole_dollar_a_half_rounded_up() {
+    let coinbase = coinbase(Answer::status_503(coinbase_ticker_at("80000")));
+    let kraken = kraken(Answer::ok(kraken_ticker_at("100000.50000")));
+    let reply = check_dollar_price(&coinbase, &kraken);
+    assert_eq!(reply.lines[0], "Spot: $100,001 per bitcoin");
+}
+
+#[test]
+fn there_is_no_price_when_coinbase_and_kraken_both_answer_status_503() {
+    let coinbase = coinbase(Answer::status_503(coinbase_ticker_at("80000")));
+    let kraken = kraken(Answer::status_503(kraken_ticker_at("100000.00000")));
+    let reply = check_dollar_price(&coinbase, &kraken);
+    assert_eq!(reply.lines[0], "There is no price now.");
+}
+
+#[test]
+fn there_is_no_price_when_coinbase_gives_none_and_krakens_ticker_is_for_another_market() {
+    let coinbase = coinbase(Answer::status_503(coinbase_ticker_at("80000")));
+    let ticker_for_eth_usd = kraken_ticker_at("3000.00000").replace("XXBTZUSD", "XETHZUSD");
+    let reply = check_dollar_price(&coinbase, &kraken(Answer::ok(ticker_for_eth_usd)));
+    assert_eq!(reply.lines[0], "There is no price now.");
+}
+
+#[test]
+fn on_a_rupee_desk_spot_is_coindcxs_price_and_coinbase_and_kraken_get_no_request() {
+    let coindcx = coindcx(Answer::ok(coindcx_trade_at("8000000")));
+    let coinbase = coinbase(Answer::ok(coinbase_ticker_at("80000")));
+    let kraken = kraken_at_100_000();
+    let zebpay = zebpay_at_10_000_000();
+    let reply = check_price_on(Currency::Rupees, [&coindcx, &zebpay, &coinbase, &kraken]);
+    let asked = [requests(&coinbase), requests(&kraken)];
+    assert_eq!(
+        (reply.lines[0].as_str(), asked),
+        ("Spot: Rs. 80,00,000 per bitcoin", [0, 0])
+    );
 }

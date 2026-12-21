@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use jiff::Timestamp;
 use serde_json::Value;
 use serde_json::value::RawValue;
 use ureq::Agent;
@@ -14,18 +15,20 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 const LONGEST_ANSWER: u64 = 64 * 1024;
 const OLD_TRADE_MILLIS: i64 = 5 * 60 * 1000;
 
-/// Spot in rupees, from the first of two exchanges that gives one.
+/// Spot in the desk currency, from the first of that currency's two exchanges that gives one.
 #[derive(Clone, Debug)]
 pub struct HttpPriceOracle {
     agent: Agent,
     coindcx: String,
     zebpay: String,
+    coinbase: String,
+    kraken: String,
 }
 
 impl HttpPriceOracle {
     /// Asks each exchange at its origin, such as `http://127.0.0.1:1234`.
     #[must_use]
-    pub fn new(coindcx: &str, zebpay: &str) -> Self {
+    pub fn new(coindcx: &str, zebpay: &str, coinbase: &str, kraken: &str) -> Self {
         let config = Agent::config_builder()
             .timeout_global(Some(TIMEOUT))
             .max_redirects(0)
@@ -35,6 +38,8 @@ impl HttpPriceOracle {
             agent: config.new_agent(),
             coindcx: coindcx.to_owned(),
             zebpay: zebpay.to_owned(),
+            coinbase: coinbase.to_owned(),
+            kraken: kraken.to_owned(),
         }
     }
 
@@ -53,7 +58,7 @@ impl HttpPriceOracle {
         if now.0.saturating_sub(made) >= OLD_TRADE_MILLIS {
             return None;
         }
-        spot(latest.get("p")?.get())
+        spot(latest.get("p")?.get(), Currency::Rupees)
     }
 
     fn zebpay(&self) -> Option<FiatPerBitcoin> {
@@ -63,7 +68,28 @@ impl HttpPriceOracle {
         if ticker.get("pair")? != "BTC-INR" {
             return None;
         }
-        spot(ticker.get("market")?.as_str()?)
+        spot(ticker.get("market")?.as_str()?, Currency::Rupees)
+    }
+
+    /// Its BTC-USD ticker names no market, so BB trusts the market the request names.
+    fn coinbase(&self, now: Time) -> Option<FiatPerBitcoin> {
+        let origin = &self.coinbase;
+        let answer = self.answer(&format!("{origin}/products/BTC-USD/ticker"))?;
+        let ticker: Value = serde_json::from_slice(&answer).ok()?;
+        let made: Timestamp = ticker.get("time")?.as_str()?.parse().ok()?;
+        if now.0.saturating_sub(made.as_millisecond()) >= OLD_TRADE_MILLIS {
+            return None;
+        }
+        spot(ticker.get("price")?.as_str()?, Currency::Dollars)
+    }
+
+    /// Its ticker has no time.
+    fn kraken(&self) -> Option<FiatPerBitcoin> {
+        let origin = &self.kraken;
+        let answer = self.answer(&format!("{origin}/0/public/Ticker?pair=XBTUSD"))?;
+        let ticker: Value = serde_json::from_slice(&answer).ok()?;
+        let latest_trade = ticker.get("result")?.get("XXBTZUSD")?.get("c")?.get(0)?;
+        spot(latest_trade.as_str()?, Currency::Dollars)
     }
 
     fn answer(&self, url: &str) -> Option<Vec<u8>> {
@@ -79,26 +105,34 @@ impl HttpPriceOracle {
 
 impl Default for HttpPriceOracle {
     fn default() -> Self {
-        Self::new("https://public.coindcx.com", "https://www.zebapi.com")
+        Self::new(
+            "https://public.coindcx.com",
+            "https://www.zebapi.com",
+            "https://api.exchange.coinbase.com",
+            "https://api.kraken.com",
+        )
     }
 }
 
 impl PriceOracle for HttpPriceOracle {
-    fn spot(&self, now: Time) -> Option<FiatPerBitcoin> {
-        self.coindcx(now).or_else(|| self.zebpay())
+    fn spot(&self, now: Time, currency: Currency) -> Option<FiatPerBitcoin> {
+        match currency {
+            Currency::Rupees => self.coindcx(now).or_else(|| self.zebpay()),
+            Currency::Dollars => self.coinbase(now).or_else(|| self.kraken()),
+        }
     }
 }
 
-fn spot(price: &str) -> Option<FiatPerBitcoin> {
+fn spot(price: &str, currency: Currency) -> Option<FiatPerBitcoin> {
     let spot = FiatPerBitcoin::per_bitcoin(Fiat::nearest_to(price)?).ok()?;
-    Currency::Rupees.takes_price(spot).then_some(spot)
+    currency.takes_price(spot).then_some(spot)
 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct NoSpot;
 
 impl PriceOracle for NoSpot {
-    fn spot(&self, _: Time) -> Option<FiatPerBitcoin> {
+    fn spot(&self, _: Time, _: Currency) -> Option<FiatPerBitcoin> {
         None
     }
 }
