@@ -9,6 +9,7 @@ mod payout;
 mod restore;
 mod sale;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::adapters::clock;
@@ -348,17 +349,40 @@ impl<E: ElectrumRpc> Bb<E> {
         self.database.lots()
     }
 
-    /// P2 profit sats of `lot` once it is locked or closed at a loss, and None before. BB counts
-    /// no referral commission sats yet, so they are its gross profit sats.
+    /// P2 profit sats of `lot` once it is locked or closed at a loss, and None before.
     ///
     /// # Errors
     ///
     /// The lot ledger cannot be read.
     pub fn p2_profit_sats(&self, lot: LotId) -> Result<Option<SignedSats>, sqlite::Error> {
-        let lot = self.database.lot(lot)?;
-        let at_lock =
-            lot.filter(|lot| matches!(lot.state(), LotState::Locked | LotState::ClosedAtLoss));
-        Ok(at_lock.map(|lot| lot.gross_profit_sats()))
+        let Some(held) = self.at_lock(lot)? else {
+            return Ok(None);
+        };
+        let sales = self.database.referral_commission_sats(lot)?;
+        let gross_profit_sats = held.gross_profit_sats();
+        Ok(Some(gross_profit_sats.less(sales.into_values().sum())))
+    }
+
+    /// Each P1C sale's referral commission sats once `lot` is locked or closed at a loss, in the
+    /// order the sales opened, and None before. A lot closed at a loss has none.
+    ///
+    /// # Errors
+    ///
+    /// The lot ledger cannot be read.
+    pub fn referral_commission_sats(
+        &self,
+        lot: LotId,
+    ) -> Result<Option<BTreeMap<LotEventId, Sats>>, sqlite::Error> {
+        if self.at_lock(lot)?.is_none() {
+            return Ok(None);
+        }
+        Ok(Some(self.database.referral_commission_sats(lot)?))
+    }
+
+    /// `lot` once it is locked or closed at a loss.
+    fn at_lock(&self, lot: LotId) -> Result<Option<Lot>, sqlite::Error> {
+        let held = self.database.lot(lot)?;
+        Ok(held.filter(|held| matches!(held.state(), LotState::Locked | LotState::ClosedAtLoss)))
     }
 
     /// P2's add-a-P1 command. The welcome to that P1 goes on the outbound queue in the same write.

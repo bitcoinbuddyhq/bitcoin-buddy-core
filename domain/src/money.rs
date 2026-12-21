@@ -43,6 +43,22 @@ impl Sats {
         SignedSats(self.0.cast_signed() - spent.0.cast_signed())
     }
 
+    /// That share of these sats, rounded down to a whole sat.
+    #[must_use]
+    pub fn share(self, share: Percent) -> Self {
+        Self(self.0 * u128::from(share.0) / u128::from(ONE_HUNDRED_PERCENT.get()))
+    }
+
+    /// These sats times `to` over `of`, rounded down to a whole sat.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `of` is 0.
+    #[must_use]
+    pub const fn cut(self, to: Self, of: Self) -> Self {
+        Self(self.0 * to.0 / of.0)
+    }
+
     /// The fiat these sats cost at `rate`, rounded to the nearest whole fiat, with a half rounded
     /// up. `None` when a [`Fiat`] does not hold it.
     #[must_use]
@@ -89,6 +105,19 @@ impl SignedSats {
     #[must_use]
     pub const fn get(self) -> i128 {
         self.0
+    }
+
+    /// These sats when they are above 0.
+    #[must_use]
+    pub fn positive(self) -> Option<Sats> {
+        let sats = u128::try_from(self.0).ok();
+        sats.filter(|sats| *sats > 0).map(Sats)
+    }
+
+    /// What is left after `spent`.
+    #[must_use]
+    pub const fn less(self, spent: Sats) -> Self {
+        Self(self.0 - spent.0.cast_signed())
     }
 }
 
