@@ -81,7 +81,7 @@ Enter the default minimum buy, like 50.
 
 `19` repeats it with `That is below the lowest default minimum buy of $20.` on the line above. `1001` repeats it with `That is above the maximum buy of $1,000.` on the line above. `50` replaces the default minimum buy with `50`, and replies `Default minimum buy set.`, then Desk.
 
-Inventory `1` prompts `1/7 Enter the sats to sell.` `2000000` prompts `2/7 Enter the acquisition price per bitcoin, like 92,000.` `999` repeats it with `A price is from $1,000 to $10,000,000 per bitcoin.` on the line above, and `10000001` does the same. `75000` prompts `3/7 Enter the base price per bitcoin, like 95,000.` `80000` prompts `4/7 Enter the fiat account that receives payment, such as a Zelle email or ACH bank details.` `p2-bank@fixture` shows the offered menu, `2` Not offered shows the comment menu, and `2` Skip shows:
+Inventory `1` prompts `1/7 Enter the sats to sell.` `2000000` prompts `2/7 Enter the acquisition price per bitcoin, like 92,000.` `999` repeats it with `A price is from $1,000 to $10,000,000 per bitcoin.` on the line above, and `10000001` does the same. `75000` prompts `3/7 Enter the base price per bitcoin, like 95,000.` `80000` shows `4/7 How is this lot paid?`, and `1` prompts `4/7 Enter the fiat account that receives payment, such as a Zelle email or ACH bank details.` `p2-bank@fixture` shows the offered menu, `2` Not offered shows the comment menu, and `2` Skip shows:
 
 ```
 7/7 Confirm this lot.
