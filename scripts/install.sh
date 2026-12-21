@@ -8,6 +8,7 @@ set -euo pipefail
 REPO=bitcoinbuddyhq/bitcoin-buddy-core
 REF=${BB_REF:-main}
 BOX=bitcoin-buddy # the Debian container, apart from any other Debian P2 has
+DESK=$HOME/.bitcoin-buddy/p2-number # the number that BB's friends and lots belong to
 
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 die() { printf '\n%s\n' "$*" >&2; exit 1; }
@@ -31,7 +32,7 @@ check_phone() {
 }
 
 ask_p2() {
-  local yes saved=''
+  local yes saved='' desk
   say 'Bitcoin Buddy is not ready for your own Signal account yet.'
   echo 'While it runs, any app on this phone can read and send messages on the linked account.'
   echo 'Use a phone and a Signal number that you keep for testing.'
@@ -47,8 +48,13 @@ ask_p2() {
     [[ $NUMBER =~ ^\+[1-9][0-9]{6,14}$ ]] && break
     echo 'That is not a Signal number. Example: +91 and 10 digits.'
   done
-  if [[ -n $saved && $NUMBER != "$saved" && -e $HOME/.bitcoin-buddy ]]; then
-    die "BB on this phone keeps the friends and lots of $saved, so it does not run as $NUMBER. To start again as $NUMBER, move ~/.bitcoin-buddy away first."
+  # bb start runs BB only as the number that its friends and lots belong to.
+  desk=$(cat "$DESK" 2>/dev/null) || true
+  if [[ -n $desk && $NUMBER != "$desk" ]]; then
+    echo "BB on this phone keeps the friends and lots of $desk."
+    ask yes "Did you change that Signal account's number to $NUMBER in Signal? [y/N]"
+    [[ $yes == [yY]* ]] || die "BB does not run as $NUMBER. To start again as $NUMBER, move ~/.bitcoin-buddy away first."
+    NEW_DESK=1
   fi
   while :; do
     ask NAME 'Your name, to label this phone in Signal, under Linked devices:'
@@ -117,6 +123,7 @@ install_bb_command() {
 set -u
 umask 077
 LOG=$PREFIX/var/log/bitcoin-buddy.log
+DESK=$HOME/.bitcoin-buddy/p2-number
 LOCK=$PREFIX/var/run/bitcoin-buddy.lock
 mkdir -p "${LOG%/*}" "${LOCK%/*}"
 
@@ -160,6 +167,11 @@ run() {
 case ${1:-} in
 start)
   if running; then echo 'Bitcoin Buddy is already running.'; exit; fi
+  if [ ! -e "$DESK" ]; then mkdir -p "${DESK%/*}" && echo "$NUMBER" >"$DESK"; fi
+  if [ "$(cat "$DESK")" != "$NUMBER" ]; then
+    echo "BB keeps the friends and lots of $(cat "$DESK"), so it does not run as $NUMBER. Run the install again." >&2
+    exit 1
+  fi
   termux-wake-lock
   setsid "$0" run >"$LOG" 2>&1 </dev/null &
   echo 'Bitcoin Buddy is starting. Run bb log to watch it.'
@@ -230,6 +242,7 @@ main() {
   install_bb
   if [ -x "$PREFIX/bin/bb" ]; then bb stop; fi
   install_bb_command
+  if [ -n "${NEW_DESK:-}" ]; then echo "$NUMBER" >"$DESK"; fi
   link_signal
   bb start
   say 'Bitcoin Buddy is installed.'

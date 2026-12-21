@@ -258,9 +258,13 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 ## PR 37
 
-- [`install.sh:161`](scripts/install.sh): `bb start` returns before the loop it starts takes the lock, so a `bb stop` right after it says BB is not running, and BB then starts. Codex and Grok.
-- [`install.sh:149`](scripts/install.sh): While the loop stops signal-cli after BB exits, it ignores TERM, so a `bb stop` in that second is lost and BB starts again 10 seconds later. Codex.
-- [`install.sh:54`](scripts/install.sh): An upgrade asks for P2's name again and does not use it, because the phone is already linked. Codex.
+- [`install.sh:168`](scripts/install.sh): `bb start` returns before the loop it starts takes the lock, so a `bb stop` right after it says BB is not running, and BB then starts. Codex and Grok.
+- [`install.sh:156`](scripts/install.sh): While the loop stops signal-cli after BB exits, it ignores TERM, so a `bb stop` in that second is lost and BB starts again 10 seconds later. Codex.
+- [`install.sh:60`](scripts/install.sh): An upgrade asks for P2's name again and does not use it, because the phone is already linked. Codex.
+- [`install.sh:220`](scripts/install.sh): The link code is saved over a file named `bitcoin-buddy-link.png` already in Downloads, and that file is then deleted. Codex and Grok.
+- [`install.sh:112`](scripts/install.sh): A build stopped part way leaves its folder and partial `target`, and each rerun makes another. Codex and Grok.
+- [`install.sh:31`](scripts/install.sh): Once cargo is installed the check needs 1.5 GB, and its message says 1 GB. Grok.
+- [`install.sh:179`](scripts/install.sh): After the loop alone is killed by hand, `bb stop` says BB is not running and keeps Termux's wake lock. Android stops all of Termux, wake lock included. Grok.
 
 ## PR 38
 
