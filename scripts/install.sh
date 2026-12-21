@@ -8,7 +8,6 @@ set -euo pipefail
 REPO=bitcoinbuddyhq/bitcoin-buddy-core
 REF=${BB_REF:-main}
 BOX=bitcoin-buddy # the Debian container, apart from any other Debian P2 has
-DESK=$HOME/.bitcoin-buddy/p2-number # the number that BB's friends and lots belong to
 
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 die() { printf '\n%s\n' "$*" >&2; exit 1; }
@@ -31,8 +30,13 @@ check_phone() {
   [ "$(df -Pk "$HOME" | awk 'NR == 2 { print $4 }')" -ge "$need" ] || die "BB needs $((need / 1000000)) GB of free space to install."
 }
 
+p2_number() {
+  local db=$HOME/.bitcoin-buddy/bitcoin-buddy.db
+  [ ! -e "$db" ] || sqlite3 -readonly "$db" 'SELECT number FROM p2' 2>/dev/null
+}
+
 ask_p2() {
-  local yes saved='' desk
+  local yes saved='' p2
   say 'Bitcoin Buddy is not ready for your own Signal account yet.'
   echo 'While it runs, any app on this phone can read and send messages on the linked account.'
   echo 'Use a phone and a Signal number that you keep for testing.'
@@ -48,13 +52,9 @@ ask_p2() {
     [[ $NUMBER =~ ^\+[1-9][0-9]{6,14}$ ]] && break
     echo 'That is not a Signal number. Example: +91 and 10 digits.'
   done
-  # bb start runs BB only as the number that its friends and lots belong to.
-  desk=$(cat "$DESK" 2>/dev/null) || true
-  if [[ -n $desk && $NUMBER != "$desk" ]]; then
-    echo "BB on this phone keeps the friends and lots of $desk."
-    ask yes "Did you change that Signal account's number to $NUMBER in Signal? [y/N]"
-    [[ $yes == [yY]* ]] || die "BB does not run as $NUMBER. To start again as $NUMBER, move ~/.bitcoin-buddy away first."
-    NEW_DESK=1
+  # BB answers as P2 only the number in its database, and bb start checks that too.
+  if command -v sqlite3 >/dev/null && p2=$(p2_number) && [[ -n $p2 && $NUMBER != "$p2" ]]; then
+    die "BB on this phone keeps the friends and lots of $p2, and cannot move them to another number yet. To start again as $NUMBER, move ~/.bitcoin-buddy away first."
   fi
   while :; do
     ask NAME 'Your name, to label this phone in Signal, under Linked devices:'
@@ -69,7 +69,7 @@ install_packages() {
   dpkg --configure -a # finishes a package install that Android stopped
   apt-get update -y
   apt-get -y -o Dpkg::Options::=--force-confold full-upgrade
-  apt-get -y -o Dpkg::Options::=--force-confold install curl rust proot-distro libqrencode util-linux
+  apt-get -y -o Dpkg::Options::=--force-confold install curl rust proot-distro libqrencode sqlite util-linux
 }
 
 install_signal_cli() {
@@ -123,7 +123,7 @@ install_bb_command() {
 set -u
 umask 077
 LOG=$PREFIX/var/log/bitcoin-buddy.log
-DESK=$HOME/.bitcoin-buddy/p2-number
+DB=$HOME/.bitcoin-buddy/bitcoin-buddy.db
 LOCK=$PREFIX/var/run/bitcoin-buddy.lock
 mkdir -p "${LOG%/*}" "${LOCK%/*}"
 
@@ -131,6 +131,8 @@ signal_cli() {
   proot-distro login "$BOX" -- env JAVA_OPTS=-Dorg.sqlite.lib.path=/opt/signal-cli/lib /opt/signal-cli/bin/signal-cli "$@"
 }
 running() { ! flock -n "$LOCK" true; }
+# The number P2's messages come from, once BB has read one.
+p2_number() { [ ! -e "$DB" ] || sqlite3 -readonly "$DB" 'SELECT number FROM p2'; }
 
 # BB exits when signal-cli closes the connection, so one loop starts both again.
 run() {
@@ -167,9 +169,9 @@ run() {
 case ${1:-} in
 start)
   if running; then echo 'Bitcoin Buddy is already running.'; exit; fi
-  if [ ! -e "$DESK" ]; then mkdir -p "${DESK%/*}" && echo "$NUMBER" >"$DESK"; fi
-  if [ "$(cat "$DESK")" != "$NUMBER" ]; then
-    echo "BB keeps the friends and lots of $(cat "$DESK"), so it does not run as $NUMBER. Run the install again." >&2
+  if ! p2=$(p2_number); then echo "bb could not read $DB." >&2; exit 1; fi
+  if [ -n "$p2" ] && [ "$p2" != "$NUMBER" ]; then
+    echo "BB keeps the friends and lots of $p2, so it does not run as $NUMBER. Run the install again." >&2
     exit 1
   fi
   termux-wake-lock
@@ -242,7 +244,6 @@ main() {
   install_bb
   if [ -x "$PREFIX/bin/bb" ]; then bb stop; fi
   install_bb_command
-  if [ -n "${NEW_DESK:-}" ]; then echo "$NUMBER" >"$DESK"; fi
   link_signal
   bb start
   say 'Bitcoin Buddy is installed.'
