@@ -1,14 +1,15 @@
 //! The one SQLite file.
 //!
-//! It keeps each lot ledger, each P1, each sender's screen, the messages the bot read and BB has
-//! not answered, the outbound queue, the backup key and backup holder, the kept spot, and the
-//! default minimum buy.
+//! It keeps each lot ledger, the referral commission sats of each locked lot, each P1, each
+//! sender's screen, the messages the bot read and BB has not answered, the outbound queue, the
+//! backup key and backup holder, the kept spot, and the default minimum buy.
 
 mod backup;
 mod lot_event;
 mod minimum_buy;
 mod outbound;
 mod p1;
+mod referral;
 mod spot;
 
 use std::fmt;
@@ -45,6 +46,10 @@ CREATE TRIGGER IF NOT EXISTS lot_event_is_never_changed BEFORE UPDATE ON lot_eve
 BEGIN SELECT RAISE(ABORT, 'a lot event is never changed'); END;
 CREATE TRIGGER IF NOT EXISTS lot_event_is_never_removed BEFORE DELETE ON lot_event
 BEGIN SELECT RAISE(ABORT, 'a lot event is never removed'); END;
+CREATE TABLE IF NOT EXISTS referral_commission (
+    sale INTEGER PRIMARY KEY REFERENCES lot_event (place),
+    sats INTEGER NOT NULL CHECK (sats >= 0)
+) STRICT;
 CREATE TABLE IF NOT EXISTS p1 (
     id INTEGER PRIMARY KEY,
     signal_number TEXT NOT NULL UNIQUE,

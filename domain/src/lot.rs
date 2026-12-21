@@ -7,7 +7,7 @@ use core::fmt;
 use core::str::FromStr;
 
 use crate::fiat_account::{FiatAccountId, FiatAccounts, Takes};
-use crate::money::{Fiat, FiatPerBitcoin, Sats, SignedSats};
+use crate::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedSats};
 use crate::{File, MainnetAddress, P1Id};
 
 /// An inventory lot, by the order the lots were recorded in.
@@ -955,6 +955,33 @@ impl Lot {
         let onchain_fees = self.payouts.values().filter_map(Payout::onchain_fee);
         let spent = onchain_fees.chain(self.acquisition_fee).sum();
         self.saleable_sats().less(spent)
+    }
+
+    /// Each P1C sale's referral commission sats, in the order the sales opened. `share` is the
+    /// referral share of a sale's P1, or None for a P1 who is not a P1C. When they would sum to
+    /// more than the gross profit sats, each is cut by the same fraction, to 0 when those are not
+    /// positive.
+    #[must_use]
+    pub fn referral_commission_sats(
+        &self,
+        share: impl Fn(P1Id) -> Option<Percent>,
+    ) -> BTreeMap<LotEventId, Sats> {
+        let base_price = self.recorded.base_price;
+        let shares = self.completed_purchases().filter_map(|(id, sale, _)| {
+            let bought = sale.fiat.sats_at(base_price);
+            let premium_sats = bought.max(sale.sats) - sale.sats;
+            Some((id, premium_sats.share(share(sale.p1)?)))
+        });
+        let shares: BTreeMap<_, _> = shares.collect();
+        let sum = shares.values().copied().sum();
+        let gross_profit_sats = self.gross_profit_sats().positive();
+        let allocate = |sats: Sats| match gross_profit_sats {
+            None => Sats::default(),
+            Some(gross) if sum <= gross => sats,
+            Some(gross) => sats.cut(gross, sum),
+        };
+        let allocated = shares.into_iter().map(|(id, sats)| (id, allocate(sats)));
+        allocated.collect()
     }
 }
 

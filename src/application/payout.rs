@@ -4,9 +4,9 @@
 use std::collections::BTreeMap;
 
 use crate::adapters::sqlite::{Error, Write};
-use crate::domain::MainnetAddress;
-use crate::domain::lot::{Lot, LotEvent, LotEventId, LotId, PayoutOutput, Time};
-use crate::domain::money::Sats;
+use crate::domain::lot::{Lot, LotEvent, LotEventId, LotId, LotState, PayoutOutput, Time};
+use crate::domain::money::{Percent, Sats};
+use crate::domain::{MainnetAddress, P1Id};
 use crate::ports::ElectrumRpc;
 
 /// The payout batch and its sats, or none when that lot has no unpaid sale allocation.
@@ -97,8 +97,35 @@ pub(super) fn acknowledge(
     let id = write.append(lot, now, acknowledgement)?;
     let returned_custody_reserve_sats =
         return_custody_reserve_payout_if_due(write, lot, electrum, now)?;
+    allocate_referral_commission_sats_if_locked(write, lot)?;
     Ok(Some(Recorded {
         id,
         returned_custody_reserve_sats,
     }))
+}
+
+/// A locked lot owes no payout, so the acknowledgement that leaves a lot locked is the one that
+/// locks it. A referring P1 deactivated by then gets 0%.
+fn allocate_referral_commission_sats_if_locked(
+    write: &mut Write<'_>,
+    lot: LotId,
+) -> Result<(), Error> {
+    let held = write.lot(lot)?;
+    let Some(held) = held.filter(|held| held.state() == LotState::Locked) else {
+        return Ok(());
+    };
+    let p1s = write.p1s()?;
+    let share = |sale_p1: P1Id| {
+        let (_, p1c) = p1s.iter().find(|(id, _)| *id == sale_p1)?;
+        let introduction = p1c.introduction.as_ref()?;
+        let number = &introduction.referring_p1;
+        let referring = p1s.iter().find(|(_, p1)| p1.signal_number == *number);
+        let active = referring.is_some_and(|(_, p1)| !p1.deactivated);
+        Some(if active {
+            introduction.referral_share.get()
+        } else {
+            Percent::hundredths(0)
+        })
+    };
+    write.allocate_referral_commission_sats(&held.referral_commission_sats(share))
 }
