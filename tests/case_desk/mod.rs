@@ -11,7 +11,7 @@ use bitcoin_buddy::domain::lot::{
     CustodyReservePayout, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering,
     Recorded, SaleState, Screenshot, Sending, Time,
 };
-use bitcoin_buddy::domain::money::{FiatPerBitcoin, SignedSats};
+use bitcoin_buddy::domain::money::{FiatPerBitcoin, Sats, SignedSats};
 use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{
     File, MainnetAddress, Message, NewIntroduction, NewP1, Sender, SignalNumber,
@@ -321,6 +321,11 @@ impl Desk {
                     let p2_profit_sats = self.bb.p2_profit_sats(LotId(1)).unwrap();
                     p2_profit_sats.map_or_else(|| "none".into(), signed)
                 }
+                ("referral_commission_sats", _) => {
+                    let sales = self.bb.referral_commission_sats(LotId(1)).unwrap();
+                    let of_the_lot = |sales: BTreeMap<_, Sats>| sales.into_values().sum::<Sats>();
+                    sales.map_or_else(|| "none".into(), |sales| sats(of_the_lot(sales)))
+                }
                 (_, Some(sales)) => {
                     let state = |sale: &String| (sale.clone(), sale_state(self.state_of(sale)));
                     Value::Table(sales.keys().map(state).collect())
@@ -445,6 +450,10 @@ fn figure(lot: &Lot, read: &str) -> Value {
         _ => panic!("{read}"),
     };
     i64::try_from(figure).unwrap().into()
+}
+
+fn sats(sats: Sats) -> Value {
+    i64::try_from(sats.get()).unwrap().into()
 }
 
 fn signed(sats: SignedSats) -> Value {
