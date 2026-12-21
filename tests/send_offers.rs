@@ -6,6 +6,7 @@ use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{Answer, Reason};
 use bitcoin_buddy::application::{Bb, Due, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Screenshot, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
@@ -152,8 +153,11 @@ fn spot(fiat_per_bitcoin: u64) -> FiatPerBitcoin {
     FiatPerBitcoin::per_bitcoin(fiat_per_bitcoin.into()).unwrap()
 }
 
+/// A desk where P2 picked rupees.
 fn open(folder: &Folder) -> Bb {
-    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    bb.set_desk_currency(Currency::Rupees).unwrap();
+    bb
 }
 
 fn send(to: &str, body: &str, file: Option<SendFile>, at: i64) -> Send {

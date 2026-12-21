@@ -12,6 +12,7 @@ use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{Answer, MessageTimer, Reason, SignalCli};
 use bitcoin_buddy::application::{BackupHolder, BackupKey, Bb, Due};
 use bitcoin_buddy::dev::{FakeClock, FakeSignalCli};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::lot::{CustodyMode, LotId, LotState, Time};
 use bitcoin_buddy::domain::money::{Fiat, Sats};
 use bitcoin_buddy::domain::{Attachment, Message, NewP1, SendFile, Sender, SignalNumber};
@@ -93,8 +94,11 @@ fn march(day: i64, hour: i64, minute: i64) -> Time {
     at((day - 1) * 24 + hour, minute)
 }
 
+/// A desk where P2 picked rupees.
 fn open(folder: &Folder) -> Bb {
-    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    bb.set_desk_currency(Currency::Rupees).unwrap();
+    bb
 }
 
 /// The files' bytes come beside the sends, in the order sent.
@@ -520,7 +524,8 @@ async fn a_desk_where_bb_was_killed_right_after_p2_recorded_the_second_lot() -> 
     timeout(WAIT, connected).await.unwrap();
     let mut note_to_self = SignalCli::connect_as(fake.url(), p2.clone()).await.unwrap();
     let mut last = None;
-    for text in SECOND_LOT_RECORDED.split(' ') {
+    let rupees_picked = ["menu", "2"].into_iter();
+    for text in rupees_picked.chain(SECOND_LOT_RECORDED.split(' ')) {
         note_to_self.send(&p2, text).await.unwrap();
         let reply = timeout(WAIT, note_to_self.receive()).await;
         last = reply.unwrap().unwrap().text;

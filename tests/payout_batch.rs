@@ -14,6 +14,7 @@ use bitcoin_buddy::adapters::signal_cli::SignalCli;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, FixedSpot, FixtureDaemon};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, Offering, Recorded, Sending, Time,
@@ -88,8 +89,11 @@ fn the_worked_lot_recorded_on_1_march(folder: &Folder) -> Bb {
     bb
 }
 
+/// A desk where P2 picked rupees.
 fn open(folder: &Folder) -> Bb {
-    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    bb.set_desk_currency(Currency::Rupees).unwrap();
+    bb
 }
 
 /// Wren's purchase of 50,000 sats for 4,200 fiat, confirmed at `at`.

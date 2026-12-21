@@ -1,5 +1,6 @@
 mod buy;
 mod desk;
+mod desk_currency;
 mod faq;
 mod friends;
 mod inventory;
@@ -36,6 +37,10 @@ enum P1Screen<'a> {
 
 #[derive(Debug)]
 enum P2Screen {
+    /// P2's screen until P2 picks the desk currency, and whether BB has shown it.
+    DeskCurrencyPick {
+        shown: bool,
+    },
     Main,
     Inventory(inventory::Screen),
     Friends(friends::Screen),
@@ -306,6 +311,7 @@ pub(super) fn pay_screen_text(open: OpenSale<'_>, currency: Currency) -> String 
 impl P2Screen {
     fn stored(&self) -> String {
         match self {
+            Self::DeskCurrencyPick { .. } => desk_currency::STORED.to_owned(),
             Self::Main => "P2 main".to_owned(),
             Self::Inventory(screen) => screen.stored(),
             Self::Friends(screen) => screen.stored(),
@@ -351,8 +357,12 @@ pub(super) fn answer(
     let now = oracle.now;
     Ok(match sender {
         ActiveSender::P2 if !skipping || is_menu(text) => {
-            let currency = write.desk_currency()?;
-            let screen = stored.and_then(|stored| P2Screen::from_stored(stored, currency));
+            let screen = match write.picked_desk_currency()? {
+                None => Some(P2Screen::DeskCurrencyPick {
+                    shown: stored == Some(desk_currency::STORED),
+                }),
+                Some(currency) => stored.and_then(|stored| P2Screen::from_stored(stored, currency)),
+            };
             let files = &message.files;
             let (screen, reply) = p2(screen, text, files, number, write, oracle, electrum)?;
             Answer {
@@ -399,10 +409,11 @@ fn p2(
 ) -> Result<(P2Screen, String), Error> {
     let now = oracle.now;
     let main = |write: &Write<'_>| Ok::<_, Error>((P2Screen::Main, p2_main_menu(write)?));
-    if is_menu(text) {
-        return main(write);
-    }
     Ok(match (screen, text) {
+        (Some(P2Screen::DeskCurrencyPick { shown }), _) => {
+            desk_currency::answer(shown, text, write)?
+        }
+        _ if is_menu(text) => main(write)?,
         (Some(P2Screen::Main), "1") => open_sales::open(write)?,
         (Some(P2Screen::Main), "2") => {
             let (screen, reply) = payouts::open();

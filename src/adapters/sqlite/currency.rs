@@ -7,6 +7,12 @@ use crate::domain::currency::Currency;
 const NAMES: [(Currency, &str); 2] = [(Currency::Rupees, "rupees"), (Currency::Dollars, "dollars")];
 
 impl Write<'_> {
+    /// The desk currency P2 picked, or none before P2 picks.
+    pub(crate) fn picked_desk_currency(&self) -> Result<Option<Currency>, Error> {
+        picked_desk_currency(&self.transaction)
+    }
+
+    /// The desk currency. Rupees before P2 picks, when BB shows and records nothing in it.
     pub(crate) fn desk_currency(&self) -> Result<Currency, Error> {
         desk_currency(&self.transaction)
     }
@@ -25,12 +31,15 @@ impl Write<'_> {
 }
 
 pub(super) fn desk_currency(connection: &Connection) -> Result<Currency, Error> {
+    Ok(picked_desk_currency(connection)?.unwrap_or_default())
+}
+
+fn picked_desk_currency(connection: &Connection) -> Result<Option<Currency>, Error> {
     let name = connection.query_row("SELECT name FROM desk_currency", (), |row| {
         row.get::<_, String>(0)
     });
-    let Some(name) = name.optional()? else {
-        return Ok(Currency::default());
-    };
-    let named = NAMES.iter().find(|(_, each)| *each == name);
-    Ok(named.expect("BB reads only the desk currency it wrote").0)
+    Ok(name.optional()?.map(|name| {
+        let named = NAMES.iter().find(|(_, each)| *each == name);
+        named.expect("BB reads only the desk currency it wrote").0
+    }))
 }

@@ -10,6 +10,7 @@ use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::dev::{FakeClock, FixtureDaemon};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     ExternalSale, LotEvent, LotEventId, LotId, LotState, Offering, Recorded, Sending, Time,
@@ -645,6 +646,7 @@ fn a_restored_lots_payout_batch_says_to_check_the_inventory_wallet_before_paying
     let folder = Folder::fresh();
     let path = folder.path().join("bitcoin-buddy.db");
     let mut bb = Bb::open(&path).unwrap();
+    bb.set_desk_currency(Currency::Rupees).unwrap();
     bb.record_lot(the_worked_lot(), Time(0)).unwrap().unwrap();
     let mut database = Database::open(&path).unwrap();
     database

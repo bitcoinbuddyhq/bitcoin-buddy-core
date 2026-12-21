@@ -7,6 +7,7 @@ use batches::{batch, batches};
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
@@ -205,8 +206,11 @@ fn each_way(sats: u64, fiat: u64) -> [ExternalSale; 2] {
     [send_now(sats, fiat), send_later(sats, fiat)]
 }
 
+/// A desk where P2 picked rupees.
 fn open(folder: &Folder) -> Bb {
-    Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap()
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    bb.set_desk_currency(Currency::Rupees).unwrap();
+    bb
 }
 
 fn the_worked_lot(bb: &mut Bb) {

@@ -5,6 +5,7 @@ mod support;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
@@ -200,9 +201,11 @@ fn offered_lot() -> Recorded {
     }
 }
 
+/// A fresh desk where P2 picked rupees.
 fn fresh() -> (Folder, Bb) {
     let folder = Folder::fresh();
-    let bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    bb.set_desk_currency(Currency::Rupees).unwrap();
     (folder, bb)
 }
 

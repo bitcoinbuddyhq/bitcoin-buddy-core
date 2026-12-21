@@ -7,6 +7,7 @@ use std::path::Path;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
@@ -66,11 +67,13 @@ impl Desk {
         let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/spec/cases");
         let read = |name| fs::read_to_string(cases.join(name)).unwrap();
         let folder = Folder::fresh();
+        let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+        bb.set_desk_currency(Currency::Rupees).unwrap();
         Self {
             cases: (read("worked-lot.toml") + &read("lot.toml"))
                 .parse()
                 .unwrap(),
-            bb: Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap(),
+            bb,
             _folder: folder,
         }
     }

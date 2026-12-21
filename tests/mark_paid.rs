@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{
     CustodyMode, LotEvent, LotId, Offering, Recorded, SaleState, Time,
@@ -104,8 +105,11 @@ fn database_file(folder: &Folder) -> PathBuf {
     folder.path().join("bitcoin-buddy.db")
 }
 
+/// A desk where P2 picked rupees.
 fn open(folder: &Folder) -> Bb {
-    Bb::open(&database_file(folder)).unwrap()
+    let mut bb = Bb::open(&database_file(folder)).unwrap();
+    bb.set_desk_currency(Currency::Rupees).unwrap();
+    bb
 }
 
 type OpenSale = (u64, u128, Option<String>);

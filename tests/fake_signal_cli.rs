@@ -16,6 +16,7 @@ use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{BackupHolder, BackupKey, Bb, restore};
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, FixedSpot, Sent, terminal};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, Lot, LotId, Offering, Recorded, SaleState, Screenshot, Sending, Time,
@@ -167,6 +168,13 @@ Current: 1,066,666 sats left, Rs. 80,000 to recover
 
 type Bot = JoinHandle<Result<Infallible, bot::Error>>;
 
+/// The desk in `folder`, where P2 picked rupees.
+fn desk(folder: &Folder) -> Result<Bb, Box<dyn Error>> {
+    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    bb.set_desk_currency(Currency::Rupees)?;
+    Ok(bb)
+}
+
 async fn start(fake: &FakeSignalCli, folder: &Folder) -> Result<Bot, Box<dyn Error>> {
     start_on(fake, folder, SystemClock, NoSpot).await
 }
@@ -177,7 +185,7 @@ async fn start_on(
     clock: impl Clock + 'static,
     oracle: impl PriceOracle + 'static,
 ) -> Result<Bot, Box<dyn Error>> {
-    let bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    let bb = desk(folder)?;
     let signal = SignalCli::connect(fake.url()).await?;
     Ok(tokio::spawn(bot::serve(signal, bb, clock, oracle)))
 }
@@ -193,7 +201,7 @@ fn the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(
     folder: &Folder,
     p2: &SignalNumber,
 ) -> Result<age::x25519::Identity, Box<dyn Error>> {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    let mut bb = desk(folder)?;
     let secret = age::x25519::Identity::generate();
     bb.set_backup_key(&secret.to_public().to_string().parse::<BackupKey>().unwrap())?;
     bb.set_backup_holder(&BackupHolder::new(HOLDER.parse()?, p2).unwrap())?;
@@ -252,7 +260,7 @@ fn wren_on_the_pay_screen_of_46480(
     folder: &Folder,
     p2: &SignalNumber,
 ) -> Result<(), Box<dyn Error>> {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    let mut bb = desk(folder)?;
     bb.add_p1(wren())?.ok_or("Wren is not added")?;
     p2_wrote_at(&mut bb, p2, WORKED_LOT_RECORDED, Time(0))?;
     let oracle = FixedSpot::new(Some(FiatPerBitcoin::per_bitcoin(8_000_000.into())?));
@@ -287,7 +295,7 @@ fn wren_on_the_pay_screen_of_46480(
 /// Ada, in custody mode, on an offer of fiat 10,000, with BB stopped. P2 has written to BB, so an
 /// I've-paid notice has a recipient.
 fn ada_on_an_offer_of_10000(folder: &Folder, p2: &SignalNumber) -> Result<(), Box<dyn Error>> {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    let mut bb = desk(folder)?;
     p2_wrote_at(&mut bb, p2, "menu", Time(0))?;
     let ada = NewP1 {
         signal_number: P1.parse()?,
@@ -336,7 +344,7 @@ fn ada_bea_and_cid_with_bea_deactivated(
     folder: &Folder,
     p2: &SignalNumber,
 ) -> Result<(), Box<dyn Error>> {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    let mut bb = desk(folder)?;
     p2_wrote_at(&mut bb, p2, ADA_BEA_AND_CID_WITH_BEA_DEACTIVATED, Time(0))
 }
 
@@ -990,7 +998,7 @@ async fn a_stop_right_after_the_write_that_adds_ada_sends_the_welcome_once_after
     let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let mut ada = SignalCli::connect_as(fake.url(), ada_number.clone()).await?;
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    let mut bb = desk(&folder)?;
     let from_p2 = |text: &str| Message {
         sender: Sender::P2(p2.clone()),
         text: Some(text.to_owned()),
@@ -1068,9 +1076,7 @@ async fn the_bot_with_the_fixed_spot_fake_at_8000000_shows_that_spot_on_a_p1s_ch
     let p2: SignalNumber = P2.parse()?;
     let wren_number: SignalNumber = WREN.parse()?;
     let folder = Folder::fresh();
-    Bb::open(&folder.path().join("bitcoin-buddy.db"))?
-        .add_p1(wren())?
-        .ok_or("Wren is not added")?;
+    desk(&folder)?.add_p1(wren())?.ok_or("Wren is not added")?;
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let mut wren = SignalCli::connect_as(fake.url(), wren_number).await?;
     let oracle = FixedSpot::new(Some(FiatPerBitcoin::per_bitcoin(8_000_000.into())?));
@@ -1268,7 +1274,7 @@ async fn a_backup_goes_to_the_backup_holder_when_it_falls_due_while_a_kept_send_
     let ada_number: SignalNumber = P1.parse()?;
     let folder = Folder::fresh();
     the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(&folder, &p2)?;
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    let mut bb = desk(&folder)?;
     p2_wrote_at(&mut bb, &p2, ADD_ADA, at(15, 0))?;
     drop(bb);
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
@@ -1299,7 +1305,7 @@ async fn a_backup_falling_due_while_another_send_waits_for_signal_clis_answer_gi
     let holder_number: SignalNumber = HOLDER.parse()?;
     let folder = Folder::fresh();
     let secret = the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(&folder, &p2)?;
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    let mut bb = desk(&folder)?;
     let to_the_confirm = format!("{ADD_ADA} {TO_THE_SECOND_LOTS_CONFIRM}");
     p2_wrote_at(&mut bb, &p2, &to_the_confirm, at(15, 0))?;
     drop(bb);
@@ -1333,7 +1339,7 @@ async fn a_backup_due_with_a_payout_batch_holds_that_batch() -> Result<(), Box<d
     let holder_number: SignalNumber = HOLDER.parse()?;
     let folder = Folder::fresh();
     let secret = the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(&folder, &p2)?;
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+    let mut bb = desk(&folder)?;
     bb.record_external_sale(LotId(1), a_send_now_sale(), at(16, 0))?;
     drop(bb);
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2).await?;
@@ -1374,7 +1380,7 @@ async fn a_backup_and_a_payout_batch_that_fall_due_at_1500_go_in_that_order_when
         let holder_number: SignalNumber = HOLDER.parse()?;
         let folder = Folder::fresh();
         let secret = the_worked_lot_recorded_at_1500_after_a_backup_sent_at_1400(&folder, &p2)?;
-        let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db"))?;
+        let mut bb = desk(&folder)?;
         bb.backup_due(at(16, 0))?;
         answer_sends(&mut bb);
         bb.record_external_sale(LotId(1), a_send_now_sale(), at(on_8_march + 14, 0))?;

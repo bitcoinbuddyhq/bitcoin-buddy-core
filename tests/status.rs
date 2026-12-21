@@ -4,6 +4,7 @@ mod support;
 
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, Offering, Recorded, Screenshot, Sending, Time,
@@ -165,6 +166,7 @@ fn p2_confirms_the_fiat_of_every_open_sale(bb: &mut Bb, now: Time) {
 
 fn desk_with(folder: &Folder, lots: &[Recorded]) -> (Bb, FixedSpot) {
     let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
+    bb.set_desk_currency(Currency::Rupees).unwrap();
     for lot in lots {
         bb.record_lot(lot.clone(), Time(0)).unwrap();
     }
