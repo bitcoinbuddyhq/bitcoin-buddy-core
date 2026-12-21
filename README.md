@@ -22,7 +22,7 @@ Install Termux from [F-Droid](https://f-droid.org/packages/com.termux/), open it
 curl -fsSL https://raw.githubusercontent.com/bitcoinbuddyhq/bitcoin-buddy-core/main/scripts/install.sh | bash
 ```
 
-[`scripts/install.sh`](scripts/install.sh) asks for your Signal number and your name, installs signal-cli, builds BB, links Signal, and starts both. You need a second screen to scan the link code. Run the command again to upgrade. `bb start`, `bb stop`, and `bb log` control BB after that.
+[`scripts/install.sh`](scripts/install.sh) asks for your Signal number and your name, installs signal-cli, builds BB, links Signal, and starts both. You need a second screen to scan the link code. Run the command again to upgrade. Until BB is published as a binary, an upgrade may need a fresh `~/.bitcoin-buddy`, which starts the desk again. `bb start`, `bb stop`, and `bb log` control BB after that.
 
 ## Development & checks
 

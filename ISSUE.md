@@ -258,17 +258,17 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 ## PR 37
 
-- [`install.sh:170`](scripts/install.sh): `bb start` returns before the loop it starts takes the lock, so a `bb stop` right after it says BB is not running, and BB then starts. Codex and Grok.
-- [`install.sh:158`](scripts/install.sh): While the loop stops signal-cli after BB exits, it ignores TERM, so a `bb stop` in that second is lost and BB starts again 10 seconds later. Codex.
-- [`install.sh:60`](scripts/install.sh): An upgrade asks for P2's name again and does not use it, because the phone is already linked. Codex.
-- [`install.sh:222`](scripts/install.sh): The link code is saved over a file named `bitcoin-buddy-link.png` already in Downloads, and that file is then deleted. Codex and Grok.
-- [`install.sh:112`](scripts/install.sh): A build stopped part way leaves its folder and partial `target`, and each rerun makes another. Codex and Grok.
-- [`install.sh:30`](scripts/install.sh): Once cargo is installed the check needs 1.5 GB, and its message says 1 GB. Grok.
-- [`install.sh:181`](scripts/install.sh): After the loop alone is killed by hand, `bb stop` says BB is not running and keeps Termux's wake lock, and signal-cli and BB can outlive it. Android stops all of Termux, wake lock included. Grok and CodeRabbit.
-- [`install.sh:245`](scripts/install.sh): Two installers run at once on one phone share `bb`, so the first can say BB is installed while the second's number runs. CodeRabbit.
-- [`install.sh:233`](scripts/install.sh): A code scanned by another account links that account, and a new code leaves that link in place. Signal lists it under that account's Linked devices. CodeRabbit.
-- [`install.sh:201`](scripts/install.sh): The boot hook and `bb` exist before Signal is linked, so a start before linking restarts signal-cli every 10 seconds. `bb start` says BB is starting, not that it answers. Grok and CodeRabbit.
-- [`install.sh:150`](scripts/install.sh): Another program that takes port 7583 after the check and before signal-cli binds it gets BB's connection. CodeRabbit.
+- [`install.sh:174`](scripts/install.sh): `bb start` returns before the loop it starts takes the lock, so a `bb stop` right after it says BB is not running, and BB then starts. Codex and Grok.
+- [`install.sh:162`](scripts/install.sh): While the loop stops signal-cli after BB exits, it ignores TERM, so a `bb stop` in that second is lost and BB starts again 10 seconds later. Codex.
+- [`install.sh:61`](scripts/install.sh): An upgrade asks for P2's name again and does not use it, because the phone is already linked. Codex.
+- [`install.sh:226`](scripts/install.sh): The link code is saved over a file named `bitcoin-buddy-link.png` already in Downloads, and that file is then deleted. Codex and Grok.
+- [`install.sh:113`](scripts/install.sh): A build stopped part way leaves its folder and partial `target`, and each rerun makes another. Codex and Grok.
+- [`install.sh:31`](scripts/install.sh): Once cargo is installed the check needs 1.5 GB, and its message says 1 GB. Grok.
+- [`install.sh:185`](scripts/install.sh): After the loop alone is killed by hand, `bb stop` says BB is not running and keeps Termux's wake lock, and signal-cli and BB can outlive it. Android stops all of Termux, wake lock included. Grok and CodeRabbit.
+- [`install.sh:249`](scripts/install.sh): Two installers run at once on one phone share `bb`, so the first can say BB is installed while the second's number runs. CodeRabbit.
+- [`install.sh:237`](scripts/install.sh): A code scanned by another account links that account, and a new code leaves that link in place. Signal lists it under that account's Linked devices. CodeRabbit.
+- [`install.sh:205`](scripts/install.sh): The boot hook and `bb` exist before Signal is linked, so a start before linking restarts signal-cli every 10 seconds. `bb start` says BB is starting, not that it answers. Grok and CodeRabbit.
+- [`install.sh:151`](scripts/install.sh): Another program that takes port 7583 after the check and before signal-cli binds it gets BB's connection. CodeRabbit.
 - Not settled: BB cannot follow a change of P2's own Signal number, as its `p2` row, P2's screen, and queued sends stay on the old number. The installer refuses a new number for an existing folder. Codex, Grok, and CodeRabbit.
 
 ## PR 38

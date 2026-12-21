@@ -1,7 +1,8 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Installs Bitcoin Buddy on P2's Android phone, in Termux, and starts it:
 #   curl -fsSL https://raw.githubusercontent.com/bitcoinbuddyhq/bitcoin-buddy-core/main/scripts/install.sh | bash
-# Run it again to upgrade or to finish an install that stopped. It keeps the database and the Signal link.
+# Run it again to upgrade or to finish an install that stopped. It keeps the Signal link and the database.
+# Until BB is published as a binary, an upgrade may need a fresh ~/.bitcoin-buddy, since BB keeps no older schema.
 # BB_REF=<branch or commit> installs that version in place of main.
 set -euo pipefail
 
@@ -130,14 +131,18 @@ mkdir -p "${LOG%/*}" "${LOCK%/*}"
 signal_cli() {
   proot-distro login "$BOX" -- env JAVA_OPTS=-Dorg.sqlite.lib.path=/opt/signal-cli/lib /opt/signal-cli/bin/signal-cli "$@"
 }
-running() { ! flock -n "$LOCK" true; }
+# A shared lock, so two checks at once do not see each other as BB.
+running() { ! flock -n -s "$LOCK" true; }
 # The number P2's messages come from, once BB has read one.
 p2_number() { [ ! -e "$DB" ] || sqlite3 -readonly "$DB" 'SELECT number FROM p2'; }
 
 # BB exits when signal-cli closes the connection, so one loop starts both again.
 run() {
   exec 9>>"$LOCK"
-  flock -n 9 || exit 0
+  if ! flock -w 5 9; then
+    echo "$(date '+%F %T') BB is already running, so this start stops."
+    exit 0
+  fi
   echo $$ >"$LOCK"
   while :; do
     if (exec 8<>/dev/tcp/127.0.0.1/7583) 2>/dev/null; then
@@ -146,8 +151,7 @@ run() {
       signal_cli -a "$NUMBER" --trust-new-identities always \
         daemon --tcp 127.0.0.1:7583 --receive-mode=manual --no-receive-stdout 9>&- &
       daemon=$!
-      for _ in $(seq 60); do
-        kill -0 "$daemon" 2>/dev/null || break
+      while kill -0 "$daemon" 2>/dev/null; do
         if (exec 8<>/dev/tcp/127.0.0.1/7583) 2>/dev/null; then
           bitcoin-buddy 9>&-
           break
