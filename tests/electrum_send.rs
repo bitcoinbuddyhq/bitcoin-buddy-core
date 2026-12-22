@@ -722,6 +722,50 @@ fn the_weekly_batch_includes_both_sales_after_pay_now_signed_nothing() {
 }
 
 #[test]
+fn a_batch_falling_due_includes_the_same_lot_s_unsigned_allocation() {
+    let mut desk = Desk::on("desk_plugin_on");
+    desk.runs(&["record_worked_lot"]);
+    desk.bb
+        .record_external_sale(LotId(1), send_now(), Time(24 * HOUR))
+        .unwrap()
+        .unwrap();
+    for hour in 168..192 {
+        desk.bb.payouts_due(Time(hour * HOUR)).unwrap();
+    }
+    let second_sale = ExternalSale {
+        send: Sending::Now {
+            recipient: XY2K.parse().unwrap(),
+        },
+        ..send_now()
+    };
+    desk.bb
+        .record_external_sale(LotId(1), second_sale, Time(192 * HOUR))
+        .unwrap()
+        .unwrap();
+    for hour in 192..336 {
+        desk.bb.payouts_due(Time(hour * HOUR)).unwrap();
+    }
+    let before = told_to_sign(&desk).len();
+    desk.daemon().signs_each_with(2_000.into());
+
+    desk.now = Time(336 * HOUR);
+    desk.bb.payouts_due(desk.now).unwrap();
+    desk.p2("menu").unwrap();
+    desk.p2("2").unwrap();
+
+    assert_eq!(
+        (
+            told_to_sign(&desk).split_off(before),
+            desk.p2("1").unwrap().as_str()
+        ),
+        (
+            vec![sign(&[(AR0S, 50_000), (XY2K, 50_000)])],
+            "Choose the payout batch to open.\n1. Lot 1 — 100,000 sats\n0. Go back"
+        )
+    );
+}
+
+#[test]
 fn retry_due_payouts_does_not_send_a_payout_the_daemon_gave_no_answer_for_again_within_the_hour() {
     let mut desk = with_the_purchase();
     desk.daemon().answers_sign(SignAnswer::NoAnswer);

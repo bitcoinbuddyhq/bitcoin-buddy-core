@@ -364,21 +364,25 @@ impl<E: ElectrumRpc> Bb<E> {
         let mut retries = Vec::with_capacity(lots.len());
         let mut next = None;
         for (id, lot) in &lots {
-            let mut due = lot.due_allocations(now);
+            let due = lot.due_allocations(now);
             let earlier = lot.due_allocations(retry_through);
-            due.retain(|allocation, _| !earlier.contains_key(allocation));
             if let Some(PayoutRetry::Batch(unsigned)) = self.unsigned.get_mut(id) {
                 let unpaid = lot.unpaid_allocations();
                 unsigned.retain(|allocation, _| unpaid.contains_key(allocation));
-                due.retain(|allocation, _| !unsigned.contains_key(allocation));
                 if unsigned.is_empty() {
                     self.unsigned.remove(id);
                 }
             }
-            if !due.is_empty() {
+            let retry = self.unsigned.get(id);
+            let falling_due = due.keys().any(|allocation| {
+                !earlier.contains_key(allocation)
+                    && !matches!(retry, Some(PayoutRetry::Batch(unsigned)) if unsigned.contains_key(allocation))
+            });
+            if falling_due {
                 self.send_batch(*id, lot, due, now)?;
+            } else {
+                retries.push((*id, lot, earlier));
             }
-            retries.push((*id, lot, earlier));
             next = next.into_iter().chain(lot.next_payout_batch_due(now)).min();
         }
         for (id, lot, mut due) in retries {
