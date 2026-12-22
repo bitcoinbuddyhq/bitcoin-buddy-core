@@ -70,7 +70,7 @@ A restored lot is one a backup held when P2 restored it ([backup](backup.md#rest
 
 ## Restart
 
-A payout batch or a custody-reserve payout that is returned or sent is a lot event ([lot](lot.md)), and Payouts lists each one not yet acknowledged ([menu](menu.md)). The retry-due-payouts command returns, or with the plugin on sends, each payout that is due and not yet returned or sent. The clock sends it when BB starts, and every hour after that. So a payout that fell due while BB was stopped, or a due payout that the Electrum daemon did not sign, goes out later, and the acknowledgement or the reserve address that made it due stays recorded. With the plugin on, see [Pay now](electrum-plugin.md#payout-send) and [stops during a send](electrum-plugin.md#restart). P2 does not pay a sent payout again from other coins, because its transaction can still confirm.
+A payout batch or a custody-reserve payout that is returned or sent is a lot event ([lot](lot.md)), and Payouts lists each one not yet acknowledged ([menu](menu.md)). The retry-due-payouts command returns, or with the plugin on sends, each payout that is due and not yet returned or sent. The clock sends it when BB starts, and every hour after that. So a payout that fell due while BB was stopped, or a due payout that the Electrum daemon did not sign, goes out later, and the acknowledgement or the reserve address that made it due stays recorded. With the plugin on, see [Pay now](electrum-plugin.md#payout-send) and [stops during a send](electrum-plugin.md#restart). P2 does not pay a sent payout again from other coins, because its transaction can still confirm. The one exception is a payout whose deposit was replaced ([stops during a send](electrum-plugin.md#restart)).
 
 ## Seams
 
