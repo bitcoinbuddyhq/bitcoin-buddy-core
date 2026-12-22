@@ -321,3 +321,9 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`mark_paid.rs:89`](tests/mark_paid.rs): The file opens its desk through `rupee_desk::open` and reads the events through its own `database_file`, so two places name `bitcoin-buddy.db`. A change to one alone makes the assertion read an empty database. Codex.
 - [`README.md:26`](tests/README.md): The `tests/rupee_desk/` row says the helper opens the desk's database file. It also sets the desk currency to rupees. Codex.
+
+## PR 46
+
+- [`expire_offer.rs:449`](tests/expire_offer.rs): Wren's `1` is sent after BB's signal-cli connection subscribes. No case covers a message that Signal holds while BB is not connected, because the fake signal-cli keeps no backlog. Codex.
+- [`expire_offer.rs:471`](tests/expire_offer.rs): No case shows that BB records the offer expiry before it makes a backup that is due at the same time. Codex.
+- [`expire_offer.rs:187`](tests/expire_offer.rs): No case stops BB after it expires the offers of the first of two due lots and before it expires those of the second. Codex.
