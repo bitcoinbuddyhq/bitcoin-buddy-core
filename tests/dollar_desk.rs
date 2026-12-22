@@ -188,12 +188,12 @@ fn wren_sends(bb: &mut Bb, oracle: &FixedSpot, text: &str) -> Option<String> {
     receive(bb, Sender::Other(WREN.parse().unwrap()), text, oracle)
 }
 
-/// The lines above the rows of the price screen Wren's Buy `row` shows.
 fn figures_on_buy(row: &str) -> Vec<String> {
     let (_folder, mut bb, oracle) = wren_on_the_p1_main_menu();
     wren_sends(&mut bb, &oracle, "1");
     let shown = wren_sends(&mut bb, &oracle, row).unwrap();
-    shown.lines().take(5).map(str::to_owned).collect()
+    let above_the_rows = shown.lines().take_while(|line| !line.is_empty());
+    above_the_rows.map(str::to_owned).collect()
 }
 
 fn lots(bb: &Bb) -> Vec<(LotId, LotState, Fiat, Sats)> {

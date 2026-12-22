@@ -97,8 +97,6 @@ fn with_the_worked_lot_and(p1: NewP1, folder: &Folder) -> Bb {
     bb
 }
 
-/// Wren opens a sale of `fiat` at spot 8,000,000 per bitcoin, and P2 confirms its fiat. What BB
-/// then sends Wren.
 fn purchases(bb: &mut Bb, fiat: u64, at: Time) -> String {
     let wren = WREN.parse().unwrap();
     let oracle = FixedSpot::new(Some(per_bitcoin(8_000_000)));
@@ -131,7 +129,6 @@ fn saying(message: &str) -> &str {
     message.lines().last().unwrap()
 }
 
-/// The lines of the last message to a P1 in custody mode who purchases each of `fiat` in turn.
 fn shown_after(base_premium: &str, fiat: &[u64]) -> String {
     let folder = Folder::fresh();
     let mut bb = with_the_worked_lot_and(in_custody(base_premium), &folder);
@@ -199,8 +196,6 @@ fn a_purchase_confirmed_30_days_before_is_outside_the_30_day_volume_and_keeps_it
     );
 }
 
-/// The worked self-custody P1's purchase of 560,000 sats in a payout batch BB returned, with every
-/// earlier send answered.
 fn with_the_batch_returned() -> Desk {
     let mut desk = Desk::at("p1_sale_confirmed");
     answer_sends_with_recipients(&mut desk.bb);
@@ -334,8 +329,6 @@ fn the_second_purchase_s_batch_acknowledged_first_leaves_each_purchase_its_own_s
 
 type OnDesk = Desk<FixtureDaemon>;
 
-/// The worked self-custody P1's purchase of 560,000 sats unpaid with the Electrum plugin on, and
-/// every earlier send answered.
 fn with_the_plugin_on() -> OnDesk {
     let mut desk = Desk::on("on_settlement_pending");
     answer_sends_with_recipients(&mut desk.bb);

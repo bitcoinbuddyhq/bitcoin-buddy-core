@@ -3,35 +3,24 @@ use std::collections::BTreeMap;
 use super::{Error, SendId, Write};
 use crate::domain::P1Id;
 
-/// How a finished announcement went. A copy a deactivation removed is neither sent nor failed.
+/// A copy a deactivation removed is neither sent nor failed.
 #[derive(Debug, Default)]
 pub(crate) struct AnnouncementResult {
     pub(crate) sent: usize,
-    /// The nickname of each P1 it failed for, in the order P2 added them.
     pub(crate) failed: Vec<String>,
 }
 
 impl Write<'_> {
-    /// Records `copies`, each send with the P1 it goes to, as one announcement. The id of its
-    /// first send names it.
     pub(crate) fn record_announcement(&mut self, copies: &[(SendId, P1Id)]) -> Result<(), Error> {
+        let Some((announcement, _)) = copies.first() else {
+            return Ok(());
+        };
         for (send, p1) in copies {
             self.transaction.execute(
                 "INSERT INTO announcement_copy (send, announcement, p1) VALUES (?1, ?2, ?3)",
-                (send.0, copies[0].0.0, p1.0),
+                (send.0, announcement.0, p1.0),
             )?;
         }
-        Ok(())
-    }
-
-    /// Records signal-cli's answer when `send` is an announcement's copy. An answer to a copy that
-    /// has already left the outbound queue records nothing.
-    pub(crate) fn copy_answered(&mut self, send: SendId, accepted: bool) -> Result<(), Error> {
-        self.transaction.execute(
-            "UPDATE announcement_copy SET accepted = ?2
-            WHERE send = ?1 AND send IN (SELECT id FROM outbound)",
-            (send.0, accepted),
-        )?;
         Ok(())
     }
 

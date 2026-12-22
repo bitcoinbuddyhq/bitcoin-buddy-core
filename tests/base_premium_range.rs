@@ -141,7 +141,6 @@ fn percents(lowest: &str, highest: &str) -> (String, String) {
     (lowest.to_owned(), highest.to_owned())
 }
 
-/// A desk where P2 set the range from `lowest` to `highest`.
 fn desk_with(lowest: &str, highest: &str) -> (Folder, Bb) {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
@@ -149,7 +148,6 @@ fn desk_with(lowest: &str, highest: &str) -> (Folder, Bb) {
     (folder, bb)
 }
 
-/// Ada at 3% and Bea at 5%, added before P2 set the range from `lowest` to `highest`.
 fn with_ada_and_bea_and_then(lowest: &str, highest: &str) -> (Folder, Bb) {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
@@ -184,13 +182,11 @@ fn send(bb: &mut Bb, text: &str) -> String {
     answer_sends(bb).pop().expect("a reply")
 }
 
-/// The reply to the last of `messages`.
 fn send_all(bb: &mut Bb, messages: &str) -> String {
     let replies = messages.split(' ').map(|text| send(bb, text));
     replies.last().expect("a message")
 }
 
-/// The reply to `text` on Desk's prompt with the range P2 has not set, and the range after it.
 fn at_the_prompt(text: &str) -> (String, (String, String)) {
     let folder = Folder::fresh();
     let mut bb = open(&folder);

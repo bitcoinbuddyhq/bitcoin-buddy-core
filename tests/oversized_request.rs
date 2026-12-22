@@ -100,7 +100,6 @@ fn number(text: &str) -> SignalNumber {
     text.parse().unwrap()
 }
 
-/// The fiat of the maximum available, and the sats it buys.
 fn maximum_available(outcome: Option<&SaleOutcome>) -> (u64, u128) {
     let Some(SaleOutcome::NoSale(NoSale::OversizedRequest { maximum_available })) = outcome else {
         panic!("not an oversized request: {outcome:?}");
@@ -150,7 +149,6 @@ impl<O: PriceOracle> Chat<O> {
         answer_sends(&mut self.bb).pop()
     }
 
-    /// What BB sends for `text`, each as its recipient and its body, in order of recipient.
     fn sends(&mut self, sender: Sender, text: &str) -> Vec<(String, String)> {
         let message = Message {
             sender,

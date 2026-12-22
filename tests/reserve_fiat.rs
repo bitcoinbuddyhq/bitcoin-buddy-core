@@ -261,7 +261,6 @@ impl<O: PriceOracle> Chat<O> {
         answer_sends(&mut self.bb).pop()
     }
 
-    /// What BB sends for `text`, each as its recipient and its body, in order of recipient.
     fn sends(&mut self, text: &str) -> Vec<(String, String)> {
         let message = Message {
             sender: self.p1.clone(),

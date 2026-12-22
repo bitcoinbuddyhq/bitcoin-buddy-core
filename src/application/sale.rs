@@ -290,7 +290,7 @@ fn end(
     let (_, p1) = p1.expect("an open sale's P1 is recorded");
     write.append(sale.lot, now, ending)?;
     let pay_screen = menu::pay_screen_text(open, write.desk_currency()?);
-    write.dequeue_each(&p1.signal_number, &pay_screen)?;
+    write.dequeue_each_but_an_announcement(&p1.signal_number, &pay_screen)?;
     write.screen(&p1.signal_number, None)?;
     Ok(EndedSale {
         sale,

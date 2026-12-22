@@ -38,7 +38,6 @@ fn p1(signal_number: &str, nickname: &str) -> NewP1 {
     }
 }
 
-/// North, East, and West added, East deactivated, P2 on the P2 main menu, and every send answered.
 fn with_east_deactivated() -> (Folder, Bb) {
     let folder = Folder::fresh();
     let mut bb = open(&folder);
@@ -51,7 +50,6 @@ fn with_east_deactivated() -> (Folder, Bb) {
     (folder, bb)
 }
 
-/// That, with `Desk note` announced at time 0.
 fn with_desk_note_announced() -> (Folder, Bb) {
     let (folder, mut bb) = with_east_deactivated();
     bb.announce("Desk note", None, Time(0)).unwrap();
@@ -80,8 +78,6 @@ fn rejected(reason: Reason) -> Answer {
     }
 }
 
-/// signal-cli answers each send due at `now` with `answer` to its recipient and its body. What P2
-/// got.
 fn answers(bb: &mut Bb, now: Time, answer: impl Fn(&str, &str) -> Answer) -> Vec<String> {
     let mut to_p2 = vec![];
     while let Due::Send(send) = bb.due(now).unwrap() {
@@ -98,7 +94,6 @@ fn accepts_each(bb: &mut Bb, now: Time) -> Vec<String> {
     answers(bb, now, |_, _| Answer::Accepted)
 }
 
-/// signal-cli rejects each copy to one of `numbers` for `reason`, and accepts every other send.
 fn rejects_to(bb: &mut Bb, now: Time, numbers: &[&str], reason: Reason) -> Vec<String> {
     answers(bb, now, |to, _| {
         if numbers.contains(&to) {

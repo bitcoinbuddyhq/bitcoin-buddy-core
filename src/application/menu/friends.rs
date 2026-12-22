@@ -126,7 +126,6 @@ pub(super) fn open(write: &Write<'_>) -> Result<(Screen, ScreenText), Error> {
     Ok((Screen(State::Friends), friends(write)?))
 }
 
-/// How many P1s are not deactivated.
 pub(super) fn count(write: &Write<'_>) -> Result<usize, Error> {
     Ok(recipients(write)?.len())
 }

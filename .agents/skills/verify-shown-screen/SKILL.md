@@ -98,7 +98,7 @@ The last commit at which someone confirmed that the model describes `src/bot.rs`
 
    ```sh
    git add -N src # so that the diff has new files too
-   git diff "$(git merge-base origin/main HEAD)" -- src | grep -E '^[+-].*(await_screen|stop_awaiting|close_screen|drop_offer|drop_shown_offer|open_screen|send_offers|record_lot|open_sale|accept_offer|cancel_own_sale|cancel_sale|confirm_fiat|deactivate_p1|dequeue|dequeue_each|dequeue_all_but_a_backup|hold_until|paid_alert|\.screen|\.queue)\('
+   git diff "$(git merge-base origin/main HEAD)" -- src | grep -E '^[+-].*(await_screen|stop_awaiting|close_screen|drop_offer|drop_shown_offer|open_screen|send_offers|record_lot|open_sale|accept_offer|cancel_own_sale|cancel_sale|confirm_fiat|deactivate_p1|dequeue_answered|dequeue_each_but_an_announcement|dequeue_all_but_a_backup|hold_until|paid_alert|\.screen|\.queue)\('
    ```
 
    Each one needs an action in the model. A send that shows no screen, such as a backup, a purchase-complete message, an announcement's result, or the notice `mark_paid` sends P2 on another screen, acts as `Announces` does, and needs none. If your change adds a function that sends, shows, or drops a screen, add its name to this command.

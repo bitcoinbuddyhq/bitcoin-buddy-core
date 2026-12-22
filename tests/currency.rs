@@ -85,7 +85,6 @@ const ABOVE: &str = "That is above the maximum buy of Rs. 50,000.";
 const LIMITS: &str = "Base premiums go from 1% to 20%.";
 const NOT_ACCEPTED: &str = "That was not accepted.";
 
-/// From a fresh desk to each step, on a rupee desk.
 const TO_THE_PICK: &str = "hello";
 const TO_THE_MINIMUM_BUY: &str = "hello 2";
 const TO_THE_RANGE: &str = "hello 2 2500";
@@ -119,7 +118,6 @@ fn fresh() -> (Folder, Bb) {
     (folder, bb)
 }
 
-/// A fresh desk after P2 sent `messages`.
 fn after(messages: &str) -> (Folder, Bb) {
     let (folder, mut bb) = fresh();
     for text in messages.split(' ') {
@@ -128,7 +126,6 @@ fn after(messages: &str) -> (Folder, Bb) {
     (folder, bb)
 }
 
-/// The default minimum buy, and the lowest and the highest base premium.
 fn set(bb: &Bb) -> (u64, String, String) {
     let range = bb.base_premium_range().unwrap();
     (
@@ -142,7 +139,6 @@ fn values(minimum: u64, lowest: &str, highest: &str) -> (u64, String, String) {
     (minimum, lowest.to_owned(), highest.to_owned())
 }
 
-/// The bodies the backup-due command at `now` queues.
 fn queued_at(bb: &mut Bb, now: Time) -> Vec<String> {
     bb.backup_due(now).unwrap();
     let sent = answer_sends_until(bb, None, now).into_iter();

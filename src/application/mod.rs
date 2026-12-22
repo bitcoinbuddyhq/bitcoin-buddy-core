@@ -883,8 +883,7 @@ impl<E: ElectrumRpc> Bb<E> {
         let mut write = self.database.write()?;
         match answer {
             Answer::Accepted => {
-                write.copy_answered(id, true)?;
-                write.dequeue(id)?;
+                write.dequeue_answered(id, true)?;
                 write.stop_awaiting(id)?;
                 backup::accepted(&mut write, id)?;
             }
@@ -896,8 +895,7 @@ impl<E: ElectrumRpc> Bb<E> {
                 reason: Reason::Other,
                 ..
             } => {
-                write.copy_answered(id, false)?;
-                write.dequeue(id)?;
+                write.dequeue_answered(id, false)?;
                 if write.awaits(id)? {
                     menu::drop_shown_offer(&mut write, &to)?;
                 }
@@ -1184,7 +1182,6 @@ fn announce(
     Ok(copies.len())
 }
 
-/// Queues P2 the result of each announcement whose last copy has left the outbound queue.
 fn tell_finished_announcements(write: &mut Write<'_>) -> Result<(), sqlite::Error> {
     for AnnouncementResult { sent, failed } in write.take_finished_announcements()? {
         let mut lines = vec![format!("Announcement sent to {}.", counted_friends(sent))];

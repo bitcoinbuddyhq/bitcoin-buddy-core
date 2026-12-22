@@ -146,7 +146,6 @@ fn records_an_external_sale(bb: &mut Bb, account: FiatAccountId, sats: u64, fiat
         .is_some()
 }
 
-/// The fiat of the maximum available, and the sats it buys.
 fn maximum_available(outcome: &SaleOutcome) -> (u64, u128) {
     let SaleOutcome::NoSale(NoSale::OversizedRequest { maximum_available }) = outcome else {
         panic!("not an oversized request: {outcome:?}");

@@ -190,7 +190,6 @@ pub(super) fn open(write: &Write<'_>) -> Result<(Screen, ScreenText), Error> {
     Ok((Screen(State::List), list))
 }
 
-/// How many lots Inventory lists.
 pub(super) fn count(lots: &[(LotId, Lot)]) -> usize {
     lots.iter().filter(|(_, lot)| is_listed(lot)).count()
 }

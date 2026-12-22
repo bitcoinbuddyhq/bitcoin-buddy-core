@@ -1,5 +1,3 @@
-//! The three choices BB asks P2 for on a fresh desk.
-
 use super::{GO_BACK, P2Screen, ScreenText, desk, p2_main_menu};
 use crate::adapters::sqlite::{Error, Write};
 use crate::domain::currency::Currency;
@@ -25,8 +23,7 @@ const PICK_ROWS: &str = "\
 
 const READY: &str = "Your desk is ready. Add a friend in Friends, and record a lot in Inventory.";
 
-/// P2's message on a desk with no desk currency. A digit picks only on the pick BB showed, and the
-/// welcome comes only above the first one.
+/// P2's message on a desk with no desk currency. A digit picks only on the pick BB showed.
 pub(super) fn pick(
     shown: bool,
     text: &str,
@@ -56,7 +53,6 @@ pub(super) fn pick(
     Ok((P2Screen::Setup(next), next.show(write)?.below(&set)))
 }
 
-/// A choice after the desk currency. P2 can leave it, and make it later in Desk.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Prompt {
     MinimumBuy,
@@ -78,16 +74,16 @@ impl Prompt {
     ) -> Result<(P2Screen, ScreenText), Error> {
         let (above, next) = match (self, text) {
             (Self::MinimumBuy, _) => match desk::set_minimum_buy(text, write, now)? {
-                None => (desk::MINIMUM_BUY_SET.to_owned(), Self::BasePremiumRange),
-                Some(rejected) => (rejected, self),
+                Ok(()) => (desk::MINIMUM_BUY_SET.to_owned(), Self::BasePremiumRange),
+                Err(rejected) => (rejected, self),
             },
             (Self::BasePremiumRange, "0") => {
                 let back = Self::MinimumBuy;
                 return Ok((P2Screen::Setup(back), back.show(write)?));
             }
             (Self::BasePremiumRange, _) => match desk::set_base_premium_range(text, write, now)? {
-                None => return Ok((P2Screen::Main, p2_main_menu(write)?.below(READY))),
-                Some(rejected) => (rejected, self),
+                Ok(()) => return Ok((P2Screen::Main, p2_main_menu(write)?.below(READY))),
+                Err(rejected) => (rejected, self),
             },
         };
         Ok((P2Screen::Setup(next), next.show(write)?.below(&above)))

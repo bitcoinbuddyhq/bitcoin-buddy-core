@@ -41,7 +41,6 @@ enum P2Screen {
     DeskCurrencyPick {
         shown: bool,
     },
-    /// P2's screen once P2 picks it.
     Setup(setup::Prompt),
     Main,
     Inventory(inventory::Screen),
@@ -51,8 +50,6 @@ enum P2Screen {
     Payouts(payouts::Screen),
 }
 
-/// A screen's message in two parts: the text above its rows, and the rows, which are the digits it
-/// takes. Either can be empty.
 #[derive(Debug)]
 struct ScreenText {
     above: String,
@@ -67,7 +64,6 @@ impl ScreenText {
         }
     }
 
-    /// This screen with `line` above everything it shows.
     fn below(self, line: &str) -> Self {
         let above = if self.above.is_empty() {
             line.to_owned()
@@ -129,7 +125,6 @@ const CONFIRM_ROWS: &str = "\
 1. Confirm
 0. Go back";
 
-/// The rows of the menu before a prompt that P2 can skip.
 const ENTER_OR_SKIP_ROWS: &str = "\
 1. Enter
 2. Skip
@@ -162,12 +157,10 @@ fn number(text: &str) -> Option<u64> {
     unsigned.then(|| digits.parse().ok()).flatten()
 }
 
-/// The percent typed as a number alone, with no `%`.
 fn percent_without_a_sign(text: &str) -> Option<Percent> {
     text.parse().ok().filter(|_| !text.contains('%'))
 }
 
-/// The Signal number typed, without the spaces, hyphens, and parentheses a phone shows one with.
 fn typed_signal_number(text: &str) -> String {
     text.replace(
         |typed: char| typed.is_whitespace() || "-()".contains(typed),
@@ -364,9 +357,8 @@ pub(super) fn pay_screen_text(open: OpenSale<'_>, currency: Currency) -> String 
     screen.show(currency).into_message()
 }
 
-/// P2's alert that a P1 marked I've paid, which opens `sale` as P2's screen with `above` above its
-/// rows. None while P2 is on a screen other than the P2 main menu, because P2's next digit answers
-/// that screen.
+/// None while P2 is on a screen other than the P2 main menu, because P2's next digit answers that
+/// screen.
 pub(super) fn paid_alert(
     write: &Write<'_>,
     p2: &SignalNumber,
@@ -595,8 +587,6 @@ fn p1<'a>(
     })
 }
 
-/// Check bitcoin price: spot, this P1's price at the base premium, the base premium, and the
-/// premium before a further buy, then the P1 main menu.
 fn check_price(
     number: &SignalNumber,
     write: &mut Write<'_>,

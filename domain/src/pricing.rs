@@ -87,7 +87,6 @@ pub enum NoSale {
         free: Vec<Fiat>,
     },
     BelowBasePrice,
-    /// No lot is open.
     LotNotOpen,
     /// A lot is open at this price, and the greatest amount that fits on any open lot is below the
     /// default minimum buy.
@@ -132,14 +131,12 @@ impl Volumes {
     }
 }
 
-/// A volume adjustment, and the trailing buy volumes that have it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VolumeTier {
     pub volumes: Volumes,
     pub adjustment: SignedPercent,
 }
 
-/// Every trailing buy volume is in one of these, lowest first.
 fn volume_tiers(currency: Currency) -> [VolumeTier; 5] {
     let [first, second, third, last] = currency.volume_adjustment_bounds();
     let tier = |volumes, hundredths| VolumeTier {
@@ -194,7 +191,6 @@ impl P1Premium {
         self.base_premium.get()
     }
 
-    /// The fiat of this P1's completed purchases in the 30 days.
     #[must_use]
     pub const fn purchased_in_the_30_days(self) -> Fiat {
         self.purchased_in_the_30_days
@@ -208,7 +204,6 @@ impl P1Premium {
         self.adjusted(volume_adjustment(trailing_buy_volume, self.currency))
     }
 
-    /// The premium before a further buy.
     #[must_use]
     pub fn current(self) -> Percent {
         self.on(Fiat::default())

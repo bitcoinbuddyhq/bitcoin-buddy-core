@@ -436,7 +436,6 @@ fn price(
     })
 }
 
-/// The screen that says why `fiat` opens no sale, after a notice to P2 when BB can't fill it.
 fn no_sale_alerting_p2(
     why: NoSale,
     fiat: Fiat,
@@ -458,7 +457,6 @@ fn no_sale_alerting_p2(
     Ok(shows(Screen::Price(Err(why))))
 }
 
-/// What P2 lacks when BB can't fill an amount, or none when another open lot would not help.
 fn shortage(why: &NoSale, currency: Currency) -> Option<&'static str> {
     match why {
         NoSale::LotNotOpen => Some("no lot is open"),
@@ -477,7 +475,6 @@ fn shortage(why: &NoSale, currency: Currency) -> Option<&'static str> {
     }
 }
 
-/// Whether the maximum buy, and not what the open lots have left, bounds the maximum available.
 fn is_the_maximum_buy(maximum_available: Priced, currency: Currency) -> bool {
     maximum_available.fiat == currency.maximum_buy()
 }

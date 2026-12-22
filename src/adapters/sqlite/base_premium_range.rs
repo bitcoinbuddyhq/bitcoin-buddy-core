@@ -16,7 +16,6 @@ impl Write<'_> {
         base_premium_range(&self.transaction)
     }
 
-    /// Changes no recorded base premium.
     pub(crate) fn replace_base_premium_range(
         &mut self,
         range: BasePremiumRange,

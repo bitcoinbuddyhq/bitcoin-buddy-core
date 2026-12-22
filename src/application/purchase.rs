@@ -9,7 +9,6 @@ use crate::domain::pricing::P1Premium;
 use crate::domain::sale::completed_purchases_of;
 use crate::domain::{P1, P1Id};
 
-/// A P1's first completed purchase has the first, and after the last they start again.
 const SAYINGS: [&str; 6] = [
     "The more bitcoin we buy, the less politicians matter.",
     "It’s inevitable that all governments will print their own fiat currency to shreds to buy \
@@ -23,7 +22,6 @@ const SAYINGS: [&str; 6] = [
     "Separation of money and state is a moral imperative.",
 ];
 
-/// One P1's completed purchases, in the order P2 confirmed them.
 struct Purchases<'a> {
     completed: Vec<(LotEventId, &'a SaleOpened)>,
     premium: P1Premium,
@@ -43,7 +41,6 @@ impl<'a> Purchases<'a> {
         }
     }
 
-    /// Each purchase among `sales`, with the saying of its place among all of them.
     fn among(
         &self,
         sales: &BTreeSet<LotEventId>,
@@ -54,7 +51,6 @@ impl<'a> Purchases<'a> {
             .map(|((_, opened), saying)| (*opened, saying))
     }
 
-    /// The purchase-complete message with `figures` at its top.
     fn complete(&self, figures: &str, saying: &str) -> String {
         let volume = self.currency.show(self.premium.purchased_in_the_30_days());
         let next_lower = self.premium.next_lower().map(|(fiat, premium)| {
@@ -69,7 +65,6 @@ impl<'a> Purchases<'a> {
     }
 }
 
-/// What BB tells `p1` once P2 has confirmed the fiat of `sale`.
 pub(super) fn confirmed(
     write: &Write<'_>,
     (id, p1): (P1Id, &P1),
@@ -98,8 +93,6 @@ pub(super) fn confirmed(
     })
 }
 
-/// Queues the purchase-complete message of each P1's purchase among `allocations`, whose sats are
-/// sent. An external sale's allocation has no P1.
 pub(super) fn tell_sent(
     write: &mut Write<'_>,
     allocations: &BTreeSet<LotEventId>,

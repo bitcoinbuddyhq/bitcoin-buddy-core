@@ -62,7 +62,6 @@ fn send(bb: &mut Bb, oracle: &impl PriceOracle, now: Time, text: &str) -> Option
     answer_sends(bb).pop()
 }
 
-/// Wren has finished onboarding, and the P1 main menu is her screen.
 fn wren_on_the_p1_main_menu(folder: &Folder, oracle: &impl PriceOracle) -> Bb {
     let mut bb = open(folder);
     add_onboarded(&mut bb, wren());
@@ -70,7 +69,6 @@ fn wren_on_the_p1_main_menu(folder: &Folder, oracle: &impl PriceOracle) -> Bb {
     bb
 }
 
-/// Wren on the P1 main menu, with the worked lot and that purchase.
 fn wren_after_a_completed_purchase_of_46480(folder: &Folder) -> (Bb, FixedSpot) {
     let oracle = FixedSpot::new(Some(spot(8_000_000)));
     let mut bb = wren_on_the_p1_main_menu(folder, &oracle);

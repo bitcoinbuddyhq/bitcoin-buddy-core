@@ -80,8 +80,6 @@ impl BasePremiumRange {
         }
     }
 
-    /// The limits of every range. A recorded base premium is inside them, and can be outside the
-    /// range in force.
     #[must_use]
     pub const fn widest() -> Self {
         Self {
@@ -106,7 +104,6 @@ impl BasePremiumRange {
     }
 }
 
-/// The range before P2 sets it.
 impl Default for BasePremiumRange {
     fn default() -> Self {
         Self {

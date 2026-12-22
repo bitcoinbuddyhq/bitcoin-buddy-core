@@ -442,8 +442,6 @@ fn a_backup_made_while_adas_welcome_waits_behind_another_send() -> (Vec<u8>, Ide
     (files.remove(0), secret)
 }
 
-/// signal-cli has accepted Ada's copy of `Desk note`, and Cid's waits on the outbound queue when
-/// the 15:20 backup is made.
 fn a_backup_made_while_the_last_copy_of_desk_note_waits() -> (Vec<u8>, Identity) {
     let (_folder, mut bb, secret) = bb_with_a_backup_sent();
     let cid = NewP1 {
@@ -499,7 +497,6 @@ fn a_backup_made_while_a_message_from_p2_is_read_and_not_answered(
     (files.remove(0), secret)
 }
 
-/// Ada has finished onboarding, and she is on More when the 15:20 backup is made.
 fn a_backup_made_while_ada_is_on_more() -> (Vec<u8>, Identity) {
     let (_folder, mut bb, secret) = bb_with_a_backup_sent();
     add_onboarded(&mut bb, ada());

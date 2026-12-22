@@ -101,14 +101,14 @@ impl Screen {
             (State::Desk, "1") | (State::Status, _) => (None, State::Status),
             (State::Desk, "2") => (None, State::MinimumBuyPrompt),
             (State::MinimumBuyPrompt, _) => match set_minimum_buy(text, write, oracle.now)? {
-                Some(rejected) => (Some(rejected), State::MinimumBuyPrompt),
-                None => (Some(MINIMUM_BUY_SET.to_owned()), State::Desk),
+                Err(rejected) => (Some(rejected), State::MinimumBuyPrompt),
+                Ok(()) => (Some(MINIMUM_BUY_SET.to_owned()), State::Desk),
             },
             (State::Desk, "6") => (None, State::BasePremiumRangePrompt),
             (State::BasePremiumRangePrompt, _) => {
                 match set_base_premium_range(text, write, oracle.now)? {
-                    Some(rejected) => (Some(rejected), State::BasePremiumRangePrompt),
-                    None => (Some(BASE_PREMIUM_RANGE_SET.to_owned()), State::Desk),
+                    Err(rejected) => (Some(rejected), State::BasePremiumRangePrompt),
+                    Ok(()) => (Some(BASE_PREMIUM_RANGE_SET.to_owned()), State::Desk),
                 }
             }
             (State::Desk, "5")
@@ -188,19 +188,17 @@ pub(super) fn minimum_buy_prompt(write: &Write<'_>) -> Result<String, Error> {
     Ok(format!("Enter the default minimum buy, like {like}."))
 }
 
-/// Sets the default minimum buy `text` names. Otherwise, it gives the lines above the repeated
-/// prompt.
 pub(super) fn set_minimum_buy(
     text: &str,
     write: &mut Write<'_>,
     now: Time,
-) -> Result<Option<String>, Error> {
+) -> Result<Result<(), String>, Error> {
     let Some(fiat) = number(text) else {
-        return Ok(Some(NOT_ACCEPTED.to_owned()));
+        return Ok(Err(NOT_ACCEPTED.to_owned()));
     };
     let currency = write.desk_currency()?;
     let rejected = match minimum_buy::set_default(write, fiat.into(), now)? {
-        DefaultMinimumBuyOutcome::Replaced => return Ok(None),
+        DefaultMinimumBuyOutcome::Replaced => return Ok(Ok(())),
         DefaultMinimumBuyOutcome::OutOfRange(NotADefaultMinimumBuy::BelowLowest(lowest)) => {
             let lowest = currency.show(lowest);
             format!("That is below the lowest default minimum buy of {lowest}.")
@@ -213,29 +211,27 @@ pub(super) fn set_minimum_buy(
             lines.join("\n")
         }
     };
-    Ok(Some(rejected))
+    Ok(Err(rejected))
 }
 
-/// Sets the range `text` names. Otherwise, it gives the line above the repeated prompt.
 pub(super) fn set_base_premium_range(
     text: &str,
     write: &mut Write<'_>,
     now: Time,
-) -> Result<Option<String>, Error> {
+) -> Result<Result<(), String>, Error> {
     Ok(match base_premium_range(text) {
         Some(Ok(range)) => {
             write.replace_base_premium_range(range, now)?;
-            None
+            Ok(())
         }
         Some(Err(NotABasePremiumRange::OutsideTheLimits)) => {
             let limits = BasePremiumRange::widest();
-            Some(format!("Base premiums go from {limits}."))
+            Err(format!("Base premiums go from {limits}."))
         }
-        Some(Err(NotABasePremiumRange::LowestAboveHighest)) | None => Some(NOT_ACCEPTED.to_owned()),
+        Some(Err(NotABasePremiumRange::LowestAboveHighest)) | None => Err(NOT_ACCEPTED.to_owned()),
     })
 }
 
-/// Two numbers with a hyphen or `to` between them. None for any other text.
 fn base_premium_range(text: &str) -> Option<Result<BasePremiumRange, NotABasePremiumRange>> {
     let text = text.to_ascii_lowercase();
     let (lowest, highest) = text.split_once('-').or_else(|| text.split_once("to"))?;

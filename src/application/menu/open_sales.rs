@@ -31,7 +31,6 @@ pub(super) fn open(write: &Write<'_>) -> Result<(P2Screen, ScreenText), Error> {
     })
 }
 
-/// `sale`'s screen with `above` in place of what Open sales shows above its rows.
 pub(super) fn open_on(sale: SaleRef, above: &str) -> (P2Screen, ScreenText) {
     let screen = P2Screen::OpenSales(Screen(State::Sale(sale)));
     (screen, ScreenText::new(above, SALE_ROWS))
