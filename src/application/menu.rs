@@ -15,7 +15,7 @@ use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
 use crate::domain::currency::Currency;
 use crate::domain::fiat_account::FiatAccountId;
 use crate::domain::lot::{Lot, LotId, Screenshot, Time};
-use crate::domain::money::{Fiat, FiatPerBitcoin, Sats};
+use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats};
 use crate::domain::pricing::{P1Premium, Priced};
 use crate::domain::sale::OpenSale;
 use crate::domain::{File, Message, OnboardingStep, SignalNumber, sale};
@@ -158,6 +158,11 @@ fn number(text: &str) -> Option<u64> {
     // `u64` also takes a leading `+`, which this number does not.
     let unsigned = digits.bytes().all(|byte| byte.is_ascii_digit());
     unsigned.then(|| digits.parse().ok()).flatten()
+}
+
+/// The percent typed as a number alone, with no `%`.
+fn percent_without_a_sign(text: &str) -> Option<Percent> {
+    text.parse().ok().filter(|_| !text.contains('%'))
 }
 
 /// The Signal number typed, without the spaces, hyphens, and parentheses a phone shows one with.

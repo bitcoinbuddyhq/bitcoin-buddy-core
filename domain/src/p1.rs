@@ -1,4 +1,5 @@
 use alloc::string::String;
+use core::fmt;
 
 use crate::SignalNumber;
 use crate::lot::CustodyMode;
@@ -50,30 +51,102 @@ pub struct Introduction {
     pub referral_share: ReferralShare,
 }
 
-/// A base premium, from 1% through 5%.
+/// The lowest and the highest base premium P2 gives a P1, each from 1% through 20%.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BasePremiumRange {
+    lowest: Percent,
+    highest: Percent,
+}
+
+/// Why two percents are not a base premium range. The limits come first when both hold.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotABasePremiumRange {
+    OutsideTheLimits,
+    LowestAboveHighest,
+}
+
+impl BasePremiumRange {
+    /// # Errors
+    ///
+    /// Either percent is below 1% or above 20%, or `lowest` is above `highest`.
+    pub fn new(lowest: Percent, highest: Percent) -> Result<Self, NotABasePremiumRange> {
+        let limits = Self::widest();
+        if !limits.contains(lowest) || !limits.contains(highest) {
+            Err(NotABasePremiumRange::OutsideTheLimits)
+        } else if lowest > highest {
+            Err(NotABasePremiumRange::LowestAboveHighest)
+        } else {
+            Ok(Self { lowest, highest })
+        }
+    }
+
+    /// The limits of every range. A recorded base premium is inside them, and can be outside the
+    /// range in force.
+    #[must_use]
+    pub const fn widest() -> Self {
+        Self {
+            lowest: Percent::whole(1),
+            highest: Percent::whole(20),
+        }
+    }
+
+    #[must_use]
+    pub const fn lowest(self) -> Percent {
+        self.lowest
+    }
+
+    #[must_use]
+    pub const fn highest(self) -> Percent {
+        self.highest
+    }
+
+    #[must_use]
+    pub fn contains(self, percent: Percent) -> bool {
+        (self.lowest..=self.highest).contains(&percent)
+    }
+}
+
+/// The range before P2 sets it.
+impl Default for BasePremiumRange {
+    fn default() -> Self {
+        Self {
+            lowest: Percent::whole(1),
+            highest: Percent::whole(5),
+        }
+    }
+}
+
+impl fmt::Display for BasePremiumRange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} to {}", self.lowest, self.highest)
+    }
+}
+
+/// The percent P2 records for one P1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BasePremium(Percent);
 
-/// A percent outside 1% through 5%.
+/// A percent outside the base premium range it was checked against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotABasePremium;
 
 impl BasePremium {
+    /// `range` is the one in force when P2 records the base premium, and
+    /// [`BasePremiumRange::widest`] when BB reads one it recorded.
+    ///
+    /// # Errors
+    ///
+    /// `percent` is outside `range`.
+    pub fn new(percent: Percent, range: BasePremiumRange) -> Result<Self, NotABasePremium> {
+        range
+            .contains(percent)
+            .then_some(Self(percent))
+            .ok_or(NotABasePremium)
+    }
+
     #[must_use]
     pub const fn get(self) -> Percent {
         self.0
-    }
-}
-
-impl TryFrom<Percent> for BasePremium {
-    type Error = NotABasePremium;
-
-    fn try_from(percent: Percent) -> Result<Self, NotABasePremium> {
-        let range = Percent::whole(1)..=Percent::whole(5);
-        range
-            .contains(&percent)
-            .then_some(Self(percent))
-            .ok_or(NotABasePremium)
     }
 }
 
@@ -224,7 +297,7 @@ impl NewP1 {
     /// The P1 P2 confirmed, when the base premium, any referral share, and the default trade
     /// amount are each in range. An omitted referral share is 50%.
     #[must_use]
-    pub fn checked(self, minimum: DefaultMinimumBuy) -> Option<P1> {
+    pub fn checked(self, minimum: DefaultMinimumBuy, range: BasePremiumRange) -> Option<P1> {
         let introduction = match self.introduction {
             Some(NewIntroduction {
                 referring_p1,
@@ -239,7 +312,7 @@ impl NewP1 {
             None => None,
         };
         Some(P1 {
-            base_premium: self.base_premium.try_into().ok()?,
+            base_premium: BasePremium::new(self.base_premium, range).ok()?,
             introduction,
             default_trade_amount: DefaultTradeAmount::new(self.default_trade_amount, minimum)
                 .ok()?,

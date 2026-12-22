@@ -41,6 +41,7 @@ const DESK: &str = "\
 3. Wallet
 4. Phone
 5. Backups
+6. Base premium range
 0. Go back";
 
 const PROMPT: &str = "\
@@ -56,6 +57,7 @@ Default minimum buy set.
 3. Wallet
 4. Phone
 5. Backups
+6. Base premium range
 0. Go back";
 
 const BELOW_THE_LOWEST: &str = "\

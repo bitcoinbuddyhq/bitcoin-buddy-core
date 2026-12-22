@@ -7,7 +7,7 @@ P2 opens a P1 from Friends, then Open a friend. The friend's screen shows that P
 - `friend-count`: the count of friends who are not deactivated, on the P2 main menu's Friends row and on Friends.
 - `friend-list`: the list, in the order P2 added them, with each base premium, referral share, and deactivated mark.
 - `friend-amount`: Default trade amount sets a new amount.
-- `friend-premium`: Base premium sets a new base premium, from 1 to 5, with no `%`.
+- `friend-premium`: Base premium sets a new base premium, inside the base premium range, with no `%`.
 - `friend-sip`: SIP. Not built: `To be implemented.`.
 - `friend-deactivate`: Deactivate, its confirm, and the refusal while the P1 has an open sale.
 - `friend-deactivated`: the deactivated P1's screen and rows, and no reply to their messages.

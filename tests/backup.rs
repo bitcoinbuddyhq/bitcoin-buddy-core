@@ -40,6 +40,7 @@ const ADA_S_BASE_PREMIUM_SET_TO_4: &str = "2 1 4 4";
 /// From Friends, once Ada is added.
 const ADA_DEACTIVATED: &str = "2 1 2 1";
 const DEFAULT_MINIMUM_BUY_SET_TO_2500: &str = "menu 6 2 2500";
+const BASE_PREMIUM_RANGE_SET_TO_2_TO_8: &str = "menu 6 6 2-8";
 const WAIT: Duration = Duration::from_secs(4);
 const MAY_BE_DELETED: &str = "Backup sent, but Signal may delete it. Turn off disappearing messages in the backup holder's chat, then back up again in Desk → Backups.";
 const NOT_REACHED: &str = "The backup did not reach the backup holder. BB tries again in an hour.";
@@ -889,6 +890,28 @@ async fn the_backup_an_hour_after_p2_set_the_default_minimum_buy_gives_2500_when
     restore(data.path(), &files[0], &secret).await;
     let minimum = started_next(data.path()).default_minimum_buy().unwrap();
     assert_eq!(minimum.get(), 2_500.into());
+}
+
+#[test]
+fn setting_the_base_premium_range_from_desk_makes_a_backup_fall_due_one_hour_later() {
+    let (_folder, mut bb, _secret) = bb_with_a_backup_sent();
+    from_p2_at(&mut bb, at(15, 0), BASE_PREMIUM_RANGE_SET_TO_2_TO_8);
+    let at_1559 = queued_at(&mut bb, at(15, 59));
+    let at_1600 = queued_at(&mut bb, at(16, 0));
+    assert_eq!((at_1559, at_1600), (vec![], vec![backup_to(HOLDER)]));
+}
+
+#[tokio::test]
+async fn the_backup_an_hour_after_p2_set_the_base_premium_range_gives_2_to_8_when_restored() {
+    let (_folder, mut bb, secret) = bb_with_a_backup_sent();
+    from_p2_at(&mut bb, at(15, 0), BASE_PREMIUM_RANGE_SET_TO_2_TO_8);
+    bb.backup_due(at(16, 0)).unwrap();
+    let (_shown, files) = answer_sends(&mut bb, None);
+    let data = Folder::fresh();
+    restore(data.path(), &files[0], &secret).await;
+    let range = started_next(data.path()).base_premium_range().unwrap();
+    let (lowest, highest) = (range.lowest().to_string(), range.highest().to_string());
+    assert_eq!((lowest.as_str(), highest.as_str()), ("2%", "8%"));
 }
 
 #[test]

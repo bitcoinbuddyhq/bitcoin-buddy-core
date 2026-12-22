@@ -37,6 +37,7 @@ Default minimum buy set.
 3. Wallet
 4. Phone
 5. Backups
+6. Base premium range
 0. Go back";
 
 const SIGNAL_NUMBER_PROMPT: &str =

@@ -2,9 +2,11 @@
 //!
 //! It keeps each lot ledger, the referral commission sats of each locked lot, each P1, each
 //! sender's screen, the messages the bot read and BB has not answered, the outbound queue, the
-//! backup key and backup holder, the kept spot, the default minimum buy, and the desk currency.
+//! backup key and backup holder, the kept spot, the default minimum buy, the base premium range,
+//! and the desk currency.
 
 mod backup;
+mod base_premium_range;
 mod currency;
 mod lot_event;
 mod minimum_buy;
@@ -56,7 +58,7 @@ CREATE TABLE IF NOT EXISTS p1 (
     signal_number TEXT NOT NULL UNIQUE,
     display_name TEXT NOT NULL,
     nickname TEXT NOT NULL,
-    base_premium INTEGER NOT NULL CHECK (base_premium BETWEEN 100 AND 500),
+    base_premium INTEGER NOT NULL CHECK (base_premium BETWEEN 100 AND 2000),
     referring_p1 INTEGER REFERENCES p1 (id),
     referral_share INTEGER CHECK (referral_share BETWEEN 0 AND 10000),
     default_trade_amount INTEGER NOT NULL,
@@ -112,6 +114,12 @@ CREATE TABLE IF NOT EXISTS kept_spot (
 CREATE TABLE IF NOT EXISTS default_minimum_buy (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     fiat INTEGER NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS base_premium_range (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    lowest INTEGER NOT NULL,
+    highest INTEGER NOT NULL,
+    CHECK (100 <= lowest AND lowest <= highest AND highest <= 2000)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS desk_currency (
     id INTEGER PRIMARY KEY CHECK (id = 1),

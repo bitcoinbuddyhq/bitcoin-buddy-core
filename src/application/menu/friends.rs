@@ -4,7 +4,8 @@ use serde_json::{Map, Value, json};
 
 use super::{
     CONFIRM_ROWS, GO_BACK, NOT_ACCEPTED, ScreenText, TO_BE_IMPLEMENTED, YES_OR_NO_ROWS,
-    above_maximum_buy, below_default_minimum_buy, number, row, typed_signal_number,
+    above_maximum_buy, below_default_minimum_buy, number, percent_without_a_sign, row,
+    typed_signal_number,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::currency::examples;
@@ -14,8 +15,8 @@ use crate::domain::lot::{CustodyMode, Time};
 use crate::domain::minimum_buy::DefaultMinimumBuy;
 use crate::domain::money::{Fiat, Percent};
 use crate::domain::{
-    BasePremium, DefaultTradeAmount, File, Introduction, NotADefaultTradeAmount, P1, P1Id,
-    P1Setting, ReferralShare, SignalNumber,
+    BasePremium, BasePremiumRange, DefaultTradeAmount, File, Introduction, NotADefaultTradeAmount,
+    P1, P1Id, P1Setting, ReferralShare, SignalNumber,
 };
 
 const ROWS: &str = "\
@@ -183,7 +184,8 @@ impl Screen {
                 None => (None, State::OpenAFriend),
             },
             (State::Prompt(id, prompt), _) => {
-                match prompt.parse(text, write.default_minimum_buy()?) {
+                let minimum = write.default_minimum_buy()?;
+                match prompt.parse(text, minimum, write.base_premium_range()?) {
                     Ok(setting) => {
                         write.set_p1(id, setting, now)?;
                         let set = format!("{} set.", prompt.name());
@@ -272,8 +274,10 @@ fn show(state: State, write: &Write<'_>) -> Result<(State, ScreenText), Error> {
             Some(p1) => ScreenText::new(format!("Deactivate {}?", p1.nickname), CONFIRM_ROWS),
             None => return show(State::OpenAFriend, write),
         },
-        State::Prompt(_, prompt) => ScreenText::new(prompt.text(currency), GO_BACK),
-        State::Add(step) => step.show(currency),
+        State::Prompt(_, prompt) => {
+            ScreenText::new(prompt.text(currency, write.base_premium_range()?), GO_BACK)
+        }
+        State::Add(step) => step.show(currency, write.base_premium_range()?),
         State::Announce(step) => step.show(write)?,
     };
     Ok((state, screen))
@@ -305,26 +309,41 @@ impl Prompt {
     }
 
     /// Add shows it after its step number.
-    fn text(self, currency: Currency) -> String {
+    fn text(self, currency: Currency, range: BasePremiumRange) -> String {
         match self {
             Self::DefaultTradeAmount => {
                 let like = examples(currency).fiat_amount;
                 format!("Enter the default trade amount, like {like}.")
             }
             Self::BasePremium => {
-                "Enter the base premium as a number from 1 to 5, like 3.".to_owned()
+                let three = Percent::hundredths(300);
+                let like = if range.contains(three) {
+                    three
+                } else {
+                    range.lowest()
+                };
+                let [lowest, highest, like] =
+                    [range.lowest(), range.highest(), like].map(without_a_percent_sign);
+                format!(
+                    "Enter the base premium as a number from {lowest} to {highest}, like {like}."
+                )
             }
         }
     }
 
     /// The value `text` sets, or the line above the repeated prompt. Add's parsers, so both
     /// refuse alike.
-    fn parse(self, text: &str, minimum: DefaultMinimumBuy) -> Result<P1Setting, String> {
+    fn parse(
+        self,
+        text: &str,
+        minimum: DefaultMinimumBuy,
+        range: BasePremiumRange,
+    ) -> Result<P1Setting, String> {
         match self {
             Self::DefaultTradeAmount => {
                 default_trade_amount(text, minimum).map(P1Setting::DefaultTradeAmount)
             }
-            Self::BasePremium => base_premium(text)
+            Self::BasePremium => base_premium(text, range)
                 .map(P1Setting::BasePremium)
                 .ok_or_else(|| NOT_ACCEPTED.to_owned()),
         }
@@ -418,18 +437,20 @@ impl Step {
             (Self::BasePremium(names), "0") => {
                 Self::Nickname(names.signal_number, names.display_name)
             }
-            (Self::BasePremium(names), _) => match base_premium(text) {
-                Some(base_premium) => Self::IntroductionMenu(Profile {
-                    names,
-                    base_premium,
-                }),
-                None => {
-                    return Ok(Next::Rejected(
-                        Self::BasePremium(names),
-                        NOT_ACCEPTED.to_owned(),
-                    ));
+            (Self::BasePremium(names), _) => {
+                match base_premium(text, write.base_premium_range()?) {
+                    Some(base_premium) => Self::IntroductionMenu(Profile {
+                        names,
+                        base_premium,
+                    }),
+                    None => {
+                        return Ok(Next::Rejected(
+                            Self::BasePremium(names),
+                            NOT_ACCEPTED.to_owned(),
+                        ));
+                    }
                 }
-            },
+            }
             (Self::IntroductionMenu(profile), "0") => Self::BasePremium(profile.names),
             (Self::IntroductionMenu(profile), "1") | (Self::ReferralShare(profile, _), "0") => {
                 let friends = friend_list(write)?;
@@ -488,7 +509,7 @@ impl Step {
         }))
     }
 
-    fn show(&self, currency: Currency) -> ScreenText {
+    fn show(&self, currency: Currency, range: BasePremiumRange) -> ScreenText {
         let prompt = match self {
             Self::SignalNumber => {
                 let like = examples(currency).signal_number;
@@ -496,10 +517,10 @@ impl Step {
             }
             Self::DisplayName(_) => "2/8 Enter the display name. They see this name.",
             Self::Nickname(..) => "3/8 Enter the nickname. Only you see this name.",
-            Self::BasePremium(_) => &format!("4/8 {}", Prompt::BasePremium.text(currency)),
+            Self::BasePremium(_) => &format!("4/8 {}", Prompt::BasePremium.text(currency, range)),
             Self::ReferralShare(..) => "5/8 Enter the referral share, from 0% to 100%, like 50%.",
             Self::DefaultTradeAmount(..) => {
-                &format!("6/8 {}", Prompt::DefaultTradeAmount.text(currency))
+                &format!("6/8 {}", Prompt::DefaultTradeAmount.text(currency, range))
             }
             Self::IntroductionMenu(profile) => {
                 let ask = format!("5/8 Did anyone refer {}?", profile.names.nickname);
@@ -605,11 +626,11 @@ impl Step {
         let profile = || {
             Some(Profile {
                 names: names()?,
-                base_premium: text("base_premium")?
-                    .parse::<Percent>()
-                    .ok()?
-                    .try_into()
-                    .ok()?,
+                base_premium: BasePremium::new(
+                    text("base_premium")?.parse().ok()?,
+                    BasePremiumRange::widest(),
+                )
+                .ok()?,
             })
         };
         let friend = |friend: &Value| {
@@ -684,11 +705,12 @@ fn friend_list(write: &Write<'_>) -> Result<Vec<Friend>, Error> {
     Ok(friends)
 }
 
-fn base_premium(text: &str) -> Option<BasePremium> {
-    if text.contains('%') {
-        return None;
-    }
-    text.parse::<Percent>().ok()?.try_into().ok()
+fn base_premium(text: &str, range: BasePremiumRange) -> Option<BasePremium> {
+    BasePremium::new(percent_without_a_sign(text)?, range).ok()
+}
+
+fn without_a_percent_sign(percent: Percent) -> String {
+    percent.to_string().trim_end_matches('%').to_owned()
 }
 
 fn referral_share(text: &str) -> Option<ReferralShare> {

@@ -1,6 +1,6 @@
 use super::{
-    GO_BACK, NOT_ACCEPTED, ScreenText, TO_BE_IMPLEMENTED, above_maximum_buy, number, spot_line,
-    typed_signal_number,
+    GO_BACK, NOT_ACCEPTED, ScreenText, TO_BE_IMPLEMENTED, above_maximum_buy, number,
+    percent_without_a_sign, spot_line, typed_signal_number,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::backup::{
@@ -8,10 +8,10 @@ use crate::application::backup::{
 };
 use crate::application::currency::examples;
 use crate::application::{DefaultMinimumBuyOutcome, SpotSource, minimum_buy};
-use crate::domain::SignalNumber;
 use crate::domain::lot::Time;
 use crate::domain::minimum_buy::{Blocker, NotADefaultMinimumBuy};
 use crate::domain::status::Status;
+use crate::domain::{BasePremiumRange, NotABasePremiumRange, SignalNumber};
 use crate::ports::PriceOracle;
 
 const DESK: &str = "\
@@ -20,6 +20,7 @@ const DESK: &str = "\
 3. Wallet
 4. Phone
 5. Backups
+6. Base premium range
 0. Go back";
 
 const BACKUPS_ROWS: &str = "\
@@ -41,6 +42,7 @@ const HOLDER_PROMPT: &str = "Enter the backup holder's Signal number, with the c
 const NO_SPOT: &str = "There is no spot now.";
 
 const MINIMUM_BUY_SET: &str = "Default minimum buy set.";
+const BASE_PREMIUM_RANGE_SET: &str = "Base premium range set.";
 const SECRET_KEY: &str = "That is a secret key. Delete that message, and make a new key pair.";
 const OWN_NUMBER: &str = "The backup holder must be another number.";
 const KEY_SET: &str = "Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.";
@@ -56,10 +58,11 @@ enum State {
     KeyPrompt,
     HolderPrompt,
     HowToMakeABackupKey,
+    BasePremiumRangePrompt,
 }
 
 /// Each screen with the name BB stores it by.
-const NAMES: [(State, &str); 7] = [
+const NAMES: [(State, &str); 8] = [
     (State::Desk, "Desk"),
     (State::Status, "Status"),
     (State::MinimumBuyPrompt, "Default minimum buy"),
@@ -67,6 +70,7 @@ const NAMES: [(State, &str); 7] = [
     (State::KeyPrompt, "Backup key"),
     (State::HolderPrompt, "Backup holder"),
     (State::HowToMakeABackupKey, "How to make a backup key"),
+    (State::BasePremiumRangePrompt, "Base premium range"),
 ];
 
 #[derive(Debug)]
@@ -91,10 +95,19 @@ impl Screen {
                 let reply = ScreenText::new(TO_BE_IMPLEMENTED, DESK);
                 return Ok(Some((Self(State::Desk), reply)));
             }
-            (State::Status | State::MinimumBuyPrompt, "0") => (None, State::Desk),
+            (State::Status | State::MinimumBuyPrompt | State::BasePremiumRangePrompt, "0") => {
+                (None, State::Desk)
+            }
             (State::Desk, "1") | (State::Status, _) => (None, State::Status),
             (State::Desk, "2") => (None, State::MinimumBuyPrompt),
             (State::MinimumBuyPrompt, _) => confirm_minimum_buy(text, write, oracle.now)?,
+            (State::Desk, "6") => (None, State::BasePremiumRangePrompt),
+            (State::BasePremiumRangePrompt, _) => {
+                match confirm_base_premium_range(text, write, oracle.now)? {
+                    Some(rejected) => (Some(rejected), State::BasePremiumRangePrompt),
+                    None => (Some(BASE_PREMIUM_RANGE_SET.to_owned()), State::Desk),
+                }
+            }
             (State::Desk, "5")
             | (State::KeyPrompt | State::HolderPrompt | State::HowToMakeABackupKey, "0") => {
                 (None, State::Backups)
@@ -144,6 +157,14 @@ impl Screen {
             State::KeyPrompt => ScreenText::new(KEY_PROMPT, GO_BACK),
             State::HolderPrompt => ScreenText::new(HOLDER_PROMPT, GO_BACK),
             State::HowToMakeABackupKey => ScreenText::new(HOW_TO_MAKE_A_BACKUP_KEY, GO_BACK),
+            State::BasePremiumRangePrompt => {
+                let range = write.base_premium_range()?;
+                let above = format!(
+                    "Base premium range: {range}\n\
+                     Enter the lowest and the highest base premium, like 1 to 5."
+                );
+                ScreenText::new(above, GO_BACK)
+            }
         };
         let reply = match above {
             Some(line) => screen.below(&line),
@@ -189,6 +210,33 @@ fn confirm_minimum_buy(
         }
     };
     Ok((Some(above), State::MinimumBuyPrompt))
+}
+
+/// Sets the range `text` names. Otherwise, it gives the line above the repeated prompt.
+fn confirm_base_premium_range(
+    text: &str,
+    write: &mut Write<'_>,
+    now: Time,
+) -> Result<Option<String>, Error> {
+    Ok(match base_premium_range(text) {
+        Some(Ok(range)) => {
+            write.replace_base_premium_range(range, now)?;
+            None
+        }
+        Some(Err(NotABasePremiumRange::OutsideTheLimits)) => {
+            let limits = BasePremiumRange::widest();
+            Some(format!("Base premiums go from {limits}."))
+        }
+        Some(Err(NotABasePremiumRange::LowestAboveHighest)) | None => Some(NOT_ACCEPTED.to_owned()),
+    })
+}
+
+/// Two numbers with a hyphen or `to` between them. None for any other text.
+fn base_premium_range(text: &str) -> Option<Result<BasePremiumRange, NotABasePremiumRange>> {
+    let text = text.to_ascii_lowercase();
+    let (lowest, highest) = text.split_once('-').or_else(|| text.split_once("to"))?;
+    let end = |end: &str| percent_without_a_sign(end.trim());
+    Some(BasePremiumRange::new(end(lowest)?, end(highest)?))
 }
 
 const fn blocker_line(blocker: Blocker) -> &'static str {

@@ -13,7 +13,7 @@ trade or buy opens the menu
 
 On an offer, Back does not accept, and nothing is reserved. The reply is `trade or buy opens the menu`. A digit that is not on the menu repeats it. On a P1 menu, text that is not a digit and not a wake word gets no reply, and the menu stays. On a P2 menu, that text repeats the menu.
 
-A prompt asks for one field: a fiat amount, a count of sats, a mainnet address, a Signal number, a display name, a nickname, a base premium, a referral share, a message, a file, a note, a screenshot, a reserve address, an on-chain fee, or a backup key. The next message is that field. `0` goes back one screen. A value the prompt rejects repeats the prompt. From Code item `add-p1`, when the prompt gives no reason of its own, the reply is `That was not accepted.` on the line above the repeated prompt. A prompt that says why it rejects a value shows that reason instead.
+A prompt asks for one field: a fiat amount, a count of sats, a mainnet address, a Signal number, a display name, a nickname, a base premium, a base premium range, a referral share, a message, a file, a note, a screenshot, a reserve address, an on-chain fee, or a backup key. The next message is that field. `0` goes back one screen. A value the prompt rejects repeats the prompt. From Code item `add-p1`, when the prompt gives no reason of its own, the reply is `That was not accepted.` on the line above the repeated prompt. A prompt that says why it rejects a value shows that reason instead.
 
 Every message BB sends, to a P1 or to P2, shows a fiat amount as `Rs.` and that amount in Indian grouping, as in `Rs. 75,00,000`. A dollar desk shows it as `$75,000` ([desk currency](currency.md)). Sats are grouped in thousands. A prompt's example of what to type shows the number as P2 types it, as in `like 92,00,000`.
 
@@ -247,6 +247,7 @@ On a fresh desk, each message from P2 shows the desk currency pick until P2 pick
       3. Back up now
       4. How to make a backup key — with age-keygen, on another device
       0. Go back
+   6. Base premium range
    0. Go back
 ```
 
@@ -266,11 +267,13 @@ Inventory lists each lot that is not locked above the rows, in the order the lot
 
 A lot's screen `3` is Edit the base price. The word floor is the avoided name for the default minimum buy. This row does not set that amount. It answers `To be implemented.`.
 
-Friends Add prompts, in this order, for the Signal number, the display name, the nickname, the base premium, the introduction menu, the referral share prompt only after an introduction is named, the default trade amount, and the custody mode, then confirm ([add a P1](p1.md)). The Signal number prompt ignores the spaces, hyphens, and parentheses P2 types, because a phone shows a number with them. BB records and shows the number without them. A Signal number that is then `+91` with anything but exactly 10 digits after it repeats that prompt, says a `+91` number has 10 digits after `+91`, and does not record. A Signal number that is already a P1 repeats that prompt, says so, and does not record. A nickname another P1 has, ignoring case, repeats that prompt, says the name is taken, and does not record. Any other Signal number needs only the shape in [messaging](messaging.md). Yes on the introduction menu shows the friend list: each P1, P1Cs included, in alphabetical order of nickname, ignoring case, then in the order P2 added them. P2 types a row's number. A number that is not on that list repeats it. When there is no P1, Yes repeats the introduction menu and says there is no friend to choose. A referral share outside 0% through 100% repeats its prompt and does not record. The confirm shows each value entered, with the Signal number in full and the referring P1 by nickname, and says there is no introduction when P2 answered No. A default trade amount below the default minimum buy repeats that prompt, says the amount is below the default minimum buy, and does not record. A default trade amount above 50,000 repeats that prompt, shows 50,000, and does not record. Friends shows `Total friends: n` above its rows, and no P1. Open a friend lists each P1, in the order P2 added them, as the list-P1s command gives them ([list P1s](p1.md)), and a deactivated P1's row ends with `deactivated`. P2 types a row's number to open that friend's screen. A number that is not on that list repeats it. When there is no P1, it says there is no friend to open. A friend's screen shows that P1's nickname, display name, Signal number, base premium, default trade amount, and custody mode, then, for a deactivated P1, that it is deactivated, then a blank line and the rows. Its Default trade amount prompts for the new amount ([set a default trade amount](p1.md)). The same words repeat on that prompt, and the recorded amount stays as it was. Its Base premium prompts for the new base premium ([set the base premium](p1.md)). A base premium outside 1% through 5% repeats that prompt, and the recorded base premium stays as it was. That prompt and Add's base premium prompt take a number with no `%` sign. A value with `%` repeats the prompt. On a deactivated P1, Default trade amount and Base premium say it is deactivated and show no prompt. Its Deactivate shows a confirm, and the confirm sends the deactivate-a-P1 command for that P1. On a deactivated P1, Deactivate says so and shows no confirm. While that P1 has an open sale, the confirm leaves them active and the sale open. SIP and Referral share answer `To be implemented.`. Referral share is on a P1C's screen only, and each row keeps its digit. Announce prompts for the message, the file menu, and confirm of the count ([announce](p1.md)). Its file prompt takes the first file in P2's message.
+Friends Add prompts, in this order, for the Signal number, the display name, the nickname, the base premium, the introduction menu, the referral share prompt only after an introduction is named, the default trade amount, and the custody mode, then confirm ([add a P1](p1.md)). The Signal number prompt ignores the spaces, hyphens, and parentheses P2 types, because a phone shows a number with them. BB records and shows the number without them. A Signal number that is then `+91` with anything but exactly 10 digits after it repeats that prompt, says a `+91` number has 10 digits after `+91`, and does not record. A Signal number that is already a P1 repeats that prompt, says so, and does not record. A nickname another P1 has, ignoring case, repeats that prompt, says the name is taken, and does not record. Any other Signal number needs only the shape in [messaging](messaging.md). Yes on the introduction menu shows the friend list: each P1, P1Cs included, in alphabetical order of nickname, ignoring case, then in the order P2 added them. P2 types a row's number. A number that is not on that list repeats it. When there is no P1, Yes repeats the introduction menu and says there is no friend to choose. A referral share outside 0% through 100% repeats its prompt and does not record. The confirm shows each value entered, with the Signal number in full and the referring P1 by nickname, and says there is no introduction when P2 answered No. A default trade amount below the default minimum buy repeats that prompt, says the amount is below the default minimum buy, and does not record. A default trade amount above 50,000 repeats that prompt, shows 50,000, and does not record. Friends shows `Total friends: n` above its rows, and no P1. Open a friend lists each P1, in the order P2 added them, as the list-P1s command gives them ([list P1s](p1.md)), and a deactivated P1's row ends with `deactivated`. P2 types a row's number to open that friend's screen. A number that is not on that list repeats it. When there is no P1, it says there is no friend to open. A friend's screen shows that P1's nickname, display name, Signal number, base premium, default trade amount, and custody mode, then, for a deactivated P1, that it is deactivated, then a blank line and the rows. Its Default trade amount prompts for the new amount ([set a default trade amount](p1.md)). The same words repeat on that prompt, and the recorded amount stays as it was. Its Base premium prompts for the new base premium ([set the base premium](p1.md)). A base premium outside the base premium range repeats that prompt, and the recorded base premium stays as it was. That prompt and Add's base premium prompt name the range in force. Their example is 3 when that range holds it, and otherwise the lowest. They take a number with no `%` sign. A value with `%` repeats the prompt. On a deactivated P1, Default trade amount and Base premium say it is deactivated and show no prompt. Its Deactivate shows a confirm, and the confirm sends the deactivate-a-P1 command for that P1. On a deactivated P1, Deactivate says so and shows no confirm. While that P1 has an open sale, the confirm leaves them active and the sale open. SIP and Referral share answer `To be implemented.`. Referral share is on a P1C's screen only, and each row keeps its digit. Announce prompts for the message, the file menu, and confirm of the count ([announce](p1.md)). Its file prompt takes the first file in P2's message.
 
 Reports, Wallet, and Phone answer `To be implemented.`. Status shows spot or that there is no spot, saleable sats, the open-sale count, reserved fiat, and purchase cost left. It has no uptime line and no SIP line. Status does not store a named amount, including across a restart. Two P1s naming amounts does not give Status an amount of its own, and a named amount that opens no sale leaves the lot Status already shows. Purchase cost left is the sum of every open lot's purchase cost left, and 0 when no lot is open, because it is for the lots a P1 can still buy from. The open-sale count is the count of open sales across all lots, the same count as Open sales `(n)`, including a sale on an offered lot or a closing lot. Saleable sats and reserved fiat are the sums across the Status lot set: when at least one lot is open, that set is every open lot plus every offered or closing lot that has an open sale; when no lot is open and at least one open sale exists, that set is every lot that has an open sale; when no lot is open and no open sale exists, that set is every offered lot when at least one lot is offered, and otherwise every settlement-pending, locked, and loss-closed lot. An open lot with no open sale stays in that set, including when open sales are on more than one lot, because dropping it would hide a lot that can still take a sale. With no inventory lot, saleable sats, the open-sale count, reserved fiat, and purchase cost left are 0. The worked Status cases are in the reply-on-an-open-screen seam. Default minimum buy prompts for the fiat amount ([set the default minimum buy](minimum-buy.md)). A confirm below 1,000 repeats that prompt, says the amount is below the lowest default minimum buy, and does not replace the minimum. A confirm above 50,000 repeats that prompt, shows 50,000, and does not replace the minimum. An out-of-range confirm shows those words when an open sale, an offer that was not accepted and has not expired, or an offered or open lot would also block it. A confirm inside that range, while an open sale exists, an offer that was not accepted and has not expired exists, or a lot is offered or open, repeats that prompt and says each of those that is present. It does not replace the minimum. The words are: there is an open sale; an offer has not been accepted and has not expired; a lot is offered; a lot is open.
 
 Desk `5` is Backups. It shows the backup key and the backup holder, or says that either is not set ([backup](backup.md)). Backups `1` prompts for an age public key. A value that is not one, or that BB cannot encrypt to, repeats the prompt. A value that holds `AGE-SECRET-KEY-` is a secret key. It repeats the prompt with the reply in the seams, and BB records no key. An age public key sends the set-the-backup-key command. The reply is `Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.`, then Backups. Backups `2` prompts for a Signal number, and ignores the characters Add's Signal number prompt ignores. P2's own number repeats the prompt with the reply in the seams. Another Signal number sends the set-the-backup-holder command. The reply is `Backup holder set. Turn off disappearing messages in that chat.`, then Backups. Backups `3` sends the back-up-now command, and the reply is `Backing up now.`, then Backups. When the backup key or the backup holder is not set, the reply is the reminder that names it ([backup](backup.md)), then Backups, and no backup falls due. Backups `4` shows how to make a backup key with `age-keygen` on another device.
+
+Desk `6` is Base premium range. Its prompt shows the range in force, then asks for the lowest and the highest ([set the base premium range](p1.md#set-the-base-premium-range)). P2 types two numbers with `to` or a hyphen between them. `to` can be in any case, spaces do not matter, and neither number takes a `%` sign. When either number is outside 1 through 20, the prompt repeats and says so. A lowest above the highest, and any other text, repeats it.
 
 ## Restart
 
@@ -318,7 +321,7 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | Open a lot → External sale, with the note's optional-field menu | `external-sale` |
 | Open a lot → Lot sales | `lot-sales` |
 | Buy: the maximum available, and the maximum buy | `oversized-request` |
-| A friend's screen → Default trade amount and Base premium | `default-trade-amount` |
+| A friend's screen → Default trade amount and Base premium; Desk → Base premium range | `default-trade-amount` |
 | Friends → Announce, with the file's optional-field menu | `announce` |
 | The offers Record a lot sends for an offered lot, and the offer screen | `send-offers` |
 | Offer `1` Accept and its address prompt | `accept-offer` |
@@ -1873,6 +1876,10 @@ Enter the base premium as a number from 1 to 5, like 3.
 
 `0` shows Ada's screen. `4` records Ada's base premium `4%` and replies `Base premium set.`, then Ada's screen with `Base premium: 4%`. `0` there shows Open a friend's list with `1. North, base premium 4%`. Standing alone, `2.5` records `2.5%`. `0.5`, `6`, `4%`, and `abc` each repeat the prompt with `That was not accepted.` on the line above, and the base premium stays `3%`.
 
+Standing alone, given the base premium range 4% through 10%, `4` on Ada's screen prompts `Enter the base premium as a number from 4 to 10, like 4.` `3` and `10.5` each repeat it with `That was not accepted.` on the line above, and `10` records `10%`. Standing alone, given the range 1.5% through 5%, it prompts `Enter the base premium as a number from 1.5 to 5, like 3.`
+
+Standing alone, given the base premium range 4% through 10% and no P1, Add's nickname `North` prompts `4/8 Enter the base premium as a number from 4 to 10, like 4.` `3` repeats it with `That was not accepted.` on the line above. `10` shows the introduction menu. BB restarts there, and `2`, `10000`, and `1` show Ada's confirm with `Base premium: 10%`.
+
 Given Bea deactivated, `1` on Bea's screen replies `East is deactivated.`, then that screen, and records nothing. `4` there does the same.
 
 ### Message: Announce
@@ -1921,10 +1928,11 @@ Given P2 on the P2 main menu, `6` shows Desk:
 3. Wallet
 4. Phone
 5. Backups
+6. Base premium range
 0. Go back
 ```
 
-`9` and `hello` each repeat it. `0` and `menu` each show the P2 main menu. `2` is in the Default minimum buy seam below.
+`9` and `hello` each repeat it. `0` and `menu` each show the P2 main menu. `2` is in the Default minimum buy seam below, and `6` is in the Base premium range seam.
 
 Given no backup key and no backup holder, Desk `5` shows Backups:
 
@@ -1980,6 +1988,35 @@ Enter the default minimum buy, like 2,500.
 
 0. Go back
 ```
+
+### Message: Base premium range
+
+P2 sends `6` on Desk, then a value on its prompt.
+
+This runs with Code item `default-trade-amount` ([roadmap](../roadmap.md)). What a confirm does to each base premium is the set-the-base-premium-range seam in [P1](p1.md).
+
+Desk `6` prompts:
+
+```
+Base premium range: 1% to 5%
+Enter the lowest and the highest base premium, like 1 to 5.
+
+0. Go back
+```
+
+`0` shows Desk. `2 to 8` sets the base premium range to 2% through 8%, and replies `Base premium range set.`, then Desk. `6` there shows that prompt with `Base premium range: 2% to 8%`. Standing alone, `2-8`, `2 - 8`, `2to8`, and `2  TO  8` each do the same. Standing alone, `1.5 to 5` sets 1.5% through 5%. BB restarts on that prompt, and `2 to 8` does the same.
+
+`0.5 to 5` replies:
+
+```
+Base premiums go from 1% to 20%.
+Base premium range: 1% to 5%
+Enter the lowest and the highest base premium, like 1 to 5.
+
+0. Go back
+```
+
+`1 to 21` and `21 to 1` each do the same. `5 to 1`, `1% to 5%`, `5`, `1 to`, `1 to 3 to 5`, and `abc` each repeat the prompt with `That was not accepted.` in place of that first line. Each of those leaves 1% through 5%.
 
 ### Command: I've paid
 

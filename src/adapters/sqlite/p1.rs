@@ -8,7 +8,8 @@ use crate::domain::lot::Time;
 use crate::domain::minimum_buy::DefaultMinimumBuy;
 use crate::domain::money::{Fiat, Percent};
 use crate::domain::{
-    DefaultTradeAmount, Introduction, OnboardingStep, P1, P1Id, P1Setting, Sender, SignalNumber,
+    BasePremium, BasePremiumRange, DefaultTradeAmount, Introduction, OnboardingStep, P1, P1Id,
+    P1Setting, Sender, SignalNumber,
 };
 
 /// The columns [`decode`] reads.
@@ -170,7 +171,11 @@ fn decode(row: &Row<'_>, currency: Currency) -> rusqlite::Result<(P1Id, P1)> {
         signal_number: signal_number.parse().expect(wrote),
         display_name,
         nickname,
-        base_premium: Percent::hundredths(base_premium).try_into().expect(wrote),
+        base_premium: BasePremium::new(
+            Percent::hundredths(base_premium),
+            BasePremiumRange::widest(),
+        )
+        .expect(wrote),
         introduction,
         default_trade_amount: DefaultTradeAmount::new(amount, DefaultMinimumBuy::lowest(currency))
             .expect(wrote),

@@ -26,8 +26,8 @@ use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedSats};
 use crate::domain::pricing::{self, KeptSpot, P1Premium, SpotNeed};
 use crate::domain::sale::{SaleRef, open_sale_of};
 use crate::domain::{
-    Attachment, BasePremium, DefaultTradeAmount, File, MainnetAddress, Message, NewP1, P1, P1Id,
-    P1Setting, Sender, SignalNumber,
+    Attachment, BasePremium, BasePremiumRange, DefaultTradeAmount, File, MainnetAddress, Message,
+    NewP1, P1, P1Id, P1Setting, Sender, SignalNumber,
 };
 use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
@@ -554,7 +554,7 @@ impl<E: ElectrumRpc> Bb<E> {
     /// The write does not complete. No P1 is then added, and no welcome is queued.
     pub fn add_p1(&mut self, p1: NewP1) -> Result<Option<P1Id>, sqlite::Error> {
         let mut write = self.database.write()?;
-        let Some(p1) = p1.checked(write.default_minimum_buy()?) else {
+        let Some(p1) = p1.checked(write.default_minimum_buy()?, write.base_premium_range()?) else {
             return Ok(None);
         };
         let added = add_p1(&mut write, &p1, clock::now())?;
@@ -771,8 +771,33 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(set)
     }
 
-    /// P2's set-a-base-premium command. None, and nothing recorded, for a percent outside 1%
-    /// through 5%, a Signal number that is no P1's, or a deactivated P1.
+    /// P2's set-the-base-premium-range command. Each recorded base premium stays as it was, also
+    /// one outside `range`.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The base premium range then stays as it was.
+    pub fn set_base_premium_range(
+        &mut self,
+        range: BasePremiumRange,
+        now: Time,
+    ) -> Result<(), sqlite::Error> {
+        let mut write = self.database.write()?;
+        write.replace_base_premium_range(range, now)?;
+        write.commit()
+    }
+
+    /// The base premium range in force.
+    ///
+    /// # Errors
+    ///
+    /// The database cannot be read.
+    pub fn base_premium_range(&self) -> Result<BasePremiumRange, sqlite::Error> {
+        self.database.base_premium_range()
+    }
+
+    /// P2's set-a-base-premium command. None, and nothing recorded, for a percent outside the
+    /// base premium range, a Signal number that is no P1's, or a deactivated P1.
     ///
     /// # Errors
     ///
@@ -782,10 +807,10 @@ impl<E: ElectrumRpc> Bb<E> {
         number: &SignalNumber,
         premium: Percent,
     ) -> Result<Option<P1Id>, sqlite::Error> {
-        let Ok(premium) = BasePremium::try_from(premium) else {
+        let mut write = self.database.write()?;
+        let Ok(premium) = BasePremium::new(premium, write.base_premium_range()?) else {
             return Ok(None);
         };
-        let mut write = self.database.write()?;
         let set = set_p1(&mut write, number, P1Setting::BasePremium(premium))?;
         write.commit()?;
         Ok(set)

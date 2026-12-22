@@ -400,8 +400,8 @@ fn taken_after_ada(values: [&str; 5], insert: fn(&str) -> String) -> Vec<&str> {
 }
 
 #[test]
-fn after_ada_the_database_file_takes_base_premium_100_and_500_and_refuses_99_501_and_abc() {
-    let taken = taken_after_ada(["99", "100", "500", "501", "'abc'"], |base_premium| {
+fn after_ada_the_database_file_takes_base_premium_100_and_2000_and_refuses_99_2001_and_abc() {
+    let taken = taken_after_ada(["99", "100", "2000", "2001", "'abc'"], |base_premium| {
         format!(
             "INSERT INTO p1
             (signal_number, display_name, nickname, base_premium, default_trade_amount,
@@ -409,7 +409,7 @@ fn after_ada_the_database_file_takes_base_premium_100_and_500_and_refuses_99_501
             VALUES ('+910000000002', 'Bea', 'East', {base_premium}, 5000, 'self-custody')"
         )
     });
-    assert_eq!(taken, ["100", "500"]);
+    assert_eq!(taken, ["100", "2000"]);
 }
 
 #[test]
