@@ -338,3 +338,10 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`expire_offer.rs:449`](tests/expire_offer.rs): Wren's `1` is sent after BB's signal-cli connection subscribes. No case covers a message that Signal holds while BB is not connected, because the fake signal-cli keeps no backlog. Codex.
 - [`expire_offer.rs:471`](tests/expire_offer.rs): No case shows that BB records the offer expiry before it makes a backup that is due at the same time. Codex.
 - [`expire_offer.rs:187`](tests/expire_offer.rs): No case stops BB after it expires the offers of the first of two due lots and before it expires those of the second. Codex.
+
+## PR 49
+
+- [`expire_sale.rs:680`](tests/expire_sale.rs): The restart case waits until the I've paid is recorded before it stops BB, so no case starts BB with an I've paid that was read and not answered. Codex.
+- [`bot.rs:78`](src/bot.rs): No case fails when the `select!` polls the clock before the Signal connection. An I've paid that arrives in the instant the 24 hours end would then lose its sale. Codex.
+- [`bot.rs:57`](src/bot.rs): After the first minute, BB makes no backup and releases no send while events keep arriving with no gap, even from a sender it does not answer. CodeRabbit.
+- [`clock.md:21`](docs/spec/clock.md): The spec says an I've paid that reached BB in time holds the sale, and does not say that the cutoff is BB's look for a waiting message. CodeRabbit.
