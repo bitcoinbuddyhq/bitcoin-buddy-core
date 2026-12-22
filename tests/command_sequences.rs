@@ -26,7 +26,7 @@ use onboarded::add_onboarded;
 use per_bitcoin::per_bitcoin as spot;
 use support::Folder;
 
-const FIXED_SEEDS: RangeInclusive<u64> = 0..=23;
+const FIXED_SEEDS: RangeInclusive<u64> = 0..=29;
 
 const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 
@@ -41,7 +41,7 @@ const HOUR: i64 = 60 * 60 * 1000;
 
 type IsALotEvent = fn(Step, &Lot, &LotEvent) -> bool;
 
-const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 25] = [
+const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 26] = [
     (
         "sale on a later fiat account of a split lot",
         |_, lot, event| matches!(event, LotEvent::SaleOpened(sale) if sale.fiat_account > FiatAccountId(0) && !is_a_slot_lot(lot)),
@@ -76,6 +76,9 @@ const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 25] = [
     }),
     ("offer expiry", |_, _, event| {
         matches!(event, LotEvent::OfferExpiry)
+    }),
+    ("sale expiry", |_, _, event| {
+        matches!(event, LotEvent::SaleExpiry { .. })
     }),
     ("payout batch from Pay now", |step, _, event| {
         step == Step::PayNow && is_a_returned_payout_batch(event)
@@ -155,6 +158,7 @@ enum Step {
     CancelASale,
     ConfirmFiat,
     OfferExpiryDue,
+    SaleExpiryDue,
     PayNow,
     PayoutsDue,
     AcknowledgeAPayout,
@@ -221,6 +225,12 @@ fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
         Step::ConfirmFiat => appends_at_most_one(before, after, confirms_an_open_sale),
         Step::OfferExpiryDue => lots_with_one_more(before, after, |was, event| {
             matches!(event, LotEvent::OfferExpiry) && was.offer_expiry_due().is_some()
+        })
+        .is_some(),
+        Step::SaleExpiryDue => lots_with_more(before, after, |was, events| {
+            events
+                .iter()
+                .all(|(_, at, event)| expires_an_unpaid_sale_24_hours_old(was, *at, event))
         })
         .is_some(),
         Step::PayNow => appends_at_most_one(before, after, |_, event| {
@@ -429,6 +439,14 @@ fn marks_an_unpaid_sale(was: &Lot, event: &LotEvent) -> bool {
     was.sale_state(*sale) == Some(SaleState::Open { marked_paid: false })
 }
 
+fn expires_an_unpaid_sale_24_hours_old(was: &Lot, at: Time, event: &LotEvent) -> bool {
+    let LotEvent::SaleExpiry { sale } = event else {
+        return false;
+    };
+    was.sale_state(*sale) == Some(SaleState::Open { marked_paid: false })
+        && was.sale_expiry_due(*sale).is_some_and(|due| due <= at)
+}
+
 fn is_cancellation_by(party: CancelledBy, event: &LotEvent) -> bool {
     matches!(event, LotEvent::Cancellation { by, .. } if *by == party)
 }
@@ -542,7 +560,7 @@ fn play_seed<E: ElectrumRpc>(
     let mut now = Time(0);
     for nth in 0..90 {
         let bits = split_mix_64(&mut state);
-        let step = step(bits % 25);
+        let step = step(bits % 51);
         if let Some(daemon) = daemon.filter(|_| step.can_sign()) {
             match split_mix_64(&mut state) % 12 {
                 0 | 1 => daemon.answers_sign(SignAnswer::NoAnswer),
@@ -551,7 +569,7 @@ fn play_seed<E: ElectrumRpc>(
             }
         }
         let sent = catch_unwind(AssertUnwindSafe(|| {
-            sends(step, bits / 25, &mut bb, &path, &open, &before, &mut now);
+            sends(step, bits / 51, &mut bb, &path, &open, &before, &mut now);
         }));
         let stopped = sent.is_err();
         if stopped {
@@ -571,20 +589,21 @@ fn play_seed<E: ElectrumRpc>(
 
 const fn step(bits: u64) -> Step {
     match bits {
-        0 => Step::StopAndStart,
-        1..=3 => Step::OpenASale,
-        4 => Step::MarkPaid,
-        5..=6 => Step::RecordALot,
-        7..=8 => Step::RecordAnExternalSale,
-        9..=10 => Step::EnterTheAcquisitionFee,
-        11 => Step::CancelOwnSale,
-        12 => Step::CancelASale,
-        13 => Step::ConfirmFiat,
-        14..=15 => Step::PayNow,
-        16..=17 => Step::PayoutsDue,
-        18..=19 => Step::AcknowledgeAPayout,
-        20..=22 => Step::GiveTheReserveAddress,
-        24 => Step::OfferExpiryDue,
+        0..=1 => Step::StopAndStart,
+        2..=7 => Step::OpenASale,
+        8..=9 => Step::MarkPaid,
+        10..=13 => Step::RecordALot,
+        14..=17 => Step::RecordAnExternalSale,
+        18..=21 => Step::EnterTheAcquisitionFee,
+        22..=23 => Step::CancelOwnSale,
+        24..=25 => Step::CancelASale,
+        26..=27 => Step::ConfirmFiat,
+        28..=31 => Step::PayNow,
+        32..=35 => Step::PayoutsDue,
+        36..=39 => Step::AcknowledgeAPayout,
+        40..=45 => Step::GiveTheReserveAddress,
+        48..=49 => Step::OfferExpiryDue,
+        50 => Step::SaleExpiryDue,
         _ => Step::AcceptAnOffer,
     }
 }
@@ -647,6 +666,11 @@ fn sends<E: ElectrumRpc>(
             now.0 += i64::try_from(rest % 30).unwrap() * HOUR;
             bb.offer_expiry_due(*now).unwrap();
             bb.offer_expiry_due(*now).unwrap();
+        }
+        Step::SaleExpiryDue => {
+            now.0 += i64::try_from(rest % 30).unwrap() * HOUR;
+            bb.sale_expiry_due(*now).unwrap();
+            bb.sale_expiry_due(*now).unwrap();
         }
         Step::PayNow => {
             bb.pay_now(one_of_4_lots(rest), *now).unwrap();

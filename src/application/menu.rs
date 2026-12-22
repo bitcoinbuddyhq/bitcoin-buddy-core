@@ -304,6 +304,14 @@ pub(super) fn an_offer_waits(write: &Write<'_>, now: Time) -> Result<bool, Error
     Ok(false)
 }
 
+pub(super) fn p1_main_menu_below(line: &str) -> Answer {
+    Answer {
+        screen: Some(P1Screen::Main.stored()),
+        reply: Some(format!("{line}\n{P1_MAIN_MENU}")),
+        file: None,
+    }
+}
+
 pub(super) fn pay_screen_text(open: OpenSale<'_>, currency: Currency) -> String {
     buy::Screen::Pay(open.into()).show(currency)
 }

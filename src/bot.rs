@@ -3,8 +3,10 @@
 use std::convert::Infallible;
 use std::fmt;
 use std::future::pending;
+use std::time::Duration;
 
 use tokio::select;
+use tokio::time::sleep;
 
 use crate::adapters::signal_cli::{self, Answer, Event, SignalCli};
 use crate::adapters::sqlite;
@@ -13,8 +15,10 @@ use crate::domain::Sender;
 use crate::domain::lot::Time;
 use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
-/// Give BB each message signal-cli delivers, run the offer-expiry, payout, and backup clock
-/// commands, and send what the clock driver finds due.
+const SALE_EXPIRY_WAIT_MILLIS: i64 = 60_000;
+
+/// Give BB each message signal-cli delivers, run the offer-expiry, sale-expiry, payout, and backup
+/// clock commands, and send what the clock driver finds due.
 ///
 /// With the Electrum plugin on, the broadcast-again command runs at start and every hour.
 ///
@@ -43,23 +47,35 @@ pub async fn serve(
     clock: impl Clock,
     oracle: impl PriceOracle,
 ) -> Result<Infallible, Error> {
+    let sale_expiry_from = Time(clock.now().0 + SALE_EXPIRY_WAIT_MILLIS);
     bb.answer_read(clock.now(), &clock, &oracle)?;
     let mut in_flight = None;
     let mut broadcast_again = Some(clock.now());
+    let mut nothing_waits = false;
     loop {
         let now = clock.now();
-        let mut wake = clock_step(&mut bb, now, &mut broadcast_again)?;
-        if in_flight.is_none() {
-            match bb.due(now)? {
-                Due::Send(send) => {
-                    signal.post(send.to(), send.body(), send.file()).await?;
-                    in_flight = Some(InFlight::Send(Box::new(send)));
+        let poll_first = !nothing_waits && sale_expiry_from <= now;
+        let mut wake = None;
+        if !poll_first {
+            wake = clock_step(&mut bb, now, Some(sale_expiry_from), &mut broadcast_again)?;
+            let caught_up = |wake: Option<Time>| wake.is_none_or(|due| clock.now() < due);
+            if caught_up(wake) {
+                wake = wake.into_iter().chain(bb.backup_due(now)?).min();
+            }
+            if caught_up(wake) && in_flight.is_none() {
+                match bb.due(now)? {
+                    Due::Send(send) => {
+                        signal.post(send.to(), send.body(), send.file()).await?;
+                        in_flight = Some(InFlight::Send(Box::new(send)));
+                    }
+                    Due::At(time) => wake = Some(wake.map_or(time, |due| due.min(time))),
+                    Due::Nothing => {}
                 }
-                Due::At(time) => wake = Some(wake.map_or(time, |due| due.min(time))),
-                Due::Nothing => {}
             }
         }
+        nothing_waits = false;
         select! {
+            biased;
             event = signal.next() => match event? {
                 Event::Message(mut message) => {
                     if matches!(message.sender, Sender::P2(_)) {
@@ -67,7 +83,7 @@ pub async fn serve(
                     }
                     bb.read(&message)?;
                     let now = clock.now();
-                    clock_step(&mut bb, now, &mut broadcast_again)?;
+                    clock_step(&mut bb, now, None, &mut broadcast_again)?;
                     bb.answer_read(now, &clock, &oracle)?;
                 }
                 Event::SendReady => signal.post_ready_send().await?,
@@ -96,31 +112,36 @@ pub async fn serve(
             },
             () = async {
                 match wake {
+                    // tokio reads the connections before it ends a sleep.
+                    _ if poll_first => sleep(Duration::ZERO).await,
                     Some(time) => clock.at(time).await,
                     None => pending().await,
                 }
-            } => {}
+            } => nothing_waits = true,
         }
     }
 }
 
-/// Run each clock command but the outbound queue's, in the order `docs/spec/clock.md` gives, and
-/// return their next wake time.
+/// Run each clock command but the backup's and the outbound queue's, in the order
+/// `docs/spec/clock.md` gives, and return their next wake time. Sale expiry runs only from
+/// `sale_expiry_from`.
 fn clock_step(
     bb: &mut Bb<impl ElectrumRpc>,
     now: Time,
+    sale_expiry_from: Option<Time>,
     broadcast_again: &mut Option<Time>,
 ) -> Result<Option<Time>, sqlite::Error> {
     let offer_expiry = bb.offer_expiry_due(now)?;
+    let sale_expiry = match sale_expiry_from {
+        Some(from) if from <= now => bb.sale_expiry_due(now)?,
+        wait => wait,
+    };
     if broadcast_again.is_some_and(|due| due <= now) {
         *broadcast_again = bb.broadcast_again(now)?;
     }
     let payouts = bb.payouts_due(now)?;
-    let backup = bb.backup_due(now)?;
-    Ok([offer_expiry, *broadcast_again, payouts, backup]
-        .into_iter()
-        .flatten()
-        .min())
+    let wakes = [offer_expiry, sale_expiry, *broadcast_again, payouts];
+    Ok(wakes.into_iter().flatten().min())
 }
 
 /// What waits for signal-cli's answer.

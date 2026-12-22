@@ -21,6 +21,7 @@ breaks=(
     "a kept send holds back no other|DigitActsOnTheShownScreen"
     "the screen has its own write|AScreenActsOnce"
     "a sale that ends leaves a pay screen queued|NoPayScreenOfAnEndedSale"
+    "an expired sale leaves a pay screen queued|NoPayScreenOfAnEndedSale"
 )
 
 usage() {

@@ -113,13 +113,25 @@ Proposal: Add's Signal-number prompt refuses P2's own number and repeats, as Bac
 
 ## 28. Can a P1 go back to an offer they left?
 
-Settle this before Code item `expire-sale`.
+Settle this before Code item `publish-binary`.
 
 BB holds an offer only as that P1's screen ([menu](docs/spec/menu.md)). Anything that shows that P1 another screen drops the offer, with hours of its 24 left: `0` on the offer, `trade` or `buy`, and an offer on a second offered lot. That P1 can no longer accept it, and no message says so. The offer's own message is still in their chat, and a `1` they send after reading it answers the screen they are on now.
 
 Every P1 who holds an offer on one offered lot gets one on the next, so once P2 records a second offered lot, no P1 can accept on the first. When signal-cli rejects the second offer for a reason other than a network failure, that P1 has neither.
 
 Proposal: BB keeps each offer until it expires, and a wake word shows the latest one, as it shows an open sale's pay screen. `0` there shows the P1 main menu.
+
+## 35. Does sale expiry wait when BB was offline and did not restart?
+
+**Review severity** Medium
+
+Settle this before Code item `publish-binary`. The phone check shows how often it happens.
+
+A sale expiry waits one minute after signal-cli answers `subscribeReceive`, so that BB first reads an I've paid that waited at Signal ([clock](docs/spec/clock.md)). BB subscribes once, when it starts. When P2's phone loses its network for hours, BB keeps running. An I've paid sent meanwhile waits at Signal. When the 24 hours end before the network is back, the sale expires before BB reads it. That P1 is told they did not mark I've paid, and another sale can take those sats. No bitcoin moves, because P2 cannot confirm the fiat of an expired sale, even after it arrives. This was read in the code, not run.
+
+Not settled:
+
+- How BB learns that signal-cli was offline.
 
 # After the phone check
 
@@ -131,7 +143,7 @@ Suggested order: 29, 30, 31, then [Small fixes](#small-fixes). P2 decides 32 and
 
 **Review severity** Medium
 
-Settle this before Code item `expire-sale`, the first item after the phone check.
+Settle this before Code item `publish-binary`, the first item after the phone check.
 
 Each of these was reproduced against a fake signal-cli:
 
@@ -163,7 +175,7 @@ Not settled:
 
 **Review severity** Low
 
-Settle this with 28, before Code item `expire-sale`.
+Settle this with 28, before Code item `publish-binary`.
 
 BB removes some queued sends that a later change makes wrong, such as a pay screen after a cancel, or an announcement to a P1 whom P2 deactivates. It does not remove these two, which were reproduced after a network failure:
 
@@ -224,7 +236,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 ## PR 19
 
 - [`signal_cli.rs:326`](src/adapters/signal_cli.rs): Writing a `getAttachment` request is outside the 5 seconds, so the bot waits longer while signal-cli reads nothing. CodeRabbit.
-- [`bot.rs:46`](src/bot.rs): The loop sends what is due before it handles what it read while it checked P2's files. Code item `expire-sale` must handle an I've paid read then before it sends sale expiry, or a sale ends on an I've paid that arrived in time. Claude.
 
 ## PR 21
 
@@ -327,3 +338,10 @@ Code item `electrum-rpc` builds what these describe.
 - [`electrum-plugin.md:139`](docs/spec/electrum-plugin.md): The case sends payouts in the order their lots were recorded, so it passes if BB adds transactions by lot and not in the order it recorded them. `payout.rs` goes by lot today. Codex.
 - [`payouts.md:17`](docs/spec/payouts.md): No case acknowledges a sent payout after P2 turns the plugin off, which omits the fee. Grok.
 - [`electrum-plugin.md:47`](docs/spec/electrum-plugin.md): When P2 replaces a payout with a transaction that spends only some of its coins, a later payout can spend the rest. If the replacement then disappears, only one of the two payouts can confirm. Electrum's own fee bump and cancel keep every coin. CodeRabbit.
+
+## PR 49
+
+- [`expire_sale.rs:680`](tests/expire_sale.rs): The restart case waits until the I've paid is recorded before it stops BB, so no case starts BB with an I've paid that was read and not answered. Codex.
+- [`bot.rs:78`](src/bot.rs): No case fails when the `select!` polls the clock before the Signal connection. An I've paid that arrives in the instant the 24 hours end would then lose its sale. Codex.
+- [`bot.rs:57`](src/bot.rs): After the first minute, BB makes no backup and releases no send while events keep arriving with no gap, even from a sender it does not answer. CodeRabbit.
+- [`clock.md:21`](docs/spec/clock.md): The spec says an I've paid that reached BB in time holds the sale, and does not say that the cutoff is BB's look for a waiting message. CodeRabbit.

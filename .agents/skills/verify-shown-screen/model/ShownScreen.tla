@@ -12,7 +12,7 @@ CONSTANTS
     MaxMessages,    \* how many messages the P1s send
     MaxSends,       \* how many sends BB queues
     MaxStops,       \* how many times BB stops
-    MaxEnds,        \* how many sales P2 ends
+    MaxEnds,        \* how many sales P2 ends, or expire
     Lag,            \* TRUE: a message takes time between a P1's phone and signal-cli
     Broken          \* "nothing", or the one part of the code that is broken
 
@@ -203,8 +203,8 @@ CloseScreen(p, queue) ==
     /\ held' = [held EXCEPT ![p] = 0]
     /\ used' = [used EXCEPT ![p] = FALSE]
 
-\* src/application/sale.rs, the pay screens that a cancel or a confirmation removes from `outbound`, in
-\* its own write.
+\* src/application/sale.rs, `end`: the pay screens that a cancel, a confirmation, or a sale expiry
+\* removes from `outbound`, in its own write.
 WithoutPayScreens(p) ==
     IF Broken = "a sale that ends leaves a pay screen queued"
     THEN outbound
@@ -395,6 +395,20 @@ P2EndsSale(p) ==
     /\ UNCHANGED <<inbox, running, inFlight, posted, wire, toPhone, toP2, phone, active, typed,
                    stops>>
 
+\* src/application/sale.rs, `expire`, for each sale `Bb::sale_expiry_due` finds due.
+ExpiresSale(p) ==
+    /\ running
+    /\ inbox = <<>>
+    /\ ends < MaxEnds
+    /\ ends' = ends + 1
+    /\ openSale[p] = "unpaid"
+    /\ openSale' = [openSale EXCEPT ![p] = "no"]
+    /\ OpenScreen(p, "menu", IF Broken = "an expired sale leaves a pay screen queued"
+                             THEN outbound ELSE WithoutPayScreens(p))
+    /\ act' = NoAct
+    /\ UNCHANGED <<inbox, running, inFlight, posted, wire, toPhone, toP2, phone, active, typed,
+                   stops>>
+
 \* src/application/mod.rs, `deactivate_p1`: a P1 with no open sale. The screen goes, with every send
 \* queued to that P1. A send signal-cli already has can still arrive.
 Deactivates(p) ==
@@ -462,6 +476,7 @@ Next ==
     \/ SendsOffers
     \/ \E p \in P1s : OpensSale(p)
     \/ \E p \in P1s : P2EndsSale(p)
+    \/ \E p \in P1s : ExpiresSale(p)
     \/ \E p \in P1s : Deactivates(p)
     \/ Announces
     \/ \E keepsMessages \in BOOLEAN : Stops(keepsMessages)
@@ -469,7 +484,8 @@ Next ==
 
 Spec == Init /\ [][Next]_vars
 
-\* A sale P2 ends counts as one more send than it queues. Without that, TLC takes 10 minutes, not 3.
+\* A sale that P2 ends, or that expires, counts as one more send than it queues. Without that, TLC takes
+\* 10 minutes, not 3.
 Bounded == lastId + ends <= MaxSends
 
 (***************************************************************************)
