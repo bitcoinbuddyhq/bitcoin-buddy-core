@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use bitcoin_buddy::adapters::clock::SystemClock;
+use bitcoin_buddy::adapters::electrum_rpc::ElectrumDaemon;
 use bitcoin_buddy::adapters::price_oracle::{HttpPriceOracle, NoSpot};
 use bitcoin_buddy::adapters::signal_cli::{self, LoopbackUrl, SignalCli};
 use bitcoin_buddy::application::{self, Bb, NotRestored};
@@ -23,8 +24,11 @@ const DEV_URL: &str = "tcp://127.0.0.1:8765";
 const DATA_FOLDER: &str = ".bitcoin-buddy";
 const DEV_DATA_FOLDER: &str = ".bitcoin-buddy-dev";
 const DATABASE: &str = "bitcoin-buddy.db";
+/// Electrum's default data directory.
+const ELECTRUM_FOLDER: &str = ".electrum";
 const P2: &str = "+910000000000";
 const ALREADY_RUNNING: &str = "BB is already running for this data directory.";
+const NO_ELECTRUM: &str = "The Electrum daemon did not answer. The Electrum plugin stays on.";
 const USAGE: &str = "\
 usage: bitcoin-buddy [--data <folder>] [--signal-cli <loopback-url>]
        bitcoin-buddy restore <backup-file> [--data <folder>]
@@ -47,15 +51,8 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let data = take_data(&mut args)?;
     let args: Vec<_> = args.iter().map(String::as_str).collect();
     match (args.as_slice(), data) {
-        ([], data) => {
-            let (_lock, bb) = open_bb(&data_folder(data)?)?;
-            serve(LoopbackUrl::default(), bb, HttpPriceOracle::default()).await
-        }
-        (["--signal-cli", url], data) => {
-            let url = url.parse()?;
-            let (_lock, bb) = open_bb(&data_folder(data)?)?;
-            serve(url, bb, HttpPriceOracle::default()).await
-        }
+        ([], data) => run_bot(LoopbackUrl::default(), data).await,
+        (["--signal-cli", url], data) => run_bot(url.parse()?, data).await,
         (["restore", backup], data) => {
             let file = std::fs::read(backup).map_err(|err| format!("{backup}: {err}"))?;
             let folder = data_folder(data)?;
@@ -92,6 +89,12 @@ async fn run() -> Result<(), Box<dyn Error>> {
         }
         _ => Err(USAGE.into()),
     }
+}
+
+async fn run_bot(url: LoopbackUrl, data: Option<PathBuf>) -> Result<(), Box<dyn Error>> {
+    let electrum = ElectrumDaemon::new(in_home(ELECTRUM_FOLDER)?);
+    let (_lock, bb) = open_bb(&data_folder(data)?)?;
+    serve(url, bb.with_electrum(electrum), HttpPriceOracle::default()).await
 }
 
 fn take_data(args: &mut Vec<String>) -> Result<Option<PathBuf>, &'static str> {
@@ -179,6 +182,10 @@ async fn serve(
     bb: Bb<impl ElectrumRpc>,
     oracle: impl PriceOracle,
 ) -> Result<(), Box<dyn Error>> {
-    let Err(err) = bot::serve(SignalCli::connect(url).await?, bb, SystemClock, oracle).await;
+    let signal = SignalCli::connect(url).await?;
+    if bb.electrum_is_on_with_no_answer()? {
+        eprintln!("{NO_ELECTRUM}");
+    }
+    let Err(err) = bot::serve(signal, bb, SystemClock, oracle).await;
     Err(err.into())
 }

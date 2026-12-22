@@ -57,6 +57,23 @@ impl Desk {
         }
     }
 
+    /// The same desk with the Electrum plugin on, asking `daemon`.
+    pub fn with_electrum_on<D: ElectrumRpc>(self, daemon: D) -> Desk<D> {
+        let mut bb = self.bb.with_electrum(daemon);
+        bb.turn_on_electrum().unwrap();
+        Desk {
+            cases: self.cases,
+            bb,
+            now: self.now,
+            daemon: None,
+            ran: self.ran,
+            sales: self.sales,
+            payouts: self.payouts,
+            lots: self.lots,
+            folder: self.folder,
+        }
+    }
+
     pub fn with_wren_on_the_pay_screen_of(given: &str) -> Self {
         let mut desk = Self::at(given);
         desk.p2("menu");

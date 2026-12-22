@@ -66,6 +66,15 @@ pub trait ElectrumRpc: Send + Sync {
     /// again until the daemon reports a confirmation.
     fn broadcast(&self, transaction: &PayoutTransaction);
 
-    /// The confirmations of a transaction, or none when the daemon gives no answer.
-    fn confirmations(&self, txid: &str) -> Option<u32>;
+    /// The confirmations of a transaction in the inventory wallet.
+    fn confirmations(&self, txid: &str) -> Confirmations;
+}
+
+/// What the Electrum daemon says of one transaction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Confirmations {
+    InWallet(u32),
+    NotInWallet,
+    /// No answer, or an error other than that the transaction is not in the wallet.
+    NoAnswer,
 }

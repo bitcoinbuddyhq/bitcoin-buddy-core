@@ -17,7 +17,7 @@ use crate::domain::lot::{
 };
 use crate::domain::money::{Percent, Sats};
 use crate::domain::{MainnetAddress, P1Id};
-use crate::ports::ElectrumRpc;
+use crate::ports::{Confirmations, ElectrumRpc};
 
 /// What Pay now did.
 pub(super) enum PayNow {
@@ -113,7 +113,7 @@ impl<E: ElectrumRpc> ElectrumRpc for InWrite<'_, E> {
         self.daemon.broadcast(transaction);
     }
 
-    fn confirmations(&self, txid: &str) -> Option<u32> {
+    fn confirmations(&self, txid: &str) -> Confirmations {
         self.daemon.confirmations(txid)
     }
 }
@@ -240,7 +240,7 @@ fn unconfirmed<'l>(
     let transactions = lots.iter().flat_map(|(_, lot)| lot.payout_transactions());
     let unconfirmed = transactions.filter(|transaction| {
         let confirmations = daemon.confirmations(&transaction.txid);
-        confirmations.is_none_or(|confirmations| confirmations == 0)
+        !matches!(confirmations, Confirmations::InWallet(1..))
     });
     unconfirmed.collect()
 }

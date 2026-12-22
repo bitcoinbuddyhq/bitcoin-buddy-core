@@ -745,6 +745,16 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(answers)
     }
 
+    /// Whether the Electrum plugin is on and the daemon does not answer. BB asks this as it
+    /// starts. With the plugin off, it asks the daemon nothing.
+    ///
+    /// # Errors
+    ///
+    /// The database cannot be read.
+    pub fn electrum_is_on_with_no_answer(&self) -> Result<bool, sqlite::Error> {
+        Ok(self.database.electrum_plugin_is_on()? && !self.electrum.answers())
+    }
+
     /// P2's turn-off-Electrum command. BB then calls no daemon.
     ///
     /// # Errors
