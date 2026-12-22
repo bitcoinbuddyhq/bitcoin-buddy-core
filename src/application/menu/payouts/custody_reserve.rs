@@ -5,7 +5,7 @@ use crate::adapters::sqlite::{Error, Write};
 use crate::application::menu::{NOT_ACCEPTED, row};
 use crate::application::payout;
 use crate::domain::MainnetAddress;
-use crate::domain::lot::{CustodyReservePayout, Lot, LotId, Time};
+use crate::domain::lot::{CustodyReservePayout, Lot, LotId, Payout, Time};
 use crate::domain::money::Sats;
 use crate::ports::ElectrumRpc;
 
@@ -39,6 +39,14 @@ impl Owed<'_> {
         self.lot.custody_reserve_payout_sats()
     }
 
+    /// Sent through the daemon, which reported its on-chain fee, so P2 enters none.
+    fn is_sent(&self) -> bool {
+        let CustodyReservePayout::Made { id, .. } = self.payout else {
+            return false;
+        };
+        self.lot.payout(id).and_then(Payout::transaction).is_some()
+    }
+
     fn sources(&self) -> String {
         let fee = self.lot.acquisition_fee();
         let fee = fee.map_or_else(|| "none".to_owned(), |sats| format!("{sats} sats"));
@@ -55,7 +63,11 @@ impl Owed<'_> {
             CustodyReservePayout::NotMade { address } => (
                 Step::NotMade,
                 address,
-                "No payout is returned yet. Acknowledge each payout batch of this lot first.\n",
+                if self.lot.is_custody_reserve_payout_due() {
+                    "No payout is returned yet.\n"
+                } else {
+                    "No payout is returned yet. Acknowledge each payout batch of this lot first.\n"
+                },
                 "1. Change the reserve address",
             ),
             CustodyReservePayout::Made { address, .. } => (
@@ -190,16 +202,21 @@ fn not_accepted((state, screen): (Payouts, String)) -> (Payouts, String) {
     (state, format!("{NOT_ACCEPTED}\n{screen}"))
 }
 
+/// Whether the reserve address makes the payout due, and BB then returns it: with the plugin off,
+/// and on a restored lot.
 fn returns_payout(lot: LotId, lots: &[(LotId, Lot)], electrum: Option<&impl ElectrumRpc>) -> bool {
     let owed = owed_by(lot, lots);
-    electrum.is_none() && owed.is_some_and(|owed| owed.lot.reserve_address_makes_payout_due())
+    owed.is_some_and(|owed| {
+        let returns = electrum.is_none() || owed.lot.is_restored();
+        returns && owed.lot.reserve_address_makes_payout_due()
+    })
 }
 
 fn give_address(
     lot: LotId,
     address: MainnetAddress,
     write: &mut Write<'_>,
-    electrum: Option<&impl ElectrumRpc>,
+    electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
     now: Time,
 ) -> Result<(Payouts, String), Error> {
     let given = payout::give_reserve_address(write, lot, address, electrum, now)?;
@@ -214,16 +231,16 @@ fn give_address(
 
 fn acknowledge(
     lot: LotId,
-    onchain_fee: Sats,
+    onchain_fee: Option<Sats>,
     lots: &[(LotId, Lot)],
     write: &mut Write<'_>,
-    electrum: Option<&impl ElectrumRpc>,
+    electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
     now: Time,
 ) -> Result<(Payouts, String), Error> {
     let mut reply = NOT_ACCEPTED.to_owned();
     if let Some(owed) = owed_by(lot, lots)
         && let CustodyReservePayout::Made { id, .. } = owed.payout
-        && payout::acknowledge(write, lot, id, Some(onchain_fee), electrum, now)?.is_some()
+        && payout::acknowledge(write, lot, id, onchain_fee, electrum, now)?.is_some()
     {
         reply = format!(
             "Custody-reserve payout of {} sats acknowledged.",
@@ -241,7 +258,7 @@ impl State {
         text: &str,
         lots: &[(LotId, Lot)],
         write: &mut Write<'_>,
-        electrum: Option<&impl ElectrumRpc>,
+        electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
         now: Time,
     ) -> Result<(Payouts, String), Error> {
         let (lot, step) = match (self, text) {
@@ -263,6 +280,9 @@ impl State {
             (Step::NotMade | Step::Made, "0") => open(lots),
             (Step::NotMade, "1") | (Step::ConfirmAddress { .. }, "0") => {
                 show(lot, Step::Address, lots)
+            }
+            (Step::Made, "1") if owed_by(lot, lots).is_some_and(|owed| owed.is_sent()) => {
+                acknowledge(lot, None, lots, write, electrum, now)?
             }
             (Step::Made, "1") | (Step::ConfirmFee(_), "0") => show(lot, Step::OnchainFee, lots),
             (Step::Address, "0") => match owed_by(lot, lots).map(|owed| owed.payout) {
@@ -289,7 +309,7 @@ impl State {
                 None => not_accepted(show(lot, Step::OnchainFee, lots)),
             },
             (Step::ConfirmFee(onchain_fee), "2") => {
-                acknowledge(lot, onchain_fee, lots, write, electrum, now)?
+                acknowledge(lot, Some(onchain_fee), lots, write, electrum, now)?
             }
             (step, _) => show(lot, step, lots),
         })

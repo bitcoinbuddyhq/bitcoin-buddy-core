@@ -10,10 +10,13 @@ use crate::adapters::signal_cli::{self, Answer, Event, SignalCli};
 use crate::adapters::sqlite;
 use crate::application::{Bb, Due, Outbound};
 use crate::domain::Sender;
+use crate::domain::lot::Time;
 use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
 /// Give BB each message signal-cli delivers, run the payout and backup clock commands, and send what
 /// the clock driver finds due.
+///
+/// With the Electrum plugin on, the broadcast-again command runs at start and every hour.
 ///
 /// One send waits for signal-cli's answer at a time, and the bot reads on meanwhile. It runs
 /// until the connection or a write fails.
@@ -42,16 +45,17 @@ pub async fn serve(
 ) -> Result<Infallible, Error> {
     bb.answer_read(clock.now(), &clock, &oracle)?;
     let mut in_flight = None;
+    let mut broadcast_again = Some(clock.now());
     loop {
         let now = clock.now();
-        let mut wake = vec![bb.payouts_due(now)?, bb.backup_due(now)?];
+        let mut wake = clock_step(&mut bb, now, &mut broadcast_again)?;
         if in_flight.is_none() {
             match bb.due(now)? {
                 Due::Send(send) => {
                     signal.post(send.to(), send.body(), send.file()).await?;
                     in_flight = Some(InFlight::Send(Box::new(send)));
                 }
-                Due::At(time) => wake.push(Some(time)),
+                Due::At(time) => wake = Some(wake.map_or(time, |due| due.min(time))),
                 Due::Nothing => {}
             }
         }
@@ -63,7 +67,7 @@ pub async fn serve(
                     }
                     bb.read(&message)?;
                     let now = clock.now();
-                    bb.payouts_due(now)?;
+                    clock_step(&mut bb, now, &mut broadcast_again)?;
                     bb.answer_read(now, &clock, &oracle)?;
                 }
                 Event::SendReady => signal.post_ready_send().await?,
@@ -91,13 +95,30 @@ pub async fn serve(
                 }
             },
             () = async {
-                match wake.into_iter().flatten().min() {
+                match wake {
                     Some(time) => clock.at(time).await,
                     None => pending().await,
                 }
             } => {}
         }
     }
+}
+
+/// Run the payout and backup clock commands in order and return their next wake time.
+fn clock_step(
+    bb: &mut Bb<impl ElectrumRpc>,
+    now: Time,
+    broadcast_again: &mut Option<Time>,
+) -> Result<Option<Time>, sqlite::Error> {
+    if broadcast_again.is_some_and(|due| due <= now) {
+        *broadcast_again = bb.broadcast_again(now)?;
+    }
+    let payouts = bb.payouts_due(now)?;
+    let backup = bb.backup_due(now)?;
+    Ok([*broadcast_again, payouts, backup]
+        .into_iter()
+        .flatten()
+        .min())
 }
 
 /// What waits for signal-cli's answer.

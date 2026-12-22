@@ -6,7 +6,8 @@ use serde_json::{Map, Value, json};
 use super::{NOT_ACCEPTED, number, to_be_implemented};
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::currency::examples;
-use crate::application::{enter_acquisition_fee, payout, record_external_sale, record_lot};
+use crate::application::payout::{self, PayNow};
+use crate::application::{enter_acquisition_fee, record_external_sale, record_lot};
 use crate::domain::currency::Currency;
 use crate::domain::fiat_account::FiatAccounts;
 use crate::domain::lot::{
@@ -101,6 +102,8 @@ enum Above {
     BelowLowestSendNow,
     AcquisitionFeeRecorded(Sats),
     PayoutBatchReturned(Sats),
+    PayoutBatchSent(Sats),
+    PayoutBatchNotSigned,
     NothingToPay,
     DoesNotFit(String),
 }
@@ -127,6 +130,12 @@ impl Above {
             }
             Self::PayoutBatchReturned(sats) => {
                 format!("Payout batch of {sats} sats returned. It is in Payouts.\n{screen}")
+            }
+            Self::PayoutBatchSent(sats) => {
+                format!("Payout batch of {sats} sats sent. It is in Payouts.\n{screen}")
+            }
+            Self::PayoutBatchNotSigned => {
+                format!("Electrum signed no payout batch. Use Pay now to try again.\n{screen}")
             }
             Self::NothingToPay => {
                 format!("There is nothing to pay on this lot.\n{screen}")
@@ -324,12 +333,7 @@ fn to_lot(lot: LotId) -> State {
     State::Lot(lot, RowsShown::default())
 }
 
-fn show(
-    state: State,
-    write: &Write<'_>,
-    now: Time,
-    electrum: Option<&impl ElectrumRpc>,
-) -> Result<(State, String), Error> {
+fn show(state: State, write: &Write<'_>, now: Time) -> Result<(State, String), Error> {
     let currency = write.desk_currency()?;
     let screen = match &state {
         State::List => list(&write.lots()?, currency),
@@ -339,21 +343,21 @@ fn show(
             Some(lot) => {
                 let rows = RowsShown {
                     acquisition_fee: lot.awaits_acquisition_fee(),
-                    pay_now: electrum.is_none() && lot.takes_pay_now(now),
+                    pay_now: lot.takes_pay_now(now),
                 };
                 let screen = lot_screen(*id, &lot, rows, currency);
                 return Ok((State::Lot(*id, rows), screen));
             }
-            None => return show(State::LotNumber, write, now, electrum),
+            None => return show(State::LotNumber, write, now),
         },
         State::LotSales(id) => match write.lot(*id)? {
             Some(lot) => lot_sales(*id, &lot, &write.p1s()?, currency),
-            None => return show(State::LotNumber, write, now, electrum),
+            None => return show(State::LotNumber, write, now),
         },
         State::RecordALot(step) => step.show(currency),
         State::ExternalSale(lot, step) => match write.lot(*lot)? {
             Some(held) => step.show(*lot, &held, currency),
-            None => return show(State::LotNumber, write, now, electrum),
+            None => return show(State::LotNumber, write, now),
         },
         State::AcquisitionFee(_) => ACQUISITION_FEE_PROMPT.to_owned(),
         State::AcquisitionFeeConfirm(lot, sats) => format!(
@@ -374,7 +378,7 @@ impl Screen {
         files: &[File],
         write: &mut Write<'_>,
         now: Time,
-        electrum: Option<&impl ElectrumRpc>,
+        electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
     ) -> Result<Option<(Self, String)>, Error> {
         let (above, state) = match (self.0, text) {
             (State::List, "0") => return Ok(None),
@@ -420,10 +424,12 @@ impl Screen {
                 Some(held) if held.awaits_acquisition_fee() => (None, State::AcquisitionFee(lot)),
                 _ => (None, to_lot(lot)),
             },
-            (State::Lot(lot, rows), "7") if rows.pay_now && electrum.is_none() => {
-                let above = match payout::pay_now(write, lot, now)? {
-                    Some((_, sats)) => Above::PayoutBatchReturned(sats),
-                    None => Above::NothingToPay,
+            (State::Lot(lot, rows), "7") if rows.pay_now => {
+                let above = match payout::pay_now(write, lot, electrum, now)? {
+                    PayNow::NothingUnpaid => Above::NothingToPay,
+                    PayNow::NotSigned => Above::PayoutBatchNotSigned,
+                    PayNow::Returned(_, sats) => Above::PayoutBatchReturned(sats),
+                    PayNow::Sent(_, sats) => Above::PayoutBatchSent(sats),
                 };
                 (Some(above), to_lot(lot))
             }
@@ -459,7 +465,7 @@ impl Screen {
                 external_sale_answer(lot, *step, text, write, now)?
             }
         };
-        let (state, screen) = show(state, write, now, electrum)?;
+        let (state, screen) = show(state, write, now)?;
         let reply = match above {
             None => screen,
             Some(above) => above.over(&screen, write.desk_currency()?),

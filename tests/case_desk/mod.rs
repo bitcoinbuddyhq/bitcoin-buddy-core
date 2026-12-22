@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::sqlite::Database;
-use bitcoin_buddy::application::{AcceptanceOutcome, Bb, Request, SaleOutcome};
-use bitcoin_buddy::dev::{FakeClock, FixedSpot};
+use bitcoin_buddy::application::{AcceptanceOutcome, Bb, PluginOff, Request, SaleOutcome};
+use bitcoin_buddy::dev::{FakeClock, FixedSpot, FixtureDaemon, SignAnswer};
 use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
@@ -17,6 +17,7 @@ use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{
     File, MainnetAddress, Message, NewIntroduction, NewP1, Sender, SignalNumber,
 };
+use bitcoin_buddy::ports::ElectrumRpc;
 use toml::{Table, Value};
 
 use crate::onboarded::add_onboarded;
@@ -26,10 +27,11 @@ use crate::support::Folder;
 pub const P2: &str = "+910000000000";
 pub const WREN: &str = "+910000000011";
 
-pub struct Desk {
+pub struct Desk<E = PluginOff> {
     pub cases: Table,
-    pub bb: Bb,
+    pub bb: Bb<E>,
     pub now: Time,
+    daemon: Option<FixtureDaemon>,
     ran: BTreeMap<String, Time>,
     sales: BTreeMap<String, SaleRef>,
     payouts: BTreeMap<String, LotEventId>,
@@ -38,30 +40,20 @@ pub struct Desk {
 }
 
 impl Desk {
-    fn new() -> Self {
-        let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/spec/cases");
-        let read = |name| fs::read_to_string(cases.join(name)).unwrap();
-        let folder = Folder::fresh();
-        let mut bb = Bb::open(&database_file(&folder)).unwrap();
-        bb.set_desk_currency(Currency::Rupees).unwrap();
-        Self {
-            cases: (read("worked-lot.toml") + &read("lot.toml"))
-                .parse()
-                .unwrap(),
-            bb,
-            now: Time(0),
-            ran: BTreeMap::new(),
-            sales: BTreeMap::new(),
-            payouts: BTreeMap::new(),
-            lots: BTreeMap::new(),
-            folder,
-        }
-    }
-
     pub fn at(given: &str) -> Self {
-        let mut desk = Self::new();
+        let folder = Folder::fresh();
+        let bb = Bb::open(&database_file(&folder)).unwrap();
+        let mut desk = Self::new(bb, None, folder);
         desk.reach(given);
         desk
+    }
+
+    pub fn restart(self) -> Self {
+        drop(self.bb);
+        Self {
+            bb: Bb::open(&database_file(&self.folder)).unwrap(),
+            ..self
+        }
     }
 
     pub fn with_wren_on_the_pay_screen_of(given: &str) -> Self {
@@ -77,14 +69,95 @@ impl Desk {
         desk.p2("1");
         desk
     }
+}
+
+impl Desk<FixtureDaemon> {
+    /// The Electrum plugin on, with a fixture daemon that gives the root's deposit address and
+    /// answers each sign of a payout BB sends as its act's `signed`.
+    pub fn on(given: &str) -> Self {
+        let folder = Folder::fresh();
+        let cases = cases();
+        let root = &cases["root"]["desk_plugin_on"];
+        let deposit_address = text(&cases["address"][text(&root["deposit_address"])]);
+        let daemon = FixtureDaemon::new(Some(deposit_address.parse().unwrap()));
+        let bb = Bb::open(&database_file(&folder)).unwrap();
+        let bb = bb.with_electrum_plugin(daemon.clone());
+        let mut desk = Self::new(bb, Some(daemon), folder);
+        desk.reach(given);
+        desk
+    }
+
+    pub fn daemon(&self) -> &FixtureDaemon {
+        self.daemon.as_ref().unwrap()
+    }
+
+    /// BB starts again on the same database file with the same fixture daemon.
+    pub fn restart(self) -> Self {
+        let daemon = self.daemon().clone();
+        drop(self.bb);
+        let bb = Bb::open(&database_file(&self.folder)).unwrap();
+        Self {
+            bb: bb.with_electrum_plugin(daemon),
+            ..self
+        }
+    }
+}
+
+impl<E: ElectrumRpc> Desk<E> {
+    fn new(mut bb: Bb<E>, daemon: Option<FixtureDaemon>, folder: Folder) -> Self {
+        bb.set_desk_currency(Currency::Rupees).unwrap();
+        Self {
+            cases: cases(),
+            bb,
+            now: Time(0),
+            daemon,
+            ran: BTreeMap::new(),
+            sales: BTreeMap::new(),
+            payouts: BTreeMap::new(),
+            lots: BTreeMap::new(),
+            folder,
+        }
+    }
 
     fn reach(&mut self, given: &str) {
         let Some(given) = self.cases["given"].get(given).cloned() else {
+            let root = self.cases["root"]
+                .get(given)
+                .and_then(|root| root.get("electrum_plugin"));
+            let on = root.map(|plugin| text(plugin) == "on");
+            assert!(on.is_none_or(|on| on == self.daemon.is_some()), "{given}");
             return;
         };
         self.reach(text(&given["from"]));
-        for act in given["acts"].as_array().unwrap().iter().map(text) {
+        let acts: Vec<_> = given["acts"].as_array().unwrap().iter().map(text).collect();
+        self.runs(&acts);
+    }
+
+    /// Records each of `acts` in order, with the daemon set to sign as each `signed` among them
+    /// says.
+    pub fn runs(&mut self, acts: &[&str]) {
+        self.signs_as(acts);
+        for act in acts {
             assert!(self.records(act), "{act} did not record");
+        }
+    }
+
+    /// Sets the daemon to answer the next signs as each of `acts` that has `signed` says, in
+    /// order. The send happens in that act, or, for a custody-reserve payout, in the act that made
+    /// it due.
+    pub fn signs_as(&self, acts: &[&str]) {
+        let signed = acts
+            .iter()
+            .filter_map(|act| self.cases["act"][act].get("signed"));
+        for signed in signed {
+            let daemon = self
+                .daemon
+                .as_ref()
+                .expect("a signed act runs with the plugin on");
+            daemon.answers_sign(SignAnswer::Signs {
+                txid: text(&signed["txid"]).to_owned(),
+                onchain_fee: number(&signed["onchain_fee"]).into(),
+            });
         }
     }
 
@@ -145,7 +218,7 @@ impl Desk {
             }
             "acknowledge a payout" => {
                 let payout = self.payouts[text(&act["payout"])];
-                let fee = Some(number(&act["onchain_fee"]).into());
+                let fee = act.get("onchain_fee").map(|fee| number(fee).into());
                 let acknowledged = self.bb.acknowledge_payout(LotId(1), payout, fee, self.now);
                 return acknowledged.unwrap().is_some();
             }
@@ -329,6 +402,17 @@ impl Desk {
                     let of_the_lot = |sales: BTreeMap<_, Sats>| sales.into_values().sum::<Sats>();
                     sales.map_or_else(|| "none".into(), |sales| sats(of_the_lot(sales)))
                 }
+                ("transactions" | "onchain_fees", Some(payouts)) => {
+                    let of_payout = |act: &String| {
+                        let payout = lot.payout(self.payouts[act]).unwrap();
+                        let read = match read.as_str() {
+                            "transactions" => payout.transaction().unwrap().txid.as_str().into(),
+                            _ => payout.onchain_fee().map_or_else(|| "none".into(), sats),
+                        };
+                        (act.clone(), read)
+                    };
+                    Value::Table(payouts.keys().map(of_payout).collect())
+                }
                 (_, Some(sales)) => {
                     let state = |sale: &String| (sale.clone(), sale_state(self.state_of(sale)));
                     Value::Table(sales.keys().map(state).collect())
@@ -381,14 +465,14 @@ impl Desk {
     pub fn p2(&mut self, text: &str) -> Option<String> {
         last_to(P2, self.sends(P2, text))
     }
+}
 
-    pub fn restart(self) -> Self {
-        drop(self.bb);
-        Self {
-            bb: Bb::open(&database_file(&self.folder)).unwrap(),
-            ..self
-        }
-    }
+fn cases() -> Table {
+    let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/spec/cases");
+    let read = |name| fs::read_to_string(cases.join(name)).unwrap();
+    (read("worked-lot.toml") + &read("lot.toml"))
+        .parse()
+        .unwrap()
 }
 
 fn database_file(folder: &Folder) -> PathBuf {

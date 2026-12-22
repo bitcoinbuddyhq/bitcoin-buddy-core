@@ -1,3 +1,4 @@
+#[expect(dead_code, reason = "these cases run with the Electrum plugin off")]
 mod case_desk;
 mod onboarded;
 mod sends;

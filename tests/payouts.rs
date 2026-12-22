@@ -9,7 +9,7 @@ use batches::{Batch, batch, batches};
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::Bb;
-use bitcoin_buddy::dev::{FakeClock, FixtureDaemon};
+use bitcoin_buddy::dev::FakeClock;
 use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
@@ -704,16 +704,4 @@ fn a_restart_before_every_message_from_the_lots_screen_to_the_payout_batch_s_0_c
     ];
     assert_eq!(replies, expected);
     assert_eq!(batches(&desk.bb), [wren_s_batch()]);
-}
-
-#[test]
-fn with_the_electrum_plugin_on_7_on_a_screen_with_its_pay_now_row_shows_it_without_the_row_and_returns_no_payout_batch()
- {
-    let (desk, _) = on_the_closing_lots_screen();
-    let mut bb = desk.bb.with_electrum_plugin(FixtureDaemon::new(None));
-    let reply = send(&mut bb, "7");
-    assert_eq!(
-        (reply, batches(&bb)),
-        (without_its_pay_now_row(CLOSING_LOT), vec![])
-    );
 }

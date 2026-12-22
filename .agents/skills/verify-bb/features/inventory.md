@@ -36,5 +36,5 @@ Preconditions:
 
 - With one lot listed, Open a lot skips the lot number.
 - The fee is entered once. With it recorded, `6` repeats the lot screen.
-- Pay now is never on the lot screen with the Electrum plugin on (`--deposit-address`). A custody sale or a send-later external sale does not bring it.
+- With the Electrum plugin on (`--deposit-address`), `7` gets `Payout batch of <sats> sats sent. It is in Payouts.` instead ([desk.md](./desk.md)). A custody sale or a send-later external sale does not bring the row.
 - Inventory lists every lot but a locked one, which is only on Archive. Archive opens no lot.

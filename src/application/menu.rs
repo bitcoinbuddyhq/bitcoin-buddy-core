@@ -342,7 +342,7 @@ pub(super) fn answer(
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
     clock: &impl Clock,
-    electrum: Option<&impl ElectrumRpc>,
+    electrum: Option<&super::payout::InWrite<'_, impl ElectrumRpc>>,
 ) -> Result<Answer, Error> {
     let text = message.text.as_deref().unwrap_or_default().trim();
     let stays = || Answer {
@@ -405,7 +405,7 @@ fn p2(
     own: &SignalNumber,
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
-    electrum: Option<&impl ElectrumRpc>,
+    electrum: Option<&super::payout::InWrite<'_, impl ElectrumRpc>>,
 ) -> Result<(P2Screen, String), Error> {
     let now = oracle.now;
     let main = |write: &Write<'_>| Ok::<_, Error>((P2Screen::Main, p2_main_menu(write)?));

@@ -172,6 +172,7 @@ terms = "worked"
 kind = "open a sale"
 p1 = "p1"
 fiat = 4_280
+spot = 8_000_000
 price = 8_560_000
 sats = 50_000
 

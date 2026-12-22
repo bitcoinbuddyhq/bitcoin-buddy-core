@@ -137,11 +137,15 @@ fn fixed_spot(spot: &str) -> Result<FixedSpot, Box<dyn Error>> {
     Ok(FixedSpot::new(Some(spot)))
 }
 
+/// A daemon that gives `address` as each deposit address, and signs each payout with an on-chain
+/// fee of 2,000 sats.
 fn fixture_daemon(address: &str) -> Result<FixtureDaemon, String> {
     let address = address
         .parse()
         .map_err(|NotAMainnetAddress| format!("{address} is not a mainnet address"))?;
-    Ok(FixtureDaemon::new(Some(address)))
+    let daemon = FixtureDaemon::new(Some(address));
+    daemon.signs_each_with(2_000.into());
+    Ok(daemon)
 }
 
 /// `daemon` turns the Electrum plugin on.

@@ -4,11 +4,12 @@ mod support;
 
 use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{Bb, Request};
-use bitcoin_buddy::dev::FixedSpot;
+use bitcoin_buddy::dev::{FixedSpot, FixtureDaemon, SignAnswer};
 use bitcoin_buddy::domain::fiat_account::{
     CappedAccount, FiatAccountId, FiatAccounts, OneOrMore, PaymentSlot, Takes,
 };
@@ -19,6 +20,7 @@ use bitcoin_buddy::domain::lot::{
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{File, NewP1, SignalNumber};
+use bitcoin_buddy::ports::ElectrumRpc;
 use onboarded::add_onboarded;
 use support::Folder;
 
@@ -37,7 +39,7 @@ const HOUR: i64 = 60 * 60 * 1000;
 
 type IsALotEvent = fn(Step, &Lot, &LotEvent) -> bool;
 
-const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 18] = [
+const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 24] = [
     (
         "sale on a later fiat account of a split lot",
         |_, lot, event| matches!(event, LotEvent::SaleOpened(sale) if sale.fiat_account > FiatAccountId(0) && !is_a_slot_lot(lot)),
@@ -104,7 +106,33 @@ const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 18] = [
     ),
     (
         "custody-reserve payout acknowledgement",
-        |_, was, event| matches!(event, LotEvent::PayoutAcknowledgement { payout, .. } if returned_custody_reserve_payout(was) == Some(*payout)),
+        |_, was, event| matches!(event, LotEvent::PayoutAcknowledgement { payout, .. } if made_custody_reserve_payout(was) == Some(*payout)),
+    ),
+    ("payout batch sent by Pay now", |step, _, event| {
+        step == Step::PayNow && is_a_sent_payout_batch(event)
+    }),
+    ("payout batch sent as it fell due", |step, _, event| {
+        step == Step::PayoutsDue && is_a_sent_payout_batch(event)
+    }),
+    (
+        "custody-reserve payout sent as its reserve address is given",
+        |step, _, event| {
+            step == Step::GiveTheReserveAddress && is_a_sent_custody_reserve_payout(event)
+        },
+    ),
+    (
+        "custody-reserve payout sent as a payout batch is acknowledged",
+        |step, _, event| {
+            step == Step::AcknowledgeAPayout && is_a_sent_custody_reserve_payout(event)
+        },
+    ),
+    (
+        "acknowledgement of a sent payout batch",
+        |_, was, event| matches!(event, LotEvent::PayoutAcknowledgement { payout, onchain_fee: None } if is_a_sent(was, *payout) && made_custody_reserve_payout(was) != Some(*payout)),
+    ),
+    (
+        "acknowledgement of a sent custody-reserve payout",
+        |_, was, event| matches!(event, LotEvent::PayoutAcknowledgement { payout, onchain_fee: None } if is_a_sent(was, *payout) && made_custody_reserve_payout(was) == Some(*payout)),
     ),
 ];
 
@@ -128,9 +156,42 @@ enum Step {
     StopAndStart,
 }
 
+impl Step {
+    /// Whether this command can tell the daemon to sign a payout.
+    const fn can_sign(self) -> bool {
+        matches!(
+            self,
+            Self::PayNow
+                | Self::PayoutsDue
+                | Self::AcknowledgeAPayout
+                | Self::GiveTheReserveAddress
+        )
+    }
+}
+
+/// Whether the Electrum plugin is on in a sequence.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Plugin {
+    Off,
+    On,
+}
+
+impl Plugin {
+    /// Whether `event` is a payout made as this setting makes one: returned while the plugin is
+    /// off, and sent while it is on. No lot in a sequence is a restored lot.
+    const fn makes(self, event: &LotEvent) -> bool {
+        match event {
+            LotEvent::PayoutBatch { sent, .. } | LotEvent::CustodyReservePayout { sent } => {
+                sent.is_some() == matches!(self, Self::On)
+            }
+            _ => false,
+        }
+    }
+}
+
 #[test]
 fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
-    play(|step, before, after| match step {
+    play(|step, before, after, plugin| match step {
         Step::RecordALot => after.starts_with(before),
         Step::OpenASale => appends_at_most_one(before, after, |_, event| {
             matches!(event, LotEvent::SaleOpened(_))
@@ -152,21 +213,28 @@ fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
             cancels_a_sale_this_party_may_cancel(CancelledBy::P2, was, event)
         }),
         Step::ConfirmFiat => appends_at_most_one(before, after, confirms_an_open_sale),
-        Step::PayNow => {
-            appends_at_most_one(before, after, |_, event| is_a_returned_payout_batch(event))
-        }
+        Step::PayNow => appends_at_most_one(before, after, |_, event| {
+            is_a_payout_batch(event) && plugin.makes(event)
+        }),
         Step::PayoutsDue => {
-            let is = |_: &Lot, event: &LotEvent| is_a_returned_payout_batch(event);
+            let is = |was: &Lot, event: &LotEvent| {
+                let retried = plugin == Plugin::On
+                    && is_a_custody_reserve_payout(event)
+                    && made_custody_reserve_payout(was).is_none();
+                plugin.makes(event) && (is_a_payout_batch(event) || retried)
+            };
             lots_with_one_more(before, after, is).is_some()
         }
         Step::AcknowledgeAPayout => appends_at_most_one_and_the_payout_it_makes_due(
             before,
             after,
-            acknowledges_a_returned_payout_with_a_fee,
+            plugin,
+            acknowledges_a_payout_it_takes,
         ),
         Step::GiveTheReserveAddress => appends_at_most_one_and_the_payout_it_makes_due(
             before,
             after,
+            plugin,
             gives_a_reserve_address_before_the_payout_is_made,
         ),
         Step::StopAndStart => true,
@@ -175,7 +243,7 @@ fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
 
 #[test]
 fn a_start_keeps_each_lots_lot_events_from_before_the_stop_first_and_unchanged() {
-    play(|step, before, after| {
+    play(|step, before, after, _| {
         let kept = |(lot, _, events): &(LotId, Lot, Vec<_>)| {
             let mut after = after.iter();
             after.any(|(same, _, now)| same == lot && now.starts_with(events))
@@ -187,7 +255,7 @@ fn a_start_keeps_each_lots_lot_events_from_before_the_stop_first_and_unchanged()
 #[test]
 fn after_each_command_and_start_sale_allocations_stay_within_net_sats_and_recovered_plus_reserved_fiat_within_the_purchase_cost()
  {
-    play(|_, _, after| {
+    play(|_, _, after, _| {
         let within = |(_, lot, events): &(LotId, Lot, Vec<_>)| {
             let cost: Fiat = lot.recorded().purchase_cost;
             let fiat = lot.recovered_fiat().get() + lot.reserved_fiat().get();
@@ -200,7 +268,7 @@ fn after_each_command_and_start_sale_allocations_stay_within_net_sats_and_recove
 #[test]
 fn after_each_command_and_start_recovered_plus_reserved_fiat_on_a_fiat_account_stays_within_its_account_cap_or_payment_slot()
  {
-    play(|_, _, after| {
+    play(|_, _, after, _| {
         let within = |(_, lot, events): &(LotId, Lot, Vec<_>)| {
             let mut accounts = lot.recorded().fiat_accounts.each();
             accounts.all(|account| {
@@ -217,7 +285,7 @@ fn after_each_command_and_start_recovered_plus_reserved_fiat_on_a_fiat_account_s
 
 #[test]
 fn after_each_command_and_start_each_sale_allocation_is_in_at_most_one_payout_batch() {
-    play(|_, _, after| {
+    play(|_, _, after, _| {
         let in_one = |(_, _, events): &(LotId, Lot, Vec<_>)| {
             let mut paid = BTreeSet::new();
             let mut batches = events.iter().filter_map(|(_, _, event)| match event {
@@ -230,21 +298,23 @@ fn after_each_command_and_start_each_sale_allocation_is_in_at_most_one_payout_ba
     });
 }
 
-fn appends_at_most_one(before: &Lots, after: &Lots, is: fn(&Lot, &LotEvent) -> bool) -> bool {
+fn appends_at_most_one(before: &Lots, after: &Lots, is: impl Fn(&Lot, &LotEvent) -> bool) -> bool {
     lots_with_one_more(before, after, is).is_some_and(|lots| lots <= 1)
 }
 
 fn appends_at_most_one_and_the_payout_it_makes_due(
     before: &Lots,
     after: &Lots,
+    plugin: Plugin,
     is: fn(&Lot, &LotEvent) -> bool,
 ) -> bool {
     let lots = lots_with_more(before, after, |was, events| match events {
         [(_, _, event)] => is(was, event),
         [(_, _, event), (_, _, payout)] => {
             is(was, event)
-                && returned_custody_reserve_payout(was).is_none()
-                && is_a_returned_custody_reserve_payout(payout)
+                && made_custody_reserve_payout(was).is_none()
+                && is_a_custody_reserve_payout(payout)
+                && plugin.makes(payout)
         }
         _ => false,
     });
@@ -255,7 +325,7 @@ fn appends_at_most_one_and_the_payout_it_makes_due(
 fn lots_with_one_more(
     before: &Lots,
     after: &Lots,
-    is: fn(&Lot, &LotEvent) -> bool,
+    is: impl Fn(&Lot, &LotEvent) -> bool,
 ) -> Option<usize> {
     lots_with_more(
         before,
@@ -288,15 +358,36 @@ const fn is_a_returned_payout_batch(event: &LotEvent) -> bool {
     matches!(event, LotEvent::PayoutBatch { sent: None, .. })
 }
 
+const fn is_a_sent_payout_batch(event: &LotEvent) -> bool {
+    matches!(event, LotEvent::PayoutBatch { sent: Some(_), .. })
+}
+
+const fn is_a_payout_batch(event: &LotEvent) -> bool {
+    matches!(event, LotEvent::PayoutBatch { .. })
+}
+
 const fn is_a_returned_custody_reserve_payout(event: &LotEvent) -> bool {
     matches!(event, LotEvent::CustodyReservePayout { sent: None })
 }
 
-const fn is_a_returned_payout(event: &LotEvent) -> bool {
-    is_a_returned_payout_batch(event) || is_a_returned_custody_reserve_payout(event)
+const fn is_a_sent_custody_reserve_payout(event: &LotEvent) -> bool {
+    matches!(event, LotEvent::CustodyReservePayout { sent: Some(_) })
 }
 
-fn returned_custody_reserve_payout(lot: &Lot) -> Option<LotEventId> {
+const fn is_a_custody_reserve_payout(event: &LotEvent) -> bool {
+    matches!(event, LotEvent::CustodyReservePayout { .. })
+}
+
+const fn is_a_payout(event: &LotEvent) -> bool {
+    is_a_payout_batch(event) || is_a_custody_reserve_payout(event)
+}
+
+fn is_a_sent(lot: &Lot, payout: LotEventId) -> bool {
+    lot.payout(payout)
+        .is_some_and(|payout| payout.transaction().is_some())
+}
+
+fn made_custody_reserve_payout(lot: &Lot) -> Option<LotEventId> {
     match lot.custody_reserve_payout() {
         Some(CustodyReservePayout::Made { id, .. }) => Some(id),
         _ => None,
@@ -349,18 +440,19 @@ fn confirms_an_open_sale(was: &Lot, event: &LotEvent) -> bool {
     matches!(was.sale_state(*sale), Some(SaleState::Open { .. }))
 }
 
-fn acknowledges_a_returned_payout_with_a_fee(was: &Lot, event: &LotEvent) -> bool {
+/// A returned payout is acknowledged with a fee, and a sent one with none.
+fn acknowledges_a_payout_it_takes(was: &Lot, event: &LotEvent) -> bool {
     let LotEvent::PayoutAcknowledgement {
         payout,
-        onchain_fee: Some(_),
+        onchain_fee,
     } = event
     else {
         return false;
     };
-    let is_returned = |payout: &Payout| payout.transaction().is_none();
+    let takes = |payout: &Payout| payout.transaction().is_none() == onchain_fee.is_some();
     let batches = was.unacknowledged_payout_batches().map(|(id, _)| id);
-    let mut unacknowledged = batches.chain(returned_custody_reserve_payout(was));
-    was.payout(*payout).is_some_and(is_returned) && unacknowledged.any(|id| id == *payout)
+    let mut unacknowledged = batches.chain(made_custody_reserve_payout(was));
+    was.payout(*payout).is_some_and(takes) && unacknowledged.any(|id| id == *payout)
 }
 
 fn gives_a_reserve_address_before_the_payout_is_made(was: &Lot, event: &LotEvent) -> bool {
@@ -394,115 +486,170 @@ fn fiat_on(account: FiatAccountId, lot: &Lot, events: &[(LotEventId, Time, LotEv
     events.iter().map(fiat).sum()
 }
 
-fn play(holds: impl Fn(Step, &Lots, &Lots) -> bool) {
-    let oracle = FixedSpot::new(Some(spot(8_000_000)));
+/// Each fixed seed's sequence, with the Electrum plugin off, then on.
+fn play(holds: impl Fn(Step, &Lots, &Lots, Plugin) -> bool) {
     let mut recorded = [0; EACH_MUST_BE_RECORDED.len()];
     for seed in FIXED_SEEDS {
-        let folder = Folder::fresh();
-        let path = folder.path().join("bitcoin-buddy.db");
-        let mut bb = with_each_p1_added(&path);
-        let mut before = lots(&bb, &path);
-        let mut state = seed;
-        let mut now = Time(0);
-        for nth in 0..90 {
-            let bits = split_mix_64(&mut state);
-            let rest = bits / 25;
-            let step = match bits % 25 {
-                0 => {
-                    drop(bb);
-                    bb = Bb::open(&path).unwrap();
-                    Step::StopAndStart
-                }
-                1..=3 => {
-                    let (number, mode) = (signal_number(rest % P1S), mode(rest % P1S));
-                    let destination =
-                        (mode == CustodyMode::SelfCustody).then(|| ADDRESS.parse().unwrap());
-                    let any = (1_000 + rest / P1S % 49_001).into();
-                    let slot = one_of_the_payment_slots(&before, rest / P1S / 2);
-                    let slot = slot.filter(|_| (rest / P1S).is_multiple_of(2));
-                    let request = Request::Fiat(slot.unwrap_or(any));
-                    bb.open_sale(&number, request, destination, now, &oracle)
-                        .unwrap();
-                    Step::OpenASale
-                }
-                4 => {
-                    bb.mark_paid(&signal_number(rest % P1S), now).unwrap();
-                    Step::MarkPaid
-                }
-                5..=6 => {
-                    bb.record_lot(lot(rest), now).unwrap();
-                    Step::RecordALot
-                }
-                7..=8 => {
-                    let lot = one_of_4_lots(rest);
-                    let recorded = before.iter().find(|(id, ..)| *id == lot);
-                    let sale = external_sale(rest / 4, recorded.map(|(_, lot, _)| lot));
-                    bb.record_external_sale(lot, sale, now).unwrap();
-                    Step::RecordAnExternalSale
-                }
-                9..=10 => {
-                    let sats = rest / 4 % 5 * 10_000;
-                    let lot = one_of_4_lots(rest);
-                    bb.enter_acquisition_fee(lot, sats.into()).unwrap();
-                    Step::EnterTheAcquisitionFee
-                }
-                11 => {
-                    bb.cancel_own_sale(&signal_number(rest % P1S), now).unwrap();
-                    Step::CancelOwnSale
-                }
-                12 => {
-                    if let Some(sale) = one_of_the_opened_sales(&before, rest) {
-                        bb.cancel_sale(sale, now).unwrap();
-                    }
-                    Step::CancelASale
-                }
-                13 => {
-                    if let Some(sale) = one_of_the_opened_sales(&before, rest) {
-                        bb.confirm_fiat(sale, now).unwrap();
-                    }
-                    Step::ConfirmFiat
-                }
-                14..=15 => {
-                    bb.pay_now(one_of_4_lots(rest), now).unwrap();
-                    Step::PayNow
-                }
-                16..=17 => {
-                    now.0 += i64::try_from(rest % 80).unwrap() * HOUR;
-                    bb.payouts_due(now).unwrap();
-                    bb.payouts_due(now).unwrap();
-                    Step::PayoutsDue
-                }
-                18..=19 => acknowledge_a_payout(&mut bb, &before, rest, now),
-                20..=22 => give_the_reserve_address(&mut bb, &before, rest, now),
-                _ => {
-                    let destination = Some(ADDRESS.parse().unwrap());
-                    let slot = u32::try_from(rest / P1S % 4).unwrap().checked_sub(1);
-                    let slot = slot.map(FiatAccountId);
-                    bb.accept_offer(&signal_number(rest % P1S), slot, destination, now)
-                        .unwrap();
-                    Step::AcceptAnOffer
-                }
-            };
-            let after = lots(&bb, &path);
-            assert!(
-                holds(step, &before, &after),
-                "seed {seed}, step {nth}, {step:?}: {before:?} became {after:?}"
-            );
-            count_what_it_recorded(step, &before, &after, &mut recorded);
-            before = after;
-        }
+        play_seed(
+            seed,
+            None,
+            |path| Bb::open(path).unwrap(),
+            &holds,
+            &mut recorded,
+        );
+        let daemon = FixtureDaemon::new(Some(ADDRESS.parse().unwrap()));
+        daemon.signs_each_with(2_000.into());
+        let on = |path: &Path| Bb::open(path).unwrap().with_electrum_plugin(daemon.clone());
+        play_seed(seed, Some(&daemon), on, &holds, &mut recorded);
     }
     for ((what, _), count) in EACH_MUST_BE_RECORDED.iter().zip(recorded) {
         assert!(count > 0, "no {what} was recorded from the fixed seeds");
     }
 }
 
-fn with_each_p1_added(path: &Path) -> Bb {
-    let mut bb = Bb::open(path).unwrap();
+/// With the plugin on, the daemon gives no answer to some signs and holds its answer to others,
+/// and BB then stops inside that command and starts again.
+fn play_seed<E: ElectrumRpc>(
+    seed: u64,
+    daemon: Option<&FixtureDaemon>,
+    open: impl Fn(&Path) -> Bb<E>,
+    holds: &impl Fn(Step, &Lots, &Lots, Plugin) -> bool,
+    recorded: &mut [u32],
+) {
+    let plugin = if daemon.is_some() {
+        Plugin::On
+    } else {
+        Plugin::Off
+    };
+    let folder = Folder::fresh();
+    let path = folder.path().join("bitcoin-buddy.db");
+    let mut bb = open(&path);
     for nth in 0..P1S {
         add_onboarded(&mut bb, p1(nth));
     }
-    bb
+    let mut before = lots(&bb, &path);
+    let mut state = seed;
+    let mut now = Time(0);
+    for nth in 0..90 {
+        let bits = split_mix_64(&mut state);
+        let step = step(bits % 25);
+        if let Some(daemon) = daemon.filter(|_| step.can_sign()) {
+            match split_mix_64(&mut state) % 12 {
+                0 | 1 => daemon.answers_sign(SignAnswer::NoAnswer),
+                2 => daemon.answers_sign(SignAnswer::Holds),
+                _ => {}
+            }
+        }
+        let sent = catch_unwind(AssertUnwindSafe(|| {
+            sends(step, bits / 25, &mut bb, &path, &open, &before, &mut now);
+        }));
+        let stopped = sent.is_err();
+        if stopped {
+            bb = open(&path);
+        }
+        daemon.inspect(|daemon| daemon.drops_sign_answers());
+        let after = lots(&bb, &path);
+        assert!(
+            holds(step, &before, &after, plugin)
+                && (!stopped || holds(Step::StopAndStart, &before, &after, plugin)),
+            "seed {seed}, {plugin:?}, step {nth}, {step:?}, stopped {stopped}: {before:?} became {after:?}"
+        );
+        count_what_it_recorded(step, &before, &after, recorded);
+        before = after;
+    }
+}
+
+const fn step(bits: u64) -> Step {
+    match bits {
+        0 => Step::StopAndStart,
+        1..=3 => Step::OpenASale,
+        4 => Step::MarkPaid,
+        5..=6 => Step::RecordALot,
+        7..=8 => Step::RecordAnExternalSale,
+        9..=10 => Step::EnterTheAcquisitionFee,
+        11 => Step::CancelOwnSale,
+        12 => Step::CancelASale,
+        13 => Step::ConfirmFiat,
+        14..=15 => Step::PayNow,
+        16..=17 => Step::PayoutsDue,
+        18..=19 => Step::AcknowledgeAPayout,
+        20..=22 => Step::GiveTheReserveAddress,
+        _ => Step::AcceptAnOffer,
+    }
+}
+
+/// Sends `step`'s command, as `rest` draws it.
+fn sends<E: ElectrumRpc>(
+    step: Step,
+    rest: u64,
+    bb: &mut Bb<E>,
+    path: &Path,
+    open: impl Fn(&Path) -> Bb<E>,
+    before: &Lots,
+    now: &mut Time,
+) {
+    let oracle = FixedSpot::new(Some(spot(8_000_000)));
+    match step {
+        Step::StopAndStart => *bb = open(path),
+        Step::OpenASale => {
+            let (number, mode) = (signal_number(rest % P1S), mode(rest % P1S));
+            let destination = (mode == CustodyMode::SelfCustody).then(|| ADDRESS.parse().unwrap());
+            let any = (1_000 + rest / P1S % 49_001).into();
+            let slot = one_of_the_payment_slots(before, rest / P1S / 2);
+            let slot = slot.filter(|_| (rest / P1S).is_multiple_of(2));
+            let request = Request::Fiat(slot.unwrap_or(any));
+            bb.open_sale(&number, request, destination, *now, &oracle)
+                .unwrap();
+        }
+        Step::MarkPaid => {
+            bb.mark_paid(&signal_number(rest % P1S), *now).unwrap();
+        }
+        Step::RecordALot => {
+            bb.record_lot(lot(rest), *now).unwrap();
+        }
+        Step::RecordAnExternalSale => {
+            let lot = one_of_4_lots(rest);
+            let recorded = before.iter().find(|(id, ..)| *id == lot);
+            let sale = external_sale(rest / 4, recorded.map(|(_, lot, _)| lot));
+            bb.record_external_sale(lot, sale, *now).unwrap();
+        }
+        Step::EnterTheAcquisitionFee => {
+            let sats = rest / 4 % 5 * 10_000;
+            bb.enter_acquisition_fee(one_of_4_lots(rest), sats.into())
+                .unwrap();
+        }
+        Step::CancelOwnSale => {
+            bb.cancel_own_sale(&signal_number(rest % P1S), *now)
+                .unwrap();
+        }
+        Step::CancelASale => {
+            if let Some(sale) = one_of_the_opened_sales(before, rest) {
+                bb.cancel_sale(sale, *now).unwrap();
+            }
+        }
+        Step::ConfirmFiat => {
+            if let Some(sale) = one_of_the_opened_sales(before, rest) {
+                bb.confirm_fiat(sale, *now).unwrap();
+            }
+        }
+        Step::PayNow => {
+            bb.pay_now(one_of_4_lots(rest), *now).unwrap();
+        }
+        Step::PayoutsDue => {
+            now.0 += i64::try_from(rest % 80).unwrap() * HOUR;
+            bb.payouts_due(*now).unwrap();
+            bb.payouts_due(*now).unwrap();
+        }
+        Step::AcknowledgeAPayout => acknowledge_a_payout(bb, before, rest, *now),
+        Step::GiveTheReserveAddress => give_the_reserve_address(bb, before, rest, *now),
+        Step::AcceptAnOffer => {
+            let destination = Some(ADDRESS.parse().unwrap());
+            let slot = u32::try_from(rest / P1S % 4).unwrap().checked_sub(1);
+            let slot = slot.map(FiatAccountId);
+            bb.accept_offer(&signal_number(rest % P1S), slot, destination, *now)
+                .unwrap();
+        }
+    }
 }
 
 fn count_what_it_recorded(step: Step, before: &Lots, after: &Lots, recorded: &mut [u32]) {
@@ -524,18 +671,17 @@ fn one_of_the_opened_sales(lots: &Lots, bits: u64) -> Option<SaleRef> {
     opened.map(|(lot, sale)| SaleRef { lot, sale })
 }
 
-fn acknowledge_a_payout(bb: &mut Bb, lots: &Lots, bits: u64, now: Time) -> Step {
-    if let Some((lot, payout)) = one_of_the_lot_events(lots, bits / 4, is_a_returned_payout) {
+fn acknowledge_a_payout(bb: &mut Bb<impl ElectrumRpc>, lots: &Lots, bits: u64, now: Time) {
+    if let Some((lot, payout)) = one_of_the_lot_events(lots, bits / 4, is_a_payout) {
         let onchain_fee = (bits % 4)
             .checked_sub(1)
             .map(|fee| Sats::from(1 + fee * 1_000));
         bb.acknowledge_payout(lot, payout, onchain_fee, now)
             .unwrap();
     }
-    Step::AcknowledgeAPayout
 }
 
-fn give_the_reserve_address(bb: &mut Bb, lots: &Lots, bits: u64, now: Time) -> Step {
+fn give_the_reserve_address(bb: &mut Bb<impl ElectrumRpc>, lots: &Lots, bits: u64, now: Time) {
     let address = RESERVE_ADDRESSES[usize::from(bits.is_multiple_of(2))];
     let owes = lots.iter();
     let owes = owes.filter(|(_, lot, _)| lot.custody_reserve_payout().is_some());
@@ -546,7 +692,6 @@ fn give_the_reserve_address(bb: &mut Bb, lots: &Lots, bits: u64, now: Time) -> S
     };
     bb.give_reserve_address(lot, address.parse().unwrap(), now)
         .unwrap();
-    Step::GiveTheReserveAddress
 }
 
 fn one_of_the_lot_events(
@@ -580,7 +725,7 @@ fn one_of_4_lots(bits: u64) -> LotId {
     LotId(u32::try_from(1 + bits % 4).unwrap())
 }
 
-fn lots(bb: &Bb, path: &Path) -> Lots {
+fn lots(bb: &Bb<impl ElectrumRpc>, path: &Path) -> Lots {
     let file = Database::open(path).unwrap();
     let with_lot_events = |(id, lot)| (id, lot, file.lot_events(id).unwrap());
     bb.lots()
