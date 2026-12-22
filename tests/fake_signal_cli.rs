@@ -1,6 +1,7 @@
 mod onboarded;
 mod sends;
 mod support;
+mod wren;
 
 use std::convert::Infallible;
 use std::error::Error;
@@ -30,11 +31,11 @@ use support::Folder;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, duplex};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep, timeout};
+use wren::{WREN, wren};
 
 const P2: &str = "+910000000000";
 const P1: &str = "+910000000001";
 const P1_WHO_LEAVES_SIGNAL: &str = "+910000000002";
-const WREN: &str = "+910000000005";
 const HOLDER: &str = "+910000000005";
 const NEITHER_P2_NOR_A_P1: &str = "+910000000009";
 const SCREEN_WAIT: Duration = Duration::from_secs(4);
@@ -241,18 +242,6 @@ fn p2_wrote_at(
         answer_sends(bb);
     }
     Ok(())
-}
-
-fn wren() -> NewP1 {
-    NewP1 {
-        signal_number: WREN.parse().unwrap(),
-        display_name: "Wren".to_owned(),
-        nickname: "Wren".to_owned(),
-        base_premium: "4%".parse().unwrap(),
-        introduction: None,
-        default_trade_amount: 46_480.into(),
-        custody_mode: CustodyMode::SelfCustody,
-    }
 }
 
 /// Wren on the pay screen of an open sale of fiat 46,480 on the worked lot, with BB stopped.

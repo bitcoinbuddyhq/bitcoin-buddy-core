@@ -316,3 +316,8 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`fixture_daemon.rs:171`](src/dev/fixture_daemon.rs): `SignAnswer::Holds` stops BB before the fixture signs, so the restart case cannot show that a transaction signed but not recorded is never broadcast. Codex.
 - [`command_sequences.rs:543`](tests/command_sequences.rs): The plugin-on runner takes every panic as the fixture's stop, so a BB panic that changes nothing passes the invariants. CodeRabbit.
 - [`README.md:35`](.agents/skills/verify-bb/features/README.md): The guide says the dev fixture daemon keeps no log. It keeps one, which the dev terminal does not show. CodeRabbit.
+
+## PR 45
+
+- [`mark_paid.rs:89`](tests/mark_paid.rs): The file opens its desk through `rupee_desk::open` and reads the events through its own `database_file`, so two places name `bitcoin-buddy.db`. A change to one alone makes the assertion read an empty database. Codex.
+- [`README.md:26`](tests/README.md): The `tests/rupee_desk/` row says the helper opens the desk's database file. It also sets the desk currency to rupees. Codex.

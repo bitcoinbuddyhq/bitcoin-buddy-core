@@ -1,6 +1,9 @@
 mod onboarded;
+mod per_bitcoin;
+mod rate_png;
 mod sends;
 mod support;
+mod wren;
 
 use bitcoin_buddy::adapters::sqlite::{Database, Error};
 use bitcoin_buddy::application::{AcceptanceOutcome, Bb, Request, SaleOutcome};
@@ -10,15 +13,16 @@ use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, Lot, LotEvent, LotId, LotState, NoAcceptance, Offering, OpenedBy,
     Recorded, SaleCustody, SaleOpened, Screenshot, Sending, Time,
 };
-use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
+use bitcoin_buddy::domain::money::Fiat;
 use bitcoin_buddy::domain::pricing::NoSale;
 use bitcoin_buddy::domain::sale::SaleRef;
-use bitcoin_buddy::domain::{File, NewIntroduction, NewP1, P1Id, SendFile};
+use bitcoin_buddy::domain::{NewIntroduction, NewP1, P1Id, SendFile};
 use onboarded::add_onboarded;
+use per_bitcoin::per_bitcoin as spot;
+use rate_png::rate_png;
 use sends::{answer_sends, answer_sends_until};
 use support::Folder;
-
-const WREN: &str = "+910000000005";
+use wren::{WREN, wren};
 const CID: &str = "+910000000003";
 const ADA: &str = "+910000000001";
 const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
@@ -33,18 +37,6 @@ Rs. 33,520 — 400,000 sats at Rs. 83,80,000 per bitcoin
 Base price: Rs. 80,00,000 per bitcoin
 1. Accept
 0. Back";
-
-fn wren() -> NewP1 {
-    NewP1 {
-        signal_number: WREN.parse().unwrap(),
-        display_name: "Wren".to_owned(),
-        nickname: "Wren".to_owned(),
-        base_premium: "4%".parse().unwrap(),
-        introduction: None,
-        default_trade_amount: 46_480.into(),
-        custody_mode: CustodyMode::SelfCustody,
-    }
-}
 
 fn cid() -> NewP1 {
     NewP1 {
@@ -67,14 +59,6 @@ fn ada() -> NewP1 {
         display_name: "Ada".to_owned(),
         nickname: "North".to_owned(),
         ..wren()
-    }
-}
-
-fn rate_png() -> File {
-    File {
-        id: "9bd8f2c1.png".to_owned(),
-        name: "rate.png".to_owned(),
-        content_type: "image/png".to_owned(),
     }
 }
 
@@ -113,10 +97,6 @@ fn offered(lot: Recorded) -> Recorded {
 
 fn offered_lot_with_caps() -> Recorded {
     offered(lot_with(caps(40_000, 40_000)))
-}
-
-fn spot(fiat_per_bitcoin: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat_per_bitcoin.into()).unwrap()
 }
 
 fn open(folder: &Folder) -> Bb {

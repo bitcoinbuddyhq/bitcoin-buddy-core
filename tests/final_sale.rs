@@ -1,26 +1,31 @@
 mod batches;
 mod onboarded;
+mod per_bitcoin;
+mod rupee_desk;
 mod sends;
 mod support;
+mod worked_lot;
+mod wren;
 
 use batches::{batch, batches};
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
-use bitcoin_buddy::domain::currency::Currency;
-use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
+use bitcoin_buddy::domain::fiat_account::FiatAccountId;
 use bitcoin_buddy::domain::lot::{
-    CustodyMode, CustodyReservePayout, ExternalSale, Lot, LotId, LotState, Offering, Recorded,
-    Sending, Time,
+    CustodyReservePayout, ExternalSale, Lot, LotId, LotState, Sending, Time,
 };
-use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
+use bitcoin_buddy::domain::money::Fiat;
 use bitcoin_buddy::domain::pricing::NoSale;
-use bitcoin_buddy::domain::{Message, NewP1, Sender};
+use bitcoin_buddy::domain::{Message, Sender};
 use onboarded::add_onboarded;
+use per_bitcoin::per_bitcoin;
+use rupee_desk::open;
 use sends::answer_sends;
 use support::Folder;
+use worked_lot::worked_lot;
+use wren::{WREN, wren};
 
 const P2: &str = "+910000000000";
-const WREN: &str = "+910000000005";
 const DESTINATION: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 const RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 const RESERVE_ADDRESS: &str = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
@@ -47,34 +52,6 @@ That was not accepted.
 Enter the recipient's bitcoin address.
 0. Go back";
 
-fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
-}
-
-fn worked_lot() -> Recorded {
-    Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: per_bitcoin(7_500_000),
-        purchase_cost: 80_000.into(),
-        base_price: per_bitcoin(8_000_000),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
-        offering: Offering::NotOffered,
-        comment: None,
-    }
-}
-
-fn wren() -> NewP1 {
-    NewP1 {
-        signal_number: WREN.parse().unwrap(),
-        display_name: "Wren".to_owned(),
-        nickname: "Wren".to_owned(),
-        base_premium: "4%".parse().unwrap(),
-        introduction: None,
-        default_trade_amount: 46_480.into(),
-        custody_mode: CustodyMode::SelfCustody,
-    }
-}
-
 fn send_later(sats: u64, fiat: u64) -> ExternalSale {
     ExternalSale {
         fiat_account: FiatAccountId(0),
@@ -92,13 +69,6 @@ fn send_now(sats: u64, fiat: u64) -> ExternalSale {
         },
         ..send_later(sats, fiat)
     }
-}
-
-/// A desk where P2 picked rupees.
-fn open(folder: &Folder) -> Bb {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
-    bb.set_desk_currency(Currency::Rupees).unwrap();
-    bb
 }
 
 fn worked_lot_with_428_left_to_recover(folder: &Folder) -> Bb {

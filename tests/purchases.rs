@@ -1,19 +1,20 @@
 mod onboarded;
+mod per_bitcoin;
 mod sends;
 mod support;
+mod wren;
 
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
-use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
-use bitcoin_buddy::domain::money::FiatPerBitcoin;
+use bitcoin_buddy::domain::lot::{Offering, Recorded, Time};
 use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
 use onboarded::add_onboarded;
+use per_bitcoin::per_bitcoin as spot;
 use sends::answer_sends;
 use support::Folder;
-
-const WREN: &str = "+910000000005";
+use wren::{WREN, wren};
 const CID: &str = "+910000000003";
 const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 
@@ -66,18 +67,6 @@ const MENU_ROWS: [&str; 4] = [
     "0. Go back",
 ];
 
-fn wren() -> NewP1 {
-    NewP1 {
-        signal_number: WREN.parse().unwrap(),
-        display_name: "Wren".to_owned(),
-        nickname: "Wren".to_owned(),
-        base_premium: "4%".parse().unwrap(),
-        introduction: None,
-        default_trade_amount: 46_480.into(),
-        custody_mode: CustodyMode::SelfCustody,
-    }
-}
-
 fn cid() -> NewP1 {
     NewP1 {
         signal_number: CID.parse().unwrap(),
@@ -85,10 +74,6 @@ fn cid() -> NewP1 {
         nickname: "West".to_owned(),
         ..wren()
     }
-}
-
-fn spot(fiat_per_bitcoin: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat_per_bitcoin.into()).unwrap()
 }
 
 struct Desk {

@@ -1,4 +1,6 @@
 mod onboarded;
+mod rate_png;
+mod rupee_desk;
 mod sends;
 mod support;
 
@@ -7,7 +9,6 @@ use std::path::{Path, PathBuf};
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::dev::FakeClock;
-use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
@@ -15,6 +16,8 @@ use bitcoin_buddy::domain::lot::{
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
 use onboarded::add_onboarded;
+use rate_png::rate_png;
+use rupee_desk::open;
 use rusqlite::Connection;
 use sends::answer_sends;
 use support::Folder;
@@ -139,13 +142,6 @@ const TO_THE_SCREENSHOT_PROMPT: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lo
 const TO_THE_CONFIRM: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2 2";
 const A_SECOND_LOT_THEN_OPEN_A_LOT: &str = "1 1 266666 7500000 8000000 1 p2-lot@fixture 2 2 1 2";
 
-/// A desk where P2 picked rupees.
-fn open(folder: &Folder) -> Bb {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
-    bb.set_desk_currency(Currency::Rupees).unwrap();
-    bb
-}
-
 fn restart(bb: Bb, folder: &Folder) -> Bb {
     drop(bb);
     open(folder)
@@ -186,14 +182,6 @@ fn offered_lots(bb: &Bb) -> Vec<(LotId, LotState, Sats, Option<File>)> {
         (*id, lot.state(), lot.net_sats(), screenshot)
     };
     bb.lots().unwrap().iter().map(figures).collect()
-}
-
-fn rate_png() -> File {
-    File {
-        id: "9bd8f2c1.png".to_owned(),
-        name: "rate.png".to_owned(),
-        content_type: "image/png".to_owned(),
-    }
 }
 
 fn worked_lot() -> (LotId, Fiat, Sats) {

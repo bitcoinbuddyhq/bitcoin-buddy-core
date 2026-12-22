@@ -2,6 +2,7 @@ mod batches;
 #[expect(dead_code, reason = "these cases read no figures and play no P1")]
 mod case_desk;
 mod onboarded;
+mod per_bitcoin;
 mod sends;
 mod support;
 
@@ -15,10 +16,11 @@ use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     ExternalSale, LotEvent, LotEventId, LotId, LotState, Offering, Recorded, Sending, Time,
 };
-use bitcoin_buddy::domain::money::{FiatPerBitcoin, Sats};
+use bitcoin_buddy::domain::money::Sats;
 use bitcoin_buddy::domain::{Message, Sender};
 use bitcoin_buddy::ports::ElectrumRpc;
 use case_desk::{Desk, P2};
+use per_bitcoin::per_bitcoin;
 use sends::answer_sends;
 use support::Folder;
 
@@ -129,10 +131,6 @@ bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 50,000 sats
 2. Mark one paid
 3. Payment failed
 0. Go back";
-
-fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
-}
 
 fn the_worked_lot() -> Recorded {
     Recorded {

@@ -4,6 +4,7 @@
 #[expect(dead_code, reason = "these cases send no message")]
 mod case_desk;
 mod onboarded;
+mod per_bitcoin;
 mod sends;
 mod support;
 
@@ -16,8 +17,9 @@ use bitcoin_buddy::domain::lot::{
     CustodyReservePayout, ExternalSale, LotEvent, LotEventId, LotId, LotState, Offering, Recorded,
     Sending, Time,
 };
-use bitcoin_buddy::domain::money::{FiatPerBitcoin, Sats, SignedSats};
+use bitcoin_buddy::domain::money::{Sats, SignedSats};
 use case_desk::Desk;
+use per_bitcoin::per_bitcoin;
 
 const XY2K: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 const AR0S: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
@@ -30,10 +32,6 @@ const CID: &str = "+910000000012";
 const HOUR: i64 = 60 * 60 * 1000;
 
 type OnDesk = Desk<FixtureDaemon>;
-
-fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
-}
 
 fn signs(txid: &str, onchain_fee: u64) -> SignAnswer {
     SignAnswer::Signs {

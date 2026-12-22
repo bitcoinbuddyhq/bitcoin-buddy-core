@@ -1,5 +1,8 @@
+mod per_bitcoin;
 mod sends;
 mod support;
+mod worked_lot;
+mod wren;
 
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
@@ -7,14 +10,14 @@ use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, LotState, Offering, Recorded, Sending, Time,
 };
-use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::pricing::NoSale;
 use bitcoin_buddy::domain::{Message, NewP1, Sender, SignalNumber};
 use bitcoin_buddy::ports::PriceOracle;
+use per_bitcoin::per_bitcoin as spot;
 use sends::answer_sends;
 use support::Folder;
-
-const WREN: &str = "+910000000005";
+use worked_lot::worked_lot;
+use wren::{WREN, wren};
 const ADA: &str = "+910000000001";
 const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 
@@ -32,18 +35,6 @@ const OTHER_AMOUNT_30000: &str = "\
 That is above the maximum available of Rs. 24,999.
 2. Change amount
 0. Go back";
-
-fn wren() -> NewP1 {
-    NewP1 {
-        signal_number: WREN.parse().unwrap(),
-        display_name: "Wren".to_owned(),
-        nickname: "Wren".to_owned(),
-        base_premium: "4%".parse().unwrap(),
-        introduction: None,
-        default_trade_amount: 46_480.into(),
-        custody_mode: CustodyMode::SelfCustody,
-    }
-}
 
 fn ada() -> NewP1 {
     NewP1 {
@@ -64,18 +55,6 @@ fn send_later(sats: u64, fiat: u64) -> ExternalSale {
         sats: sats.into(),
         send: Sending::Later,
         note: None,
-    }
-}
-
-fn worked_lot() -> Recorded {
-    Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: spot(7_500_000),
-        purchase_cost: 80_000.into(),
-        base_price: spot(8_000_000),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
-        offering: Offering::NotOffered,
-        comment: None,
     }
 }
 
@@ -101,10 +80,6 @@ fn newer_lot_at_base_price_5000000() -> Recorded {
         offering: Offering::NotOffered,
         comment: None,
     }
-}
-
-fn spot(fiat_per_bitcoin: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat_per_bitcoin.into()).unwrap()
 }
 
 fn number(text: &str) -> SignalNumber {

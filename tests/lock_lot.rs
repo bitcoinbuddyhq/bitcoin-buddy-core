@@ -1,6 +1,7 @@
 #[expect(dead_code, reason = "these cases send no message")]
 mod case_desk;
 mod onboarded;
+mod per_bitcoin;
 mod sends;
 mod support;
 
@@ -11,9 +12,10 @@ use bitcoin_buddy::domain::lot::{
     CustodyReservePayout, ExternalSale, LotEvent, LotEventId, LotId, LotState, Offering, Recorded,
     Sending,
 };
-use bitcoin_buddy::domain::money::{FiatPerBitcoin, SignedSats};
+use bitcoin_buddy::domain::money::SignedSats;
 use bitcoin_buddy::domain::pricing::NoSale;
 use case_desk::{Desk, WREN};
+use per_bitcoin::per_bitcoin;
 
 const CID: &str = "+910000000012";
 const DESTINATION: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
@@ -24,10 +26,6 @@ const RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 const REFERRAL_AT_LOCK: [&str; 1] = ["referral_commission_sats"];
 const REFERRAL_AT_LOCK_ON_THE_WORKED_LOT: [&str; 2] =
     ["p2_profit_sats", "referral_commission_sats"];
-
-fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
-}
 
 fn after(given: &str, acts: &[&str]) -> Desk {
     let mut desk = Desk::at(given);

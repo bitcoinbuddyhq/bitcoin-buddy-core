@@ -1,22 +1,28 @@
+mod per_bitcoin;
+mod rupee_desk;
 mod sends;
 mod support;
+mod worked_lot;
+mod wren;
 
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
-use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
 };
-use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
+use bitcoin_buddy::domain::money::Fiat;
 use bitcoin_buddy::domain::pricing::Priced;
 use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, Sender, SignalNumber};
 use bitcoin_buddy::ports::PriceOracle;
+use per_bitcoin::per_bitcoin as spot;
+use rupee_desk::open;
 use sends::{answer_sends, answer_sends_with_recipients};
 use support::Folder;
+use worked_lot::worked_lot;
+use wren::{WREN, wren};
 
 const P2: &str = "+910000000000";
-const WREN: &str = "+910000000005";
 const CID: &str = "+910000000003";
 const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 
@@ -105,18 +111,6 @@ const P2_MAIN_MENU_WITH_ONE_OPEN_SALE: &str = "\
 const SIGNAL_NUMBER_PROMPT: &str =
     "1/8 Enter the Signal number, with the country code.\n0. Go back";
 
-fn wren() -> NewP1 {
-    NewP1 {
-        signal_number: WREN.parse().unwrap(),
-        display_name: "Wren".to_owned(),
-        nickname: "Wren".to_owned(),
-        base_premium: "4%".parse().unwrap(),
-        introduction: None,
-        default_trade_amount: 46_480.into(),
-        custody_mode: CustodyMode::SelfCustody,
-    }
-}
-
 fn wren_in_custody() -> NewP1 {
     NewP1 {
         custody_mode: CustodyMode::Custody,
@@ -147,18 +141,6 @@ fn send_later(sats: u64, fiat: u64) -> ExternalSale {
         sats: sats.into(),
         send: Sending::Later,
         note: None,
-    }
-}
-
-fn worked_lot() -> Recorded {
-    Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: spot(7_500_000),
-        purchase_cost: 80_000.into(),
-        base_price: spot(8_000_000),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
-        offering: Offering::NotOffered,
-        comment: None,
     }
 }
 
@@ -198,19 +180,8 @@ fn newer_lot_at_base_price_5000000() -> Recorded {
     }
 }
 
-fn spot(fiat_per_bitcoin: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat_per_bitcoin.into()).unwrap()
-}
-
 fn number(text: &str) -> SignalNumber {
     text.parse().unwrap()
-}
-
-/// A desk where P2 picked rupees.
-fn open(folder: &Folder) -> Bb {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
-    bb.set_desk_currency(Currency::Rupees).unwrap();
-    bb
 }
 
 type OpenSale = (u64, u128, Option<String>);

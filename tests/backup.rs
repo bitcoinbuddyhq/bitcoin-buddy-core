@@ -1,3 +1,4 @@
+mod rupee_desk;
 mod sends;
 mod support;
 
@@ -12,10 +13,10 @@ use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{Answer, MessageTimer, Reason, SignalCli};
 use bitcoin_buddy::application::{BackupHolder, BackupKey, Bb, Due};
 use bitcoin_buddy::dev::{FakeClock, FakeSignalCli};
-use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::lot::{CustodyMode, LotId, LotState, Time};
 use bitcoin_buddy::domain::money::{Fiat, Sats};
 use bitcoin_buddy::domain::{Attachment, Message, NewP1, SendFile, Sender, SignalNumber};
+use rupee_desk::open;
 use rusqlite::Connection;
 use support::Folder;
 use tokio::io::AsyncWriteExt;
@@ -92,13 +93,6 @@ fn at(hour: i64, minute: i64) -> Time {
 /// `day` March at `hour`:`minute`.
 fn march(day: i64, hour: i64, minute: i64) -> Time {
     at((day - 1) * 24 + hour, minute)
-}
-
-/// A desk where P2 picked rupees.
-fn open(folder: &Folder) -> Bb {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
-    bb.set_desk_currency(Currency::Rupees).unwrap();
-    bb
 }
 
 /// The files' bytes come beside the sends, in the order sent.
