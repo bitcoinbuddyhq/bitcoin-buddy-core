@@ -100,9 +100,10 @@ all() {
 	pids=
 	for name in $reviewers; do
 		case "$name" in
-		codex) lane codex codex gpt-6.2-sol xhigh & ;;
+		codex) lane codex codex gpt-6.3-astra high & ;;
 		grok) lane grok cursor grok-4.7-xhigh default & ;;
 		gemini) lane gemini agy gemini-4-neon high & ;;
+		*) die 1 "reviewers names $name, which is not codex, grok, or gemini." ;;
 		esac
 		pids="$pids $!"
 	done
