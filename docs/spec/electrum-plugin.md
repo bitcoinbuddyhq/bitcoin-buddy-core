@@ -1,6 +1,6 @@
 # Electrum plugin
 
-The Electrum plugin is off by default. BB does not store the inventory wallet's seed. The daemon is the signed upstream 4.8.1 tarball. When it is off, P2 completes every payout as a manual payout from the inventory wallet. When it is on, BB talks only to a local Electrum daemon and never reads a seed.
+The Electrum plugin is off by default. BB does not store the inventory wallet's seed. The daemon is the signed upstream 4.8.1 tarball. When it is off, P2 completes every payout that BB has not already sent as a manual payout from the inventory wallet. When it is on, BB talks only to a local Electrum daemon and never reads a seed.
 
 Payout batches, custody-reserve payouts, acknowledgements, fees, and lock behavior are canonical in [payouts](payouts.md). This file owns only the Electrum-specific integration.
 
@@ -16,7 +16,7 @@ P2 turns the plugin on and off in Signal, at Desk → Phone → Electrum on or o
 
 A change applies from BB's next call, with no restart. With the plugin off, BB calls no daemon. A payout already sent stays sent, and BB broadcasts it again only once the plugin is on.
 
-A sent payout can still be missing from the inventory wallet, when Electrum stopped before it added it. If P2 then spends the same coins by hand, that payout never confirms. So Turn off warns P2. Before BB turns the plugin off, it asks the daemon for the confirmations of each sent payout, in the order it recorded them. The reply names each payout with none, acknowledged or not. At the first one with no answer, or with an error other than that the transaction is not in the wallet, BB asks no more. The reply then says that BB cannot tell, and names none, because BB keeps no record of confirmations. The plugin is off in every case. A payout that P2 replaced or sent by hand outside BB never confirms, so each Turn off names it.
+A sent payout can still be missing from the inventory wallet, when Electrum stopped before it added it. If P2 then spends the same coins by hand, that payout never confirms. So Turn off warns P2. Before BB turns the plugin off, it asks the daemon for the confirmations of each sent payout, in the order it recorded them. The reply names each payout with none, acknowledged or not. At the first one with no answer, or with an error other than that the transaction is not in the wallet, BB asks no more. The reply then says that BB cannot tell, and names none, because BB keeps no record of confirmations. The plugin is off in every case. When the plugin is already off, Turn off asks the daemon nothing and names no payout. A payout that P2 replaced or sent by hand outside BB never confirms, so each Turn off names it.
 
 ## RPC
 
@@ -28,7 +28,7 @@ BB names no wallet and sends no wallet password in a call. Electrum then uses th
 
 A call has no answer when the daemon cannot be reached, when `~/.electrum/config` has no login, when the whole answer has not arrived within 5 seconds, or when the answer is not a JSON-RPC result or error.
 
-When BB starts with the plugin on, it asks for the daemon's `version`. With no answer, or an error, BB writes one line on stderr and starts with the plugin on. Each due payout then stays due, as when the daemon signs nothing ([Payout send](#payout-send)).
+When BB starts with the plugin on, it asks for the daemon's `version`. With no answer, or an error, BB writes one line on stderr and starts with the plugin on. Each due payout that BB tells the daemon to send then stays due, as when the daemon signs nothing ([Payout send](#payout-send)).
 
 These are the Electrum 4.8.1 methods behind each call at the Electrum RPC port. Each is in [`commands.py`](https://github.com/spesmilo/electrum/blob/4.8.1/electrum/commands.py).
 
@@ -150,9 +150,13 @@ Standing alone, that batch is sent, and then a second open lot's payout batch of
 
 The fake answers `get_tx_status` for both with the error `Transaction not in wallet.`, and `addtransaction` of the first with `false`. When a third open lot's payout batch falls due, the fake is asked to add the first, is not asked to add the second, and is asked for the third batch's `paytomany`. A clock one hour later asks it to add and broadcast the first, and neither for the second. Then the fake takes the first: it answers `addtransaction` of it with its txid, and from then on `get_tx_status` of it with `confirmations` 0. A clock one hour later asks it to add and broadcast the first, and then the second.
 
+Standing alone, P2 uses Pay now on lot 2, whose batch of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` is sent as the first of those two transactions, and then on lot 1, whose batch of 20,000 sats to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` is sent as the second. The fake reports 0 confirmations for both. A clock one hour later asks it to add and broadcast the first, and then the second.
+
 Standing alone, that first batch is sent, and the fake then answers `get_tx_status` with the error `Transaction not in wallet.` for it and for `1111111111111111111111111111111111111111111111111111111111111111`, as after P2 replaces a payout made in Electrum by hand, or a deposit's sender replaces it. When a second open lot's payout batch falls due, the fake is not asked to add the first, and is asked for the second batch's `paytomany`. A clock one hour later asks it neither to add nor to broadcast the first.
 
 Standing alone, that first batch is sent, and the fake then answers `get_tx_status` with that error for the same two, and `is_synchronized` with `false`, as after P2 restores the inventory wallet. When a second open lot's payout batch falls due, the fake is asked neither to add the first nor for `paytomany`, and the second batch stays due. Then the fake answers `is_synchronized` with `true`, and `get_tx_status` with `confirmations` 1 for `1111111111111111111111111111111111111111111111111111111111111111`. A clock one hour later asks it to add the first before it asks for the second batch's `paytomany`.
+
+Standing alone, that first batch is sent, and the fake then answers `get_tx_status` for it with the error `Transaction not in wallet.`, and for `1111111111111111111111111111111111111111111111111111111111111111` with the error `wallet not loaded`. When a second open lot's payout batch falls due, the fake is asked neither for `is_synchronized`, nor to add the first, nor for `paytomany`, and the second batch stays due. The result is the same when the fake closes the connection with no answer to `get_tx_status` for `1111111111111111111111111111111111111111111111111111111111111111`.
 
 Standing alone, P2 brings Record a lot to its confirm. The fake answers `is_synchronized` with `true`. It is then asked for `getunusedaddress` and answers `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, and the confirm shows that deposit address. When it answers `null`, the confirm says that Electrum gave no deposit address ([menu](menu.md)). Standing alone, the fake answers `is_synchronized` with `false`. It is not asked for `getunusedaddress`, and the confirm says the same.
 

@@ -341,18 +341,8 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 ## PR 47
 
-Code item `electrum-rpc` builds what these describe.
-
-- [`electrum-plugin.md:31`](docs/spec/electrum-plugin.md): The text on a start with no answer says each due payout stays due. A restored lot's payout is returned instead, as Payout send says. Codex.
-- [`electrum-plugin.md:145`](docs/spec/electrum-plugin.md): The case sends payouts in the order their lots were recorded, so it passes if BB adds transactions by lot and not in the order it recorded them. `payout.rs` goes by lot today. Codex.
-- [`payouts.md:17`](docs/spec/payouts.md): No case acknowledges a sent payout after P2 turns the plugin off, which omits the fee. Grok.
 - [`electrum-plugin.md:47`](docs/spec/electrum-plugin.md): When P2 replaces a payout with a transaction that spends only some of its coins, a later payout can spend the rest. If the replacement then disappears, only one of the two payouts can confirm. Electrum's own fee bump and cancel keep every coin. CodeRabbit.
-- [`electrum-plugin.md:3`](docs/spec/electrum-plugin.md): The opening line says P2 completes every payout by hand while the plugin is off, and leaves out a payout BB already sent. Grok.
-- [`electrum-plugin.md:153`](docs/spec/electrum-plugin.md): No case answers `get_tx_status` of a transaction that a payout spends from with an error other than `Transaction not in wallet.`, or with no answer. Gemini.
 - [`menu.md:2038`](docs/spec/menu.md): Turn off names a payout by its lot and sats, so it cannot tell two batches of the same sats on one lot apart. Codex and Grok.
-- [`menu.md:2044`](docs/spec/menu.md): The case sends its three payouts in lot order, so it passes if Turn off goes by lot and not in the order BB recorded them. Gemini.
-- [`menu.md:2030`](docs/spec/menu.md): No case turns the plugin off a second time while a sent payout is recorded. Gemini.
-- [`messaging.md:39`](docs/spec/messaging.md): The spec does not say which wins at the next development start, the saved setting or `--deposit-address`. Grok.
 - [`electrum-plugin.md:19`](docs/spec/electrum-plugin.md): Turn off asks about each sent payout in turn, with 5 seconds for each answer and no limit on the whole. A daemon that answers slowly keeps BB from other messages. CodeRabbit.
 
 ## PR 48
