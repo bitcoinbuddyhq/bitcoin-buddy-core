@@ -10,7 +10,7 @@ A settled item is removed. The others keep their numbers.
 
 Settle this before Code item `on-device-check`.
 
-The documented phone setup exposes Signal RPC on unauthenticated loopback TCP. Another app on P2's phone that can reach the port can receive messages from P2's personal account and send as P2. The phone setup needs an RPC channel that other apps cannot access. With the Electrum plugin on, such an app can also make BB pay from the inventory wallet, with an external sale to its own address and Pay now, and can point BB at a daemon of its own. [Messaging](docs/spec/messaging.md) · [ADR 0072](docs/adr/0072-the-bot-runs-as-p2s-own-signal-account.md) · [Android security guidance](https://developer.android.com/privacy-and-security/security-tips#ip-networking)
+The documented phone setup exposes Signal RPC on unauthenticated loopback TCP. Another app on P2's phone that can reach the port can receive messages from P2's personal account and send as P2. The phone setup needs an RPC channel that other apps cannot access. With the Electrum plugin on, such an app can also make BB pay from the inventory wallet, with an external sale to its own address and Pay now. [Messaging](docs/spec/messaging.md) · [ADR 0072](docs/adr/0072-the-bot-runs-as-p2s-own-signal-account.md) · [Android security guidance](https://developer.android.com/privacy-and-security/security-tips#ip-networking)
 
 ## 14. Does signal-cli keep message bodies out of stdout on P2's phone?
 

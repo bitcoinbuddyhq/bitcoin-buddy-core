@@ -12,7 +12,7 @@ This behavior is [not scheduled](../roadmap.md#not-scheduled). It is not a seam 
 
 ## Turn it on
 
-`electrum_rpc_url` turns the plugin on. P2 sets it in Signal, at Desk → Phone → Electrum on or off ([menu](menu.md)), which sends the set-the-Electrum-URL command. It is `auto`, or `http://`, a loopback IP, and a port, with nothing after the port, such as `http://127.0.0.1:7777`. The command records no other value. BB keeps the setting in its database ([backup](backup.md)). Until P2 sets it, and after P2 turns the plugin off, the plugin is off.
+`electrum_rpc_url` turns the plugin on. P2 sets it in Signal, at Desk → Phone → Electrum on or off ([menu](menu.md)), which sends the set-the-Electrum-URL command. It is `auto`, or `http://`, a loopback IP, and a port, with nothing after the port, such as `http://127.0.0.1:7777`. The command records no other value. Turning the plugin off clears it. BB keeps the setting in its database ([backup](backup.md)). Until P2 sets it, and after P2 turns the plugin off, the plugin is off.
 
 A change applies from BB's next call, with no restart. With the plugin off, BB calls no daemon. A payout already sent stays sent, and BB broadcasts it again only once the plugin is on.
 
@@ -20,13 +20,13 @@ When BB starts and the stored `electrum_rpc_url` is neither of those two forms, 
 
 ## RPC
 
-BB reaches the local Electrum daemon over its JSON-RPC, and over nothing else. With `auto`, BB uses the Unix socket `~/.electrum/daemon_rpc_socket`. Electrum opens that socket only while its own `rpcport` setting is unset. With `rpcport` set, P2 gives BB the loopback URL with that port.
+BB reaches the local Electrum daemon over its JSON-RPC, and over nothing else. It reads only Electrum's default data directory, `~/.electrum`. With `auto`, BB uses the Unix socket `~/.electrum/daemon_rpc_socket`. Electrum opens that socket only while its own `rpcport` setting is unset. With `rpcport` set, P2 gives BB the loopback URL with that port.
 
-The daemon takes no call without a login, on the socket too ([`daemon.py`](https://github.com/spesmilo/electrum/blob/4.8.1/electrum/daemon.py), `authenticate`). It keeps the login as `rpcuser` and `rpcpassword` in `~/.electrum/config`. For each call, BB reads both there and sends them as HTTP Basic authentication, with `auto` and with a URL. BB keeps no copy of them and writes them in no log.
+The daemon takes no call without a login, on the socket too ([`daemon.py`](https://github.com/spesmilo/electrum/blob/4.8.1/electrum/daemon.py), `authenticate`). It keeps the login as `rpcuser` and `rpcpassword` in `~/.electrum/config`. For each call, BB reads both there and sends them as HTTP Basic authentication, with `auto` and with a URL. BB keeps no copy of them and writes them in no log. With a URL, BB connects only when the URL's port is the `rpcport` in that file, so a mistyped port never gets the login. Another app on the phone can take that port while the daemon is stopped, and only Termux can open the socket, so `auto` is the safer form.
 
 BB names no wallet and sends no wallet password in a call. So P2 loads the inventory wallet in the daemon, as its only wallet, and unlocks it, each time the daemon starts. Until then the daemon answers a sign with an error.
 
-A call has no answer when the daemon cannot be reached, when `~/.electrum/config` has no login, when the whole answer has not arrived within 5 seconds, or when the answer is not a JSON-RPC result or error.
+A call has no answer when the daemon cannot be reached, when `~/.electrum/config` has no login, when the URL's port is not the `rpcport` there, when the whole answer has not arrived within 5 seconds, or when the answer is not a JSON-RPC result or error.
 
 When BB starts with the plugin on, it asks for the daemon's `version`. With no answer, or an error, BB writes one line on stderr and starts with the plugin on. Each due payout then stays due, as when the daemon signs nothing ([Payout send](#payout-send)).
 
@@ -44,7 +44,7 @@ No method gives the txid of a transaction that is only signed. BB computes it fr
 
 BB sends `paytomany` each amount in bitcoin, as text, and no fee, so Electrum's own fee setting applies. When `signtransaction` gives an answer that is not a complete transaction in hex, as a watch-only wallet does, the daemon has signed nothing.
 
-`addtransaction` answers `false` when the wallet holds a transaction from the network that spends the same coins ([`address_synchronizer.py`](https://github.com/spesmilo/electrum/blob/4.8.1/electrum/address_synchronizer.py), `add_transaction`). This happens after P2 replaces a payout transaction outside BB, such as by a fee bump. BB counts it as added, because those coins are already spent in the wallet ([ADR-0066](../adr/0066-record-the-signed-payout-transaction-before-it-is-broadcast.md)).
+`addtransaction` answers `false` when the wallet holds a transaction from the network that spends the same coins ([`address_synchronizer.py`](https://github.com/spesmilo/electrum/blob/4.8.1/electrum/address_synchronizer.py), `add_transaction`). This happens after P2 replaces a payout transaction outside BB, such as by a fee bump. BB counts it as added, because those coins are already spent in the wallet. BB then neither adds nor broadcasts a recorded transaction that spends an output of that one, directly or through another recorded transaction ([Restart](#restart), [ADR-0066](../adr/0066-record-the-signed-payout-transaction-before-it-is-broadcast.md)).
 
 ## Payout send
 
@@ -63,6 +63,8 @@ Android stops Termux processes, so BB can stop at any point of a payout send. BB
 BB records one transaction per payout and never builds another. A transaction the daemon signed and BB did not record is never broadcast. When the daemon returns no signed transaction for a payout that has fallen due, BB records no payout, and the payout stays due ([payouts](payouts.md#restart)).
 
 The broadcast-again command repeats step 3, with the same transaction, for each recorded transaction the daemon does not report as confirmed. The clock sends it when BB starts, and every hour after that. An answer that the daemon already has the transaction counts as sent. P2's acknowledgement does not stop it. Broadcasting a transaction again does not send the payout again.
+
+BB adds recorded transactions in the order it recorded them, so one that spends another's change comes after it. When Electrum answers `false` for one, BB skips each recorded transaction that spends an output of it, directly or through another. Such a transaction cannot confirm while the replacement stands. In the wallet, it would offer change that does not exist, and a later payout could spend that change. Each hour BB asks about the first one again, and once Electrum adds it, BB adds and broadcasts the others too.
 
 Before BB tells the daemon to sign a payout, it tells the daemon to add every recorded transaction the daemon does not report as confirmed. BB tells the daemon to sign only after every add succeeds, so two payouts never spend the same coins. An error or no answer to one of these adds has the same result as the daemon signing nothing. No stop sends a payout twice or loses one.
 
@@ -126,13 +128,21 @@ Given `electrum_rpc_url` `auto`, a seeded home folder whose `.electrum/config` h
 0200000000010111111111111111111111111111111111111111111111111111111111111111110000000000fdffffff0280bb000000000000160014751e76e8199196d454941c45d1b3a323f1433bd650c3000000000000160014311564348890e005880a9bc834aaa5884f1b593201010100000000
 ```
 
-The recorded txid is `50c3a3f0ae043385c5b0e9514d4dbab67cdd01305fb489f7d48a4c28316144e4`, and the recorded fee is 2,000 sats. No seed is read. Standing alone, given `electrum_rpc_url` `http://127.0.0.1:7777` and the fake daemon on that port, the same calls reach that port with that login.
+The recorded txid is `50c3a3f0ae043385c5b0e9514d4dbab67cdd01305fb489f7d48a4c28316144e4`, and the recorded fee is 2,000 sats. No seed is read. Standing alone, given `electrum_rpc_url` `http://127.0.0.1:7777`, `rpcport` 7777 in `.electrum/config`, and the fake daemon on that port, the same calls reach that port with that login. Standing alone, `electrum_rpc_url` is `http://127.0.0.1:7778` instead, and a listener on that port gets no connection. Nothing is recorded, and the batch stays due.
 
 Standing alone, the fake answers each `get_tx_status` for that txid with the error `Transaction not in wallet.` A clock one hour later asks it to add and broadcast that transaction again. It then answers with `confirmations` 1, and a clock one hour after that asks for neither.
 
 In each of these cases, standing alone, nothing is recorded and the batch stays due, and a clock one hour later, when the fake answers as above, sends it: nothing listens on that socket; `.electrum/config` is not there; `rpcpassword` in it is `other`, so the fake answers status 403; `paytomany` answers with the error `Password required. Unlock the wallet, or add a --password option to your command`; `paytomany` answers status 200 with an HTML page; the fake holds its answer to `paytomany` for more than 5 seconds; `signtransaction` answers `cHNidP8fixture`.
 
 Standing alone, that batch is sent, and a second open lot's payout batch falls due while the fake reports 0 confirmations for the first. The fake answers `addtransaction` with `false`. It is then asked for the second batch's `paytomany`.
+
+Standing alone, that batch is sent, and then a second open lot's payout batch of 20,000 sats to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` is sent as txid `238c399aecb9153d0f2f66fe26879a37782b066e692a521d67c5790fd0d624c2`, which spends the first one's 48,000 sats of change:
+
+```
+02000000000101e4446131284c8ad4f789b45f3001dd7cb6ba4d4d51e9b0c5853304aef0a3c3500000000000fdffffff02204e000000000000160014e8df018c7e326cc253faac7e46cdc51e68542c429065000000000000160014751e76e8199196d454941c45d1b3a323f1433bd601010100000000
+```
+
+The fake reports 0 confirmations for both, and answers `addtransaction` of the first with `false`. When a third open lot's payout batch falls due, the fake is asked to add the first, is not asked to add the second, and is asked for the third batch's `paytomany`. A clock one hour later asks it to add and broadcast the first, and neither for the second. Once the fake answers `addtransaction` of the first with its txid, a clock one hour later asks it to add and broadcast the first, and then the second.
 
 Standing alone, P2 brings Record a lot to its confirm. The fake is asked for `getunusedaddress` and answers `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, and the confirm shows that deposit address. When it answers `null`, the confirm says that Electrum gave no deposit address ([menu](menu.md)).
 
