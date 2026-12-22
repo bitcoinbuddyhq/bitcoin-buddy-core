@@ -79,7 +79,7 @@ pub enum NoSale {
     BelowDefaultMinimumBuy(Fiat),
     /// The named amount fits on no open lot, and it is above the maximum available.
     OversizedRequest {
-        maximum_available: Fiat,
+        maximum_available: Priced,
     },
     NoFreePaymentSlot {
         /// The fiat of each free payment slot that fits, once for each fiat, oldest lot first and
@@ -87,10 +87,8 @@ pub enum NoSale {
         free: Vec<Fiat>,
     },
     BelowBasePrice,
-    /// No lot is open, and at most one is offered.
+    /// No lot is open.
     LotNotOpen,
-    /// No lot is open, and at least two are offered.
-    OnlyOfferedLots,
     /// A lot is open at this price, and the greatest amount that fits on any open lot is below the
     /// default minimum buy.
     NoMaximumAvailable,
@@ -282,12 +280,11 @@ impl P1Price {
 ///
 /// # Errors
 ///
-/// [`NoSale::NoSpot`] without a spot, else [`NoSale::LotNotOpen`] or [`NoSale::OnlyOfferedLots`]
-/// when no lot is open. Else, when `fiat` fits on no open lot: with a maximum available,
-/// [`NoSale::OversizedRequest`] above it, [`NoSale::BelowDefaultMinimumBuy`] below the default
-/// minimum buy, and [`NoSale::NoFreePaymentSlot`] otherwise; without one,
-/// [`NoSale::BelowBasePrice`] when its price is below the base price of every open lot, else
-/// [`NoSale::NoMaximumAvailable`].
+/// [`NoSale::NoSpot`] without a spot, else [`NoSale::LotNotOpen`] when no lot is open. Else, when
+/// `fiat` fits on no open lot: with a maximum available, [`NoSale::OversizedRequest`] above it,
+/// [`NoSale::BelowDefaultMinimumBuy`] below the default minimum buy, and
+/// [`NoSale::NoFreePaymentSlot`] otherwise; without one, [`NoSale::BelowBasePrice`] when its price
+/// is below the base price of every open lot, else [`NoSale::NoMaximumAvailable`].
 pub fn opening(
     premium: P1Premium,
     fiat: Fiat,
@@ -296,14 +293,9 @@ pub fn opening(
     lots: &[(LotId, Lot)],
 ) -> Result<Opening, NoSale> {
     let spot = spot.ok_or(NoSale::NoSpot)?;
-    let is = |state| move |(_, lot): &&(LotId, Lot)| lot.state() == state;
-    let open = || lots.iter().filter(is(LotState::Open));
+    let open = || lots.iter().filter(|(_, lot)| lot.state() == LotState::Open);
     if open().next().is_none() {
-        let offered = lots.iter().filter(is(LotState::Offered)).count();
-        return Err(match offered {
-            0 | 1 => NoSale::LotNotOpen,
-            _ => NoSale::OnlyOfferedLots,
-        });
+        return Err(NoSale::LotNotOpen);
     }
     let p1_price = P1Price {
         premium,
@@ -323,9 +315,9 @@ pub fn opening(
         .filter_map(|(_, lot)| p1_price.maximum_available_on(lot, minimum))
         .max();
     Err(match maximum_available {
-        Some(maximum_available) if maximum_available < fiat => {
-            NoSale::OversizedRequest { maximum_available }
-        }
+        Some(most) if most < fiat => NoSale::OversizedRequest {
+            maximum_available: p1_price.of(most),
+        },
         Some(_) if fiat < minimum.get() => NoSale::BelowDefaultMinimumBuy(minimum.get()),
         Some(_) => {
             let mut free = Vec::new();

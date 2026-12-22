@@ -96,8 +96,8 @@ const BUY: &str = "\
 
 const OTHER_AMOUNT: &str = "Enter the amount, like 200.\n\n0. Go back";
 
-const ABOVE_THE_MAXIMUM_AVAILABLE: &str = "\
-That is above the maximum available of $1,000.
+const ABOVE_THE_MAXIMUM_BUY: &str = "\
+That is above the maximum buy of $1,000.
 
 2. Change amount
 0. Go back";
@@ -392,13 +392,13 @@ fn other_amount_1000_prices_1000_dollars() {
 }
 
 #[test]
-fn other_amount_1001_is_above_the_maximum_available_of_1000_dollars() {
+fn other_amount_1001_is_above_the_maximum_buy_of_1000_dollars() {
     let (_folder, mut bb, oracle) = wren_on_the_p1_main_menu();
     for text in ["1", "5"] {
         wren_sends(&mut bb, &oracle, text);
     }
     let shown = wren_sends(&mut bb, &oracle, "1001");
-    assert_eq!(shown.as_deref(), Some(ABOVE_THE_MAXIMUM_AVAILABLE));
+    assert_eq!(shown.as_deref(), Some(ABOVE_THE_MAXIMUM_BUY));
 }
 
 /// Wren's purchase of $100 at $84,000 per bitcoin, its fiat confirmed at `confirmed`, then her

@@ -103,8 +103,8 @@ Your premium: 3.5%
 2. Change amount
 0. Go back";
 
-const LOT_NOT_OPEN: &str = "\
-The lot is not open.
+const CANNOT_FILL: &str = "\
+I can't fill this right now. Try a smaller amount, or check back later.
 
 2. Change amount
 0. Go back";
@@ -114,8 +114,11 @@ Sats are not available for sale now.
 
 0. Go back";
 
-const ADD_LIQUIDITY: &str =
-    "Sats are not available for sale now. Add liquidity by recording an open lot.";
+const WREN_WANTS_2500: &str =
+    "Wren wants to buy Rs. 2,500, and no lot is open. Record an open lot in Inventory.";
+
+const WREN_WANTS_10000: &str =
+    "Wren wants to buy Rs. 10,000, and no lot is open. Record an open lot in Inventory.";
 
 const NO_PRICE: &str = "\
 There is no price now.
@@ -256,6 +259,21 @@ impl<O: PriceOracle> Chat<O> {
             .receive(&message, &FakeClock::new(now), &self.oracle)
             .unwrap();
         answer_sends(&mut self.bb).pop()
+    }
+
+    /// What BB sends for `text`, each as its recipient and its body, in order of recipient.
+    fn sends(&mut self, text: &str) -> Vec<(String, String)> {
+        let message = Message {
+            sender: self.p1.clone(),
+            text: Some(text.to_owned()),
+            files: vec![],
+        };
+        self.bb
+            .receive(&message, &FakeClock::new(Time(0)), &self.oracle)
+            .unwrap();
+        let mut sends = answer_sends_with_recipients(&mut self.bb);
+        sends.sort();
+        sends
     }
 
     fn walk(&mut self, texts: &[&str]) {
@@ -795,8 +813,37 @@ fn the_pay_screen_is_the_open_sale_s_pay_screen_after_bb_stops_and_starts_again(
     assert_eq!(chat.send("0").as_deref(), Some(PAY_46480));
 }
 
+fn with_no_lot_and_p2_known(folder: &Folder) -> Chat<FixedSpot> {
+    let oracle = FixedSpot::new(Some(spot(8_000_000)));
+    let mut chat = Chat::on_the_p1_main_menu(folder, oracle, wren());
+    chat.p2_sends("menu");
+    chat.send("1");
+    chat
+}
+
 #[test]
-fn with_one_offered_lot_and_no_open_lot_other_amount_2500_says_the_lot_is_not_open() {
+fn with_no_lot_buy_3_says_bb_cannot_fill_it_and_tells_p2_that_wren_wants_10000() {
+    let folder = Folder::fresh();
+    let mut chat = with_no_lot_and_p2_known(&folder);
+    assert_eq!(
+        chat.sends("3"),
+        [
+            (P2.to_owned(), WREN_WANTS_10000.to_owned()),
+            (WREN.to_owned(), CANNOT_FILL.to_owned())
+        ]
+    );
+}
+
+#[test]
+fn a_digit_that_repeats_that_screen_sends_p2_nothing() {
+    let folder = Folder::fresh();
+    let mut chat = with_no_lot_and_p2_known(&folder);
+    chat.sends("3");
+    assert_eq!(chat.sends("1"), [(WREN.to_owned(), CANNOT_FILL.to_owned())]);
+}
+
+#[test]
+fn with_one_offered_lot_and_no_open_lot_other_amount_2500_says_bb_cannot_fill_it() {
     let folder = Folder::fresh();
     let oracle = FixedSpot::new(Some(spot(8_000_000)));
     let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
@@ -806,7 +853,7 @@ fn with_one_offered_lot_and_no_open_lot_other_amount_2500_says_the_lot_is_not_op
     let reply = chat.send("2500");
     assert_eq!(
         (reply.as_deref(), chat.reserved_fiat()),
-        (Some(LOT_NOT_OPEN), vec![0])
+        (Some(CANNOT_FILL), vec![0])
     );
 }
 
@@ -822,30 +869,19 @@ fn two_offered_lots(folder: &Folder) -> Chat<FixedSpot> {
 }
 
 #[test]
-fn with_two_offered_lots_and_no_open_lot_other_amount_2500_says_sats_are_not_available_and_tells_p2_to_add_liquidity_leaving_p2_s_screen()
+fn with_two_offered_lots_and_no_open_lot_other_amount_2500_says_bb_cannot_fill_it_and_tells_p2_leaving_p2_s_screen()
  {
     let folder = Folder::fresh();
     let mut chat = two_offered_lots(&folder);
-    let message = Message {
-        sender: chat.p1.clone(),
-        text: Some("2500".to_owned()),
-        files: vec![],
-    };
-    chat.bb
-        .receive(&message, &FakeClock::new(Time(0)), &chat.oracle)
-        .unwrap();
-    let sends = answer_sends_with_recipients(&mut chat.bb);
-    let to = |number: &str| {
-        let sends = sends.iter().filter(|(to, _)| to == number);
-        sends.map(|(_, body)| body.clone()).collect::<Vec<_>>()
-    };
-    let (to_wren, to_p2) = (to(WREN), to(P2));
+    let sends = chat.sends("2500");
     let p2_screen = chat.p2_sends("1");
     assert_eq!(
-        (to_wren, to_p2, p2_screen.as_deref(), chat.reserved_fiat()),
+        (sends, p2_screen.as_deref(), chat.reserved_fiat()),
         (
-            vec![SATS_NOT_AVAILABLE.to_owned()],
-            vec![ADD_LIQUIDITY.to_owned()],
+            vec![
+                (P2.to_owned(), WREN_WANTS_2500.to_owned()),
+                (WREN.to_owned(), CANNOT_FILL.to_owned())
+            ],
             Some(SIGNAL_NUMBER_PROMPT),
             vec![0, 0]
         )

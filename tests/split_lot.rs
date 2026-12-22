@@ -146,10 +146,12 @@ fn records_an_external_sale(bb: &mut Bb, account: FiatAccountId, sats: u64, fiat
         .is_some()
 }
 
-fn oversized_request(maximum_available: u64) -> SaleOutcome {
-    SaleOutcome::NoSale(NoSale::OversizedRequest {
-        maximum_available: maximum_available.into(),
-    })
+/// The fiat of the maximum available, and the sats it buys.
+fn maximum_available(outcome: &SaleOutcome) -> (u64, u128) {
+    let SaleOutcome::NoSale(NoSale::OversizedRequest { maximum_available }) = outcome else {
+        panic!("not an oversized request: {outcome:?}");
+    };
+    (maximum_available.fiat.get(), maximum_available.sats().get())
 }
 
 fn the_lot(bb: &Bb) -> Lot {
@@ -273,8 +275,11 @@ fn with_caps_the_p1_s_46480_opens_no_sale_and_the_maximum_available_is_40000() {
     let mut bb = with_p1s(&folder, lot_with(caps(40_000, 40_000)));
     let outcome = names(&mut bb, WREN, 46_480);
     assert_eq!(
-        (outcome, recovered_reserved_and_state(&bb)),
-        (oversized_request(40_000), (0, 0, LotState::Open))
+        (
+            maximum_available(&outcome),
+            recovered_reserved_and_state(&bb)
+        ),
+        ((40_000, 481_927), (0, 0, LotState::Open))
     );
 }
 
@@ -321,8 +326,11 @@ fn with_cap_left_0_and_6480_another_p1_s_6481_opens_no_sale_and_the_maximum_avai
     opens(&mut bb, CID, 33_520);
     let outcome = names(&mut bb, ADA, 6_481);
     assert_eq!(
-        (outcome, recovered_reserved_and_state(&bb)),
-        (oversized_request(6_480), (0, 73_520, LotState::Open))
+        (
+            maximum_available(&outcome),
+            recovered_reserved_and_state(&bb)
+        ),
+        ((6_480, 77_142), (0, 73_520, LotState::Open))
     );
 }
 

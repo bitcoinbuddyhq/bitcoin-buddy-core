@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use super::{
     GO_BACK, NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, ScreenText,
-    below_default_minimum_buy, is_digit, number, p1_premium, spot_line,
+    above_maximum_buy, below_default_minimum_buy, is_digit, number, p1_premium, spot_line,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::SpotSource;
@@ -31,14 +31,9 @@ const PAY_ROWS: &str = "\
 
 const SATS_NOT_AVAILABLE: &str = "Sats are not available for sale now.";
 
-const LOT_NOT_OPEN: &str = "The lot is not open.";
-
-const NO_MAXIMUM_AVAILABLE: &str = "There is no maximum available.";
+const CANNOT_FILL: &str = "I can't fill this right now. Try a smaller amount, or check back later.";
 
 const NO_FREE_PAYMENT_SLOT: &str = "That amount is no free payment slot. The free ones are:";
-
-const ADD_LIQUIDITY: &str =
-    "Sats are not available for sale now. Add liquidity by recording an open lot.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Screen {
@@ -83,7 +78,6 @@ pub(super) fn open(
             | NoSale::OversizedRequest { .. }
             | NoSale::NoFreePaymentSlot { .. }
             | NoSale::LotNotOpen
-            | NoSale::OnlyOfferedLots
             | NoSale::NoMaximumAvailable),
         ) => panic!("the default minimum buy is priced without a lot, not {why:?}"),
     };
@@ -207,9 +201,15 @@ impl Screen {
                     NoSale::BelowDefaultMinimumBuy(least) => {
                         below_default_minimum_buy(*least, currency)
                     }
+                    NoSale::OversizedRequest { maximum_available }
+                        if is_the_maximum_buy(*maximum_available, currency) =>
+                    {
+                        above_maximum_buy(maximum_available.fiat, currency)
+                    }
                     NoSale::OversizedRequest { maximum_available } => format!(
-                        "That is above the maximum available of {}.",
-                        currency.show(*maximum_available)
+                        "{CANNOT_FILL}\nAvailable now: {} sats, for {}",
+                        maximum_available.sats(),
+                        currency.show(maximum_available.fiat),
                     ),
                     NoSale::NoFreePaymentSlot { free } => {
                         let free = free
@@ -217,11 +217,8 @@ impl Screen {
                             .map(|fiat| format!("\n{}", currency.show(*fiat)));
                         format!("{NO_FREE_PAYMENT_SLOT}{}", free.collect::<String>())
                     }
-                    NoSale::BelowBasePrice | NoSale::OnlyOfferedLots => {
-                        SATS_NOT_AVAILABLE.to_owned()
-                    }
-                    NoSale::LotNotOpen => LOT_NOT_OPEN.to_owned(),
-                    NoSale::NoMaximumAvailable => NO_MAXIMUM_AVAILABLE.to_owned(),
+                    NoSale::BelowBasePrice => SATS_NOT_AVAILABLE.to_owned(),
+                    NoSale::LotNotOpen | NoSale::NoMaximumAvailable => CANNOT_FILL.to_owned(),
                 };
                 let rows = if offers_change_amount(why) {
                     NO_SALE_ROWS
@@ -260,7 +257,7 @@ impl Screen {
             }
             Self::Price(Err(NoSale::OversizedRequest { maximum_available })) => json!({
                 "no sale": "oversized request",
-                "maximum available": maximum_available.get(),
+                "maximum available": encode_priced(*maximum_available),
             }),
             Self::Price(Err(NoSale::NoFreePaymentSlot { free })) => json!({
                 "no sale": "no free payment slot",
@@ -269,8 +266,7 @@ impl Screen {
             Self::Price(Err(NoSale::BelowBasePrice)) => {
                 json!({ "no sale": "below the base price" })
             }
-            Self::Price(Err(NoSale::LotNotOpen)) => json!({ "no sale": "the lot is not open" }),
-            Self::Price(Err(NoSale::OnlyOfferedLots)) => json!({ "no sale": "only offered lots" }),
+            Self::Price(Err(NoSale::LotNotOpen)) => json!({ "no sale": "no lot is open" }),
             Self::Price(Err(NoSale::NoMaximumAvailable)) => {
                 json!({ "no sale": "no maximum available" })
             }
@@ -318,7 +314,7 @@ impl Screen {
                 Err(NoSale::BelowDefaultMinimumBuy(whole(&row, "bound")?.into()))
             }
             Some(Some("oversized request")) => Err(NoSale::OversizedRequest {
-                maximum_available: whole(&row, "maximum available")?.into(),
+                maximum_available: decode_priced(row.get("maximum available")?)?,
             }),
             Some(Some("no free payment slot")) => {
                 let free = row.get("free")?.as_array()?.iter();
@@ -328,8 +324,7 @@ impl Screen {
                 })
             }
             Some(Some("below the base price")) => Err(NoSale::BelowBasePrice),
-            Some(Some("the lot is not open")) => Err(NoSale::LotNotOpen),
-            Some(Some("only offered lots")) => Err(NoSale::OnlyOfferedLots),
+            Some(Some("no lot is open")) => Err(NoSale::LotNotOpen),
             Some(Some("no maximum available")) => Err(NoSale::NoMaximumAvailable),
             Some(_) => return None,
         };
@@ -417,7 +412,7 @@ fn confirm(
         }
         SaleOutcome::AddressNeeded => shows(Screen::Address(priced)),
         SaleOutcome::PriceMoved(moved) => shows(Screen::shown(moved, address)),
-        SaleOutcome::NoSale(why) => no_sale_alerting_p2(why, write)?,
+        SaleOutcome::NoSale(why) => no_sale_alerting_p2(why, priced.fiat, sender, write)?,
     })
 }
 
@@ -435,17 +430,54 @@ fn price(
     let opening = pricing::opening(premium, fiat, minimum, spot, &lots);
     Ok(match opening {
         Ok(opening) => shows(Screen::shown(opening.priced, None)),
-        Err(why) => no_sale_alerting_p2(why, write)?,
+        Err(why) => no_sale_alerting_p2(why, fiat, sender, write)?,
     })
 }
 
-fn no_sale_alerting_p2(why: NoSale, write: &mut Write<'_>) -> Result<P1Answer<'static>, Error> {
-    if why == NoSale::OnlyOfferedLots
+/// The screen that says why `fiat` opens no sale, after a notice to P2 when BB can't fill it.
+fn no_sale_alerting_p2(
+    why: NoSale,
+    fiat: Fiat,
+    sender: &SignalNumber,
+    write: &mut Write<'_>,
+) -> Result<P1Answer<'static>, Error> {
+    let currency = write.desk_currency()?;
+    if let Some(shortage) = shortage(&why, currency)
         && let Some(p2) = write.p2()?
     {
-        write.queue(&p2, ADD_LIQUIDITY, None)?;
+        let p1 = write.p1(sender)?;
+        let nickname = p1.expect("the menu answers only an active P1").nickname;
+        let fiat = currency.show(fiat);
+        let notice = format!(
+            "{nickname} wants to buy {fiat}, and {shortage}. Record an open lot in Inventory."
+        );
+        write.queue(&p2, &notice, None)?;
     }
     Ok(shows(Screen::Price(Err(why))))
+}
+
+/// What P2 lacks when BB can't fill an amount, or none when another open lot would not help.
+fn shortage(why: &NoSale, currency: Currency) -> Option<&'static str> {
+    match why {
+        NoSale::LotNotOpen => Some("no lot is open"),
+        NoSale::OversizedRequest { maximum_available }
+            if is_the_maximum_buy(*maximum_available, currency) =>
+        {
+            None
+        }
+        NoSale::OversizedRequest { .. } | NoSale::NoMaximumAvailable => {
+            Some("no open lot has room for it")
+        }
+        NoSale::NoSpot
+        | NoSale::BelowDefaultMinimumBuy(_)
+        | NoSale::NoFreePaymentSlot { .. }
+        | NoSale::BelowBasePrice => None,
+    }
+}
+
+/// Whether the maximum buy, and not what the open lots have left, bounds the maximum available.
+fn is_the_maximum_buy(maximum_available: Priced, currency: Currency) -> bool {
+    maximum_available.fiat == currency.maximum_buy()
 }
 
 fn other_amount(currency: Currency) -> ScreenText {
@@ -458,7 +490,7 @@ pub(super) fn address_prompt() -> ScreenText {
 }
 
 const fn offers_change_amount(why: &NoSale) -> bool {
-    !matches!(why, NoSale::BelowBasePrice | NoSale::OnlyOfferedLots)
+    !matches!(why, NoSale::BelowBasePrice)
 }
 
 fn row(text: &str, currency: Currency) -> Option<Fiat> {

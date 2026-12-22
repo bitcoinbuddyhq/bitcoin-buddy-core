@@ -61,8 +61,8 @@ const LOT_NUMBER_PROMPT_NOT_ACCEPTED: &str = "\
 That was not accepted.
 Enter the lot number.";
 
-const LOT_NOT_OPEN: &str = "\
-The lot is not open.
+const CANNOT_FILL: &str = "\
+I can't fill this right now. Try a smaller amount, or check back later.
 
 2. Change amount
 0. Go back";
@@ -171,7 +171,7 @@ fn when_the_lot_p2_s_inventory_lists_locks_open_a_lot_says_there_is_no_lot_to_op
 }
 
 #[test]
-fn on_the_locked_worked_lot_other_amount_46480_says_the_lot_is_not_open_and_opens_no_sale() {
+fn on_the_locked_worked_lot_other_amount_46480_says_bb_cannot_fill_it_and_opens_no_sale() {
     let mut desk = Desk::at("locked");
     desk.p2("menu");
     for text in ["trade", "1", "5"] {
@@ -185,6 +185,6 @@ fn on_the_locked_worked_lot_other_amount_46480_says_the_lot_is_not_open_and_open
             lot.reserved_fiat().get(),
             lot.recovered_fiat().get()
         ),
-        (Some(LOT_NOT_OPEN), 0, 80_000)
+        (Some(CANNOT_FILL), 0, 80_000)
     );
 }
