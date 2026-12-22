@@ -306,3 +306,13 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 ## PR 41
 
 - [`external-sale.md:46`](.agents/skills/verify-bb/features/external-sale.md): The guide says a lot closed at a loss still offers `6. Acquisition fee` and returns its payout batch. A lot closed by send later returns no payout batch, and the screen drops that row once the fee is entered. Codex.
+
+## PR 42
+
+- [`payouts.rs:156`](src/application/menu/payouts.rs): With the plugin on, Acknowledge on a sent payout asks nothing, as menu.md says. A `1` sent twice can land the second on the next screen before it reaches the phone, acknowledge the batch, and make the custody-reserve payout due. This is the delivery gap in 24. Codex.
+- [`fixture_daemon.rs:144`](src/dev/fixture_daemon.rs): The fixture's txid counter starts again with each `bitcoin-buddy dev` run, so a dev run on an earlier database can sign a txid that is already recorded. Codex.
+- [`fixture_daemon.rs:20`](src/dev/fixture_daemon.rs): The fixture logs only the txid of an add or a broadcast, so no case fails if BB sends a different signed transaction under a recorded txid. Codex.
+- [`inventory.rs:138`](src/application/menu/inventory.rs): A Pay now sent from a lot screen drawn before its batch fell due, which the daemon does not sign, replies `Use Pay now to try again.` above a screen with no Pay now. The clock still sends that batch every hour. Codex and CodeRabbit.
+- [`fixture_daemon.rs:171`](src/dev/fixture_daemon.rs): `SignAnswer::Holds` stops BB before the fixture signs, so the restart case cannot show that a transaction signed but not recorded is never broadcast. Codex.
+- [`command_sequences.rs:543`](tests/command_sequences.rs): The plugin-on runner takes every panic as the fixture's stop, so a BB panic that changes nothing passes the invariants. CodeRabbit.
+- [`README.md:35`](.agents/skills/verify-bb/features/README.md): The guide says the dev fixture daemon keeps no log. It keeps one, which the dev terminal does not show. CodeRabbit.
