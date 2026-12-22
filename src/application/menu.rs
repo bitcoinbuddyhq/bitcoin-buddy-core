@@ -17,7 +17,7 @@ use crate::domain::fiat_account::FiatAccountId;
 use crate::domain::lot::{Lot, LotId, Screenshot, Time};
 use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats};
 use crate::domain::pricing::{P1Premium, Priced};
-use crate::domain::sale::OpenSale;
+use crate::domain::sale::{OpenSale, SaleRef};
 use crate::domain::{File, Message, OnboardingStep, SignalNumber, sale};
 use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
@@ -362,6 +362,31 @@ pub(super) fn an_offer_waits(write: &Write<'_>, now: Time) -> Result<bool, Error
 pub(super) fn pay_screen_text(open: OpenSale<'_>, currency: Currency) -> String {
     let screen = buy::Screen::Pay(open.into());
     screen.show(currency).into_message()
+}
+
+/// P2's alert that a P1 marked I've paid, which opens `sale` as P2's screen with `above` above its
+/// rows. None while P2 is on a screen other than the P2 main menu, because P2's next digit answers
+/// that screen.
+pub(super) fn paid_alert(
+    write: &Write<'_>,
+    p2: &SignalNumber,
+    sale: SaleRef,
+    above: &str,
+) -> Result<Option<Answer>, Error> {
+    let stored = write.stored_screen(p2)?;
+    let currency = write.desk_currency()?;
+    let screen = stored.and_then(|stored| P2Screen::from_stored(&stored, currency));
+    Ok(match screen {
+        None | Some(P2Screen::Main) => {
+            let (screen, alert) = open_sales::open_on(sale, above);
+            Some(Answer {
+                screen: Some(screen.stored()),
+                reply: Some(alert.into_message()),
+                file: None,
+            })
+        }
+        Some(_) => None,
+    })
 }
 
 impl P2Screen {

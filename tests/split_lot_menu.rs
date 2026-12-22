@@ -549,23 +549,24 @@ fn the_p1_s_pay_screen_shows_upi1_and_the_p1c_s_then_shows_upi2() {
 }
 
 #[test]
-fn the_i_ve_paid_notice_names_the_sale_s_fiat_account() {
+fn the_i_ve_paid_alert_and_notice_each_name_that_sale_s_fiat_account() {
     let (_folder, mut bb) = with_the_p1_s_open_sale_of_40000();
     buys(&mut bb, CID, "West", "5%", "33520");
     p2(&mut bb, "menu");
-    let notices = [WREN, CID].map(|p1| {
+    let told = [WREN, CID].map(|p1| {
         let sends = sends(&mut bb, p1, "1").into_iter();
         let mut to_p2 = sends.filter(|(to, _)| to == P2);
-        to_p2.next().map(|(_, notice)| notice)
+        to_p2.next().map(|(_, told)| told)
     });
     assert_eq!(
-        notices.each_ref().map(Option::as_deref),
+        told.each_ref().map(Option::as_deref),
         [
             Some(
-                "Wren marked I've paid on a sale of Rs. 40,000. Check p2-upi1@fixture, then confirm the fiat in Open sales."
+                "Wren marked Rs. 40,000 as paid.\nCheck p2-upi1@fixture.\n\n\
+                1. Confirm fiat\n2. Cancel\n0. Go back"
             ),
             Some(
-                "West marked I've paid on a sale of Rs. 33,520. Check p2-upi2@fixture, then confirm the fiat in Open sales."
+                "West marked Rs. 33,520 as paid. Check p2-upi2@fixture, then confirm the fiat in Open sales."
             ),
         ]
     );

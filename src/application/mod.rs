@@ -629,9 +629,10 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(outcome)
     }
 
-    /// A P1's I've-paid command on that P1's open sale. The sale stays open. The I've-paid notice
-    /// to P2 goes on the outbound queue in the same write. None, with nothing recorded and nothing
-    /// queued, for a Signal number with no open sale, or one already marked paid.
+    /// A P1's I've-paid command on that P1's open sale. The sale stays open. P2's alert goes
+    /// on the outbound queue in the same write, and opens that sale when P2 has no screen or is on
+    /// the P2 main menu. None, with nothing recorded and nothing queued, for a Signal number with
+    /// no open sale, or one already marked paid.
     ///
     /// # Errors
     ///

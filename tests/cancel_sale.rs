@@ -20,8 +20,10 @@ const I_CANCELLED: &str = "\
 I cancelled your sale of Rs. 46,480. Do not pay it. If you already paid, message me.
 trade or buy opens the menu";
 
-const I_VE_PAID: &str =
-    "You marked I've paid Rs. 46,480 to p2-lot@fixture. I'll confirm once it arrives.";
+const I_VE_PAID: &str = "\
+⏳ Waiting for me to confirm your Rs. 46,480 to p2-lot@fixture.
+
+This may take a few minutes to a few hours. You'll get a message when I confirm it.";
 
 const P1_MENU: &str = "\
 1. Buy
@@ -347,12 +349,17 @@ fn after_p2_cancels_wren_s_1_gets_no_reply_and_tells_p2_nothing_and_buy_shows_th
 }
 
 #[test]
+fn p2_s_2_on_the_i_ve_paid_alert_shows_that_confirm() {
+    let mut desk = Desk::with_wren_on_the_pay_screen_of("p1_sale_open");
+    desk.wren("1");
+    assert_eq!(desk.p2("2").as_deref(), Some(CANCEL_WREN_S_SALE));
+}
+
+#[test]
 fn after_i_ve_paid_p2_s_1_on_that_confirm_cancels_wren_s_sale_and_tells_wren_the_same() {
     let mut desk = Desk::with_wren_on_the_pay_screen_of("p1_sale_open");
     desk.wren("1");
-    for text in ["1", "1", "2"] {
-        desk.p2(text);
-    }
+    desk.p2("2");
     let sends = desk.sends(P2, "1");
     assert_eq!(
         (sends, desk.lot().reserved_fiat().get()),

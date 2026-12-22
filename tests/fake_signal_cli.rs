@@ -129,8 +129,24 @@ Ada, welcome to bitcoin.
 1/5 Buy the same amount every month (a SIP). Don't time the market: buying low to sell high usually ends the other way round.
 Reply: SIP";
 
-const MARKED_I_VE_PAID_46480: &str =
-    "You marked I've paid Rs. 46,480 to p2-lot@fixture. I'll confirm once it arrives.";
+const MARKED_I_VE_PAID_46480: &str = "\
+⏳ Waiting for me to confirm your Rs. 46,480 to p2-lot@fixture.
+
+This may take a few minutes to a few hours. You'll get a message when I confirm it.";
+
+const WREN_S_ALERT: &str = "\
+Wren marked Rs. 46,480 as paid.
+Check p2-lot@fixture.
+
+1. Confirm fiat
+2. Cancel
+0. Go back";
+
+const OPEN_SALES: &str = "\
+Choose the sale to open.
+
+1. Wren — Rs. 46,480
+0. Go back";
 
 const PAY_10000: &str = "\
 Pay Rs. 10,000 to p2-lot@fixture.
@@ -138,8 +154,10 @@ Pay Rs. 10,000 to p2-lot@fixture.
 1. I've paid
 2. Cancel";
 
-const MARKED_I_VE_PAID_10000: &str =
-    "You marked I've paid Rs. 10,000 to p2-lot@fixture. I'll confirm once it arrives.";
+const MARKED_I_VE_PAID_10000: &str = "\
+⏳ Waiting for me to confirm your Rs. 10,000 to p2-lot@fixture.
+
+This may take a few minutes to a few hours. You'll get a message when I confirm it.";
 
 const I_CANCELLED_10000: &str = "\
 I cancelled your sale of Rs. 10,000. Do not pay it. If you already paid, message me.
@@ -300,7 +318,7 @@ fn wren_on_the_pay_screen_of_46480(
 }
 
 /// Ada, in custody mode, on an offer of fiat 10,000, with BB stopped. P2 has written to BB, so an
-/// I've-paid notice has a recipient.
+/// I've-paid alert has a recipient.
 fn ada_on_an_offer_of_10000(folder: &Folder, p2: &SignalNumber) -> Result<(), Box<dyn Error>> {
     let mut bb = desk(folder)?;
     p2_wrote_at(&mut bb, p2, "menu", Time(0))?;
@@ -1440,6 +1458,36 @@ async fn a_backup_and_a_payout_batch_that_fall_due_at_1500_go_in_that_order_when
         let batches = lots[0].1.unacknowledged_payout_batches();
         assert_eq!(batches.count(), 1, "{reads_before_1500} reads before 15:00");
     }
+    Ok(())
+}
+
+#[tokio::test]
+async fn p2s_0_on_the_i_ve_paid_alert_gets_no_reply_until_signal_cli_answers_the_alert_and_then_shows_open_sales()
+-> Result<(), Box<dyn Error>> {
+    let p2: SignalNumber = P2.parse()?;
+    let folder = Folder::fresh();
+    wren_on_the_pay_screen_of_46480(&folder, &p2)?;
+    let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
+    let _bot = start(&fake, &folder).await?;
+    let mut wren = SignalCli::connect_as(fake.url(), WREN.parse()?).await?;
+    let mut note_to_self = note_to_self_after(&fake, &p2, "menu").await?;
+    fake.hold_answers_to_p2_sends_to(&p2);
+
+    wren.send(&p2, "1").await?;
+    let alert = timeout(SCREEN_WAIT, next_in_note_to_self(&mut note_to_self)).await??;
+    type_on_p2s_phone(&fake, &mut note_to_self, &p2, "0").await?;
+    let no_reply = nothing_within_quiet(&mut note_to_self).await;
+    fake.answer_held_sends();
+    type_on_p2s_phone(&fake, &mut note_to_self, &p2, "0").await?;
+
+    assert_eq!(
+        (
+            alert.text.as_deref(),
+            no_reply,
+            next_body(&mut note_to_self).await?.as_str()
+        ),
+        (Some(WREN_S_ALERT), true, OPEN_SALES)
+    );
     Ok(())
 }
 

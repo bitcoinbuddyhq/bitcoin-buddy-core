@@ -530,16 +530,14 @@ fn the_pay_screen_shows_the_payment_slot_s_fiat_account_and_fiat() {
 }
 
 #[test]
-fn the_i_ve_paid_notice_names_the_payment_slot_s_fiat_account() {
+fn the_i_ve_paid_alert_names_the_payment_slot_s_fiat_account() {
     let (_folder, mut bb) = with_the_p1_s_open_sale_of_46480();
     p2(&mut bb, "menu");
     let mut sends = sends(&mut bb, WREN, "1").into_iter();
-    let notice = sends.find(|(to, _)| to == P2).map(|(_, notice)| notice);
+    let alert = sends.find(|(to, _)| to == P2).map(|(_, alert)| alert);
     assert_eq!(
-        notice.as_deref(),
-        Some(
-            "Wren marked I've paid on a sale of Rs. 46,480. Check p2-upi1@fixture, then confirm the fiat in Open sales."
-        )
+        alert.as_deref().and_then(|alert| alert.lines().nth(1)),
+        Some("Check p2-upi1@fixture.")
     );
 }
 

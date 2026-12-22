@@ -56,10 +56,11 @@ Never weaken a rule, narrow an action, or drop a break to get a pass. A finding 
 
 ## Known finding
 
-When Signal is slow, BB can act on a digit typed on an earlier screen. signal-cli answers a send once Signal's server takes it. The phone can get it later, and a digit typed before that reaches BB after the answer. BB then takes it as a digit on the new screen. This is [`ISSUE.md`](../../../ISSUE.md) 24, to settle before `on-device-check`. It tells both ways to it:
+When Signal is slow, BB can act on a digit typed on an earlier screen. signal-cli answers a send once Signal's server takes it. The phone can get it later, and a digit typed before that reaches BB after the answer. BB then takes it as a digit on the new screen. This is [`ISSUE.md`](../../../ISSUE.md) 24, to settle before `on-device-check`. It tells the ways to it:
 
 - **A repeated tap.** A custody P1 taps `1` twice, on Buy's Confirm or on an offer. The second arrives after signal-cli answers the pay screen, and counts as I've paid.
 - **An offer nobody asked for.** A P1 types a digit, and an offer goes out before it arrives. BB takes the digit as an answer to the offer, and `1` accepts an offer the P1 had not seen. In self-custody, `1` only shows the address prompt.
+- **P2's alert.** P2 types `1` for Open sales, and the alert that a P1 marked I've paid goes out before it arrives. BB takes that `1` as Confirm fiat. The model has no P2, so `lag` does not reach this one.
 
 `lag` stops at the first break, so it says nothing about the other two, that a screen takes one digit and that no pay screen outlives its sale. If one of those is the one it stops at, `lag` fails. It also fails if the rules start to hold there. Then ISSUE.md 24 is settled: make `lag` a part that must pass, and update this section.
 
@@ -97,10 +98,10 @@ The last commit at which someone confirmed that the model describes `src/bot.rs`
 
    ```sh
    git add -N src # so that the diff has new files too
-   git diff "$(git merge-base origin/main HEAD)" -- src | grep -E '^[+-].*(await_screen|stop_awaiting|close_screen|drop_offer|drop_shown_offer|open_screen|send_offers|record_lot|open_sale|accept_offer|cancel_own_sale|cancel_sale|confirm_fiat|deactivate_p1|dequeue|dequeue_each|dequeue_all_but_a_backup|hold_until|\.screen|\.queue)\('
+   git diff "$(git merge-base origin/main HEAD)" -- src | grep -E '^[+-].*(await_screen|stop_awaiting|close_screen|drop_offer|drop_shown_offer|open_screen|send_offers|record_lot|open_sale|accept_offer|cancel_own_sale|cancel_sale|confirm_fiat|deactivate_p1|dequeue|dequeue_each|dequeue_all_but_a_backup|hold_until|paid_alert|\.screen|\.queue)\('
    ```
 
-   Each one needs an action in the model. A send that shows no screen, such as a backup or the notice in `mark_paid`, acts as `Announces` does, and needs none. If your change adds a function that sends, shows, or drops a screen, add its name to this command.
+   Each one needs an action in the model. A send that shows no screen, such as a backup, or the notice `mark_paid` sends P2 on another screen, acts as `Announces` does, and needs none. If your change adds a function that sends, shows, or drops a screen, add its name to this command.
 3. If the change is intended and the model no longer says what the code does, change the model first: one action for one SQLite write, named for what BB does, with the function in its comment. Add its label to `model/Traces.tla` and its step to `replay/src/main.rs`.
 4. If the new code is what keeps the rule true, add its break to `Broken` in the model and to `breaks` in `check.sh`. A check nobody has seen fail proves nothing.
 5. Run `check.sh`, then `check.sh deep`.
@@ -124,6 +125,7 @@ Left out:
 - A P1 `send_offers` skips because their default trade amount is above every account cap. That P1's rows stay as they were. The seam tests cover it.
 - Offer expiry. It sends, shows, and drops no screen, and `1` on that offer then opens no sale. The seam tests cover it.
 - Sale expiry, the other way a sale ends. No Code item on `main` builds it yet.
+- P2, and every screen of P2's. The alert in `mark_paid` opens a sale that P2 did not ask for, as an offer does for a P1, through the same `open_screen` and `answered`. `tests/mark_paid.rs` and `tests/fake_signal_cli.rs` cover it: which of P2's screens it replaces, two alerts in a row, P2's digit before signal-cli's answer, and an alert signal-cli rejects.
 - P2's `menu`, and a wake word from a P1 who has not finished onboarding, which shows the onboarding step to answer. They share `answer_read`, `open_screen`, and `answered` with a finished P1's wake word, but the model and the replay have only P1s who finished onboarding.
 - A screen that changed under its sender with no new send, such as a list whose record changed. [Menu](../../../docs/spec/menu.md) has its own rule for that.
 - Restore, which empties all four tables in one write, two bots on one database, and disappearing messages.

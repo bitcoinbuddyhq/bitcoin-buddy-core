@@ -6,13 +6,15 @@ mod worked_lot;
 
 use std::path::PathBuf;
 
+use bitcoin_buddy::adapters::signal_cli::{Answer, Reason};
 use bitcoin_buddy::adapters::sqlite::Database;
-use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
+use bitcoin_buddy::application::{Bb, Due, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::lot::{CustodyMode, LotEvent, LotId, SaleState, Time};
 use bitcoin_buddy::domain::{Message, NewP1, Sender, SignalNumber};
 use per_bitcoin::per_bitcoin as spot;
 use rupee_desk::open;
+use rusqlite::Connection;
 use sends::{answer_sends, answer_sends_with_recipients};
 use support::Folder;
 use worked_lot::worked_lot;
@@ -21,13 +23,29 @@ const P2: &str = "+910000000000";
 const WREN: &str = "+910000000005";
 const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 
-const I_VE_PAID_2500: &str =
-    "You marked I've paid Rs. 2,500 to p2-lot@fixture. I'll confirm once it arrives.";
+const I_VE_PAID_2500: &str = "\
+⏳ Waiting for me to confirm your Rs. 2,500 to p2-lot@fixture.
 
-const I_VE_PAID_46480: &str =
-    "You marked I've paid Rs. 46,480 to p2-lot@fixture. I'll confirm once it arrives.";
+This may take a few minutes to a few hours. You'll get a message when I confirm it.";
 
-const WREN_S_NOTICE: &str = "Wren marked I've paid on a sale of Rs. 46,480. Check p2-lot@fixture, then confirm the fiat in Open sales.";
+const I_VE_PAID_46480: &str = "\
+⏳ Waiting for me to confirm your Rs. 46,480 to p2-lot@fixture.
+
+This may take a few minutes to a few hours. You'll get a message when I confirm it.";
+
+const WREN_S_ALERT: &str = "\
+Wren marked Rs. 46,480 as paid.
+Check p2-lot@fixture.
+
+1. Confirm fiat
+2. Cancel
+0. Go back";
+
+const WREN_S_NOTICE: &str =
+    "Wren marked Rs. 46,480 as paid. Check p2-lot@fixture, then confirm the fiat in Open sales.";
+
+const CID_S_NOTICE: &str =
+    "Cid marked Rs. 33,520 as paid. Check p2-lot@fixture, then confirm the fiat in Open sales.";
 
 const OPEN_SALES: &str = "\
 Choose the sale to open.
@@ -42,6 +60,21 @@ Fiat account: p2-lot@fixture
 1. Confirm fiat
 2. Cancel
 0. Go back";
+
+const BOTH_SALES: &str = "\
+Choose the sale to open.
+
+1. Wren — Rs. 46,480
+2. Cid — Rs. 33,520
+0. Go back";
+
+const P2_MAIN_MENU: &str = "\
+1. Open sales (1)
+2. Payouts (0)
+3. Inventory (1)
+4. Friends (1)
+5. Reports
+6. Desk";
 
 const BEA_S_SALE: &str = "\
 Bea — Rs. 40,000
@@ -280,19 +313,131 @@ fn after_i_ve_paid_buy_and_trade_each_show_the_screen_i_ve_paid_replied() {
 }
 
 #[test]
-fn i_ve_paid_sends_p2_in_note_to_self_the_nickname_the_fiat_and_the_fiat_account() {
+fn with_p2_on_the_main_menu_i_ve_paid_sends_p2_only_the_alert_with_that_sale_s_rows() {
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_46480_pay_screen(&folder);
     let sends = chat.sends("1");
-    assert_eq!(to(&sends, P2), vec![WREN_S_NOTICE.to_owned()]);
+    assert_eq!(to(&sends, P2), vec![WREN_S_ALERT.to_owned()]);
 }
 
 #[test]
-fn after_that_notice_p2_main_1_shows_open_sales() {
+fn zero_on_that_alert_shows_open_sales() {
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_46480_pay_screen(&folder);
     chat.send("1");
-    assert_eq!(chat.p2_sends("1").as_deref(), Some(OPEN_SALES));
+    assert_eq!(chat.p2_sends("0").as_deref(), Some(OPEN_SALES));
+}
+
+#[test]
+fn nine_on_that_alert_shows_that_sale() {
+    let folder = Folder::fresh();
+    let mut chat = Chat::on_the_46480_pay_screen(&folder);
+    chat.send("1");
+    assert_eq!(chat.p2_sends("9").as_deref(), Some(WREN_S_SALE));
+}
+
+#[test]
+fn with_no_screen_or_a_stored_screen_bb_does_not_know_p2_gets_the_alert_and_its_0_shows_open_sales()
+{
+    let shown = [
+        "DELETE FROM screen WHERE sender = ?1",
+        "UPDATE screen SET screen = 'not a screen' WHERE sender = ?1",
+    ]
+    .map(|p2_s_screen| {
+        let folder = Folder::fresh();
+        let mut chat = Chat::on_the_46480_pay_screen(&folder);
+        let file = Connection::open(database_file(&folder)).unwrap();
+        file.execute(p2_s_screen, [P2]).unwrap();
+        let alert = to(&chat.sends("1"), P2);
+        (alert, chat.p2_sends("0"))
+    });
+    let expected = (vec![WREN_S_ALERT.to_owned()], Some(OPEN_SALES.to_owned()));
+    assert_eq!(shown, [expected.clone(), expected]);
+}
+
+#[test]
+fn with_p2_on_open_sales_i_ve_paid_sends_p2_the_notice_and_1_still_shows_that_sale() {
+    let folder = Folder::fresh();
+    let mut chat = Chat::on_the_46480_pay_screen(&folder);
+    chat.p2_sends("1");
+    let sends = chat.sends("1");
+    assert_eq!(
+        (to(&sends, P2), chat.p2_sends("1").as_deref()),
+        (vec![WREN_S_NOTICE.to_owned()], Some(WREN_S_SALE))
+    );
+}
+
+#[test]
+fn with_p2_on_that_sale_i_ve_paid_sends_p2_the_notice() {
+    let folder = Folder::fresh();
+    let mut chat = Chat::on_the_46480_pay_screen(&folder);
+    chat.p2_walk(&["1", "1"]);
+    assert_eq!(to(&chat.sends("1"), P2), vec![WREN_S_NOTICE.to_owned()]);
+}
+
+#[test]
+fn when_two_p1s_mark_i_ve_paid_p2_gets_the_alert_for_the_first_and_a_notice_for_the_second_and_9_shows_the_first()
+ {
+    let folder = Folder::fresh();
+    let mut chat = Chat::on_the_46480_pay_screen(&folder);
+    let cid = "+910000000003";
+    let p1c = NewP1 {
+        base_premium: "5%".parse().unwrap(),
+        custody_mode: CustodyMode::Custody,
+        ..friend(cid, "Cid")
+    };
+    chat.bb.add_p1(p1c).unwrap().unwrap();
+    chat.opens_a_sale(cid, 33_520);
+    answer_sends(&mut chat.bb);
+    chat.send("1");
+    chat.bb.mark_paid(&number(cid), Time(0)).unwrap().unwrap();
+    let second = answer_sends_with_recipients(&mut chat.bb);
+    assert_eq!(
+        (to(&second, P2), chat.p2_sends("9"), chat.p2_sends("0")),
+        (
+            vec![CID_S_NOTICE.to_owned()],
+            Some(WREN_S_SALE.to_owned()),
+            Some(BOTH_SALES.to_owned())
+        )
+    );
+}
+
+#[test]
+fn before_signal_cli_answers_the_alert_p2_s_0_gets_no_reply_and_once_it_does_0_shows_open_sales() {
+    let folder = Folder::fresh();
+    let mut chat = Chat::on_the_46480_pay_screen(&folder);
+    chat.bb.mark_paid(&number(WREN), Time(0)).unwrap().unwrap();
+    let while_unanswered = to(&chat.receive(Sender::P2(number(P2)), "0"), P2);
+    assert_eq!(
+        (while_unanswered, chat.p2_sends("0").as_deref()),
+        (vec![WREN_S_ALERT.to_owned()], Some(OPEN_SALES))
+    );
+}
+
+#[test]
+fn after_signal_cli_rejects_the_alert_p2_s_0_gets_no_reply_and_menu_reaches_the_sale() {
+    let folder = Folder::fresh();
+    let mut chat = Chat::on_the_46480_pay_screen(&folder);
+    chat.bb.mark_paid(&number(WREN), Time(0)).unwrap().unwrap();
+    let Due::Send(alert) = chat.bb.due(Time(0)).unwrap() else {
+        panic!("the alert is not due");
+    };
+    let off_signal = Answer::Rejected {
+        code: -1,
+        message: "Failed to send message".to_owned(),
+        reason: Reason::Other,
+    };
+    chat.bb.answered(alert, &off_signal, Time(0)).unwrap();
+    let replies = ["0", "menu", "1", "1"].map(|text| chat.p2_sends(text));
+    assert_eq!(
+        replies.each_ref().map(Option::as_deref),
+        [
+            None,
+            Some(P2_MAIN_MENU),
+            Some(OPEN_SALES),
+            Some(WREN_S_SALE)
+        ]
+    );
 }
 
 #[test]
@@ -300,7 +445,7 @@ fn open_sales_1_shows_that_sale_with_its_fiat_account() {
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_46480_pay_screen(&folder);
     chat.send("1");
-    chat.p2_sends("1");
+    chat.p2_sends("0");
     assert_eq!(chat.p2_sends("1").as_deref(), Some(WREN_S_SALE));
 }
 
@@ -309,7 +454,7 @@ fn zero_on_that_sale_shows_open_sales() {
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_46480_pay_screen(&folder);
     chat.send("1");
-    chat.p2_walk(&["1", "1"]);
+    chat.p2_walk(&["0", "1"]);
     assert_eq!(chat.p2_sends("0").as_deref(), Some(OPEN_SALES));
 }
 
@@ -318,7 +463,7 @@ fn after_i_ve_paid_and_open_sales_the_sale_stays_open_and_reserved_fiat_stays_46
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_46480_pay_screen(&folder);
     chat.send("1");
-    chat.p2_walk(&["1", "1", "0"]);
+    chat.p2_walk(&["0", "1", "0"]);
     assert_eq!(
         (chat.open_sale_states(), chat.reserved_fiat()),
         (vec![vec![MARKED_PAID]], vec![46_480])
@@ -326,18 +471,24 @@ fn after_i_ve_paid_and_open_sales_the_sale_stays_open_and_reserved_fiat_stays_46
 }
 
 #[test]
-fn p2_at_record_a_lot_s_confirm_when_the_notice_arrives_records_the_lot_with_1_and_the_sale_stays_open()
- {
+fn p2_at_record_a_lot_s_confirm_gets_the_notice_and_records_the_lot_with_1_and_the_sale_stays_open()
+{
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_46480_pay_screen(&folder);
     chat.p2_walk(&TO_THE_CONFIRM);
-    chat.send("1");
+    let sends = chat.sends("1");
     chat.p2_sends("1");
-    assert_eq!(chat.open_sale_states(), vec![vec![MARKED_PAID], vec![]]);
+    assert_eq!(
+        (to(&sends, P2), chat.open_sale_states()),
+        (
+            vec![WREN_S_NOTICE.to_owned()],
+            vec![vec![MARKED_PAID], vec![]]
+        )
+    );
 }
 
 #[test]
-fn the_i_ve_paid_command_on_the_open_sale_of_46480_notifies_p2_910000000000_and_the_sale_stays_open_with_reserved_fiat_46480()
+fn the_i_ve_paid_command_on_the_open_sale_of_46480_tells_p2_910000000000_and_the_sale_stays_open_with_reserved_fiat_46480()
  {
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_46480_pay_screen(&folder);
@@ -345,7 +496,7 @@ fn the_i_ve_paid_command_on_the_open_sale_of_46480_notifies_p2_910000000000_and_
     assert_eq!(
         (sends, chat.open_sales(), chat.reserved_fiat()),
         (
-            vec![(P2.to_owned(), WREN_S_NOTICE.to_owned())],
+            vec![(P2.to_owned(), WREN_S_ALERT.to_owned())],
             the_46480_sale(),
             vec![46_480]
         )
@@ -389,7 +540,7 @@ fn after_a_restart_the_pay_screen_s_1_tells_p2_and_the_sale_stays_open_with_rese
             chat.reserved_fiat()
         ),
         (
-            vec![WREN_S_NOTICE.to_owned()],
+            vec![WREN_S_ALERT.to_owned()],
             vec![I_VE_PAID_46480.to_owned()],
             the_46480_sale(),
             vec![46_480]
@@ -411,6 +562,15 @@ fn after_a_restart_on_that_sale_s_screen_9_repeats_it() {
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_46480_pay_screen(&folder);
     chat.p2_walk(&["1", "1"]);
+    let mut chat = chat.restart(&folder);
+    assert_eq!(chat.p2_sends("9").as_deref(), Some(WREN_S_SALE));
+}
+
+#[test]
+fn after_a_restart_on_the_alert_9_shows_that_sale() {
+    let folder = Folder::fresh();
+    let mut chat = Chat::on_the_46480_pay_screen(&folder);
+    chat.send("1");
     let mut chat = chat.restart(&folder);
     assert_eq!(chat.p2_sends("9").as_deref(), Some(WREN_S_SALE));
 }

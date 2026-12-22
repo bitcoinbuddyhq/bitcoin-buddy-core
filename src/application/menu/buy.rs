@@ -191,7 +191,9 @@ impl Screen {
             Self::Paid(Paying { fiat, account, .. }) => {
                 let fiat = currency.show(*fiat);
                 let message = format!(
-                    "You marked I've paid {fiat} to {account}. I'll confirm once it arrives."
+                    "⏳ Waiting for me to confirm your {fiat} to {account}.\n\n\
+                    This may take a few minutes to a few hours. You'll get a message when I \
+                    confirm it."
                 );
                 ScreenText::new(message, "")
             }

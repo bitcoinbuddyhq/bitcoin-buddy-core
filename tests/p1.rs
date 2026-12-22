@@ -628,7 +628,7 @@ fn given_an_open_sale_for_910000000001_deactivating_it_leaves_desk_note_queued_t
 }
 
 #[test]
-fn deactivating_p2_s_own_number_910000000000_leaves_the_i_ve_paid_notice_queued_to_p2() {
+fn deactivating_p2_s_own_number_910000000000_leaves_the_i_ve_paid_alert_queued_to_p2() {
     let (_folder, mut bb) = after_ada_bea_and_cid();
     let p2: SignalNumber = "+910000000000".parse().unwrap();
     send(&mut bb, Sender::P2(p2.clone()), "menu");
@@ -647,10 +647,11 @@ fn deactivating_p2_s_own_number_910000000000_leaves_the_i_ve_paid_notice_queued_
         .unwrap();
     bb.mark_paid(&ada, Time(0)).unwrap().unwrap();
     bb.deactivate_p1(&p2).unwrap().unwrap();
-    let notice = "North marked I've paid on a sale of Rs. 46,480. Check p2-lot@fixture, then confirm the fiat in Open sales.";
+    let alert = "North marked Rs. 46,480 as paid.\nCheck p2-lot@fixture.\n\n\
+        1. Confirm fiat\n2. Cancel\n0. Go back";
     assert_eq!(
         sends(&mut bb, Time(0)),
-        [(Time(0), "+910000000000".to_owned(), notice.to_owned())]
+        [(Time(0), "+910000000000".to_owned(), alert.to_owned())]
     );
 }
 

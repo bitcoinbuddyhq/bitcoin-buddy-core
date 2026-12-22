@@ -253,7 +253,7 @@ On a fresh desk, BB asks P2 for three choices, and no other screen opens until P
 
 `(n)` on Open sales is the count of open sales. `(n)` on Payouts is the count of payout batches returned or sent and not yet acknowledged, one for each batch, and of custody-reserve payouts not yet acknowledged. A custody-reserve payout with no reserve address is in that count. `(n)` on Inventory is the count of the lots Inventory lists, so a locked lot is not in it. `(n)` on Friends is the count of P1s who are not deactivated, and `Total friends: n` on Friends is the same number. All four rows stay when the count is 0.
 
-Open sales lists each open sale by nickname and fiat. Opening one shows that sale's fiat account above Confirm fiat ([fiat account](fiat-account.md)). There is no comment row. Confirm fiat sends the confirm-fiat command at once, with no confirm. Cancel shows a confirm, so a repeated `2` never cancels a sale P2 only meant to open. Confirm there sends the cancel-a-sale command. After either, BB shows Open sales, or the P2 main menu when no sale is open. BB does not tell P2 when a P1 cancels. The Note to Self alert for that sale is a notice that names its fiat account. It leaves P2's screen as it is, so one digit never confirms fiat P2 did not open.
+Open sales lists each open sale by nickname and fiat. Opening one shows that sale's fiat account above Confirm fiat ([fiat account](fiat-account.md)). There is no comment row. Confirm fiat sends the confirm-fiat command at once, with no confirm. Cancel shows a confirm, so a repeated `2` never cancels a sale P2 only meant to open. Confirm there sends the cancel-a-sale command. After either, BB shows Open sales, or the P2 main menu when no sale is open. BB does not tell P2 when a P1 cancels. When a P1 marks I've paid, P2 gets an alert in Note to Self that names that P1's nickname, the fiat, and the fiat account to check. When P2 has no screen or is on the P2 main menu, the alert opens that sale as P2's screen, as Open sales does, because P2 then only has to check that fiat account and send one digit. On any other screen the alert is a notice and P2's screen stays, because P2's next digit answers that screen.
 
 Payouts `1` lists each payout batch already returned or sent and not yet acknowledged. A returned batch is the one the payout-batch-due command returns ([payouts](payouts.md)). A sent batch is the one BB tells the daemon to send ([electrum plugin](electrum-plugin.md)). A lot with two such batches has two rows, and the rows are in the order the batches were returned or sent. A row shows its lot and the batch's sats. Opening it shows each destination and its sats, one line for each sale and external sale in the batch. For a restored lot, that screen also says that the lot was restored and to check the inventory wallet before paying, and its returned batch asks for the on-chain fee with the plugin on too ([payouts](payouts.md#restored-lot)). Acknowledge on a returned batch prompts for the on-chain fee, a whole number of sats above 0, in digits with or without commas, then shows a confirm, because P2 cannot change a recorded fee. Confirm is `2` there and on a custody-reserve payout's acknowledgement, and not `1` as on the other confirms, because a repeated `1` from that payout's screen would otherwise acknowledge it with a fee of 1 sat. Confirm sends the acknowledge-a-payout command for that batch. After it, BB shows Payout batches, or Payouts when none is left. The on-chain fee argument is optional. With the plugin off, the command includes the fee P2 entered. For a sent batch, the command omits it, the fee is the one Electrum reports, and the screen does not ask. An omitted fee does not record zero. Acknowledging that batch leaves an offered lot offered, an open lot open, and a closing lot closing. An offered lot's offers are not expired, and the 24 hours do not move. Mark one paid and Payment failed answer `To be implemented.`.
 
@@ -294,7 +294,7 @@ A digit means the row its sender was shown. When that row's record no longer all
 
 BB reads a stored screen it does not know, such as one a later BB wrote, as no screen, and tells no one.
 
-BB writes the screen in one write with what the message did, and then sends the reply. From Code item `outbound-queue`, BB skips a sender's messages until signal-cli answers, with a timestamp, the send that shows that sender the screen BB holds for that sender. That send may still wait for its answer, wait behind another send to that sender, or be kept after a network failure ([messaging](messaging.md)). Each skipped message gets no reply and leaves that screen as it was, because its sender may have typed it on an earlier screen. BB cannot tell a tap typed before the screen arrived from one typed after, until signal-cli answers. So a tap in the seconds between delivery and that answer is skipped too, so that a repeated `1` never counts as I've paid. A P1 cannot pay before the pay screen arrives, since it shows the fiat account, so a real I've paid comes after that answer. A skipped tap gets no reply, and its sender can tap again. When BB drops that send after any other rejection, its sender has not seen that screen, so BB goes on skipping that sender's messages. A wake word from a P1 is one exception. It sends that screen again, or the first step that P1 has not answered while that P1 has not finished onboarding, and BB reads that P1's messages once signal-cli answers it with a timestamp. `menu` from P2 is the other. It shows the P2 main menu, and BB reads P2's messages once signal-cli answers that send with a timestamp. A send that does not change the sender's screen, such as an announcement, skips nothing. An offer opens its screen in one write before BB sends it. When BB drops an offer after any other rejection, that offer is not kept. BB holds no screen for that P1 and reads that P1's messages again. When BB stops before signal-cli answers a reply, BB sends that reply again when it starts. A reply that signal-cli rejects for a network failure is sent again ([messaging](messaging.md)). BB sends no other reply again.
+BB writes the screen in one write with what the message did, and then sends the reply. From Code item `outbound-queue`, BB skips a sender's messages until signal-cli answers, with a timestamp, the send that shows that sender the screen BB holds for that sender. That send may still wait for its answer, wait behind another send to that sender, or be kept after a network failure ([messaging](messaging.md)). Each skipped message gets no reply and leaves that screen as it was, because its sender may have typed it on an earlier screen. BB cannot tell a tap typed before the screen arrived from one typed after, until signal-cli answers. So a tap in the seconds between delivery and that answer is skipped too, so that a repeated `1` never counts as I've paid. A P1 cannot pay before the pay screen arrives, since it shows the fiat account, so a real I've paid comes after that answer. A skipped tap gets no reply, and its sender can tap again. When BB drops that send after any other rejection, its sender has not seen that screen, so BB goes on skipping that sender's messages. A wake word from a P1 is one exception. It sends that screen again, or the first step that P1 has not answered while that P1 has not finished onboarding, and BB reads that P1's messages once signal-cli answers it with a timestamp. `menu` from P2 is the other. It shows the P2 main menu, and BB reads P2's messages once signal-cli answers that send with a timestamp. A send that does not change the sender's screen, such as an announcement, skips nothing. An offer opens its screen in one write before BB sends it, and so does P2's alert when it opens a sale. When BB drops an offer after any other rejection, that offer is not kept. BB holds no screen for that P1 and reads that P1's messages again. When BB stops before signal-cli answers a reply, BB sends that reply again when it starts. A reply that signal-cli rejects for a network failure is sent again ([messaging](messaging.md)). BB sends no other reply again.
 
 ## Seams
 
@@ -336,7 +336,7 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | Custody-reserve payouts, the reserve-address prompt, and Acknowledge on that row | `custody-reserve-payout` |
 | Inventory → Archive | `lock-lot` |
 | Record a lot's deposit address | `deposit-address` |
-| Record a lot's fiat-accounts menu, split, and caps; a split lot's fiat accounts on its confirm and its screen; the sale's fiat account on the pay screen, the I've-paid notice, and Open sales; External sale's fiat account | `split-lot` |
+| Record a lot's fiat-accounts menu, split, and caps; a split lot's fiat accounts on its confirm and its screen; the sale's fiat account on the pay screen, the I've-paid alert, and Open sales; External sale's fiat account | `split-lot` |
 | Record a lot's payment slots; a slot lot's payment slots on its confirm and its screen; Buy's reply that the amount is no free payment slot; the offer's payment-slot rows; External sale's payment slot | `slot-lot` |
 
 A later row lands with the menu that holds it.
@@ -659,7 +659,9 @@ Pay Rs. 2,500 to p2-lot@fixture.
 `1` there is I've paid. It replies:
 
 ```
-You marked I've paid Rs. 2,500 to p2-lot@fixture. I'll confirm once it arrives.
+⏳ Waiting for me to confirm your Rs. 2,500 to p2-lot@fixture.
+
+This may take a few minutes to a few hours. You'll get a message when I confirm it.
 ```
 
 That screen has no rows, and any digit repeats it. `0` on the pay screen repeats it. During that sale, `buy` and `trade` each show the pay screen, and after I've paid, the screen I've paid replied. The P2 main menu's first row is `1. Open sales (1)`.
@@ -668,7 +670,18 @@ Standing alone, the address prompt also accepts `bc1p0xlxvlhemja6c4dqv22uapctqup
 
 Standing alone, with no open sale, Other amount `46480` shows fiat 46,480, 560,000 sats, price 8,300,000 per bitcoin, premium 3.75%, and Confirm, as `Amount: Rs. 46,480`, `You receive: 560,000 sats`, `Spot: Rs. 80,00,000 per bitcoin`, `Your price: Rs. 83,00,000 per bitcoin`, and `Your premium: 3.75%` above those three rows. Confirm leads to the address prompt. The address prompt accepts `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. That address is the destination. The open-a-sale command is sent with the fiat amount 46,480 and carries that destination. The open sale is fiat 46,480 and sale allocation 560,000 sats. A Lightning invoice is refused, and the address prompt repeats. In custody mode the same amount sends the open-a-sale command with no address and no destination. The pay screen shows fiat account `p2-lot@fixture` and 46,480. I've paid tells P2. The sale stays open. P2 Confirm fiat on that open sale sends the confirm-fiat command. Before I've paid, `2` Cancel sends the cancel-a-sale command. Reserved fiat is 0. There is no open sale. `buy` shows the P1 menu. After I've paid, Cancel is not on the screen. The P1's cancel leaves the sale open. Reserved fiat stays 46,480. P2 Cancel sends the cancel-a-sale command. A clock 24 hours after that sale opened, with no I've paid, no confirmation, and no cancellation, expires it. `buy` shows the P1 menu, and the sale is not on the screen. Reserved fiat is 0. Standing alone, I've paid, then a clock 24 hours after that sale opened, leaves the sale open. Reserved fiat stays 46,480.
 
-The alert cases run with Code item `mark-paid`. Given that open sale, the worked self-custody P1's nickname `Wren`, and P2 on the main menu, the P1's I've paid tells P2. BB sends P2, in Note to Self, `Wren marked I've paid on a sale of Rs. 46,480. Check p2-lot@fixture, then confirm the fiat in Open sales.` `1` then shows Open sales:
+The alert cases run with Code item `mark-paid`. Given that open sale, the worked self-custody P1's nickname `Wren`, and P2 on the main menu, the P1's I've paid sends P2, in Note to Self, only this alert, which opens that sale as P2's screen:
+
+```
+Wren marked Rs. 46,480 as paid.
+Check p2-lot@fixture.
+
+1. Confirm fiat
+2. Cancel
+0. Go back
+```
+
+`0` there shows Open sales:
 
 ```
 Choose the sale to open.
@@ -688,7 +701,15 @@ Fiat account: p2-lot@fixture
 0. Go back
 ```
 
-Its `0` shows Open sales. The sale stays open. Reserved fiat stays 46,480. Standing alone, P2 is at Record a lot's confirm when that alert arrives. `1` then records the lot. The sale stays open.
+Its `0` shows Open sales. The sale stays open. Reserved fiat stays 46,480. `9` on the alert shows that sale too. Standing alone, P2 has no screen, or has the stored screen `not a screen`, which BB does not know. The alert is the same, and its `0` shows Open sales. Standing alone, signal-cli rejects that alert for a reason other than a network failure, and BB drops it. P2's `0` gets no reply. P2's `menu` shows the P2 main menu, whose `1` shows Open sales with that sale.
+
+Standing alone, P2 is at Record a lot's confirm at I've paid. BB sends P2 this notice in place of that alert, and `1` then records the lot. The sale stays open.
+
+```
+Wren marked Rs. 46,480 as paid. Check p2-lot@fixture, then confirm the fiat in Open sales.
+```
+
+Standing alone, P2 is on Open sales, or on that sale there. BB sends P2 that notice, and `1` on Open sales then shows that sale. Standing alone, the worked P1C, nickname `Cid`, has an open sale of fiat 33,520 too, and P2 is on the main menu. Wren marks I've paid, and then Cid does. BB sends P2 that alert for Wren's sale, and then the notice `Cid marked Rs. 33,520 as paid. Check p2-lot@fixture, then confirm the fiat in Open sales.` `9` then shows Wren's sale. `2` on that alert runs with Code item `cancel-sale`, and shows [Cancel](#message-cancel)'s confirm. `1` on it runs with Code item `confirm-fiat`, and does what `1` on that sale in Open sales does ([Confirm fiat](#message-confirm-fiat)).
 
 On that lot, Buy shows at spot 8,000,000 per bitcoin, and the oracle then gives no spot. 65 minutes and 1 second after that spot was fetched, Other amount `46480` says `There is no price now.`, with `2. Change amount` and `0. Go back` below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0.
 
@@ -1482,7 +1503,7 @@ p2-upi1@fixture: Rs. 0 left of Rs. 40,000
 p2-upi2@fixture: Rs. 40,000 left of Rs. 40,000
 ```
 
-The P1's pay screen shows fiat account `p2-upi1@fixture` and 40,000. With P2 on the main menu, the P1's I've paid tells P2, naming `p2-upi1@fixture`. Open sales `1` shows `p2-upi1@fixture` above Confirm fiat. Given the P1C's sale of 33,520 opened after it, that P1C's pay screen and I've paid, and that sale in Open sales, show `p2-upi2@fixture`.
+The P1's pay screen shows fiat account `p2-upi1@fixture` and 40,000. With P2 on the main menu, the P1's I've paid sends P2 the alert, which names `p2-upi1@fixture`. That sale in Open sales shows `p2-upi1@fixture` above Confirm fiat. Given the P1C's sale of 33,520 opened after it, that P1C's pay screen and I've paid, and that sale in Open sales, show `p2-upi2@fixture`.
 
 Standing alone, Open a lot → External sale on that lot, after the note and Send later, or after the note, Send now, and the recipient, shows:
 
@@ -1571,7 +1592,7 @@ Rs. 33,520
 0. Go back
 ```
 
-`5` on Buy, then `46480`, shows fiat 46,480, 560,000 sats, price 8,300,000 per bitcoin, premium 3.75%, and Confirm. Given that sale open, that P1's pay screen shows `p2-upi1@fixture` and 46,480. The I've-paid notice and that sale in Open sales name `p2-upi1@fixture`.
+`5` on Buy, then `46480`, shows fiat 46,480, 560,000 sats, price 8,300,000 per bitcoin, premium 3.75%, and Confirm. Given that sale open, that P1's pay screen shows `p2-upi1@fixture` and 46,480. The I've-paid alert and that sale in Open sales name `p2-upi1@fixture`.
 
 Given that slot lot offered, the P1's offer shows:
 
@@ -2024,7 +2045,7 @@ A P1 marks I've paid on that P1's open sale.
 
 This runs with Code item `mark-paid`. The clock 24 hours after that sale opened runs with Code item `expire-sale` ([roadmap](../roadmap.md)).
 
-Given the worked self-custody P1's open sale of fiat 46,480, I've paid notifies P2 `+910000000000` of that sale. The sale stays open. Reserved fiat stays 46,480. A clock 24 hours after that sale opened leaves it open. Reserved fiat stays 46,480.
+Given the worked self-custody P1's open sale of fiat 46,480, I've paid tells P2 `+910000000000`, in one message, to check that sale's fiat account. A second I've paid records nothing and tells P2 nothing. The sale stays open. Reserved fiat stays 46,480. A clock 24 hours after that sale opened leaves it open. Reserved fiat stays 46,480.
 
 ### Message: Cancel
 
@@ -2184,7 +2205,7 @@ Given that P1 at the address prompt, with spot still 8,000,000 per bitcoin, `bc1
 
 With Code item `reserve-fiat`, and no restart, spot moving to 10,000,000 per bitcoin while that price screen, or that address prompt, is open gives those same replies.
 
-Given that P1's open sale of fiat 46,480, the pay screen's `1` tells P2. The sale stays open. Reserved fiat stays 46,480. The next cases run with Code item `cancel-sale`. Given that pay screen, `2` cancels the sale, with the reply of [Cancel](#message-cancel). Standing alone, P2 cancels that sale, BB restarts, and that P1's `1` gets no reply. Standing alone, P2 is on Cancel's confirm for that sale, BB restarts, and `1` cancels it. Standing alone, given Open sales with the P1 sale of 46,480 on row `1` and the P1C sale of 33,520 on row `2`, and the P1 sale then cancelled, `2` opens the P1C sale. Standing alone, `1` records nothing and shows Open sales with the P1C sale as its one row. Reserved fiat stays 33,520. The next two cases run with Code item `confirm-fiat`. Standing alone, P2 is on that sale in Open sales, BB restarts, and `1` confirms its fiat, with the replies of [Confirm fiat](#message-confirm-fiat). Standing alone, P2 confirms that sale's fiat, BB restarts, and that P1's `1` gets no reply. The next two cases run with Code item `expire-sale`. Given that pay screen, and that sale then expired, `1` shows Buy. Given the worked lot's Open sales, with the P1 sale of 46,480 on row `1` and the P1C sale of 33,520 on row `2`, and the P1 sale then expired, `2` opens the P1C sale, and Confirm fiat there leaves recovered fiat 33,520 and reserved fiat 0. Standing alone, `1` records nothing and shows Open sales with the P1C sale as its one row. Reserved fiat stays 33,520.
+Given that P1's open sale of fiat 46,480, the pay screen's `1` tells P2. The sale stays open. Reserved fiat stays 46,480. Given P2 on the alert of that I've paid, `9` shows that sale. The next cases run with Code item `cancel-sale`. Given that pay screen, `2` cancels the sale, with the reply of [Cancel](#message-cancel). Standing alone, P2 cancels that sale, BB restarts, and that P1's `1` gets no reply. Standing alone, P2 is on Cancel's confirm for that sale, BB restarts, and `1` cancels it. Standing alone, given Open sales with the P1 sale of 46,480 on row `1` and the P1C sale of 33,520 on row `2`, and the P1 sale then cancelled, `2` opens the P1C sale. Standing alone, `1` records nothing and shows Open sales with the P1C sale as its one row. Reserved fiat stays 33,520. The next two cases run with Code item `confirm-fiat`. Standing alone, P2 is on that sale in Open sales, BB restarts, and `1` confirms its fiat, with the replies of [Confirm fiat](#message-confirm-fiat). Standing alone, P2 confirms that sale's fiat, BB restarts, and that P1's `1` gets no reply. The next two cases run with Code item `expire-sale`. Given that pay screen, and that sale then expired, `1` shows Buy. Given the worked lot's Open sales, with the P1 sale of 46,480 on row `1` and the P1C sale of 33,520 on row `2`, and the P1 sale then expired, `2` opens the P1C sale, and Confirm fiat there leaves recovered fiat 33,520 and reserved fiat 0. Standing alone, `1` records nothing and shows Open sales with the P1C sale as its one row. Reserved fiat stays 33,520.
 
 This runs with Code item `accept-offer`. Given the worked P1's offer, `1` prompts for the address. These two run with Code item `expire-offer`. Given that offer, and then offer expiry, `1` says the offer has expired. Given that offer's address prompt, and then offer expiry, `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` says the offer has expired. Neither opens a sale.
 

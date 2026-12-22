@@ -157,12 +157,9 @@ fn after_p2_confirms_wren_s_1_gets_no_reply_and_buy_shows_the_p1_menu() {
 }
 
 #[test]
-fn after_i_ve_paid_p2_s_1_on_wren_s_sale_does_the_same_and_tells_wren_the_same() {
+fn p2_s_1_on_the_alert_confirms_wren_s_fiat_and_tells_wren_the_same() {
     let mut desk = Desk::with_wren_on_the_pay_screen_of("p1_sale_open");
     desk.wren("1");
-    for text in ["1", "1"] {
-        desk.p2(text);
-    }
     let sends = desk.sends(P2, "1");
     assert_eq!(
         (sends, desk.recovered_and_reserved_fiat()),

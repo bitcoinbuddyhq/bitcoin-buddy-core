@@ -8,7 +8,7 @@ P2 records a lot as a split lot or a slot lot ([inventory](inventory.md)). A spl
 
 ## Split lot
 
-A sale fits on a split lot when it fits as in [sale](sale.md) or [offer](offer.md), and on a lot with caps, when its fiat is at most one fiat account's cap left. BB puts the sale on the fiat account, among those it fits, with the least recovered fiat and reserved fiat on it. A tie goes to the fiat account P2 entered first. A sale a P1 opens and an offer acceptance pick the same way. The pay screen, the I've-paid notice to P2, and that sale in Open sales show that fiat account, so P2 checks that account for the fiat before confirming it. A cancellation or a sale expiry releases that sale's reserved fiat from its fiat account. A fiat confirmation recovers it there.
+A sale fits on a split lot when it fits as in [sale](sale.md) or [offer](offer.md), and on a lot with caps, when its fiat is at most one fiat account's cap left. BB puts the sale on the fiat account, among those it fits, with the least recovered fiat and reserved fiat on it. A tie goes to the fiat account P2 entered first. A sale a P1 opens and an offer acceptance pick the same way. The pay screen, the I've-paid alert to P2, and that sale in Open sales show that fiat account, so P2 checks that account for the fiat before confirming it. A cancellation or a sale expiry releases that sale's reserved fiat from its fiat account. A fiat confirmation recovers it there.
 
 On a lot with caps, the maximum available is also at most the greatest cap left on that lot ([sale](sale.md#oversized-request)). An offer is not sent to a P1 whose default trade amount is above every account cap, because no fiat account could take it. The offer does not name a fiat account, because the account is picked when the offer is accepted.
 
@@ -16,7 +16,7 @@ An external sale on a split lot with more than one fiat account names one, which
 
 ## Slot lot
 
-A sale fits on a slot lot when it fits as in [sale](sale.md) or [offer](offer.md), and its fiat is that of a free payment slot. It takes that payment slot. Of two free payment slots with that fiat, it takes the one P2 entered first. The pay screen, the I've-paid notice, and Open sales show that payment slot's fiat account. A cancellation or a sale expiry frees that payment slot.
+A sale fits on a slot lot when it fits as in [sale](sale.md) or [offer](offer.md), and its fiat is that of a free payment slot. It takes that payment slot. Of two free payment slots with that fiat, it takes the one P2 entered first. The pay screen, the I've-paid alert, and Open sales show that payment slot's fiat account. A cancellation or a sale expiry frees that payment slot.
 
 A sale a P1 opens still opens on the oldest open lot it fits ([sale](sale.md#p1-opens-a-sale)). A slot lot adds to the maximum available the greatest fiat of its free payment slots that fits. A named amount that fits no open lot, that is not an oversized request, and that is at least the default minimum buy, does not open a sale, and BB reports the fiat of each free payment slot that fits, once for each fiat, from the oldest open lot first and in the order P2 entered them. A free payment slot that does not fit is not reported, because naming its fiat would open no sale. When no amount fits on any open lot, there is no maximum available, and BB reports no payment slot. A slot lot has no final sale, because each payment slot is at least the default minimum buy.
 

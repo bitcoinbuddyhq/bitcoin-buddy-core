@@ -192,16 +192,19 @@ pub(super) fn mark_paid(
     let Some(open) = sale::open_sale_of(id, &lots).filter(|open| !open.marked_paid) else {
         return Ok(None);
     };
-    let notice = format!(
-        "{} marked I've paid on a sale of {}. Check {}, then confirm the fiat in Open sales.",
-        p1.nickname,
-        write.desk_currency()?.show(open.opened.fiat),
-        open.fiat_account,
-    );
     let sale = open.sale;
     write.append(sale.lot, now, LotEvent::IvePaid { sale: sale.sale })?;
     if let Some(p2) = write.p2()? {
-        write.queue(&p2, &notice, None)?;
+        let fiat = write.desk_currency()?.show(open.opened.fiat);
+        let marked = format!("{} marked {fiat} as paid.", p1.nickname);
+        let check = format!("Check {}", open.fiat_account);
+        let alert = menu::paid_alert(write, &p2, sale, &format!("{marked}\n{check}."))?;
+        if let Some(alert) = alert {
+            open_screen(write, &p2, &alert)?;
+        } else {
+            let notice = format!("{marked} {check}, then confirm the fiat in Open sales.");
+            write.queue(&p2, &notice, None)?;
+        }
     }
     Ok(Some(sale))
 }

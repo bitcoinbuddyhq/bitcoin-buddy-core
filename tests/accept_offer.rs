@@ -59,7 +59,13 @@ Pay Rs. 33,520 to p2-lot@fixture.
 1. I've paid
 2. Cancel";
 
-const WREN_S_NOTICE: &str = "Wren marked I've paid on a sale of Rs. 46,480. Check p2-lot@fixture, then confirm the fiat in Open sales.";
+const WREN_S_ALERT: &str = "\
+Wren marked Rs. 46,480 as paid.
+Check p2-lot@fixture.
+
+1. Confirm fiat
+2. Cancel
+0. Go back";
 
 type Reply = (String, Option<SendFile>);
 
@@ -511,7 +517,7 @@ fn i_ve_paid_after_wren_accepts_her_offer_tells_p2_and_the_sale_stays_open() {
     assert_eq!(
         (sent, states),
         (
-            vec![(P2.to_owned(), WREN_S_NOTICE.to_owned())],
+            vec![(P2.to_owned(), WREN_S_ALERT.to_owned())],
             vec![SaleState::Open { marked_paid: true }]
         )
     );
