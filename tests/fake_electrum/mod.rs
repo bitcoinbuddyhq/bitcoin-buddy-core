@@ -21,6 +21,10 @@ pub const DEPOSIT_TXID: &str = "111111111111111111111111111111111111111111111111
 
 pub const UNSIGNED: &str = "cHNidP8fixture";
 pub const NOT_IN_WALLET: &str = "Transaction not in wallet.";
+pub const NOT_LOADED: &str = "wallet not loaded";
+
+/// More than the 5 seconds that BB waits for a whole answer.
+const LATE: Duration = Duration::from_secs(6);
 
 /// `user` and `fixture`, as HTTP Basic authentication.
 const LOGIN: &str = "Basic dXNlcjpmaXh0dXJl";
@@ -43,10 +47,12 @@ pub enum Answer {
     /// The message of a JSON-RPC error.
     Error(&'static str),
     HtmlPage,
-    /// No byte, until BB hangs up.
-    Held,
-    /// A result, with one byte of the answer every half second.
-    Dripped(Value),
+    /// The connection closes with no byte.
+    Closes,
+    /// A result, 6 seconds late.
+    Late(Value),
+    /// A result that starts at once and is whole after more than 6 seconds.
+    Slow(Value),
 }
 
 /// A home folder with `.electrum/config` in it, removed when the test ends. A Unix socket's path is
@@ -106,7 +112,7 @@ struct State {
 }
 
 /// It takes only its login, records each call it takes, and answers each as the spec's seam says
-/// until a case sets another answer.
+/// until a case sets another answer. It reports 0 confirmations for a transaction once it adds it.
 #[derive(Debug)]
 pub struct FakeElectrum {
     pub home: Home,
@@ -170,8 +176,7 @@ impl FakeElectrum {
     }
 
     pub fn reports(&self, txid: &str, confirmations: u32) {
-        let status = json!({ "confirmations": confirmations });
-        self.answers_status(txid, Answer::Result(status));
+        self.state().reports(txid, confirmations);
     }
 
     /// Each call it has taken, in order.
@@ -198,7 +203,13 @@ impl Drop for FakeElectrum {
 }
 
 impl State {
-    fn answer(&self, method: &str, params: &Value) -> Answer {
+    fn reports(&mut self, txid: &str, confirmations: u32) {
+        let status = json!({ "confirmations": confirmations });
+        self.statuses
+            .insert(txid.to_owned(), Answer::Result(status));
+    }
+
+    fn answer(&mut self, method: &str, params: &Value) -> Answer {
         let txid = params.get("txid").and_then(Value::as_str);
         if let Some(status) = txid.and_then(|txid| self.statuses.get(txid)) {
             return status.clone();
@@ -216,14 +227,22 @@ impl State {
                 "outputs": [{ "value_sats": 48_000 }, { "value_sats": 50_000 }],
             }),
             "signtransaction" => json!(FIRST),
-            "addtransaction" | "broadcast" => json!(txid_of(params)),
+            "addtransaction" | "broadcast" => {
+                let Some(txid) = txid_of(params) else {
+                    return Answer::Error("cannot recognize transaction");
+                };
+                if method == "addtransaction" {
+                    self.reports(&txid, 0);
+                }
+                json!(txid)
+            }
             _ => return Answer::Error(NOT_IN_WALLET),
         })
     }
 }
 
 fn txid_of(params: &Value) -> Option<String> {
-    let transaction: Transaction = params.get("tx")?.as_str()?.parse().ok()?;
+    let transaction: Transaction = params["tx"].as_str()?.parse().ok()?;
     Some(transaction.txid().to_owned())
 }
 
@@ -270,11 +289,16 @@ fn serve(stream: &UnixStream, state: &Mutex<State>) -> io::Result<()> {
             respond(stream, "200 OK", &error.to_string())
         }
         Answer::HtmlPage => respond(stream, "200 OK", "<html><body>Sign in</body></html>"),
-        Answer::Held => (&mut &*stream).read(&mut [0]).map(drop),
-        Answer::Dripped(value) => {
-            for byte in response("200 OK", &result(&value).to_string()).bytes() {
-                (&mut &*stream).write_all(&[byte])?;
-                thread::sleep(Duration::from_millis(500));
+        Answer::Closes => Ok(()),
+        Answer::Late(value) => {
+            thread::sleep(LATE);
+            respond(stream, "200 OK", &result(&value).to_string())
+        }
+        Answer::Slow(value) => {
+            let answer = response("200 OK", &result(&value).to_string());
+            for tenth in answer.as_bytes().chunks(answer.len().div_ceil(10)) {
+                (&mut &*stream).write_all(tenth)?;
+                thread::sleep(LATE / 8);
             }
             Ok(())
         }

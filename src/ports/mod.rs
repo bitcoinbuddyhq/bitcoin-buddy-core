@@ -50,6 +50,10 @@ pub trait ElectrumRpc: Send + Sync {
     /// Whether the daemon answers when BB asks for its version.
     fn answers(&self) -> bool;
 
+    /// Whether the inventory wallet knows of each of its transactions. False also when the daemon
+    /// gives no answer or an error.
+    fn is_synchronized(&self) -> bool;
+
     /// A deposit address, or none when the daemon gives no answer or an error.
     fn deposit_address(&self) -> Option<MainnetAddress>;
 

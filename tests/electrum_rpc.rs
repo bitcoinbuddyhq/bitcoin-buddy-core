@@ -26,7 +26,8 @@ use bitcoin_buddy::domain::lot::{ExternalSale, LotEvent, LotId, Sending, Time};
 use bitcoin_buddy::domain::money::Sats;
 use case_desk::{Desk, P2, WREN};
 use fake_electrum::{
-    Answer, Call, FIRST, FIRST_TXID, FakeElectrum, Home, NOT_IN_WALLET, UNSIGNED, call, login,
+    Answer, Call, DEPOSIT_TXID, FIRST, FIRST_TXID, FakeElectrum, Home, NOT_IN_WALLET, NOT_LOADED,
+    UNSIGNED, call, login,
 };
 use serde_json::{Value, json};
 use tokio::process::Command;
@@ -34,12 +35,17 @@ use tokio::time::{sleep, timeout};
 
 const XY2K: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 const AR0S: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
+/// Spends the change of `FIRST`.
+const SECOND: &str = "02000000000101e4446131284c8ad4f789b45f3001dd7cb6ba4d4d51e9b0c5853304aef0a3c3500000000000fdffffff02204e000000000000160014e8df018c7e326cc253faac7e46cdc51e68542c429065000000000000160014751e76e8199196d454941c45d1b3a323f1433bd601010100000000";
+const SECOND_TXID: &str = "238c399aecb9153d0f2f66fe26879a37782b066e692a521d67c5790fd0d624c2";
 const NO_PASSWORD: &str =
     "Password required. Unlock the wallet, or add a --password option to your command";
 
 const HOUR: i64 = 60 * 60 * 1000;
 /// 168 hours after the lot was recorded.
 const A_WEEK_LATER: Time = Time(168 * HOUR);
+const TWO_WEEKS_LATER: Time = Time(2 * 168 * HOUR);
+const THREE_WEEKS_LATER: Time = Time(3 * 168 * HOUR);
 const WAIT: Duration = Duration::from_secs(20);
 const PORT_WAIT: Duration = Duration::from_secs(10);
 const PORT_RETRY: Duration = Duration::from_millis(20);
@@ -110,15 +116,15 @@ fn with_the_purchase_sent() -> (FakeElectrum, OnDesk) {
     (fake, desk)
 }
 
-/// The next lot, recorded now, with a send-now external sale of 50,000 sats.
-fn with_another_lot(desk: &mut OnDesk, lot: LotId) {
+/// Records `lot` as the next one, with a send-now external sale of `sats` to `recipient`.
+fn records_lot(desk: &mut OnDesk, lot: LotId, sats: u64, recipient: &str) {
     desk.runs(&["record_later_lot"]);
     let sale = ExternalSale {
         fiat_account: FiatAccountId(0),
         fiat: 4_000.into(),
-        sats: 50_000.into(),
+        sats: sats.into(),
         send: Sending::Now {
-            recipient: AR0S.parse().unwrap(),
+            recipient: recipient.parse().unwrap(),
         },
         note: None,
     };
@@ -315,12 +321,12 @@ fn with_an_html_page_for_paytomany_the_batch_stays_due() {
 
 #[test]
 fn with_the_answer_to_paytomany_held_for_more_than_5_seconds_the_batch_stays_due() {
-    is_sent_an_hour_after("paytomany", Answer::Held);
+    is_sent_an_hour_after("paytomany", Answer::Late(json!(UNSIGNED)));
 }
 
 #[test]
 fn with_the_answer_to_paytomany_not_whole_within_5_seconds_the_batch_stays_due() {
-    is_sent_an_hour_after("paytomany", Answer::Dripped(json!(UNSIGNED)));
+    is_sent_an_hour_after("paytomany", Answer::Slow(json!(UNSIGNED)));
 }
 
 #[test]
@@ -331,14 +337,167 @@ fn with_a_signtransaction_answer_that_is_not_a_whole_transaction_the_batch_stays
 #[test]
 fn an_add_answered_false_counts_as_added_so_the_second_lot_s_batch_is_asked_for() {
     let (fake, mut desk) = with_the_purchase_sent();
-    with_another_lot(&mut desk, LotId(2));
-    fake.reports(FIRST_TXID, 0);
+    records_lot(&mut desk, LotId(2), 50_000, AR0S);
     fake.answers("addtransaction", Answer::Result(json!(false)));
-    fake.answers("paytomany", Answer::Error(NO_PASSWORD));
-    let asked = fake.asked_during(|| {
-        desk.bb.payouts_due(Time(2 * A_WEEK_LATER.0)).unwrap();
-    });
+    let asked = asked_when_the_next_batch_falls_due(&fake, &mut desk, TWO_WEEKS_LATER);
     assert_eq!(told(asked), [add(FIRST), paytomany()]);
+}
+
+/// The daemon signs nothing for the batch that falls due, so what it is told is only what comes
+/// before the sign.
+fn asked_when_the_next_batch_falls_due(
+    fake: &FakeElectrum,
+    desk: &mut OnDesk,
+    due: Time,
+) -> Vec<Call> {
+    fake.answers("paytomany", Answer::Error(NO_PASSWORD));
+    desk.now = due;
+    fake.asked_during(|| {
+        desk.bb.payouts_due(due).unwrap();
+    })
+}
+
+/// What a clock one hour later tells the daemon to add and broadcast again.
+fn told_an_hour_later(fake: &FakeElectrum, desk: &mut OnDesk) -> Vec<Call> {
+    desk.now = an_hour_after(desk.now);
+    let asked = fake.asked_during(|| {
+        desk.bb.broadcast_again(desk.now).unwrap();
+    });
+    told(asked)
+}
+
+/// The purchase's batch sent, and then lot 2's batch of 20,000 sats, which spends its change. The
+/// wallet then holds neither, and does not take the first. Lot 3 has a batch to fall due.
+fn with_a_replaced_batch_and_one_that_spends_its_change() -> (FakeElectrum, OnDesk) {
+    let (fake, mut desk) = with_the_purchase_sent();
+    records_lot(&mut desk, LotId(2), 20_000, AR0S);
+    fake.answers("signtransaction", Answer::Result(json!(SECOND)));
+    desk.now = TWO_WEEKS_LATER;
+    desk.bb.payouts_due(desk.now).unwrap();
+    assert_eq!(sent(&desk, LotId(2)), [(SECOND_TXID.to_owned(), 2_000)]);
+    records_lot(&mut desk, LotId(3), 50_000, XY2K);
+    fake.answers_status(FIRST_TXID, Answer::Error(NOT_IN_WALLET));
+    fake.answers_status(SECOND_TXID, Answer::Error(NOT_IN_WALLET));
+    fake.answers("addtransaction", Answer::Result(json!(false)));
+    (fake, desk)
+}
+
+#[test]
+fn a_batch_that_spends_the_change_of_a_replaced_one_is_not_added_before_the_third_lot_s_batch() {
+    let (fake, mut desk) = with_a_replaced_batch_and_one_that_spends_its_change();
+    let asked = asked_when_the_next_batch_falls_due(&fake, &mut desk, THREE_WEEKS_LATER);
+    assert_eq!(told(asked), [add(FIRST), paytomany()]);
+}
+
+#[test]
+fn a_batch_that_spends_the_change_of_a_replaced_one_is_not_added_or_broadcast_an_hour_later() {
+    let (fake, mut desk) = with_a_replaced_batch_and_one_that_spends_its_change();
+    assert_eq!(
+        told_an_hour_later(&fake, &mut desk),
+        [add(FIRST), broadcast(FIRST)]
+    );
+}
+
+#[test]
+fn once_the_wallet_takes_the_first_batch_the_one_that_spends_its_change_goes_after_it() {
+    let (fake, mut desk) = with_a_replaced_batch_and_one_that_spends_its_change();
+    told_an_hour_later(&fake, &mut desk);
+    fake.answers_as_at_first();
+    assert_eq!(
+        told_an_hour_later(&fake, &mut desk),
+        [add(FIRST), broadcast(FIRST), add(SECOND), broadcast(SECOND)]
+    );
+}
+
+#[test]
+fn a_batch_of_lot_1_that_spends_the_change_of_an_earlier_batch_of_lot_2_goes_after_it() {
+    let fake = FakeElectrum::start();
+    let mut desk = Desk::at("desk").with_electrum_on(fake.daemon());
+    records_lot(&mut desk, LotId(1), 20_000, AR0S);
+    records_lot(&mut desk, LotId(2), 50_000, XY2K);
+    desk.bb.pay_now(LotId(2), desk.now).unwrap().unwrap();
+    fake.answers("signtransaction", Answer::Result(json!(SECOND)));
+    desk.bb.pay_now(LotId(1), desk.now).unwrap().unwrap();
+    assert_eq!(
+        told_an_hour_later(&fake, &mut desk),
+        [add(FIRST), broadcast(FIRST), add(SECOND), broadcast(SECOND)]
+    );
+}
+
+/// The purchase's batch sent, then `deposit` as the answer about the deposit that it spends, with
+/// the batch itself not in the wallet. Lot 2 has a batch to fall due.
+fn with_the_purchase_sent_and_its_deposit(deposit: Answer) -> (FakeElectrum, OnDesk) {
+    let (fake, mut desk) = with_the_purchase_sent();
+    records_lot(&mut desk, LotId(2), 50_000, AR0S);
+    fake.answers_status(FIRST_TXID, Answer::Error(NOT_IN_WALLET));
+    fake.answers_status(DEPOSIT_TXID, deposit);
+    (fake, desk)
+}
+
+#[test]
+fn a_batch_whose_deposit_was_replaced_is_not_added_before_the_second_lot_s_batch() {
+    let (fake, mut desk) = with_the_purchase_sent_and_its_deposit(Answer::Error(NOT_IN_WALLET));
+    let asked = asked_when_the_next_batch_falls_due(&fake, &mut desk, TWO_WEEKS_LATER);
+    assert_eq!(told(asked), [paytomany()]);
+}
+
+#[test]
+fn a_batch_whose_deposit_was_replaced_is_not_added_or_broadcast_an_hour_later() {
+    let (fake, mut desk) = with_the_purchase_sent_and_its_deposit(Answer::Error(NOT_IN_WALLET));
+    assert_eq!(told_an_hour_later(&fake, &mut desk), []);
+}
+
+#[test]
+fn while_the_wallet_is_not_synchronized_the_second_lot_s_batch_waits_and_goes_after_the_first_is_added()
+ {
+    let (fake, mut desk) = with_the_purchase_sent_and_its_deposit(Answer::Error(NOT_IN_WALLET));
+    fake.answers("is_synchronized", Answer::Result(json!(false)));
+    let restored = asked_when_the_next_batch_falls_due(&fake, &mut desk, TWO_WEEKS_LATER);
+    fake.answers("is_synchronized", Answer::Result(json!(true)));
+    fake.reports(DEPOSIT_TXID, 1);
+    let due = an_hour_after(TWO_WEEKS_LATER);
+    let synchronized = asked_when_the_next_batch_falls_due(&fake, &mut desk, due);
+    assert_eq!(
+        (told(restored), told(synchronized)),
+        (vec![], vec![add(FIRST), paytomany()])
+    );
+}
+
+/// The first batch is not in the wallet, and the daemon gives `answer` about the last of `txids`.
+/// BB asks about each of them in turn and nothing more, and the second lot's batch stays due.
+fn waits_for_an_answer_about(txids: &[&str], answer: Answer) {
+    let (fake, mut desk) = with_the_purchase_sent_and_its_deposit(Answer::Error(NOT_IN_WALLET));
+    fake.answers_status(txids.last().unwrap(), answer);
+    let asked = asked_when_the_next_batch_falls_due(&fake, &mut desk, TWO_WEEKS_LATER);
+    let status = |txid: &&str| call("get_tx_status", json!({ "txid": txid }));
+    let lots = desk.bb.lots().unwrap();
+    let still_due = lots[1].1.due_allocations(desk.now).len();
+    assert_eq!((asked, still_due), (txids.iter().map(status).collect(), 1));
+}
+
+#[test]
+fn with_the_error_wallet_not_loaded_about_the_deposit_the_second_lot_s_batch_stays_due() {
+    waits_for_an_answer_about(&[FIRST_TXID, DEPOSIT_TXID], Answer::Error(NOT_LOADED));
+}
+
+#[test]
+fn with_the_error_wallet_not_loaded_about_the_first_batch_the_second_lot_s_batch_stays_due() {
+    waits_for_an_answer_about(&[FIRST_TXID], Answer::Error(NOT_LOADED));
+}
+
+#[test]
+fn a_sent_batch_that_the_daemon_does_not_add_is_still_broadcast_an_hour_later() {
+    let (fake, mut desk) = with_the_purchase_sent();
+    fake.answers("addtransaction", Answer::Error("could not add transaction"));
+    assert_eq!(
+        told_an_hour_later(&fake, &mut desk),
+        [add(FIRST), broadcast(FIRST)]
+    );
+}
+
+#[test]
+fn with_the_connection_closed_on_the_ask_about_the_deposit_the_second_lot_s_batch_stays_due() {
+    waits_for_an_answer_about(&[FIRST_TXID, DEPOSIT_TXID], Answer::Closes);
 }
 
 /// P2 skips the comment, after `answers`. Returns the methods BB asks, and the screen.

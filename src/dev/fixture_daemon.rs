@@ -147,8 +147,21 @@ impl Fixture {
     }
 }
 
+/// A whole transaction in hex that no wallet made. It spends from one other transaction, and holds
+/// `txid` where a signature goes, so each one differs. Its own txid is not `txid`.
+fn signed(txid: &str) -> String {
+    let spent = "11".repeat(32);
+    let input = format!("{spent}000000002120{txid}ffffffff");
+    let output = "000000000000000000";
+    format!("0200000001{input}01{output}00000000")
+}
+
 impl ElectrumRpc for FixtureDaemon {
     fn answers(&self) -> bool {
+        true
+    }
+
+    fn is_synchronized(&self) -> bool {
         true
     }
 
@@ -168,7 +181,7 @@ impl ElectrumRpc for FixtureDaemon {
         };
         match answer {
             SignAnswer::Signs { txid, onchain_fee } => Some(PayoutTransaction {
-                signed: format!("02000000{txid}"),
+                signed: signed(&txid),
                 txid,
                 onchain_fee,
             }),

@@ -101,9 +101,13 @@ impl ElectrumRpc for ElectrumDaemon {
         self.call("version", &json!({})).is_ok()
     }
 
+    fn is_synchronized(&self) -> bool {
+        let synchronized = self.call("is_synchronized", &json!({}));
+        synchronized.is_ok_and(|synchronized| synchronized == Value::Bool(true))
+    }
+
     fn deposit_address(&self) -> Option<MainnetAddress> {
-        let synchronized = self.call("is_synchronized", &json!({})).ok()?;
-        if synchronized != Value::Bool(true) {
+        if !self.is_synchronized() {
             return None;
         }
         let address = self.call("getunusedaddress", &json!({})).ok()?;
@@ -217,6 +221,10 @@ pub struct NoDaemon;
 
 impl ElectrumRpc for NoDaemon {
     fn answers(&self) -> bool {
+        false
+    }
+
+    fn is_synchronized(&self) -> bool {
         false
     }
 
