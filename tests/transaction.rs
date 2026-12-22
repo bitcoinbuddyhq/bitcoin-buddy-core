@@ -94,8 +94,10 @@ fn a_count_or_a_length_past_the_end_is_refused() {
 #[test]
 fn a_transaction_with_no_input_or_no_output_is_refused() {
     let input = format!("{}0000000000fdffffff", "11".repeat(32));
+    let output = "e80300000000000000";
     for hex in [
-        "02000000000000000000".to_owned(),
+        // Two outputs, because no input and one output start as the witness marker and flag do.
+        format!("020000000002{output}{output}00000000"),
         format!("0200000001{input}0000000000"),
     ] {
         assert_eq!(read(&hex), Err(NotATransaction), "{hex}");
