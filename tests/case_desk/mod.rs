@@ -207,6 +207,12 @@ impl<E: ElectrumRpc> Desk<E> {
                 let given = self.bb.give_reserve_address(LotId(1), address, self.now);
                 return given.unwrap().is_some();
             }
+            "offer expiry" => {
+                let before = self.lot_events().len();
+                self.bb.offer_expiry_due(self.now).unwrap();
+                let appended = self.lot_events().split_off(before);
+                return matches!(appended[..], [(.., LotEvent::OfferExpiry)]);
+            }
             "payout batch due" => return self.returns_batch(name, &act),
             "custody-reserve payout" => {
                 let lot = self.lot();

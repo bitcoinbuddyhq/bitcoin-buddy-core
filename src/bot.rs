@@ -13,8 +13,8 @@ use crate::domain::Sender;
 use crate::domain::lot::Time;
 use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
-/// Give BB each message signal-cli delivers, run the payout and backup clock commands, and send what
-/// the clock driver finds due.
+/// Give BB each message signal-cli delivers, run the offer-expiry, payout, and backup clock
+/// commands, and send what the clock driver finds due.
 ///
 /// With the Electrum plugin on, the broadcast-again command runs at start and every hour.
 ///
@@ -104,18 +104,20 @@ pub async fn serve(
     }
 }
 
-/// Run the payout and backup clock commands in order and return their next wake time.
+/// Run each clock command but the outbound queue's, in the order `docs/spec/clock.md` gives, and
+/// return their next wake time.
 fn clock_step(
     bb: &mut Bb<impl ElectrumRpc>,
     now: Time,
     broadcast_again: &mut Option<Time>,
 ) -> Result<Option<Time>, sqlite::Error> {
+    let offer_expiry = bb.offer_expiry_due(now)?;
     if broadcast_again.is_some_and(|due| due <= now) {
         *broadcast_again = bb.broadcast_again(now)?;
     }
     let payouts = bb.payouts_due(now)?;
     let backup = bb.backup_due(now)?;
-    Ok([*broadcast_again, payouts, backup]
+    Ok([offer_expiry, *broadcast_again, payouts, backup]
         .into_iter()
         .flatten()
         .min())

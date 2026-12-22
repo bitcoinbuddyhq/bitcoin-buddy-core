@@ -27,8 +27,12 @@ const MILLIS_BETWEEN_AUTOMATIC_BATCHES: i64 = 168 * 60 * 60 * 1000;
 pub struct Time(pub i64);
 
 impl Time {
-    const fn is_24_hours_after(self, start: Self) -> bool {
-        self.0.saturating_sub(start.0) >= 24 * 60 * 60 * 1000
+    fn in_24_hours(self) -> Option<Self> {
+        self.0.checked_add(24 * 60 * 60 * 1000).map(Self)
+    }
+
+    fn is_24_hours_after(self, start: Self) -> bool {
+        start.in_24_hours().is_some_and(|due| due <= self)
     }
 }
 
@@ -506,7 +510,7 @@ impl Lot {
     }
 
     fn is_offer_expiry_due(&self, at: Time) -> bool {
-        self.on_offer && at.is_24_hours_after(self.recorded_at)
+        self.offer_expiry_due().is_some_and(|due| due <= at)
     }
 
     fn fits(&self, fiat: Fiat, sats: Sats) -> bool {
@@ -668,6 +672,13 @@ impl Lot {
     pub fn takes_p1_sale(&self, fiat: Fiat, sats: Sats) -> Option<FiatAccountId> {
         let fits = self.is_in(&[LotState::Open]) && self.fits_sale(fiat, sats);
         fits.then(|| self.fiat_account_for(fiat)).flatten()
+    }
+
+    /// When this lot's offer expiry falls due, 24 hours after the lot was offered. None when it was
+    /// not offered, or its lot ledger already holds its offer expiry.
+    #[must_use]
+    pub fn offer_expiry_due(&self) -> Option<Time> {
+        self.on_offer.then_some(self.recorded_at)?.in_24_hours()
     }
 
     /// Whether this lot was offered, and its offers have expired at `at`.

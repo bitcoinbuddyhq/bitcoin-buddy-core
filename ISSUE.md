@@ -113,7 +113,7 @@ Proposal: Add's Signal-number prompt refuses P2's own number and repeats, as Bac
 
 ## 28. Can a P1 go back to an offer they left?
 
-Settle this before Code item `expire-offer`, which ends each offer that was not accepted.
+Settle this before Code item `expire-sale`.
 
 BB holds an offer only as that P1's screen ([menu](docs/spec/menu.md)). Anything that shows that P1 another screen drops the offer, with hours of its 24 left: `0` on the offer, `trade` or `buy`, and an offer on a second offered lot. That P1 can no longer accept it, and no message says so. The offer's own message is still in their chat, and a `1` they send after reading it answers the screen they are on now.
 
@@ -142,7 +142,7 @@ Suggested order: 29, 30, 31, then [Small fixes](#small-fixes). P2 decides 32 and
 
 **Review severity** Medium
 
-Settle this before Code item `expire-offer`, the first item after the phone check.
+Settle this before Code item `expire-sale`, the first item after the phone check.
 
 Each of these was reproduced against a fake signal-cli:
 
@@ -174,7 +174,7 @@ Not settled:
 
 **Review severity** Low
 
-Settle this with 28, before Code item `expire-offer`.
+Settle this with 28, before Code item `expire-sale`.
 
 BB removes some queued sends that a later change makes wrong, such as a pay screen after a cancel, or an announcement to a P1 whom P2 deactivates. It does not remove these two, which were reproduced after a network failure:
 
@@ -321,3 +321,9 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`mark_paid.rs:89`](tests/mark_paid.rs): The file opens its desk through `rupee_desk::open` and reads the events through its own `database_file`, so two places name `bitcoin-buddy.db`. A change to one alone makes the assertion read an empty database. Codex.
 - [`README.md:26`](tests/README.md): The `tests/rupee_desk/` row says the helper opens the desk's database file. It also sets the desk currency to rupees. Codex.
+
+## PR 46
+
+- [`expire_offer.rs:449`](tests/expire_offer.rs): Wren's `1` is sent after BB's signal-cli connection subscribes. No case covers a message that Signal holds while BB is not connected, because the fake signal-cli keeps no backlog. Codex.
+- [`expire_offer.rs:471`](tests/expire_offer.rs): No case shows that BB records the offer expiry before it makes a backup that is due at the same time. Codex.
+- [`expire_offer.rs:187`](tests/expire_offer.rs): No case stops BB after it expires the offers of the first of two due lots and before it expires those of the second. Codex.

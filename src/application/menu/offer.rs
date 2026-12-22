@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use super::buy::{self, ADDRESS_PROMPT, decode_priced, decode_rate, encode_priced, encode_rate};
-use super::{NOT_ACCEPTED, P1Answer, P1Screen, TO_BE_IMPLEMENTED, is_digit, priced_line, row};
+use super::{NOT_ACCEPTED, P1Answer, P1Screen, is_digit, priced_line, row};
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::sale::{self, AcceptanceOutcome};
 use crate::domain::currency::Currency;
@@ -22,6 +22,8 @@ const DOES_NOT_FIT: &str = "The fiat or the sats do not fit.";
 const PAYMENT_SLOT_TAKEN: &str = "That payment slot is taken.";
 
 const CLOSED_AT_LOSS: &str = "The lot is closed at a loss.";
+
+const OFFER_EXPIRED: &str = "The offer has expired.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Screen {
@@ -212,7 +214,7 @@ impl Screen {
                     NoAcceptance::DoesNotFit => DOES_NOT_FIT,
                     NoAcceptance::PaymentSlotTaken => PAYMENT_SLOT_TAKEN,
                     NoAcceptance::ClosedAtLoss => CLOSED_AT_LOSS,
-                    NoAcceptance::OfferExpired => TO_BE_IMPLEMENTED,
+                    NoAcceptance::OfferExpired => OFFER_EXPIRED,
                 };
                 self.at(Step::Offer).repeats_below(line, write)?
             }

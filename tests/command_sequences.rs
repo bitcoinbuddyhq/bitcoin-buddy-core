@@ -41,7 +41,7 @@ const HOUR: i64 = 60 * 60 * 1000;
 
 type IsALotEvent = fn(Step, &Lot, &LotEvent) -> bool;
 
-const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 24] = [
+const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 25] = [
     (
         "sale on a later fiat account of a split lot",
         |_, lot, event| matches!(event, LotEvent::SaleOpened(sale) if sale.fiat_account > FiatAccountId(0) && !is_a_slot_lot(lot)),
@@ -73,6 +73,9 @@ const EACH_MUST_BE_RECORDED: [(&str, IsALotEvent); 24] = [
     }),
     ("fiat confirmation on a split lot", |_, lot, event| {
         matches!(event, LotEvent::FiatConfirmation { .. }) && !is_a_slot_lot(lot)
+    }),
+    ("offer expiry", |_, _, event| {
+        matches!(event, LotEvent::OfferExpiry)
     }),
     ("payout batch from Pay now", |step, _, event| {
         step == Step::PayNow && is_a_returned_payout_batch(event)
@@ -151,6 +154,7 @@ enum Step {
     CancelOwnSale,
     CancelASale,
     ConfirmFiat,
+    OfferExpiryDue,
     PayNow,
     PayoutsDue,
     AcknowledgeAPayout,
@@ -215,6 +219,10 @@ fn a_command_leaves_each_earlier_lot_its_lot_events_state_and_figures() {
             cancels_a_sale_this_party_may_cancel(CancelledBy::P2, was, event)
         }),
         Step::ConfirmFiat => appends_at_most_one(before, after, confirms_an_open_sale),
+        Step::OfferExpiryDue => lots_with_one_more(before, after, |was, event| {
+            matches!(event, LotEvent::OfferExpiry) && was.offer_expiry_due().is_some()
+        })
+        .is_some(),
         Step::PayNow => appends_at_most_one(before, after, |_, event| {
             is_a_payout_batch(event) && plugin.makes(event)
         }),
@@ -576,6 +584,7 @@ const fn step(bits: u64) -> Step {
         16..=17 => Step::PayoutsDue,
         18..=19 => Step::AcknowledgeAPayout,
         20..=22 => Step::GiveTheReserveAddress,
+        24 => Step::OfferExpiryDue,
         _ => Step::AcceptAnOffer,
     }
 }
@@ -633,6 +642,11 @@ fn sends<E: ElectrumRpc>(
             if let Some(sale) = one_of_the_opened_sales(before, rest) {
                 bb.confirm_fiat(sale, *now).unwrap();
             }
+        }
+        Step::OfferExpiryDue => {
+            now.0 += i64::try_from(rest % 30).unwrap() * HOUR;
+            bb.offer_expiry_due(*now).unwrap();
+            bb.offer_expiry_due(*now).unwrap();
         }
         Step::PayNow => {
             bb.pay_now(one_of_4_lots(rest), *now).unwrap();
