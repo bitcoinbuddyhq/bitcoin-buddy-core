@@ -326,3 +326,10 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`expire_offer.rs:449`](tests/expire_offer.rs): Wren's `1` is sent after BB's signal-cli connection subscribes. No case covers a message that Signal holds while BB is not connected, because the fake signal-cli keeps no backlog. Codex.
 - [`expire_offer.rs:471`](tests/expire_offer.rs): No case shows that BB records the offer expiry before it makes a backup that is due at the same time. Codex.
 - [`expire_offer.rs:187`](tests/expire_offer.rs): No case stops BB after it expires the offers of the first of two due lots and before it expires those of the second. Codex.
+
+## PR 48
+
+- [`p1.md:71`](docs/spec/p1.md): The spec says P2 gets an announcement's result once. BB queues it once, and P2 can get it twice when BB stops before it reads signal-cli's answer, as [messaging](docs/spec/messaging.md) says of every send. Codex.
+- [`payout.rs:165`](src/application/payout.rs): With the plugin on, a P1 is told that the sats are sent when the daemon signs the batch. When the daemon then rejects the broadcast, the network has no such transaction until an hourly broadcast succeeds. Codex.
+- [`sale.md:91`](docs/spec/sale.md): Oversized request says BB reports the sats that the maximum available buys. When that amount is the maximum buy, BB names the maximum buy and no sats, as [menu](docs/spec/menu.md) says. Codex.
+- [`check-price.md:7`](.agents/skills/verify-bb/features/check-price.md): `price-spot` says the reply has three lines. It has four. Grok.
