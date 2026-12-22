@@ -12,7 +12,7 @@ A lot is a split lot or a slot lot now ([fiat account](spec/fiat-account.md)). L
 
 ## 3. Reports, Wallet, and Phone
 
-P2 main `5` Reports, Desk `3` Wallet, and Desk `4` Phone are rows marked later in [menu](spec/menu.md). These are their screens.
+P2 main `5` Reports, Desk `3` Wallet, and rows `1` to `3` of Desk `4` Phone are marked later in [menu](spec/menu.md). These are their screens. Phone `4` is specified in [menu](spec/menu.md).
 
 Reports:
 

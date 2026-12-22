@@ -29,7 +29,7 @@ A line that names the field stands above those rows. For the lot comment it is `
 
 After an introduction is named, the next screen is the referral share prompt. `0` returns to the friend list. `0%` is the share. A lone `0` is Back and does not set a share.
 
-A row marked later stays on its menu and answers `To be implemented.`. It does not open. The `(later)` on a row in these trees is that mark. It is not part of the reply. The reply is the screen in the seams. The screens under Reports, Wallet, and Phone are in [future](../future.md#3-reports-wallet-and-phone), and the referral payout's is in [future](../future.md#5-referral-payout). SIP's schedule stays unsettled in [roadmap](../roadmap.md), so SIP has no such screen.
+A row marked later stays on its menu and answers `To be implemented.`. It does not open. The `(later)` on a row in these trees is that mark. It is not part of the reply. The reply is the screen in the seams. The screens under Reports and Wallet, and under Phone's rows marked later, are in [future](../future.md#3-reports-wallet-and-phone), and the referral payout's is in [future](../future.md#5-referral-payout). SIP's schedule stays unsettled in [roadmap](../roadmap.md), so SIP has no such screen.
 
 Until its Code item lands, a row answers like a row marked later. A lot's screen is the exception. `6` Acquisition fee is on it only from Code item `acquisition-fee`, and `7` Pay now only from Code item `payout-batch`, because the condition each row has in the tree is that item's rule. Before its item lands, a row is off the screen even on a lot that meets its condition, and its digit repeats the screen, as any digit not on a menu does.
 
@@ -235,7 +235,16 @@ On a fresh desk, each message from P2 shows the desk currency pick until P2 pick
       Purchase cost left
    2. Default minimum buy
    3. Wallet (later)
-   4. Phone (later)
+   4. Phone
+      1. Analytics export (later)
+      2. Update signal-cli (later)
+      3. Info (later)
+      4. Electrum on or off — whether the Electrum plugin is on, and how BB reaches the daemon
+         1. Use Electrum's socket
+         2. Use a URL — prompts for a loopback URL
+         3. Turn off
+         0. Go back
+      0. Go back
    5. Backups — the backup key and the backup holder, or that either is not set
       1. Backup key — prompts for an age public key
       2. Backup holder — prompts for a Signal number
@@ -263,9 +272,11 @@ A lot's screen `3` is Edit the base price. The word floor is the avoided name fo
 
 Friends Add prompts, in this order, for the Signal number, the display name, the nickname, the base premium, the introduction menu, the referral share prompt only after an introduction is named, the default trade amount, and the custody mode, then confirm ([add a P1](p1.md)). A Signal number that starts with `+91` and does not have exactly 10 more digits repeats that prompt, says a `+91` number has 10 digits after `+91`, and does not record. A Signal number that is already a P1 repeats that prompt, says so, and does not record. A nickname another P1 has, ignoring case, repeats that prompt, says the name is taken, and does not record. Any other Signal number needs only the shape in [messaging](messaging.md). Enter on the introduction menu shows the friend list: each P1, P1Cs included, in alphabetical order of nickname, ignoring case, then in the order P2 added them. P2 types a row's number. A number that is not on that list repeats it. When there is no P1, Enter repeats the introduction menu and says there is no friend to choose. A referral share outside 0% through 100% repeats its prompt and does not record. The confirm shows each value entered, with the Signal number in full and the referring P1 by nickname, and says there is no introduction when it was skipped. A default trade amount below the default minimum buy repeats that prompt, says the amount is below the default minimum buy, and does not record. A default trade amount above 50,000 repeats that prompt, shows 50,000, and does not record. Friends shows no P1 above its rows. Open a friend lists each P1, in the order P2 added them, as the list-P1s command gives them ([list P1s](p1.md)), and a deactivated P1's row ends with `deactivated`. P2 types a row's number to open that friend's screen. A number that is not on that list repeats it. When there is no P1, it says there is no friend to open. A friend's screen shows that P1's nickname, display name, Signal number, base premium, default trade amount, and custody mode, then, for a deactivated P1, that it is deactivated, then a blank line and the rows. Its Default trade amount prompts for the new amount ([set a default trade amount](p1.md)). The same words repeat on that prompt, and the recorded amount stays as it was. Its Base premium prompts for the new base premium ([set the base premium](p1.md)). A base premium outside 1% through 5% repeats that prompt, and the recorded base premium stays as it was. That prompt and Add's base premium prompt take a number with no `%` sign. A value with `%` repeats the prompt. On a deactivated P1, Default trade amount and Base premium say it is deactivated and show no prompt. Its Deactivate shows a confirm, and the confirm sends the deactivate-a-P1 command for that P1. On a deactivated P1, Deactivate says so and shows no confirm. While that P1 has an open sale, the confirm leaves them active and the sale open. SIP and Referral share answer `To be implemented.`. Referral share is on a P1C's screen only, and each row keeps its digit. Announce prompts for the message, the file menu, and confirm of the count ([announce](p1.md)). Its file prompt takes the first file in P2's message.
 
-Reports, Wallet, and Phone answer `To be implemented.`. Status shows spot or that there is no spot, saleable sats, the open-sale count, reserved fiat, and purchase cost left. It has no uptime line and no SIP line. Status does not store a named amount, including across a restart. Two P1s naming amounts does not give Status an amount of its own, and a named amount that opens no sale leaves the lot Status already shows. Purchase cost left is the sum of every open lot's purchase cost left, and 0 when no lot is open, because it is for the lots a P1 can still buy from. The open-sale count is the count of open sales across all lots, the same count as Open sales `(n)`, including a sale on an offered lot or a closing lot. Saleable sats and reserved fiat are the sums across the Status lot set: when at least one lot is open, that set is every open lot plus every offered or closing lot that has an open sale; when no lot is open and at least one open sale exists, that set is every lot that has an open sale; when no lot is open and no open sale exists, that set is every offered lot when at least one lot is offered, and otherwise every settlement-pending, locked, and loss-closed lot. An open lot with no open sale stays in that set, including when open sales are on more than one lot, because dropping it would hide a lot that can still take a sale. With no inventory lot, saleable sats, the open-sale count, reserved fiat, and purchase cost left are 0. The worked Status cases are in the reply-on-an-open-screen seam. Default minimum buy prompts for the fiat amount ([set the default minimum buy](minimum-buy.md)). A confirm below 1,000 repeats that prompt, says the amount is below the lowest default minimum buy, and does not replace the minimum. A confirm above 50,000 repeats that prompt, shows 50,000, and does not replace the minimum. An out-of-range confirm shows those words when an open sale, an offer that was not accepted and has not expired, or an offered or open lot would also block it. A confirm inside that range, while an open sale exists, an offer that was not accepted and has not expired exists, or a lot is offered or open, repeats that prompt and says each of those that is present. It does not replace the minimum. The words are: there is an open sale; an offer has not been accepted and has not expired; a lot is offered; a lot is open.
+Reports and Wallet answer `To be implemented.`. So does Phone, until Code item `electrum-rpc` opens it. Status shows spot or that there is no spot, saleable sats, the open-sale count, reserved fiat, and purchase cost left. It has no uptime line and no SIP line. Status does not store a named amount, including across a restart. Two P1s naming amounts does not give Status an amount of its own, and a named amount that opens no sale leaves the lot Status already shows. Purchase cost left is the sum of every open lot's purchase cost left, and 0 when no lot is open, because it is for the lots a P1 can still buy from. The open-sale count is the count of open sales across all lots, the same count as Open sales `(n)`, including a sale on an offered lot or a closing lot. Saleable sats and reserved fiat are the sums across the Status lot set: when at least one lot is open, that set is every open lot plus every offered or closing lot that has an open sale; when no lot is open and at least one open sale exists, that set is every lot that has an open sale; when no lot is open and no open sale exists, that set is every offered lot when at least one lot is offered, and otherwise every settlement-pending, locked, and loss-closed lot. An open lot with no open sale stays in that set, including when open sales are on more than one lot, because dropping it would hide a lot that can still take a sale. With no inventory lot, saleable sats, the open-sale count, reserved fiat, and purchase cost left are 0. The worked Status cases are in the reply-on-an-open-screen seam. Default minimum buy prompts for the fiat amount ([set the default minimum buy](minimum-buy.md)). A confirm below 1,000 repeats that prompt, says the amount is below the lowest default minimum buy, and does not replace the minimum. A confirm above 50,000 repeats that prompt, shows 50,000, and does not replace the minimum. An out-of-range confirm shows those words when an open sale, an offer that was not accepted and has not expired, or an offered or open lot would also block it. A confirm inside that range, while an open sale exists, an offer that was not accepted and has not expired exists, or a lot is offered or open, repeats that prompt and says each of those that is present. It does not replace the minimum. The words are: there is an open sale; an offer has not been accepted and has not expired; a lot is offered; a lot is open.
 
 Desk `5` is Backups. It shows the backup key and the backup holder, or says that either is not set ([backup](backup.md)). Backups `1` prompts for an age public key. A value that is not one, or that BB cannot encrypt to, repeats the prompt. A value that holds `AGE-SECRET-KEY-` is a secret key. It repeats the prompt with the reply in the seams, and BB records no key. An age public key sends the set-the-backup-key command. The reply is `Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.`, then Backups. Backups `2` prompts for a Signal number. P2's own number repeats the prompt with the reply in the seams. Another Signal number sends the set-the-backup-holder command. The reply is `Backup holder set. Turn off disappearing messages in that chat.`, then Backups. Backups `3` sends the back-up-now command, and the reply is `Backing up now.`, then Backups. When the backup key or the backup holder is not set, the reply is the reminder that names it ([backup](backup.md)), then Backups, and no backup falls due. Backups `4` shows how to make a backup key with `age-keygen` on another device.
+
+Phone `4` is Electrum on or off. Its first line says whether the Electrum plugin is on, and with which `electrum_rpc_url` ([electrum plugin](electrum-plugin.md#turn-it-on)). `1` sets it to `auto`. `2` prompts for a URL. A value that is not `http://`, a loopback IP, and a port repeats the prompt, and the setting stays as it was. After `1` or an accepted URL, BB asks the daemon for its `version`, and the reply says whether it answered. The plugin is on in both cases. `3` turns the plugin off. None of these has a confirm, because P2 can change the setting back.
 
 ## Restart
 
@@ -328,6 +339,7 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | Custody-reserve payouts, the reserve-address prompt, and Acknowledge on that row | `custody-reserve-payout` |
 | Inventory → Archive | `lock-lot` |
 | Record a lot's deposit address | `deposit-address` |
+| Desk → Phone, and its Electrum on or off | `electrum-rpc` |
 | Record a lot's fiat-accounts menu, split, and caps; a split lot's fiat accounts on its confirm and its screen; the sale's fiat account on the pay screen, the I've-paid notice, and Open sales; External sale's fiat account | `split-lot` |
 | Record a lot's payment slots; a slot lot's payment slots on its confirm and its screen; Buy's reply that the amount is no free payment slot; the offer's payment-slot rows; External sale's payment slot | `slot-lot` |
 
@@ -671,7 +683,7 @@ To be implemented.
 6. Desk
 ```
 
-Each of these replies `To be implemented.` and shows the same menu: P1 Purchases `2` and `3`; P1 More `1`; Payout batch `2` Mark one paid and `3` Payment failed; Payouts `3` and `4`; a lot's screen `3`, `4`, and `5`; a friend's screen `3`; a P1C's screen `5`; P2 main `5` Reports; Desk `3` Wallet and `4` Phone. The digit of each row stays. Reports, Wallet, Phone, the referral payout, and SIP do not open.
+Each of these replies `To be implemented.` and shows the same menu: P1 Purchases `2` and `3`; P1 More `1`; Payout batch `2` Mark one paid and `3` Payment failed; Payouts `3` and `4`; a lot's screen `3`, `4`, and `5`; a friend's screen `3`; a P1C's screen `5`; P2 main `5` Reports; Desk `3` Wallet; and Desk `4` Phone, until Code item `electrum-rpc` opens it. The digit of each row stays. Reports, Wallet, the referral payout, and SIP do not open.
 
 ### Message: Inventory and Record a lot
 
@@ -1799,6 +1811,45 @@ It prints the public key, which starts with age1. Enter that at Backups 1. Keep 
 Given P2 `+910000000000`, Backups `2` prompts `Enter the backup holder's Signal number, with the country code.`, with `0. Go back` on the line below it. `+910000000000` repeats the prompt with `The backup holder must be another number.` on the line above it, and records no backup holder. `+910000000005` replies `Backup holder set. Turn off disappearing messages in that chat.`, then Backups, and records that backup holder. Backups then shows `Backup key: ` and that key on its first line, and `Backup holder: +910000000005` on its second. `3` replies `Backing up now.`, then Backups. Given no backup key and no backup holder, Backups `3` replies `No backup sent. Set the backup key and the backup holder in Desk → Backups.`, then Backups.
 
 Given backup holder `+910000000005` and no backup key, `age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq5cu47z`, an age public key that BB cannot encrypt to, repeats the backup key prompt with `That was not accepted.` on the line above it. BB records no key, and no backup falls due.
+
+### Message: Phone and Electrum on or off
+
+P2 sends a digit or a value on Phone, on Electrum on or off, or on its URL prompt.
+
+This runs with Code item `electrum-rpc` ([roadmap](../roadmap.md)). What BB then asks the daemon is the reach-the-daemon seam in [electrum plugin](electrum-plugin.md).
+
+Desk `4` shows Phone:
+
+```
+1. Analytics export
+2. Update signal-cli
+3. Info
+4. Electrum on or off
+0. Go back
+```
+
+`1`, `2`, and `3` each reply `To be implemented.`, then Phone. `9` repeats it. `0` shows Desk. Given P2 has not set `electrum_rpc_url`, `4` shows:
+
+```
+Electrum: off
+1. Use Electrum's socket
+2. Use a URL
+3. Turn off
+0. Go back
+```
+
+`9` repeats it, and `0` shows Phone. Given a fake Electrum daemon that answers `version`, `1` replies `Electrum is on.`, then that screen with `Electrum: on, auto` as its first line. Given no daemon there, `1` replies `Electrum is on, but it did not answer. Start it, then load and unlock the wallet.`, then that same screen. `3` replies `Electrum is off.`, then that screen with `Electrum: off`.
+
+`2` prompts:
+
+```
+Enter Electrum's URL, like http://127.0.0.1:7777.
+0. Go back
+```
+
+`0` shows Electrum on or off. `http://192.168.1.5:7777`, `http://localhost:7777`, `http://127.0.0.1`, `http://user:fixture@127.0.0.1:7777`, and `127.0.0.1:7777` each repeat the prompt with `Electrum must be on this phone. Use http://, a loopback IP, and a port.` on the line above it, and the setting stays as it was. Given a fake Electrum daemon at `http://127.0.0.1:7777`, that URL replies `Electrum is on.`, then Electrum on or off with `Electrum: on, http://127.0.0.1:7777` as its first line. A restart shows that line again.
+
+Given Electrum on with `auto` and an open lot with one completed self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` not yet in a payout batch, `3` turns Electrum off, and then Pay now on that lot returns a manual payout batch. The daemon is not asked to sign.
 
 ### Message: Default minimum buy
 

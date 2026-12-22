@@ -4,7 +4,7 @@ This file owns backups, the backup key, the backup holder, and restore. The Back
 
 ## Backup
 
-BB keeps every record in its one SQLite database ([ADR-0003](../adr/0003-phone-stack.md)): each lot ledger, each P1, the default minimum buy, the backup key, the backup holder, the last spot ([sale](sale.md)), and each sender's screen ([menu](menu.md#restart)). `bitcoin-buddy` and `bitcoin-buddy restore` keep that database as `bitcoin-buddy.db`, with its `-wal` and `-shm` files, in the folder that `--data` names. Without `--data`, that folder is `~/.bitcoin-buddy`.
+BB keeps every record in its one SQLite database ([ADR-0003](../adr/0003-phone-stack.md)): each lot ledger, each P1, the default minimum buy, the backup key, the backup holder, `electrum_rpc_url` ([electrum plugin](electrum-plugin.md#turn-it-on)), the last spot ([sale](sale.md)), and each sender's screen ([menu](menu.md#restart)). `bitcoin-buddy` and `bitcoin-buddy restore` keep that database as `bitcoin-buddy.db`, with its `-wal` and `-shm` files, in the folder that `--data` names. Without `--data`, that folder is `~/.bitcoin-buddy`.
 
 A backup is a copy of that whole database with every change committed before BB makes the backup, including a change that WAL mode still holds outside the main file. It is encrypted to the backup key ([ADR-0065](../adr/0065-send-backups-to-a-backup-holder.md)), so the file's first line is `age-encryption.org/v1`. BB sends it to the backup holder, with body `Backup` and file `bitcoin-buddy-backup.age`. BB makes the copy in memory, writes no unencrypted copy to a file, and never stores the encrypted file in the database.
 
@@ -22,7 +22,7 @@ No backup sent. Set the backup key in Desk → Backups.
 No backup sent. Set the backup holder in Desk → Backups.
 ```
 
-A backup or a reminder is sent once signal-cli accepts its send. BB records each sent one with the time BB made it. A change is a lot event, a P1 record, the default minimum buy, the backup key, or the backup holder that BB writes. Each onboarding disclaimer a P1 answers is a write to that P1's record ([p1](p1.md#onboarding)). A spot and a screen are not.
+A backup or a reminder is sent once signal-cli accepts its send. BB records each sent one with the time BB made it. A change is a lot event, a P1 record, the default minimum buy, the backup key, or the backup holder that BB writes. Each onboarding disclaimer a P1 answers is a write to that P1's record ([p1](p1.md#onboarding)). A spot and a screen are not. Neither is `electrum_rpc_url`, because it names a daemon on this phone.
 
 A backup falls due in three cases:
 
@@ -107,6 +107,8 @@ Standing alone, P2 adds Ada from Friends at 1 March 13:00, and Ada finishes onbo
 With Code item `deactivate-p1`, standing alone, P2 adds Ada from Friends at 1 March 13:00, and deactivates Ada from Friends at 1 March 15:00 instead of recording the worked lot. The backup-due command at 1 March 15:59 queues nothing. At 1 March 16:00, it queues one backup to `+910000000005`.
 
 With Code item `default-minimum-buy`, standing alone, P2 sets the default minimum buy to 2,500 from Desk at 1 March 15:00 instead of recording the worked lot. The backup-due command at 1 March 15:59 queues nothing. At 1 March 16:00, it queues one backup to `+910000000005`, and restored, that file gives the default minimum buy 2,500.
+
+With Code item `electrum-rpc`, standing alone, P2 sets `electrum_rpc_url` to `auto` from Desk at 1 March 15:00 instead of recording the worked lot. The backup-due command at 1 March 16:00 queues nothing.
 
 Standing alone, P2 asks for a backup at 1 March 16:00 while the 16:00 backup waits for signal-cli's answer. A second backup-due command at 1 March 16:00 queues nothing. signal-cli then rejects the 16:00 send, and the command at 1 March 16:01 queues one backup.
 
