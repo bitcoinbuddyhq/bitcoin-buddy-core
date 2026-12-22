@@ -23,16 +23,19 @@ const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 
 const OTHER_AMOUNT_50001: &str = "\
 That is above the maximum available of Rs. 50,000.
+
 2. Change amount
 0. Go back";
 
 const OTHER_AMOUNT_25000: &str = "\
 That is above the maximum available of Rs. 20,000.
+
 2. Change amount
 0. Go back";
 
 const OTHER_AMOUNT_30000: &str = "\
 That is above the maximum available of Rs. 24,999.
+
 2. Change amount
 0. Go back";
 

@@ -28,24 +28,27 @@ const UPI2: FiatAccountId = FiatAccountId(1);
 
 const HOW_PAID_MENU: &str = "\
 4/7 How is this lot paid?
+
 1. One fiat account
 2. Split across fiat accounts
 3. Split, with a cap on each fiat account
 4. Payment slots, an exact amount to each fiat account
 0. Go back";
 
-const FIAT_ACCOUNT_PROMPT: &str = "4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.\n0. Go back";
-const SLOT_PROMPT_80000_LEFT: &str = "4/7 Enter the exact amount one sale pays to this fiat account, like 5,000. Rs. 80,000 left to place.\n0. Go back";
-const SLOT_PROMPT_33520_LEFT: &str = "4/7 Enter the exact amount one sale pays to this fiat account, like 5,000. Rs. 33,520 left to place.\n0. Go back";
+const FIAT_ACCOUNT_PROMPT: &str = "4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.\n\n0. Go back";
+const SLOT_PROMPT_80000_LEFT: &str = "4/7 Enter the exact amount one sale pays to this fiat account, like 5,000. Rs. 80,000 left to place.\n\n0. Go back";
+const SLOT_PROMPT_33520_LEFT: &str = "4/7 Enter the exact amount one sale pays to this fiat account, like 5,000. Rs. 33,520 left to place.\n\n0. Go back";
 
 const OFFERED_MENU: &str = "\
 5/7 Offer this lot to your friends?
+
 1. Yes
 2. No
 0. Go back";
 
 const COMMENT_MENU: &str = "\
 6/7 Add a comment? You can skip it.
+
 1. Enter
 2. Skip
 0. Go back";
@@ -61,6 +64,7 @@ p2-upi1@fixture, Rs. 46,480
 p2-upi2@fixture, Rs. 33,520
 Not offered
 No comment
+
 1. Confirm
 0. Go back";
 
@@ -121,45 +125,51 @@ const NO_FREE_PAYMENT_SLOT: &str = "\
 That amount is no free payment slot. The free ones are:
 Rs. 46,480
 Rs. 33,520
+
 2. Change amount
 0. Go back";
 
 const PRICE_OF_46480: &str = "\
 Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 Your premium: 3.75%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
-const PAY_46480: &str = "Pay Rs. 46,480 to p2-upi1@fixture.\n1. I've paid\n2. Cancel";
-const PAY_33520: &str = "Pay Rs. 33,520 to p2-upi2@fixture.\n1. I've paid\n2. Cancel";
+const PAY_46480: &str = "Pay Rs. 46,480 to p2-upi1@fixture.\n\n1. I've paid\n2. Cancel";
+const PAY_33520: &str = "Pay Rs. 33,520 to p2-upi2@fixture.\n\n1. I've paid\n2. Cancel";
 
 const OFFER: &str = "\
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 2. Rs. 33,520 — 403,855 sats at Rs. 83,00,000 per bitcoin
 0. Back";
 
-const ADDRESS_PROMPT: &str = "Enter your bitcoin address.\n0. Go back";
+const ADDRESS_PROMPT: &str = "Enter your bitcoin address.\n\n0. Go back";
 
-const SATS_PROMPT: &str = "Enter the sats sold.\n0. Go back";
-const FIAT_PROMPT: &str = "Enter the fiat received, like 10,000.\n0. Go back";
-const RECIPIENT_PROMPT: &str = "Enter the recipient's bitcoin address.\n0. Go back";
+const SATS_PROMPT: &str = "Enter the sats sold.\n\n0. Go back";
+const FIAT_PROMPT: &str = "Enter the fiat received, like 10,000.\n\n0. Go back";
+const RECIPIENT_PROMPT: &str = "Enter the recipient's bitcoin address.\n\n0. Go back";
 
 const NOTE_MENU: &str = "\
 Add a note? You can skip it.
+
 1. Enter
 2. Skip
 0. Go back";
 
 const SEND_MENU: &str = "\
 Send the sats now or later?
+
 1. Send now (To a recipient address, in the next payout batch)
 2. Send later (With the custody-reserve payout)
 0. Go back";
 
 const WHICH_PAYMENT_SLOT_MENU: &str = "\
 Which payment slot?
+
 1. p2-upi1@fixture, Rs. 46,480: free
 2. p2-upi2@fixture, Rs. 33,520: free
 0. Go back";
@@ -172,6 +182,7 @@ Price: Rs. 80,00,000 per bitcoin
 No note
 Send later
 Payment slot: p2-upi2@fixture, Rs. 33,520
+
 1. Confirm
 0. Go back";
 
@@ -184,6 +195,7 @@ No note
 Send now
 Recipient: bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq
 Payment slot: p2-upi2@fixture, Rs. 33,520
+
 1. Confirm
 0. Go back";
 
@@ -491,7 +503,7 @@ fn change_amount_below_the_free_payment_slots_prompts_for_another_amount() {
     }
     assert_eq!(
         reply(&mut bb, WREN, "2").as_deref(),
-        Some("Enter the amount, like 10,000.\n0. Go back")
+        Some("Enter the amount, like 10,000.\n\n0. Go back")
     );
 }
 
@@ -644,6 +656,7 @@ fn bank_details_on_two_lines_take_one_row_of_the_payment_slot_menu_and_show_as_t
                 "2",
                 "\
 Which payment slot?
+
 1. 1. A/C: 000000000001 2. IFSC: FIXT0000001, Rs. 33,520: free
 2. p2-upi2@fixture, Rs. 46,480: free
 0. Go back",
@@ -659,6 +672,7 @@ No note
 Send later
 Payment slot: 1. A/C: 000000000001
 2. IFSC: FIXT0000001, Rs. 33,520
+
 1. Confirm
 0. Go back",
             ),

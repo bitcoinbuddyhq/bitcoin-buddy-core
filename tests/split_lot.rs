@@ -35,6 +35,7 @@ const NO_FIAT_ACCOUNT_OF_THE_LOT: FiatAccountId = FiatAccountId(2);
 const OFFER_TO_CID: &str = "\
 Rs. 33,520 — 400,000 sats at Rs. 83,80,000 per bitcoin
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Accept
 0. Back";
 

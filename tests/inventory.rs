@@ -37,6 +37,7 @@ const INVENTORY: &str = "\
 
 const NO_LOT_TO_OPEN: &str = "\
 There is no lot to open.
+
 1. Record a lot
 2. Open a lot
 3. Archive
@@ -44,37 +45,41 @@ There is no lot to open.
 
 const NO_LOCKED_LOT: &str = "\
 There is no locked lot.
+
 1. Record a lot
 2. Open a lot
 3. Archive
 0. Go back";
 
-const NET_SATS_PROMPT: &str = "1/7 Enter the sats to sell.\n0. Go back";
+const NET_SATS_PROMPT: &str = "1/7 Enter the sats to sell.\n\n0. Go back";
 const ACQUISITION_PRICE_PROMPT: &str =
-    "2/7 Enter the acquisition price per bitcoin, like 92,00,000.\n0. Go back";
-const BASE_PRICE_PROMPT: &str = "3/7 Enter the base price per bitcoin, like 95,00,000.\n0. Go back";
+    "2/7 Enter the acquisition price per bitcoin, like 92,00,000.\n\n0. Go back";
+const BASE_PRICE_PROMPT: &str = "3/7 Enter the base price per bitcoin, like 95,00,000.\n\n0. Go back";
 const HOW_PAID_MENU: &str = "\
 4/7 How is this lot paid?
+
 1. One fiat account
 2. Split across fiat accounts
 3. Split, with a cap on each fiat account
 4. Payment slots, an exact amount to each fiat account
 0. Go back";
-const FIAT_ACCOUNT_PROMPT: &str = "4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.\n0. Go back";
-const COMMENT_PROMPT: &str = "6/7 Enter the comment.\n0. Go back";
+const FIAT_ACCOUNT_PROMPT: &str = "4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.\n\n0. Go back";
+const COMMENT_PROMPT: &str = "6/7 Enter the comment.\n\n0. Go back";
 const LOT_NUMBER_PROMPT: &str = "Enter the lot number.";
-const SATS_PROMPT: &str = "Enter the sats sold.\n0. Go back";
+const SATS_PROMPT: &str = "Enter the sats sold.\n\n0. Go back";
 
 const OFFERED_MENU: &str = "\
 5/7 Offer this lot to your friends?
+
 1. Yes
 2. No
 0. Go back";
 
-const SCREENSHOT_PROMPT: &str = "5/7 Send a screenshot of the base price.\n0. Go back";
+const SCREENSHOT_PROMPT: &str = "5/7 Send a screenshot of the base price.\n\n0. Go back";
 
 const COMMENT_MENU: &str = "\
 6/7 Add a comment? You can skip it.
+
 1. Enter
 2. Skip
 0. Go back";
@@ -88,6 +93,7 @@ Base price: Rs. 80,00,000 per bitcoin
 Fiat account: p2-lot@fixture
 Not offered
 No comment
+
 1. Confirm
 0. Go back";
 
@@ -101,6 +107,7 @@ Fiat account: p2-lot@fixture
 Offered
 Screenshot: rate.png
 No comment
+
 1. Confirm
 0. Go back";
 
@@ -445,7 +452,7 @@ fn the_reply_to_abc_at_the_net_sats_prompt_is_not_accepted_above_the_prompt() {
     let (_folder, mut bb) = bb_at("menu 3 1");
     assert_eq!(
         send(&mut bb, "abc").as_deref(),
-        Some("That was not accepted.\n1/7 Enter the sats to sell.\n0. Go back")
+        Some("That was not accepted.\n1/7 Enter the sats to sell.\n\n0. Go back")
     );
 }
 

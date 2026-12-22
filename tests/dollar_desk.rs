@@ -26,10 +26,12 @@ const SECOND: i64 = 1_000;
 
 const MINIMUM_BUY_PROMPT: &str = "\
 Enter the default minimum buy, like 50.
+
 0. Go back";
 
 const MINIMUM_BUY_SET: &str = "\
 Default minimum buy set.
+
 1. Status
 2. Default minimum buy
 3. Wallet
@@ -37,22 +39,24 @@ Default minimum buy set.
 5. Backups
 0. Go back";
 
-const NET_SATS_PROMPT: &str = "1/7 Enter the sats to sell.\n0. Go back";
+const NET_SATS_PROMPT: &str = "1/7 Enter the sats to sell.\n\n0. Go back";
 const ACQUISITION_PRICE_PROMPT: &str =
-    "2/7 Enter the acquisition price per bitcoin, like 92,000.\n0. Go back";
+    "2/7 Enter the acquisition price per bitcoin, like 92,000.\n\n0. Go back";
 const OUTSIDE_THE_PRICE_RANGE: &str = "\
 A price is from $1,000 to $10,000,000 per bitcoin.
 2/7 Enter the acquisition price per bitcoin, like 92,000.
+
 0. Go back";
-const BASE_PRICE_PROMPT: &str = "3/7 Enter the base price per bitcoin, like 95,000.\n0. Go back";
+const BASE_PRICE_PROMPT: &str = "3/7 Enter the base price per bitcoin, like 95,000.\n\n0. Go back";
 const HOW_PAID_MENU: &str = "\
 4/7 How is this lot paid?
+
 1. One fiat account
 2. Split across fiat accounts
 3. Split, with a cap on each fiat account
 4. Payment slots, an exact amount to each fiat account
 0. Go back";
-const FIAT_ACCOUNT_PROMPT: &str = "4/7 Enter the fiat account that receives payment, such as a Zelle email or ACH bank details.\n0. Go back";
+const FIAT_ACCOUNT_PROMPT: &str = "4/7 Enter the fiat account that receives payment, such as a Zelle email or ACH bank details.\n\n0. Go back";
 
 const CONFIRM: &str = "\
 7/7 Confirm this lot.
@@ -63,6 +67,7 @@ Base price: $80,000 per bitcoin
 Fiat account: p2-bank@fixture
 Not offered
 No comment
+
 1. Confirm
 0. Go back";
 
@@ -72,6 +77,7 @@ const CHECK_BITCOIN_PRICE: &str = "\
 Spot: $80,000 per bitcoin
 Your price: $85,600 per bitcoin
 Your premium: 7%
+
 1. Buy
 2. Check bitcoin price
 3. Purchases
@@ -87,10 +93,11 @@ const BUY: &str = "\
 5. Other amount
 0. Go back";
 
-const OTHER_AMOUNT: &str = "Enter the amount, like 200.\n0. Go back";
+const OTHER_AMOUNT: &str = "Enter the amount, like 200.\n\n0. Go back";
 
 const ABOVE_THE_MAXIMUM_AVAILABLE: &str = "\
 That is above the maximum available of $1,000.
+
 2. Change amount
 0. Go back";
 

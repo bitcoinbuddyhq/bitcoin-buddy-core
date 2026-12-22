@@ -35,6 +35,7 @@ const DESK: &str = "\
 const BACKUPS_WITH_NOTHING_SET: &str = "\
 Backup key: not set
 Backup holder: not set
+
 1. Backup key
 2. Backup holder
 3. Back up now
@@ -45,14 +46,17 @@ const HOW_TO_MAKE_A_BACKUP_KEY: &str = "\
 Make the backup key on a computer, not this phone. Install age 1.3 or later from age-encryption.org, then run:
 age-keygen -pq=false -o backup-key.txt
 It prints the public key, which starts with age1. Enter that at Backups 1. Keep backup-key.txt off this phone. It holds the secret key that opens each backup.
+
 0. Go back";
 
 const KEY_PROMPT: &str = "\
 Enter the backup key, the age public key that starts with age1.
+
 0. Go back";
 
 const HOLDER_PROMPT: &str = "\
 Enter the backup holder's Signal number, with the country code.
+
 0. Go back";
 
 const KEY_SET: &str = "Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.";

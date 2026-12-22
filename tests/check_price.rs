@@ -24,6 +24,7 @@ const CHECK_BITCOIN_PRICE: &str = "\
 Spot: Rs. 80,00,000 per bitcoin
 Your price: Rs. 85,60,000 per bitcoin
 Your premium: 7%
+
 1. Buy
 2. Check bitcoin price
 3. Purchases
@@ -33,6 +34,7 @@ Your premium: 7%
 
 const NO_PRICE: &str = "\
 There is no price now.
+
 1. Buy
 2. Check bitcoin price
 3. Purchases

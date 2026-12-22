@@ -23,6 +23,7 @@ const P2_MAIN_MENU: &str = "\
 
 const TO_BE_IMPLEMENTED_ON_P2_MAIN: &str = "\
 To be implemented.
+
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
@@ -32,6 +33,7 @@ To be implemented.
 
 const NO_OPEN_SALE_ON_P2_MAIN: &str = "\
 There is no open sale.
+
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory

@@ -33,6 +33,7 @@ const P1_MENU: &str = "\
 
 const WREN_S_SALE_CANCELLED_ON_P2_MAIN: &str = "\
 Wren's sale of Rs. 46,480 cancelled.
+
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
@@ -42,6 +43,7 @@ Wren's sale of Rs. 46,480 cancelled.
 
 const NO_OPEN_SALE_ON_P2_MAIN: &str = "\
 There is no open sale.
+
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
@@ -52,34 +54,40 @@ There is no open sale.
 const WREN_S_SALE_CANCELLED_ON_OPEN_SALES: &str = "\
 Wren's sale of Rs. 46,480 cancelled.
 Choose the sale to open.
+
 1. Cid — Rs. 33,520
 0. Go back";
 
 const OPEN_SALES_WITH_CID_S: &str = "\
 Choose the sale to open.
+
 1. Cid — Rs. 33,520
 0. Go back";
 
 const WREN_S_SALE: &str = "\
 Wren — Rs. 46,480
 Fiat account: p2-lot@fixture
+
 1. Confirm fiat
 2. Cancel
 0. Go back";
 
 const CANCEL_WREN_S_SALE: &str = "\
 Cancel Wren's sale of Rs. 46,480?
+
 1. Confirm
 0. Go back";
 
 const CANCEL_CID_S_SALE: &str = "\
 Cancel Cid's sale of Rs. 33,520?
+
 1. Confirm
 0. Go back";
 
 const CID_S_SALE: &str = "\
 Cid — Rs. 33,520
 Fiat account: p2-lot@fixture
+
 1. Confirm fiat
 2. Cancel
 0. Go back";
@@ -87,6 +95,7 @@ Fiat account: p2-lot@fixture
 const LOT_SALES_WITHOUT_WREN_S: &str = "\
 Sales on lot 1:
 External sale — Rs. 4,000, 50,000 sats, send now
+
 0. Go back";
 impl Desk {
     fn with_p2_on_the_confirm_for_wren_s_sale_of(given: &str) -> Self {

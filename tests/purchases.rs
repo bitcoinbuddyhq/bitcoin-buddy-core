@@ -37,6 +37,7 @@ const P1_MENU: &str = "\
 
 const NO_PURCHASES_YET: &str = "\
 There are no purchases yet.
+
 1. Buy
 2. Check bitcoin price
 3. Purchases
@@ -48,6 +49,7 @@ const ROW_OF_46480: &str = "Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bit
 
 const THE_ONE_PURCHASE: &str = "\
 Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin, 2 Nov 2026
+
 1. Next page
 2. Add from CSV
 3. Export to CSV
@@ -55,6 +57,7 @@ Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin, 2 Nov 2026
 
 const THE_ONE_REMAINING: &str = "\
 Rs. 1,001 — 11,693 sats at Rs. 85,60,000 per bitcoin, 1 Sep 2026
+
 1. Next page
 2. Add from CSV
 3. Export to CSV

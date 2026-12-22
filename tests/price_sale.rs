@@ -36,16 +36,19 @@ const BUY: &str = "\
 
 const OTHER_AMOUNT: &str = "\
 Enter the amount, like 10,000.
+
 0. Go back";
 
 const NOT_ACCEPTED_AT_OTHER_AMOUNT: &str = "\
 That was not accepted.
 Enter the amount, like 10,000.
+
 0. Go back";
 
 const BUY_1: &str = "\
 Rs. 2,500 — 29,205 sats at Rs. 85,60,000 per bitcoin
 Your premium: 7%
+
 1. Confirm
 2. Change amount
 0. Go back";
@@ -53,6 +56,7 @@ Your premium: 7%
 const BUY_2: &str = "\
 Rs. 5,000 — 59,523 sats at Rs. 84,00,000 per bitcoin
 Your premium: 5%
+
 1. Confirm
 2. Change amount
 0. Go back";
@@ -60,6 +64,7 @@ Your premium: 5%
 const BUY_3: &str = "\
 Rs. 10,000 — 120,192 sats at Rs. 83,20,000 per bitcoin
 Your premium: 4%
+
 1. Confirm
 2. Change amount
 0. Go back";
@@ -67,6 +72,7 @@ Your premium: 4%
 const BUY_4: &str = "\
 Rs. 25,000 — 301,204 sats at Rs. 83,00,000 per bitcoin
 Your premium: 3.75%
+
 1. Confirm
 2. Change amount
 0. Go back";
@@ -74,6 +80,7 @@ Your premium: 3.75%
 const BUY_4_AT_BASE_PREMIUM_1_PERCENT: &str = "\
 Rs. 25,000 — 309,405 sats at Rs. 80,80,000 per bitcoin
 Your premium: 1%
+
 1. Confirm
 2. Change amount
 0. Go back";
@@ -81,6 +88,7 @@ Your premium: 1%
 const OTHER_AMOUNT_50000: &str = "\
 Rs. 50,000 — 602,409 sats at Rs. 83,00,000 per bitcoin
 Your premium: 3.75%
+
 1. Confirm
 2. Change amount
 0. Go back";
@@ -88,6 +96,7 @@ Your premium: 3.75%
 const OTHER_AMOUNT_46480: &str = "\
 Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 Your premium: 3.75%
+
 1. Confirm
 2. Change amount
 0. Go back";
@@ -95,30 +104,36 @@ Your premium: 3.75%
 const OTHER_AMOUNT_4860_AT_BASE_PREMIUM_5_PERCENT: &str = "\
 Rs. 4,860 — 56,250 sats at Rs. 86,40,000 per bitcoin
 Your premium: 8%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
 const ADDRESS_PROMPT: &str = "\
 Enter your bitcoin address.
+
 0. Go back";
 
 const NO_PRICE: &str = "\
 There is no price now.
+
 2. Change amount
 0. Go back";
 
 const BELOW_THE_DEFAULT_MINIMUM_BUY: &str = "\
 That is below the default minimum buy of Rs. 1,000.
+
 2. Change amount
 0. Go back";
 
 const SATS_NOT_AVAILABLE: &str = "\
 Sats are not available for sale now.
+
 0. Go back";
 
 const NO_PRICE_ON_THE_P1_MAIN_MENU: &str = "\
 There is no price now.
+
 1. Buy
 2. Check bitcoin price
 3. Purchases
@@ -128,6 +143,7 @@ There is no price now.
 
 const SATS_NOT_AVAILABLE_ON_THE_P1_MAIN_MENU: &str = "\
 Sats are not available for sale now.
+
 1. Buy
 2. Check bitcoin price
 3. Purchases
@@ -141,6 +157,7 @@ const MINUTE: i64 = 60 * SECOND;
 const BUY_1_AT_SPOT_6000000_WITH_THE_NEWER_LOT: &str = "\
 Rs. 2,500 — 38,940 sats at Rs. 64,20,000 per bitcoin
 Your premium: 7%
+
 1. Confirm
 2. Change amount
 0. Go back";
@@ -153,6 +170,7 @@ const FAQ: &str = "\
 
 const FAQ_PREMIUM: &str = "\
 Your premium is your base premium plus a volume adjustment, and at least 1%.
+
 1. Premium
 2. Privacy
 3. SIP
@@ -160,6 +178,7 @@ Your premium is your base premium plus a volume adjustment, and at least 1%.
 
 const FAQ_PRIVACY: &str = "\
 This desk runs on my phone. Anything else stays a chat with me.
+
 1. Premium
 2. Privacy
 3. SIP
@@ -167,6 +186,7 @@ This desk runs on my phone. Anything else stays a chat with me.
 
 const FAQ_SIP: &str = "\
 A SIP is a recurring buy. Ask me and I'll set one up.
+
 1. Premium
 2. Privacy
 3. SIP

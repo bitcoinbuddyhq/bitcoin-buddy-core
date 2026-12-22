@@ -18,6 +18,7 @@ const INVENTORY: &str = "\
 
 const NO_LOT_TO_OPEN: &str = "\
 There is no lot to open.
+
 1. Record a lot
 2. Open a lot
 3. Archive
@@ -62,6 +63,7 @@ Enter the lot number.";
 
 const LOT_NOT_OPEN: &str = "\
 The lot is not open.
+
 2. Change amount
 0. Go back";
 

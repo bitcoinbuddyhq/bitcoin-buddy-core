@@ -33,12 +33,14 @@ const PAYOUTS: &str = "\
 
 const THE_PURCHASE_S_BATCHES: &str = "\
 Choose the payout batch to open.
+
 1. Lot 1 — 50,000 sats
 0. Go back";
 
 const THE_PURCHASE_S_BATCH: &str = "\
 Lot 1 — payout batch of 50,000 sats
 bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh — 50,000 sats
+
 1. Acknowledge
 2. Mark one paid
 3. Payment failed
@@ -48,6 +50,7 @@ const RESTORED_LOT_S_BATCH: &str = "\
 Lot 1 — payout batch of 50,000 sats
 This lot was restored. Check the inventory wallet before you pay.
 bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 50,000 sats
+
 1. Acknowledge
 2. Mark one paid
 3. Payment failed
@@ -55,12 +58,14 @@ bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 50,000 sats
 
 const FEE_PROMPT: &str = "\
 Enter the on-chain fee in sats.
+
 0. Go back";
 
 const CONFIRM_THE_RESTORED_LOT_S_FEE: &str = "\
 Acknowledge this payout batch of lot 1.
 Payout batch: 50,000 sats
 On-chain fee: 2,000 sats
+
 2. Confirm
 0. Go back";
 
@@ -72,6 +77,7 @@ Custodial sats: 320,000
 Send-later sats: 0
 Acquisition fee: 30,000 sats
 Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+
 1. Change the reserve address
 0. Go back";
 
@@ -83,6 +89,7 @@ Custodial sats: 0
 Send-later sats: 0
 Acquisition fee: 30,000 sats
 Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+
 1. Change the reserve address
 0. Go back";
 
@@ -93,6 +100,7 @@ Custodial sats: 320,000
 Send-later sats: 0
 Acquisition fee: none
 Confirm returns this payout. Its address and the acquisition fee cannot change after that.
+
 1. Confirm
 0. Go back";
 
@@ -102,6 +110,7 @@ Custodial sats: 320,000
 Send-later sats: 0
 Acquisition fee: 30,000 sats
 Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+
 1. Acknowledge
 0. Go back";
 
@@ -111,6 +120,7 @@ Custodial sats: 320,000
 Send-later sats: 0
 Acquisition fee: none
 Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+
 1. Acknowledge
 0. Go back";
 

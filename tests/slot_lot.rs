@@ -32,18 +32,21 @@ const NO_PAYMENT_SLOT_OF_THE_LOT: FiatAccountId = FiatAccountId(2);
 
 const OFFER_TO_WREN: &str = "\
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 2. Rs. 33,520 — 403,855 sats at Rs. 83,00,000 per bitcoin
 0. Back";
 
 const OFFER_TO_CID: &str = "\
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Rs. 46,480 — 554,653 sats at Rs. 83,80,000 per bitcoin
 2. Rs. 33,520 — 400,000 sats at Rs. 83,80,000 per bitcoin
 0. Back";
 
 const OFFER_TO_WREN_AT_TWO_PREMIUMS: &str = "\
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 2. Rs. 23,520 — 282,692 sats at Rs. 83,20,000 per bitcoin
 3. Rs. 10,000 — 120,192 sats at Rs. 83,20,000 per bitcoin

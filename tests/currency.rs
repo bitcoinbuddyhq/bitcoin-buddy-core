@@ -14,6 +14,7 @@ const P2: &str = "+910000000000";
 
 const PICK: &str = "\
 Pick the desk currency. It cannot be changed later.
+
 1. US dollars
 2. Indian rupees";
 
@@ -27,6 +28,7 @@ const P2_MAIN_MENU: &str = "\
 
 const DOLLARS_SET: &str = "\
 Desk currency set to US dollars.
+
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
@@ -36,6 +38,7 @@ Desk currency set to US dollars.
 
 const DOLLAR_MINIMUM_BUY_PROMPT: &str = "\
 Enter the default minimum buy, like 50.
+
 0. Go back";
 
 fn open(folder: &Folder) -> Bb {

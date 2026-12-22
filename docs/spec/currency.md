@@ -55,6 +55,7 @@ Given a fresh desk, `menu` shows the pick:
 
 ```
 Pick the desk currency. It cannot be changed later.
+
 1. US dollars
 2. Indian rupees
 ```
@@ -63,6 +64,7 @@ Pick the desk currency. It cannot be changed later.
 
 ```
 Desk currency set to US dollars.
+
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
@@ -87,6 +89,7 @@ Given a dollar desk with no inventory lot, Desk `2` prompts:
 
 ```
 Enter the default minimum buy, like 50.
+
 0. Go back
 ```
 
@@ -103,6 +106,7 @@ Base price: $80,000 per bitcoin
 Fiat account: p2-bank@fixture
 Not offered
 No comment
+
 1. Confirm
 0. Go back
 ```
@@ -115,6 +119,7 @@ Given the dollar lot open, spot 80,000 per bitcoin, and a P1 with base premium 4
 Spot: $80,000 per bitcoin
 Your price: $85,600 per bitcoin
 Your premium: 7%
+
 1. Buy
 2. Check bitcoin price
 3. Purchases

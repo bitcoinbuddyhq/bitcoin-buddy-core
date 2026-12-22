@@ -38,20 +38,24 @@ const TWENTY_FOUR_HOURS: Time = Time(24 * 60 * 60 * 1_000);
 const OFFER_TO_WREN: &str = "\
 Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Accept
 0. Back";
 
 const ADDRESS_PROMPT: &str = "\
 Enter your bitcoin address.
+
 0. Go back";
 
 const PAY_46480: &str = "\
 Pay Rs. 46,480 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel";
 
 const PAY_33520: &str = "\
 Pay Rs. 33,520 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel";
 

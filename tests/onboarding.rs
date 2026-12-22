@@ -61,6 +61,7 @@ const BUY: &str = "\
 
 const BUY_BEFORE_ONBOARDING: &str = "\
 Type start to begin your bitcoin journey.
+
 1. Buy
 2. Check bitcoin price
 3. Purchases

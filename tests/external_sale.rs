@@ -48,19 +48,21 @@ p2-lot@fixture
 5. Remove lot
 0. Go back";
 
-const SATS_PROMPT: &str = "Enter the sats sold.\n0. Go back";
-const FIAT_PROMPT: &str = "Enter the fiat received, like 10,000.\n0. Go back";
-const NOTE_PROMPT: &str = "Enter the note.\n0. Go back";
-const RECIPIENT_PROMPT: &str = "Enter the recipient's bitcoin address.\n0. Go back";
+const SATS_PROMPT: &str = "Enter the sats sold.\n\n0. Go back";
+const FIAT_PROMPT: &str = "Enter the fiat received, like 10,000.\n\n0. Go back";
+const NOTE_PROMPT: &str = "Enter the note.\n\n0. Go back";
+const RECIPIENT_PROMPT: &str = "Enter the recipient's bitcoin address.\n\n0. Go back";
 
 const NOTE_MENU: &str = "\
 Add a note? You can skip it.
+
 1. Enter
 2. Skip
 0. Go back";
 
 const SEND_MENU: &str = "\
 Send the sats now or later?
+
 1. Send now (To a recipient address, in the next payout batch)
 2. Send later (With the custody-reserve payout)
 0. Go back";
@@ -73,6 +75,7 @@ Price: Rs. 80,00,000 per bitcoin
 No note
 Send now
 Recipient: bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq
+
 1. Confirm
 0. Go back";
 
@@ -112,6 +115,7 @@ Fiat: Rs. 800
 Price: Rs. 80,00,000 per bitcoin
 No note
 Send later
+
 1. Confirm
 0. Go back";
 
@@ -138,6 +142,7 @@ const LOT_SALES: &str = "\
 Sales on lot 1:
 Wren — Rs. 46,480, 560,000 sats, open
 External sale — Rs. 4,000, 50,000 sats, send now
+
 0. Go back";
 
 const P2_MAIN_MENU_WITH_AN_OPEN_SALE: &str = "\
@@ -1023,6 +1028,7 @@ fn an_external_sale_recorded_before_the_p1_sale_opens_is_listed_above_wren_s_sal
 Sales on lot 1:
 External sale — Rs. 4,000, 50,000 sats, send now
 Wren — Rs. 46,480, 560,000 sats, open
+
 0. Go back";
     assert_eq!(send(&mut bb, "2").as_deref(), Some(external_sale_first));
 }

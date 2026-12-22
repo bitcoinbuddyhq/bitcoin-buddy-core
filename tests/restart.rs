@@ -31,15 +31,18 @@ const CHAT: &str = "hello from a friend";
 
 const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
 To be implemented.
+
 1. Refer a friend
 0. Go back";
 
 const ADDRESS_PROMPT: &str = "\
 Enter your bitcoin address.
+
 0. Go back";
 
 const PAY_46480: &str = "\
 Pay Rs. 46,480 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel";
 
@@ -57,6 +60,7 @@ const P2_MAIN_MENU: &str = "\
 
 const TO_BE_IMPLEMENTED_ON_P2_MAIN: &str = "\
 To be implemented.
+
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
@@ -66,6 +70,7 @@ To be implemented.
 
 const NO_OPEN_SALE_ON_P2_MAIN: &str = "\
 There is no open sale.
+
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
@@ -102,11 +107,13 @@ p2-lot@fixture
 
 const ACQUISITION_FEE_PROMPT: &str = "\
 Enter the acquisition fee in sats.
+
 0. Go back";
 
 const CONFIRM_30000_SATS_ON_LOT_2: &str = "\
 Confirm this acquisition fee on lot 2.
 Sats: 30,000
+
 1. Confirm
 0. Go back";
 
@@ -129,6 +136,7 @@ p2-lot@fixture
 
 const DEFAULT_MINIMUM_BUY_SET: &str = "\
 Default minimum buy set.
+
 1. Status
 2. Default minimum buy
 3. Wallet
@@ -447,7 +455,7 @@ fn p2_at_the_acquisition_price_prompt_records_the_worked_lot_after_a_restart() {
         (before, base_price_prompt.as_deref(), lots(&bb)),
         (
             vec![],
-            Some("3/7 Enter the base price per bitcoin, like 95,00,000.\n0. Go back"),
+            Some("3/7 Enter the base price per bitcoin, like 95,00,000.\n\n0. Go back"),
             vec![worked_lot()]
         )
     );

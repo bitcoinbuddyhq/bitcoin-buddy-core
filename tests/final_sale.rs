@@ -36,20 +36,24 @@ const NO_SALE: SaleOutcome = SaleOutcome::NoSale(NoSale::NoMaximumAvailable);
 
 const OTHER_AMOUNT: &str = "\
 Enter the amount, like 10,000.
+
 0. Go back";
 
 const NO_MAXIMUM_AVAILABLE: &str = "\
 There is no maximum available.
+
 2. Change amount
 0. Go back";
 
 const SATS_NOT_AVAILABLE: &str = "\
 Sats are not available for sale now.
+
 0. Go back";
 
 const RECIPIENT_PROMPT_NOT_ACCEPTED: &str = "\
 That was not accepted.
 Enter the recipient's bitcoin address.
+
 0. Go back";
 
 fn send_later(sats: u64, fiat: u64) -> ExternalSale {

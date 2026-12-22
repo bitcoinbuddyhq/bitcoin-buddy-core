@@ -29,6 +29,7 @@ const P1_MENU: &str = "\
 
 const WREN_S_SALE_CONFIRMED_ON_P2_MAIN: &str = "\
 Wren's sale of Rs. 46,480 confirmed.
+
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
@@ -39,11 +40,13 @@ Wren's sale of Rs. 46,480 confirmed.
 const WREN_S_SALE_CONFIRMED_ON_OPEN_SALES: &str = "\
 Wren's sale of Rs. 46,480 confirmed.
 Choose the sale to open.
+
 1. Cid — Rs. 33,520
 0. Go back";
 
 const OPEN_SALES_WITH_CID_S: &str = "\
 Choose the sale to open.
+
 1. Cid — Rs. 33,520
 0. Go back";
 

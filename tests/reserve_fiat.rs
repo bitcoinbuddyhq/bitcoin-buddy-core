@@ -34,37 +34,44 @@ const AT_1500_ON_1_NOVEMBER_2026: i64 = 1_793_525_400_000;
 const BUY_1: &str = "\
 Rs. 2,500 — 29,205 sats at Rs. 85,60,000 per bitcoin
 Your premium: 7%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
 const ADDRESS_PROMPT: &str = "\
 Enter your bitcoin address.
+
 0. Go back";
 
 const NOT_ACCEPTED_AT_THE_ADDRESS_PROMPT: &str = "\
 That was not accepted.
 Enter your bitcoin address.
+
 0. Go back";
 
 const PAY_2500: &str = "\
 Pay Rs. 2,500 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel";
 
 const PAY_46480: &str = "\
 Pay Rs. 46,480 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel";
 
 const PAY_1000: &str = "\
 Pay Rs. 1,000 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel";
 
 const OTHER_AMOUNT_46480_AT_SPOT_10000000: &str = "\
 Rs. 46,480 — 448,000 sats at Rs. 1,03,75,000 per bitcoin
 Your premium: 3.75%
+
 1. Confirm
 2. Change amount
 0. Go back";
@@ -72,6 +79,7 @@ Your premium: 3.75%
 const OTHER_AMOUNT_46480: &str = "\
 Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 Your premium: 3.75%
+
 1. Confirm
 2. Change amount
 0. Go back";
@@ -79,17 +87,20 @@ Your premium: 3.75%
 const OTHER_AMOUNT_46480_AFTER_A_PURCHASE_OF_10000: &str = "\
 Rs. 46,480 — 561,352 sats at Rs. 82,80,000 per bitcoin
 Your premium: 3.5%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
 const LOT_NOT_OPEN: &str = "\
 The lot is not open.
+
 2. Change amount
 0. Go back";
 
 const SATS_NOT_AVAILABLE: &str = "\
 Sats are not available for sale now.
+
 0. Go back";
 
 const ADD_LIQUIDITY: &str =
@@ -97,6 +108,7 @@ const ADD_LIQUIDITY: &str =
 
 const NO_PRICE: &str = "\
 There is no price now.
+
 2. Change amount
 0. Go back";
 
@@ -109,7 +121,7 @@ const P2_MAIN_MENU_WITH_ONE_OPEN_SALE: &str = "\
 6. Desk";
 
 const SIGNAL_NUMBER_PROMPT: &str =
-    "1/8 Enter the Signal number, with the country code.\n0. Go back";
+    "1/8 Enter the Signal number, with the country code.\n\n0. Go back";
 
 fn wren_in_custody() -> NewP1 {
     NewP1 {

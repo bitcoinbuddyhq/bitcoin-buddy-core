@@ -16,6 +16,7 @@ const ROW: &str = "6. Acquisition fee\n";
 
 const THE_LIST: &str = "\
 Choose the custody-reserve payout to open.
+
 1. Lot 1 — 30,000 sats
 0. Go back";
 
@@ -26,6 +27,7 @@ Custodial sats: 0
 Send-later sats: 0
 Acquisition fee: 30,000 sats
 Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+
 1. Acknowledge
 0. Go back";
 

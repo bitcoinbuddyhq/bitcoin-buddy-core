@@ -4,7 +4,7 @@ Signal menus are the only UI ([ADR-0038](../adr/0038-numbered-signal-menus.md)).
 
 While no screen is open, a P1 message other than `trade` or `buy` gets no reply. `start` before onboarding is the exception, as in the P1 section below. From a P1, either wake word opens the P1 menu. During an open sale, either word shows that sale. A deactivated P1 and a Signal number that is neither P2 nor a P1 get no reply, as in [P1](p1.md).
 
-A menu lists numbered rows. The reply is a digit on that menu. `0` is Back. Every menu below a main menu ends with `0. Go back`, which returns to the screen before that menu. The open sale's pay screen is that sale's screen, not a menu below a main menu. On the P1 main menu, Back returns to chat, and the reply is:
+A menu lists numbered rows. When a message shows anything above its rows, a blank line comes before the first row. The rows are the digits the message takes, so `0. Go back` on its own is one, and so are the pay screen's two. The reply is a digit on that menu. `0` is Back. Every menu below a main menu ends with `0. Go back`, which returns to the screen before that menu. The open sale's pay screen is that sale's screen, not a menu below a main menu. On the P1 main menu, Back returns to chat, and the reply is:
 
 ```
 Thanks for securing generational wealth.
@@ -257,7 +257,7 @@ Payouts `3` answers `To be implemented.`. It does not open, and it does not send
 
 Payouts `4` answers `To be implemented.`.
 
-Inventory lists each lot that is not locked above the rows, in the order the lots were recorded, with a blank line after each lot. A lot shows three lines: its number and state, its net sats and purchase cost, and its saleable sats and purchase cost left. The state is `offered`, `open`, `closing`, `settlement pending`, `locked`, or `closed at a loss`. Open a lot shows one lot's screen. When one lot is listed, it shows that lot. When more than one is listed, it prompts for the lot number, and a number that is not a listed lot repeats the prompt. When none is listed, it says there is no lot to open. A lot's screen shows that lot's three lines, then its base price, its acquisition price, its fiat accounts, and its comment when it has one, then a blank line and the rows. A lot's screen offers the acquisition fee while the lot is closing, settlement pending, or closed at a loss ([enter the acquisition fee](lot.md)). Acquisition fee prompts for the sats, a whole number above 0, in digits with or without commas, then shows a confirm, because P2 cannot change a recorded fee. Confirm records the fee and does not send the custody-reserve payout. The screen of a lot that has a completed self-custody purchase not yet in a payout batch, or a send-now external sale not yet in a payout batch, offers Pay now before that payout batch is due. Pay now asks for that lot's payout batch. With the plugin off, BB returns the manual batch, and the lot is then on Payouts `1`. Pay now has no confirm, because it moves no sats: P2 still sends the bitcoin. With the plugin on, BB tells the daemon to send that batch, no manual payout is returned, and the lot is on Payouts `1` for acknowledgement. An open lot and a locked lot do not offer the acquisition fee. A lot with an entered acquisition fee does not offer it, and neither does a lot whose custody-reserve payout is returned or sent. Record a lot has seven steps, and each of its screens starts with its step, as in `2/7`. Each of its prompts has `0. Go back` on the line below it. The steps are the net sats, the acquisition price, the base price, the fiat accounts, offered or not, with the screenshot when offered, the comment menu, and the confirm ([record an inventory lot](inventory.md)). The screenshot prompt takes the first image file in P2's message, and a message with no image repeats it. The net sats are a whole number above 0, in digits with or without commas, and BB reads the number without the commas. That prompt rejects a sign, a period, and any other character. Each price is such a number of fiat per bitcoin, from 100,000 to 100,000,000. A price outside that range repeats its prompt with that range on the line above it, because such a price is a typo. The acquisition-price prompt also rejects a price at which the purchase cost would be 0. The confirm shows the purchase cost. Each fiat account and the comment are any text other than `0`, and not empty. A message of only spaces, or a file with no text, is empty. `0` on a screen of Record a lot keeps the values entered before the screen it returns to. Confirm of an offered lot sends offers as specified in [offer](offer.md). Confirm of a lot that is not offered sends none. With the plugin on, the deposit address is shown, and a failed address stays on that step for a retry. With the plugin off, no deposit address is shown. External sale, on a lot's screen, prompts for the sats, the fiat, the note menu, and send now or send later. Send now prompts for a recipient. Send later asks for no address ([record an external sale](external-sale.md)). On a lot with more than one fiat account, it then asks which one. The wizard does not ask for a payment fee. Lot sales lists each sale on that lot that is open or a completed purchase, and each external sale on it, in the order they opened or were recorded. A cancelled sale and an expired sale are not listed, because they take no sats from the lot. Archive lists each locked lot with the same three lines, in the order the lots were recorded. It opens no lot, because a locked lot takes no sale, external sale, or acquisition fee. With no locked lot, Archive says so above Inventory. Remove lot and Remove an external sale answer `To be implemented.`.
+Inventory lists each lot that is not locked above the rows, in the order the lots were recorded, with a blank line after each lot. A lot shows three lines: its number and state, its net sats and purchase cost, and its saleable sats and purchase cost left. The state is `offered`, `open`, `closing`, `settlement pending`, `locked`, or `closed at a loss`. Open a lot shows one lot's screen. When one lot is listed, it shows that lot. When more than one is listed, it prompts for the lot number, and a number that is not a listed lot repeats the prompt. When none is listed, it says there is no lot to open. A lot's screen shows that lot's three lines, then its base price, its acquisition price, its fiat accounts, and its comment when it has one, then a blank line and the rows. A lot's screen offers the acquisition fee while the lot is closing, settlement pending, or closed at a loss ([enter the acquisition fee](lot.md)). Acquisition fee prompts for the sats, a whole number above 0, in digits with or without commas, then shows a confirm, because P2 cannot change a recorded fee. Confirm records the fee and does not send the custody-reserve payout. The screen of a lot that has a completed self-custody purchase not yet in a payout batch, or a send-now external sale not yet in a payout batch, offers Pay now before that payout batch is due. Pay now asks for that lot's payout batch. With the plugin off, BB returns the manual batch, and the lot is then on Payouts `1`. Pay now has no confirm, because it moves no sats: P2 still sends the bitcoin. With the plugin on, BB tells the daemon to send that batch, no manual payout is returned, and the lot is on Payouts `1` for acknowledgement. An open lot and a locked lot do not offer the acquisition fee. A lot with an entered acquisition fee does not offer it, and neither does a lot whose custody-reserve payout is returned or sent. Record a lot has seven steps, and each of its screens starts with its step, as in `2/7`. Each of its prompts has `0. Go back` below it. The steps are the net sats, the acquisition price, the base price, the fiat accounts, offered or not, with the screenshot when offered, the comment menu, and the confirm ([record an inventory lot](inventory.md)). The screenshot prompt takes the first image file in P2's message, and a message with no image repeats it. The net sats are a whole number above 0, in digits with or without commas, and BB reads the number without the commas. That prompt rejects a sign, a period, and any other character. Each price is such a number of fiat per bitcoin, from 100,000 to 100,000,000. A price outside that range repeats its prompt with that range on the line above it, because such a price is a typo. The acquisition-price prompt also rejects a price at which the purchase cost would be 0. The confirm shows the purchase cost. Each fiat account and the comment are any text other than `0`, and not empty. A message of only spaces, or a file with no text, is empty. `0` on a screen of Record a lot keeps the values entered before the screen it returns to. Confirm of an offered lot sends offers as specified in [offer](offer.md). Confirm of a lot that is not offered sends none. With the plugin on, the deposit address is shown, and a failed address stays on that step for a retry. With the plugin off, no deposit address is shown. External sale, on a lot's screen, prompts for the sats, the fiat, the note menu, and send now or send later. Send now prompts for a recipient. Send later asks for no address ([record an external sale](external-sale.md)). On a lot with more than one fiat account, it then asks which one. The wizard does not ask for a payment fee. Lot sales lists each sale on that lot that is open or a completed purchase, and each external sale on it, in the order they opened or were recorded. A cancelled sale and an expired sale are not listed, because they take no sats from the lot. Archive lists each locked lot with the same three lines, in the order the lots were recorded. It opens no lot, because a locked lot takes no sale, external sale, or acquisition fee. With no locked lot, Archive says so above Inventory. Remove lot and Remove an external sale answer `To be implemented.`.
 
 A lot's screen `3` is Edit the base price. The word floor is the avoided name for the default minimum buy. This row does not set that amount. It answers `To be implemented.`.
 
@@ -440,6 +440,7 @@ An offer to that worked P1 shows `1` Accept and `0` Back, with screenshot `rate.
 ```
 Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Accept
 0. Back
 ```
@@ -503,6 +504,7 @@ For Ada, on the worked lot with no spot, P1 main `1` says there is no price, the
 
 ```
 There is no price now.
+
 1. Buy
 2. Check bitcoin price
 3. Purchases
@@ -515,6 +517,7 @@ Standing alone, Ada is on Buy at spot 8,000,000 per bitcoin, and the oracle then
 
 ```
 There is no price now.
+
 2. Change amount
 0. Go back
 ```
@@ -523,6 +526,7 @@ There is no price now.
 
 ```
 Enter the amount, like 10,000.
+
 0. Go back
 ```
 
@@ -545,6 +549,7 @@ Saleable sats: 1,066,666
 Open sales: 0
 Reserved fiat: Rs. 0
 Purchase cost left: Rs. 80,000
+
 0. Go back
 ```
 
@@ -559,6 +564,7 @@ On the worked lot, plugin off, spot 8,000,000 per bitcoin, the worked self-custo
 ```
 Rs. 2,500 — 29,205 sats at Rs. 85,60,000 per bitcoin
 Your premium: 7%
+
 1. Confirm
 2. Change amount
 0. Go back
@@ -568,6 +574,7 @@ Your premium: 7%
 
 ```
 Enter your bitcoin address.
+
 0. Go back
 ```
 
@@ -575,6 +582,7 @@ Enter your bitcoin address.
 
 ```
 Pay Rs. 2,500 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel
 ```
@@ -595,6 +603,7 @@ The alert cases run with Code item `mark-paid`. Given that open sale, the worked
 
 ```
 Choose the sale to open.
+
 1. Wren — Rs. 46,480
 0. Go back
 ```
@@ -604,6 +613,7 @@ Choose the sale to open.
 ```
 Wren — Rs. 46,480
 Fiat account: p2-lot@fixture
+
 1. Confirm fiat
 2. Cancel
 0. Go back
@@ -611,17 +621,17 @@ Fiat account: p2-lot@fixture
 
 Its `0` shows Open sales. The sale stays open. Reserved fiat stays 46,480. Standing alone, P2 is at Record a lot's confirm when that alert arrives. `1` then records the lot. The sale stays open.
 
-On that lot, Buy shows at spot 8,000,000 per bitcoin, and the oracle then gives no spot. 65 minutes and 1 second after that spot was fetched, Other amount `46480` says `There is no price now.`, with `2. Change amount` and `0. Go back` on the lines below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0.
+On that lot, Buy shows at spot 8,000,000 per bitcoin, and the oracle then gives no spot. 65 minutes and 1 second after that spot was fetched, Other amount `46480` says `There is no price now.`, with `2. Change amount` and `0. Go back` below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0.
 
-With spot 6,000,000 per bitcoin, P1 main `1` says `Sats are not available for sale now.`, then shows the P1 main menu. Buy is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, with spot 7,600,000 per bitcoin, P1 main `1` shows Buy, because the price of 1,000 is 8,132,000 per bitcoin. Standing alone, Buy shows at spot 8,000,000 per bitcoin, and spot then moves to 6,000,000 per bitcoin. 5 minutes after the first fetch, Other amount `46480` says `Sats are not available for sale now.`, with `0. Go back` on the line below it, because its price is 6,225,000 per bitcoin. `2` there repeats that screen. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, a newer lot is open, with purchase cost 20,000, acquisition price 4,000,000 per bitcoin, base price 5,000,000 per bitcoin, and net sats 500,000. At spot 6,000,000 per bitcoin, P1 main `1` shows Buy, and Buy `1` shows `Rs. 2,500 — 38,940 sats at Rs. 64,20,000 per bitcoin`, `Your premium: 7%`, and Confirm. That price is below the worked lot's base price and at least the newer lot's.
+With spot 6,000,000 per bitcoin, P1 main `1` says `Sats are not available for sale now.`, then shows the P1 main menu. Buy is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, with spot 7,600,000 per bitcoin, P1 main `1` shows Buy, because the price of 1,000 is 8,132,000 per bitcoin. Standing alone, Buy shows at spot 8,000,000 per bitcoin, and spot then moves to 6,000,000 per bitcoin. 5 minutes after the first fetch, Other amount `46480` says `Sats are not available for sale now.`, with `0. Go back` below it, because its price is 6,225,000 per bitcoin. `2` there repeats that screen. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, a newer lot is open, with purchase cost 20,000, acquisition price 4,000,000 per bitcoin, base price 5,000,000 per bitcoin, and net sats 500,000. At spot 6,000,000 per bitcoin, P1 main `1` shows Buy, and Buy `1` shows `Rs. 2,500 — 38,940 sats at Rs. 64,20,000 per bitcoin`, `Your premium: 7%`, and Confirm. That price is below the worked lot's base price and at least the newer lot's.
 
-With spot 8,000,000 per bitcoin, Other amount `50001` says `That is above the maximum available of Rs. 50,000.`, with `2. Change amount` and `0. Go back` on the lines below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, the worked lot is open with no recovered fiat and base price 8,000,000 per bitcoin. A newer lot is open, with purchase cost 20,000, acquisition price 4,000,000 per bitcoin, base price 5,000,000 per bitcoin, and net sats 500,000. Spot is 6,000,000 per bitcoin. Other amount `25000` says `That is above the maximum available of Rs. 20,000.` Confirm is not on the screen. No sale opens. Reserved fiat on both lots stays 0. Standing alone, with spot 7,700,000 per bitcoin, Other amount `30000` says `That is above the maximum available of Rs. 24,999.`, because its price of 7,988,750 per bitcoin is below the base price and 24,999 has price 8,008,000 per bitcoin. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. This screen runs with Code item `oversized-request`.
+With spot 8,000,000 per bitcoin, Other amount `50001` says `That is above the maximum available of Rs. 50,000.`, with `2. Change amount` and `0. Go back` below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, the worked lot is open with no recovered fiat and base price 8,000,000 per bitcoin. A newer lot is open, with purchase cost 20,000, acquisition price 4,000,000 per bitcoin, base price 5,000,000 per bitcoin, and net sats 500,000. Spot is 6,000,000 per bitcoin. Other amount `25000` says `That is above the maximum available of Rs. 20,000.` Confirm is not on the screen. No sale opens. Reserved fiat on both lots stays 0. Standing alone, with spot 7,700,000 per bitcoin, Other amount `30000` says `That is above the maximum available of Rs. 24,999.`, because its price of 7,988,750 per bitcoin is below the base price and 24,999 has price 8,008,000 per bitcoin. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. This screen runs with Code item `oversized-request`.
 
-The default minimum buy is 1,000. With spot 8,000,000 per bitcoin, Other amount `999` says `That is below the default minimum buy of Rs. 1,000.`, with `2. Change amount` and `0. Go back` on the lines below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, Other amount `1000` shows fiat 1,000, premium 7%, price 8,560,000 per bitcoin, and Confirm. Confirm leads to the address prompt. The address prompt accepts `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. That address is the destination. The open-a-sale command is sent with 1,000 and carries that destination. The open sale is fiat 1,000. Reserved fiat is 1,000. Standing alone, the default minimum buy is 2,500, the worked lot is open, and that P1 has no open sale. Other amount `2499` says the amount is below the default minimum buy. Confirm is not on the screen. No sale opens. Reserved fiat stays 0.
+The default minimum buy is 1,000. With spot 8,000,000 per bitcoin, Other amount `999` says `That is below the default minimum buy of Rs. 1,000.`, with `2. Change amount` and `0. Go back` below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, Other amount `1000` shows fiat 1,000, premium 7%, price 8,560,000 per bitcoin, and Confirm. Confirm leads to the address prompt. The address prompt accepts `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. That address is the destination. The open-a-sale command is sent with 1,000 and carries that destination. The open sale is fiat 1,000. Reserved fiat is 1,000. Standing alone, the default minimum buy is 2,500, the worked lot is open, and that P1 has no open sale. Other amount `2499` says the amount is below the default minimum buy. Confirm is not on the screen. No sale opens. Reserved fiat stays 0.
 
-Given an external sale of 795,720 sats for 79,572 fiat, Other amount `1000` says `There is no maximum available.`, with `2. Change amount` and `0. Go back` on the lines below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Recovered fiat stays 79,572. Standing alone, Other amount `428` shows that screen. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Recovered fiat stays 79,572. Standing alone, Other amount `400` shows that screen. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Recovered fiat stays 79,572. Standing alone, with no external sale, Buy shows at spot 8,000,000 per bitcoin, and spot then moves to 6,000,000 per bitcoin. 5 minutes after the first fetch, Other amount `999` says `Sats are not available for sale now.`, with `0. Go back` on the line below it, because its price is 6,420,000 per bitcoin, below the base price. No sale opens. Reserved fiat stays 0. These screens run with Code item `final-sale`.
+Given an external sale of 795,720 sats for 79,572 fiat, Other amount `1000` says `There is no maximum available.`, with `2. Change amount` and `0. Go back` below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Recovered fiat stays 79,572. Standing alone, Other amount `428` shows that screen. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Recovered fiat stays 79,572. Standing alone, Other amount `400` shows that screen. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Recovered fiat stays 79,572. Standing alone, with no external sale, Buy shows at spot 8,000,000 per bitcoin, and spot then moves to 6,000,000 per bitcoin. 5 minutes after the first fetch, Other amount `999` says `Sats are not available for sale now.`, with `0. Go back` below it, because its price is 6,420,000 per bitcoin, below the base price. No sale opens. Reserved fiat stays 0. These screens run with Code item `final-sale`.
 
-Given the worked lot locked, Other amount `46480` says the lot is not open. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Recovered fiat stays 80,000. Given one offered lot and no open lot, Other amount `2500` says `The lot is not open.`, with `2. Change amount` and `0. Go back` on the lines below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Given two offered lots and no open lot, Other amount `2500` says sats are not available for sale now. Confirm is not on the screen. No sale opens. Reserved fiat on both lots stays 0. P2's Note to Self says `Sats are not available for sale now. Add liquidity by recording an open lot.`, and P2's screen stays as it is. Given that the worked P1 and the P1C each got an offer on the older lot and then on the newer one, and that P1 named `2500` after `trade`, that P1 has left their offer, and an acceptance by that P1 does not open a sale. Reserved fiat on both lots stays 0. The P1C is still on the newer lot's offer. `1` there opens a sale of 33,520 on the newer lot and shows `Pay Rs. 33,520 to p2-lot@fixture.` above `1. I've paid` and `2. Cancel`. The older lot's reserved fiat stays 0. Standing alone, the default minimum buy is 2,500. Given two offered lots and no open lot, Other amount `2499` says the same to the P1 and in P2's Note to Self.
+Given the worked lot locked, Other amount `46480` says the lot is not open. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Recovered fiat stays 80,000. Given one offered lot and no open lot, Other amount `2500` says `The lot is not open.`, with `2. Change amount` and `0. Go back` below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Given two offered lots and no open lot, Other amount `2500` says sats are not available for sale now. Confirm is not on the screen. No sale opens. Reserved fiat on both lots stays 0. P2's Note to Self says `Sats are not available for sale now. Add liquidity by recording an open lot.`, and P2's screen stays as it is. Given that the worked P1 and the P1C each got an offer on the older lot and then on the newer one, and that P1 named `2500` after `trade`, that P1 has left their offer, and an acceptance by that P1 does not open a sale. Reserved fiat on both lots stays 0. The P1C is still on the newer lot's offer. `1` there opens a sale of 33,520 on the newer lot and shows `Pay Rs. 33,520 to p2-lot@fixture.` above `1. I've paid` and `2. Cancel`. The older lot's reserved fiat stays 0. Standing alone, the default minimum buy is 2,500. Given two offered lots and no open lot, Other amount `2499` says the same to the P1 and in P2's Note to Self.
 
 Given the worked lot settlement pending, custodial sats 320,000, the 560,000 sats not yet paid, and no reserve address, Payouts counts that custody-reserve payout and `2` lists the lot. The reserve-address prompt accepts `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4`, and its confirm sends the give-the-reserve-address command. The payout batch is not yet acknowledged, so no payout is returned and the daemon is not told to send. The lot stays listed. That command records the address in both modes. The row shows the reserve address and says no payout is returned yet. Acknowledge is not on that row. With the plugin off, acknowledging that payout batch sends the acknowledge-a-payout command with an on-chain fee of 2,000 sats. That command returns one custody-reserve payout of 320,000 sats to that address, and the row shows it. Opening that lot then does not offer the acquisition fee, and the row stays 320,000 sats. Acknowledge sends the acknowledge-a-payout command. With the plugin on, when that payout batch is acknowledged and the 30,000 was entered before that moment, BB tells the daemon to send 350,000 sats and the row shows that sent payout. Standing alone, no acquisition fee was entered, so BB tells the daemon to send 320,000 sats. Entering 30,000 after that send does not record. The row stays 320,000 sats. No further custody-reserve payout is sent. Acknowledge sends the acknowledge-a-payout command and omits the fee argument. The lot locks. Standing alone, the lot closed at a loss by send-now allocations of 946,416 sats and 120,250 sats, the entire net sats, with an entered acquisition fee of 30,000 sats, no custodial sats, and no send-later allocation, is on Payouts `2`. None of that fee is withheld from the lot.
 
@@ -637,7 +647,7 @@ P2 Add, at the Signal-number prompt, accepts `+910000000001`. `+91000000` repeat
 
 Default minimum buy prompts for the fiat amount. Confirming `999` repeats that prompt, says the amount is below the lowest default minimum buy, and leaves the default minimum buy `1000`. Confirming `50001` repeats that prompt, shows `Rs. 50,000`, and leaves the default minimum buy `1000`. Given an open sale, confirming `999` repeats that prompt, says the amount is below the lowest default minimum buy, and leaves the default minimum buy `1000`. Given an open sale, confirming `50001` repeats that prompt, shows `Rs. 50,000`, and leaves the default minimum buy `1000`. Given an open sale, no offer that was not accepted and has not expired, and no offered or open lot, confirming `2500` repeats that prompt, says there is an open sale, and leaves the default minimum buy `1000`. Given an offered lot and an offer that was not accepted and has not expired, and no open sale, confirming `2500` repeats that prompt, says an offer has not been accepted and has not expired, says a lot is offered, and leaves the default minimum buy `1000`. Given an open lot, no open sale, and no offer that was not accepted and has not expired, confirming `2500` repeats that prompt, says a lot is open, and leaves the default minimum buy `1000`. Given an offered lot, no open sale, and no offer that was not accepted and has not expired, confirming `2500` repeats that prompt, says a lot is offered, and leaves the default minimum buy `1000`. Standing alone, with no open sale, no offer that was not accepted and has not expired, and no offered or open lot, confirming `2500` replaces the default minimum buy. It is `2500`.
 
-`1` on the worked P1's offer prompts for one mainnet address, with the copy of Buy's address prompt: `Enter your bitcoin address.`, with `0. Go back` on the line below it. The address prompt accepts `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. That address is the destination. The accept-an-offer command is sent and carries that destination. The open sale is fiat 46,480 and sale allocation 560,000 sats. Reserved fiat is 46,480. The lot stays offered. A Lightning invoice is refused, and the address prompt repeats with `That was not accepted.` on the line above it. In custody mode, `1` sends the accept-an-offer command with no address and no destination. The pay screen shows fiat account `p2-lot@fixture` and 46,480, as `Pay Rs. 46,480 to p2-lot@fixture.` above `1. I've paid` and `2. Cancel`. I've paid tells P2. The sale stays open. `0` on the offer is Back and reserves nothing. `0` on the address prompt returns to the offer, with its screenshot, and reserves nothing. A clock 24 hours after the lot was offered, with no acceptance, expires the offer. `1` says `The offer has expired.` on the line above the offer, with its screenshot, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. Nothing is reserved.
+`1` on the worked P1's offer prompts for one mainnet address, with the copy of Buy's address prompt: `Enter your bitcoin address.`, with `0. Go back` below it. The address prompt accepts `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. That address is the destination. The accept-an-offer command is sent and carries that destination. The open sale is fiat 46,480 and sale allocation 560,000 sats. Reserved fiat is 46,480. The lot stays offered. A Lightning invoice is refused, and the address prompt repeats with `That was not accepted.` on the line above it. In custody mode, `1` sends the accept-an-offer command with no address and no destination. The pay screen shows fiat account `p2-lot@fixture` and 46,480, as `Pay Rs. 46,480 to p2-lot@fixture.` above `1. I've paid` and `2. Cancel`. I've paid tells P2. The sale stays open. `0` on the offer is Back and reserves nothing. `0` on the address prompt returns to the offer, with its screenshot, and reserves nothing. A clock 24 hours after the lot was offered, with no acceptance, expires the offer. `1` says `The offer has expired.` on the line above the offer, with its screenshot, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. Nothing is reserved.
 
 Given that P1 offer sent, and then an external sale of 1,000,000 sats for 40,000 fiat on that lot, recovered fiat is 40,000 and saleable sats left are 66,666. `1` says `The fiat or the sats do not fit.` on the line above the offer, with its screenshot, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. The lot stays offered. Recovered fiat stays 40,000. Reserved fiat stays 0. Standing alone, that P1 is at the offer's address prompt when that external sale records. `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` gets that same reply, and no sale opens.
 
@@ -653,6 +663,7 @@ A P1 later row with no open sale and no offer runs with Code item `p1-menu`. Mor
 
 ```
 To be implemented.
+
 1. Refer a friend
 0. Go back
 ```
@@ -663,6 +674,7 @@ With Code item `p2-menu`, P2 main `5` replies this, and `2` does until Code item
 
 ```
 To be implemented.
+
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
@@ -702,10 +714,11 @@ Current: 186,666 sats left, Rs. 0 to recover
 
 Archive lists each locked lot in the order the lots were recorded, with a blank line after each lot. `9` and `hello` each repeat it. `0` shows Inventory. Standing alone, a later lot is recorded. Inventory lists only lot 2, and `2` shows lot 2's screen. Archive lists only lot 1. Standing alone, P2 is on Inventory listing lot 1 settlement pending when lot 1 locks. `2` replies `There is no lot to open.`, then the four rows. Archive cases run with Code item `lock-lot`.
 
-Inventory `1` prompts `1/7 Enter the sats to sell.` `1066666` prompts `2/7 Enter the acquisition price per bitcoin, like 92,00,000.` `7500000` prompts `3/7 Enter the base price per bitcoin, like 95,00,000.` `8000000` prompts `4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.` Each of those four prompts has `0. Go back` on the line below it. `p2-lot@fixture` shows the offered menu:
+Inventory `1` prompts `1/7 Enter the sats to sell.` `1066666` prompts `2/7 Enter the acquisition price per bitcoin, like 92,00,000.` `7500000` prompts `3/7 Enter the base price per bitcoin, like 95,00,000.` `8000000` prompts `4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.` Each of those four prompts has `0. Go back` below it. `p2-lot@fixture` shows the offered menu:
 
 ```
 5/7 Offer this lot to your friends?
+
 1. Yes
 2. No
 0. Go back
@@ -715,6 +728,7 @@ Inventory `1` prompts `1/7 Enter the sats to sell.` `1066666` prompts `2/7 Enter
 
 ```
 6/7 Add a comment? You can skip it.
+
 1. Enter
 2. Skip
 0. Go back
@@ -731,6 +745,7 @@ Base price: Rs. 80,00,000 per bitcoin
 Fiat account: p2-lot@fixture
 Not offered
 No comment
+
 1. Confirm
 0. Go back
 ```
@@ -790,13 +805,13 @@ Current: 266,666 sats left, Rs. 20,000 to recover
 
 `2` then prompts `Enter the lot number.` `3` and `abc` each repeat that prompt. With Code item `add-p1`, each repeat has `That was not accepted.` on the line above it. `2` shows the second lot's screen, which is the screen above with `Lot 2`, `266,666` in place of each `1,066,666`, and `Rs. 20,000` in place of each `Rs. 80,000`. `0` shows Inventory with both lots. Standing alone, `0` at that prompt shows Inventory with both lots. Standing alone, `1` at that prompt shows the first lot's screen.
 
-Standing alone, comment menu `1` prompts `6/7 Enter the comment.`, with `0. Go back` on the line below it. `0` returns to the comment menu. `1` and then `March buy` show that confirm with `Comment: March buy` in place of `No comment`. `1` then replies `Lot 1 recorded.`, then Inventory with that lot, which shows no comment. `2` then shows that lot's screen with the line `Comment: March buy` below `p2-lot@fixture`. Standing alone, `0` on that confirm with the comment returns to the comment menu, and `2` shows the confirm with `No comment`.
+Standing alone, comment menu `1` prompts `6/7 Enter the comment.`, with `0. Go back` below it. `0` returns to the comment menu. `1` and then `March buy` show that confirm with `Comment: March buy` in place of `No comment`. `1` then replies `Lot 1 recorded.`, then Inventory with that lot, which shows no comment. `2` then shows that lot's screen with the line `Comment: March buy` below `p2-lot@fixture`. Standing alone, `0` on that confirm with the comment returns to the comment menu, and `2` shows the confirm with `No comment`.
 
-A prompt repeats on a value it rejects and keeps none of it. The net-sats prompt repeats on `-1`, `+5`, `abc`, `1.5`, and `00`. With Code item `add-p1`, each repeat in this paragraph has `That was not accepted.` on the line above the prompt. Standing alone, the reply to `abc` at the net-sats prompt is exactly `That was not accepted.`, a line break, `1/7 Enter the sats to sell.`, a line break, and `0. Go back` The acquisition-price prompt and the base-price prompt each repeat on `abc`, `00`, and `Rs. 75,00,000`. Each also repeats on `1`, `99999`, and `100000001`, with `A price is from Rs. 1,00,000 to Rs. 10,00,00,000 per bitcoin.` on the line above it. Standing alone, the acquisition price `100000` and the base price `100000000` show that confirm with `Base price: Rs. 10,00,00,000 per bitcoin`. Standing alone, the acquisition price `100000000` and the base price `100000` show that confirm with `Base price: Rs. 1,00,000 per bitcoin`. The fiat-account prompt and the comment prompt each repeat on a message of three spaces, and on file `qr.png` of type `image/png` with no text. The values of the worked lot after them show the confirm above. Standing alone, `10,66,666`, `75,00,000`, and `80,00,000` in place of the worked lot's three numbers show that confirm. Standing alone, with the net sats `1`, the acquisition-price prompt repeats on `7500000`, at which the purchase cost would be 0. Standing alone, with the net sats `1000001`, that confirm shows `Net sats: 1,000,001` and `Purchase cost: Rs. 75,000`. `1` then records a lot that Inventory shows with `Lot Opening: 1,000,001 sats, Rs. 75,000 purchased`. Standing alone, with the net sats `20`, that confirm shows `Purchase cost: Rs. 2`. Standing alone, with the base price `12500000`, that confirm shows `Base price: Rs. 1,25,00,000 per bitcoin`.
+A prompt repeats on a value it rejects and keeps none of it. The net-sats prompt repeats on `-1`, `+5`, `abc`, `1.5`, and `00`. With Code item `add-p1`, each repeat in this paragraph has `That was not accepted.` on the line above the prompt. Standing alone, the reply to `abc` at the net-sats prompt is exactly `That was not accepted.`, a line break, `1/7 Enter the sats to sell.`, two line breaks, and `0. Go back` The acquisition-price prompt and the base-price prompt each repeat on `abc`, `00`, and `Rs. 75,00,000`. Each also repeats on `1`, `99999`, and `100000001`, with `A price is from Rs. 1,00,000 to Rs. 10,00,00,000 per bitcoin.` on the line above it. Standing alone, the acquisition price `100000` and the base price `100000000` show that confirm with `Base price: Rs. 10,00,00,000 per bitcoin`. Standing alone, the acquisition price `100000000` and the base price `100000` show that confirm with `Base price: Rs. 1,00,000 per bitcoin`. The fiat-account prompt and the comment prompt each repeat on a message of three spaces, and on file `qr.png` of type `image/png` with no text. The values of the worked lot after them show the confirm above. Standing alone, `10,66,666`, `75,00,000`, and `80,00,000` in place of the worked lot's three numbers show that confirm. Standing alone, with the net sats `1`, the acquisition-price prompt repeats on `7500000`, at which the purchase cost would be 0. Standing alone, with the net sats `1000001`, that confirm shows `Net sats: 1,000,001` and `Purchase cost: Rs. 75,000`. `1` then records a lot that Inventory shows with `Lot Opening: 1,000,001 sats, Rs. 75,000 purchased`. Standing alone, with the net sats `20`, that confirm shows `Purchase cost: Rs. 2`. Standing alone, with the base price `12500000`, that confirm shows `Base price: Rs. 1,25,00,000 per bitcoin`.
 
 `9` repeats the offered menu, the comment menu, and the confirm.
 
-The next cases run with Code item `offered-lot`. `1` on the offered menu prompts `5/7 Send a screenshot of the base price.`, with `0. Go back` on the line below it. `hello` repeats that prompt, and so does file `notes.pdf` of type `application/pdf`. With Code item `add-p1`, each repeat has `That was not accepted.` on the line above it. `0` returns to the offered menu. File `rate.png` of type `image/png`, with no text, shows the comment menu. `0` there returns to the screenshot prompt. Standing alone, files `notes.pdf` of type `application/pdf`, `spot.png` of type `image/png`, and `rate.png` of type `image/png`, in one message with no text, show the comment menu, and `2` then shows that confirm with `Screenshot: spot.png`. `2` shows the confirm with these two lines in place of `Not offered`:
+The next cases run with Code item `offered-lot`. `1` on the offered menu prompts `5/7 Send a screenshot of the base price.`, with `0. Go back` below it. `hello` repeats that prompt, and so does file `notes.pdf` of type `application/pdf`. With Code item `add-p1`, each repeat has `That was not accepted.` on the line above it. `0` returns to the offered menu. File `rate.png` of type `image/png`, with no text, shows the comment menu. `0` there returns to the screenshot prompt. Standing alone, files `notes.pdf` of type `application/pdf`, `spot.png` of type `image/png`, and `rate.png` of type `image/png`, in one message with no text, show the comment menu, and `2` then shows that confirm with `Screenshot: spot.png`. `2` shows the confirm with these two lines in place of `Not offered`:
 
 ```
 Offered
@@ -833,6 +848,7 @@ Fiat account: p2-lot@fixture
 Not offered
 No comment
 Deposit address: bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh
+
 1. Confirm
 0. Go back
 ```
@@ -841,6 +857,7 @@ Deposit address: bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh
 
 ```
 7/7 Electrum gave no deposit address.
+
 1. Retry
 0. Go back
 ```
@@ -865,6 +882,7 @@ Given P2 on that lot's screen, `1` prompts:
 
 ```
 Enter the sats sold.
+
 0. Go back
 ```
 
@@ -872,6 +890,7 @@ Enter the sats sold.
 
 ```
 Enter the fiat received, like 10,000.
+
 0. Go back
 ```
 
@@ -879,6 +898,7 @@ Enter the fiat received, like 10,000.
 
 ```
 Add a note? You can skip it.
+
 1. Enter
 2. Skip
 0. Go back
@@ -888,6 +908,7 @@ Add a note? You can skip it.
 
 ```
 Send the sats now or later?
+
 1. Send now (To a recipient address, in the next payout batch)
 2. Send later (With the custody-reserve payout)
 0. Go back
@@ -897,6 +918,7 @@ Send the sats now or later?
 
 ```
 Enter the recipient's bitcoin address.
+
 0. Go back
 ```
 
@@ -910,6 +932,7 @@ Price: Rs. 80,00,000 per bitcoin
 No note
 Send now
 Recipient: bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq
+
 1. Confirm
 0. Go back
 ```
@@ -937,7 +960,7 @@ p2-lot@fixture
 
 Standing alone, 100,000 sats, 8,000 fiat, Skip, and `2` on the send menu show that confirm with `Sats: 100,000` and `Fiat: Rs. 8,000`, and with `Send later` in place of the two send-now lines. `1` records send later, 100,000 sats, 8,000 fiat, and no note. Standing alone, 100,000 sats for 7,000 fiat shows `Price: Rs. 70,00,000 per bitcoin`, below the base price, and Confirm records it. Standing alone, 7 sats for 2 fiat shows `Price: Rs. 2,85,71,429 per bitcoin`, because a price that is not a whole fiat amount shows as the nearest whole fiat, with a half rounded up.
 
-Standing alone, `1` on the note menu prompts `Enter the note.`, with `0. Go back` on the line below it. `0` returns to the note menu. `1`, then `cash at the meetup`, shows the send menu, and the confirm then shows `Note: cash at the meetup` in place of `No note`. Confirm records that note.
+Standing alone, `1` on the note menu prompts `Enter the note.`, with `0. Go back` below it. `0` returns to the note menu. `1`, then `cash at the meetup`, shows the send menu, and the confirm then shows `Note: cash at the meetup` in place of `No note`. Confirm records that note.
 
 The sats and the fiat are each a whole number above 0, in digits with or without commas. The sats prompt and the fiat prompt each repeat on `-1`, `+5`, `abc`, `1.5`, and `00`, with `That was not accepted.` on the line above. The note prompt repeats on a message of three spaces, with that line above it. The recipient prompt repeats on `hello` and on a message of three spaces, with that line above it, so send now with no recipient does not record.
 
@@ -963,6 +986,7 @@ Given that P1 sale, then a send-now external sale of 50,000 sats for 4,000 fiat,
 Sales on lot 1:
 Wren — Rs. 46,480, 560,000 sats, open
 External sale — Rs. 4,000, 50,000 sats, send now
+
 0. Go back
 ```
 
@@ -1006,6 +1030,7 @@ p2-lot@fixture
 
 ```
 Enter the acquisition fee in sats.
+
 0. Go back
 ```
 
@@ -1014,6 +1039,7 @@ Enter the acquisition fee in sats.
 ```
 Confirm this acquisition fee on lot 1.
 Sats: 30,000
+
 1. Confirm
 0. Go back
 ```
@@ -1071,6 +1097,7 @@ p2-lot@fixture
 
 ```
 Choose the payout batch to open.
+
 1. Lot 1 — 560,000 sats
 0. Go back
 ```
@@ -1080,6 +1107,7 @@ Choose the payout batch to open.
 ```
 Lot 1 — payout batch of 560,000 sats
 bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh — 560,000 sats
+
 1. Acknowledge
 2. Mark one paid
 3. Payment failed
@@ -1096,6 +1124,7 @@ Standing alone, the worked lot is open, with a send-now external sale of 50,000 
 
 ```
 Choose the payout batch to open.
+
 1. Lot 1 — 50,000 sats
 2. Lot 1 — 60,000 sats
 0. Go back
@@ -1107,6 +1136,7 @@ Standing alone, both of those external sales record before `7`. `7` returns one 
 Lot 1 — payout batch of 110,000 sats
 bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 50,000 sats
 bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 60,000 sats
+
 1. Acknowledge
 2. Mark one paid
 3. Payment failed
@@ -1119,6 +1149,7 @@ Standing alone, a restored lot has a returned batch of one send-now external sal
 Lot 1 — payout batch of 50,000 sats
 This lot was restored. Check the inventory wallet before you pay.
 bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 50,000 sats
+
 1. Acknowledge
 2. Mark one paid
 3. Payment failed
@@ -1137,6 +1168,7 @@ This runs with Code item `acknowledge-payout` ([roadmap](../roadmap.md)). The lo
 
 ```
 Enter the on-chain fee in sats.
+
 0. Go back
 ```
 
@@ -1146,6 +1178,7 @@ Enter the on-chain fee in sats.
 Acknowledge this payout batch of lot 1.
 Payout batch: 560,000 sats
 On-chain fee: 2,000 sats
+
 2. Confirm
 0. Go back
 ```
@@ -1163,6 +1196,7 @@ Standing alone, the worked lot is open, with the two send-now external sales of 
 ```
 Payout batch of 50,000 sats acknowledged.
 Choose the payout batch to open.
+
 1. Lot 1 — 60,000 sats
 0. Go back
 ```
@@ -1181,6 +1215,7 @@ P2 main shows `2. Payouts (2)`. Payouts `2` shows Custody-reserve payouts:
 
 ```
 Choose the custody-reserve payout to open.
+
 1. Lot 1 — 320,000 sats
 0. Go back
 ```
@@ -1189,6 +1224,7 @@ Choose the custody-reserve payout to open.
 
 ```
 Enter lot 1's reserve address, a new address outside the inventory wallet.
+
 0. Go back
 ```
 
@@ -1200,6 +1236,7 @@ bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
 Custodial sats: 320,000
 Send-later sats: 0
 Acquisition fee: none
+
 1. Confirm
 0. Go back
 ```
@@ -1213,6 +1250,7 @@ Custodial sats: 320,000
 Send-later sats: 0
 Acquisition fee: none
 Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+
 1. Change the reserve address
 0. Go back
 ```
@@ -1224,6 +1262,7 @@ Given `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` recorded, acknowledging Wren'
 ```
 Payout batch of 560,000 sats acknowledged.
 Custody-reserve payout of 320,000 sats returned. It is in Payouts.
+
 1. Payout batches
 2. Custody-reserve payouts
 3. Referral payout
@@ -1239,6 +1278,7 @@ Custodial sats: 320,000
 Send-later sats: 0
 Acquisition fee: none
 Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+
 1. Acknowledge
 0. Go back
 ```
@@ -1249,6 +1289,7 @@ Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
 Acknowledge this custody-reserve payout of lot 1.
 Custody-reserve payout: 320,000 sats
 On-chain fee: 1,000 sats
+
 2. Confirm
 0. Go back
 ```
@@ -1264,6 +1305,7 @@ Custodial sats: 320,000
 Send-later sats: 0
 Acquisition fee: none
 Confirm returns this payout. Its address and the acquisition fee cannot change after that.
+
 1. Confirm
 0. Go back
 ```
@@ -1286,6 +1328,7 @@ From Code item `split-lot`, `8000000` at Record a lot's base-price prompt shows:
 
 ```
 4/7 How is this lot paid?
+
 1. One fiat account
 2. Split across fiat accounts
 3. Split, with a cap on each fiat account
@@ -1297,6 +1340,7 @@ From Code item `split-lot`, `8000000` at Record a lot's base-price prompt shows:
 
 ```
 4/7 Add another fiat account?
+
 1. Yes
 2. No
 0. Go back
@@ -1315,6 +1359,7 @@ p2-upi1@fixture
 p2-upi2@fixture
 Not offered
 No comment
+
 1. Confirm
 0. Go back
 ```
@@ -1355,6 +1400,7 @@ Standing alone, Open a lot → External sale on that lot, after the note and Sen
 
 ```
 Which fiat account?
+
 1. p2-upi1@fixture
 2. p2-upi2@fixture
 0. Go back
@@ -1367,6 +1413,7 @@ In the rows of this menu and of `Which payment slot?`, a line break in a fiat ac
 ```
 Send later
 Fiat account: p2-upi2@fixture
+
 1. Confirm
 0. Go back
 ```
@@ -1377,6 +1424,7 @@ Standing alone, the first fiat account of a split lot with no caps is `1. A/C: 0
 
 ```
 Which fiat account?
+
 1. 1. A/C: 000000000001 2. IFSC: FIXT0000001
 2. p2-upi2@fixture
 0. Go back
@@ -1388,6 +1436,7 @@ Which fiat account?
 Send later
 Fiat account: 1. A/C: 000000000001
 2. IFSC: FIXT0000001
+
 1. Confirm
 0. Go back
 ```
@@ -1429,6 +1478,7 @@ Given that slot lot open and the worked self-custody P1, Buy shows its six rows,
 That amount is no free payment slot. The free ones are:
 Rs. 46,480
 Rs. 33,520
+
 2. Change amount
 0. Go back
 ```
@@ -1439,6 +1489,7 @@ Given that slot lot offered, the P1's offer shows:
 
 ```
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 2. Rs. 33,520 — 403,855 sats at Rs. 83,00,000 per bitcoin
 0. Back
@@ -1450,6 +1501,7 @@ Standing alone, Open a lot → External sale on that slot lot with no sale, afte
 
 ```
 Which payment slot?
+
 1. p2-upi1@fixture, Rs. 46,480: free
 2. p2-upi2@fixture, Rs. 33,520: free
 0. Go back
@@ -1460,6 +1512,7 @@ It repeats and goes back as `Which fiat account?` does. `2`, with 419,000 sats a
 ```
 Send later
 Payment slot: p2-upi2@fixture, Rs. 33,520
+
 1. Confirm
 0. Go back
 ```
@@ -1470,6 +1523,7 @@ Standing alone, the slot lot's first payment slot is 33,520 on the fiat account 
 
 ```
 Which payment slot?
+
 1. 1. A/C: 000000000001 2. IFSC: FIXT0000001, Rs. 33,520: free
 2. p2-upi2@fixture, Rs. 46,480: free
 0. Go back
@@ -1481,6 +1535,7 @@ Which payment slot?
 Send later
 Payment slot: 1. A/C: 000000000001
 2. IFSC: FIXT0000001, Rs. 33,520
+
 1. Confirm
 0. Go back
 ```
@@ -1525,15 +1580,17 @@ Friends `1` prompts `1/8 Enter the Signal number, with the country code.` `+9100
 
 ```
 5/8 Add the friend who introduced them? You can skip it.
+
 1. Enter
 2. Skip
 0. Go back
 ```
 
-`2` prompts `6/8 Enter the default trade amount, like 10,000.` Each of those five prompts has `0. Go back` on the line below it. `10000` shows the custody mode menu:
+`2` prompts `6/8 Enter the default trade amount, like 10,000.` Each of those five prompts has `0. Go back` below it. `10000` shows the custody mode menu:
 
 ```
 7/8 Choose the custody mode.
+
 1. Custody (You hold sats on their behalf)
 2. Self-custody (You send to their wallet)
 0. Go back
@@ -1550,6 +1607,7 @@ Base premium: 3%
 No introduction
 Default trade amount: Rs. 10,000
 Custody mode: custody
+
 1. Confirm
 0. Go back
 ```
@@ -1560,11 +1618,12 @@ With Code item `add-p1c`, given Ada added, Friends `1`, `+910000000003`, `Cid`, 
 
 ```
 5/8 Choose the friend who introduced them.
+
 1. North
 0. Go back
 ```
 
-`1` prompts `5/8 Enter the referral share, from 0% to 100%, like 50%.`, with `0. Go back` on the line below it. `50%` prompts for the default trade amount. `10000` shows the custody mode menu, and `1` shows the confirm:
+`1` prompts `5/8 Enter the referral share, from 0% to 100%, like 50%.`, with `0. Go back` below it. `50%` prompts for the default trade amount. `10000` shows the custody mode menu, and `1` shows the confirm:
 
 ```
 8/8 Confirm this friend.
@@ -1576,6 +1635,7 @@ Introduced by: North
 Referral share: 50%
 Default trade amount: Rs. 10,000
 Custody mode: custody
+
 1. Confirm
 0. Go back
 ```
@@ -1598,6 +1658,7 @@ Given Ada, Bea, and Cid, Friends `2` shows Open a friend's list:
 
 ```
 Choose the friend to open.
+
 1. North, base premium 3%
 2. East, base premium 5%
 3. West, base premium 3%, referral share 50%
@@ -1653,6 +1714,7 @@ Given Ada, Bea, and Cid, `2` on Bea's screen shows the confirm:
 
 ```
 Deactivate East?
+
 1. Confirm
 0. Go back
 ```
@@ -1690,6 +1752,7 @@ Given Ada, Bea, and Cid, `1` on Ada's screen prompts:
 
 ```
 Enter the default trade amount, like 10,000.
+
 0. Go back
 ```
 
@@ -1717,6 +1780,7 @@ Standing alone, `25,000` does the same. Before the default minimum buy is set, i
 
 ```
 Enter the base premium as a number from 1 to 5, like 3.
+
 0. Go back
 ```
 
@@ -1730,10 +1794,11 @@ P2 sends a digit, a message, or a file on a screen of Announce.
 
 This runs with Code item `announce` ([roadmap](../roadmap.md)). Ada, Bea, and Cid are the three P1s of the Open a friend seam above, and Bea is deactivated.
 
-Given P2 on Friends, `3` prompts `1/3 Enter the announcement.`, with `0. Go back` on the line below it. `Desk note` shows the file menu:
+Given P2 on Friends, `3` prompts `1/3 Enter the announcement.`, with `0. Go back` below it. `Desk note` shows the file menu:
 
 ```
 2/3 Add a file? You can skip it.
+
 1. Enter
 2. Skip
 0. Go back
@@ -1746,11 +1811,12 @@ Given P2 on Friends, `3` prompts `1/3 Enter the announcement.`, with `0. Go back
 Announcement: Desk note
 No file
 Recipients: 2
+
 1. Confirm
 0. Go back
 ```
 
-`1` queues `Desk note` to `+910000000001` at once and to `+910000000003` 15 seconds later, and replies `Announced.`, then Friends. Standing alone, `1` on the file menu prompts `2/3 Send the file.`, with `0. Go back` on the line below it. File `note.png` of type `image/png`, with no text, shows that confirm with `File: note.png` in place of `No file`. `1` there queues `Desk note` with file `note.png` to each of them. Standing alone, files `notes.pdf` of type `application/pdf` and `note.png`, in one message with no text, show that confirm with `File: notes.pdf`. Standing alone, with Ada and Cid deactivated as well, the confirm shows `Recipients: 0`, and `1` queues nothing and replies `Announced.`, then Friends.
+`1` queues `Desk note` to `+910000000001` at once and to `+910000000003` 15 seconds later, and replies `Announced.`, then Friends. Standing alone, `1` on the file menu prompts `2/3 Send the file.`, with `0. Go back` below it. File `note.png` of type `image/png`, with no text, shows that confirm with `File: note.png` in place of `No file`. `1` there queues `Desk note` with file `note.png` to each of them. Standing alone, files `notes.pdf` of type `application/pdf` and `note.png`, in one message with no text, show that confirm with `File: notes.pdf`. Standing alone, with Ada and Cid deactivated as well, the confirm shows `Recipients: 0`, and `1` queues nothing and replies `Announced.`, then Friends.
 
 The announcement prompt repeats on a message of three spaces, and on file `note.png` with no text, each with `That was not accepted.` on the line above. The file prompt repeats on `hello`, with `That was not accepted.` on the line above. `9` repeats the file menu and the confirm. `0` on the announcement prompt shows Friends. `0` on the file menu shows the announcement prompt. `0` on the file prompt shows the file menu. `0` on the confirm shows the file menu, and `2` there shows the confirm with `No file`.
 
@@ -1778,6 +1844,7 @@ Given no backup key and no backup holder, Desk `5` shows Backups:
 ```
 Backup key: not set
 Backup holder: not set
+
 1. Backup key
 2. Backup holder
 3. Back up now
@@ -1791,12 +1858,13 @@ Backup holder: not set
 Make the backup key on a computer, not this phone. Install age 1.3 or later from age-encryption.org, then run:
 age-keygen -pq=false -o backup-key.txt
 It prints the public key, which starts with age1. Enter that at Backups 1. Keep backup-key.txt off this phone. It holds the secret key that opens each backup.
+
 0. Go back
 ```
 
-`0` there shows Backups, and `9` repeats it. Backups `1` prompts `Enter the backup key, the age public key that starts with age1.`, with `0. Go back` on the line below it. `0` there shows Backups. `age1notakey` repeats the prompt with `That was not accepted.` on the line above it, and BB records no key. The three lines of a key file that `age-keygen` writes, which start with `# created:`, then `# public key:` and a public key, then a line that starts with `AGE-SECRET-KEY-1`, repeat the prompt with `That is a secret key. Delete that message, and make a new key pair.` on the line above it. BB records no key. The public key of a key pair the case holds replies `Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.`, then Backups, and records that key.
+`0` there shows Backups, and `9` repeats it. Backups `1` prompts `Enter the backup key, the age public key that starts with age1.`, with `0. Go back` below it. `0` there shows Backups. `age1notakey` repeats the prompt with `That was not accepted.` on the line above it, and BB records no key. The three lines of a key file that `age-keygen` writes, which start with `# created:`, then `# public key:` and a public key, then a line that starts with `AGE-SECRET-KEY-1`, repeat the prompt with `That is a secret key. Delete that message, and make a new key pair.` on the line above it. BB records no key. The public key of a key pair the case holds replies `Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.`, then Backups, and records that key.
 
-Given P2 `+910000000000`, Backups `2` prompts `Enter the backup holder's Signal number, with the country code.`, with `0. Go back` on the line below it. `+910000000000` repeats the prompt with `The backup holder must be another number.` on the line above it, and records no backup holder. `+910000000005` replies `Backup holder set. Turn off disappearing messages in that chat.`, then Backups, and records that backup holder. Backups then shows `Backup key: ` and that key on its first line, and `Backup holder: +910000000005` on its second. `3` replies `Backing up now.`, then Backups. Given no backup key and no backup holder, Backups `3` replies `No backup sent. Set the backup key and the backup holder in Desk → Backups.`, then Backups.
+Given P2 `+910000000000`, Backups `2` prompts `Enter the backup holder's Signal number, with the country code.`, with `0. Go back` below it. `+910000000000` repeats the prompt with `The backup holder must be another number.` on the line above it, and records no backup holder. `+910000000005` replies `Backup holder set. Turn off disappearing messages in that chat.`, then Backups, and records that backup holder. Backups then shows `Backup key: ` and that key on its first line, and `Backup holder: +910000000005` on its second. `3` replies `Backing up now.`, then Backups. Given no backup key and no backup holder, Backups `3` replies `No backup sent. Set the backup key and the backup holder in Desk → Backups.`, then Backups.
 
 Given backup holder `+910000000005` and no backup key, `age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq5cu47z`, an age public key that BB cannot encrypt to, repeats the backup key prompt with `That was not accepted.` on the line above it. BB records no key, and no backup falls due.
 
@@ -1810,6 +1878,7 @@ Given no inventory lot, Desk `2` prompts:
 
 ```
 Enter the default minimum buy, like 2,500.
+
 0. Go back
 ```
 
@@ -1821,6 +1890,7 @@ A confirm that a sale, an offer, or a lot blocks repeats the prompt with one lin
 An offer has not been accepted and has not expired.
 A lot is offered.
 Enter the default minimum buy, like 2,500.
+
 0. Go back
 ```
 
@@ -1851,6 +1921,7 @@ P2's `2` on that sale shows the confirm:
 
 ```
 Cancel Wren's sale of Rs. 46,480?
+
 1. Confirm
 0. Go back
 ```
@@ -1898,6 +1969,7 @@ Given the worked self-custody P1, nickname `Wren`, on the pay screen of that P1'
 
 ```
 Your sale of Rs. 46,480 expired. You did not mark I've paid within 24 hours.
+
 1. Buy
 2. Check bitcoin price
 3. Purchases
@@ -1918,6 +1990,7 @@ Given the worked self-custody P1 has no completed purchase, P1 main `3` replies 
 
 ```
 Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin, 2 Nov 2026
+
 1. Next page
 2. Add from CSV
 3. Export to CSV
@@ -1930,6 +2003,7 @@ Given eleven completed purchases for that P1, the first page shows ten rows, new
 
 ```
 Rs. 1,001 — 11,693 sats at Rs. 85,60,000 per bitcoin, 1 Sep 2026
+
 1. Next page
 2. Add from CSV
 3. Export to CSV
@@ -1950,6 +2024,7 @@ Given the worked self-custody P1, base premium 4%, no completed purchase in the 
 Spot: Rs. 80,00,000 per bitcoin
 Your price: Rs. 85,60,000 per bitcoin
 Your premium: 7%
+
 1. Buy
 2. Check bitcoin price
 3. Purchases
@@ -1980,7 +2055,7 @@ Given the worked self-custody P1 at Buy's Other amount prompt, spot 8,000,000 pe
 
 The price cases run with Code item `reserve-fiat`. Given that price screen, with spot still 8,000,000 per bitcoin, `1` leads to the address prompt. Standing alone, spot is now 10,000,000 per bitcoin. `1` shows fiat 46,480, 448,000 sats, price 10,375,000 per bitcoin, premium 3.75%, and Confirm. No sale opens. Reserved fiat stays 0. `1` then leads to the address prompt, and `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` opens a sale of fiat 46,480 and sale allocation 448,000 sats. Standing alone, a custody-mode P1 with base premium 4% and no completed purchase in the 30 days is on that price screen, and spot is now 10,000,000 per bitcoin. `1` shows those same figures. `1` then opens a sale of fiat 46,480 and sale allocation 448,000 sats, with no address and no destination. Standing alone, spot is now 6,000,000 per bitcoin. `1` says sats are not available for sale now, and opens no sale. Standing alone, there is now no spot. `1` says there is no price, and no sale opens. Standing alone, that custody-mode P1 names `46480` at spot 10,000,000 per bitcoin, and spot is now 8,000,000 per bitcoin. `1` shows fiat 46,480, 560,000 sats, price 8,300,000 per bitcoin, premium 3.75%, and Confirm. No sale opens. Reserved fiat stays 0.
 
-Given that P1 at the address prompt, with spot still 8,000,000 per bitcoin, `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` opens a sale of fiat 46,480 and sale allocation 560,000 sats. Standing alone, spot is now 10,000,000 per bitcoin. That address shows the price screen with 448,000 sats and price 10,375,000 per bitcoin, and no sale opens. `1` opens a sale of fiat 46,480 and sale allocation 448,000 sats with that destination, and does not ask for the address. Standing alone, spot is now 6,000,000 per bitcoin. That address says `Sats are not available for sale now.`, with `0. Go back` on the line below it, and no sale opens.
+Given that P1 at the address prompt, with spot still 8,000,000 per bitcoin, `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` opens a sale of fiat 46,480 and sale allocation 560,000 sats. Standing alone, spot is now 10,000,000 per bitcoin. That address shows the price screen with 448,000 sats and price 10,375,000 per bitcoin, and no sale opens. `1` opens a sale of fiat 46,480 and sale allocation 448,000 sats with that destination, and does not ask for the address. Standing alone, spot is now 6,000,000 per bitcoin. That address says `Sats are not available for sale now.`, with `0. Go back` below it, and no sale opens.
 
 With Code item `reserve-fiat`, and no restart, spot moving to 10,000,000 per bitcoin while that price screen, or that address prompt, is open gives those same replies.
 

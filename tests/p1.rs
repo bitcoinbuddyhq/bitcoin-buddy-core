@@ -47,6 +47,7 @@ const P2_MAIN_MENU: &str = "\
 
 const ADDRESS_PROMPT: &str = "\
 Enter your bitcoin address.
+
 0. Go back";
 
 /// A fresh desk where P2 picked rupees.

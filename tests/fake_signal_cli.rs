@@ -73,6 +73,7 @@ const P2_MAIN_MENU_THEN_BLANK_LINE: &str = "\
 
 const TO_BE_IMPLEMENTED_ON_P2_MAIN: &str = "\
 To be implemented.
+
 1. Open sales (0)
 2. Payouts (0)
 3. Inventory
@@ -94,6 +95,7 @@ const MORE_MENU: &str = "\
 
 const COMMENT_MENU: &str = "\
 6/7 Add a comment? You can skip it.
+
 1. Enter
 2. Skip
 0. Go back";
@@ -101,11 +103,13 @@ const COMMENT_MENU: &str = "\
 const SCREENSHOT_PROMPT_AGAIN: &str = "\
 That was not accepted.
 5/7 Send a screenshot of the base price.
+
 0. Go back";
 
 const FILE_PROMPT_AGAIN: &str = "\
 That was not accepted.
 2/3 Send the file.
+
 0. Go back";
 
 const WELCOME: &str = "\
@@ -119,6 +123,7 @@ const MARKED_I_VE_PAID_46480: &str =
 
 const PAY_10000: &str = "\
 Pay Rs. 10,000 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel";
 
@@ -131,6 +136,7 @@ trade or buy opens the menu";
 
 const ANNOUNCED: &str = "\
 Announced.
+
 1. Add
 2. Open a friend
 3. Announce

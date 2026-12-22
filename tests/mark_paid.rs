@@ -31,12 +31,14 @@ const WREN_S_NOTICE: &str = "Wren marked I've paid on a sale of Rs. 46,480. Chec
 
 const OPEN_SALES: &str = "\
 Choose the sale to open.
+
 1. Wren — Rs. 46,480
 0. Go back";
 
 const WREN_S_SALE: &str = "\
 Wren — Rs. 46,480
 Fiat account: p2-lot@fixture
+
 1. Confirm fiat
 2. Cancel
 0. Go back";
@@ -44,6 +46,7 @@ Fiat account: p2-lot@fixture
 const BEA_S_SALE: &str = "\
 Bea — Rs. 40,000
 Fiat account: p2-lot@fixture
+
 1. Confirm fiat
 2. Cancel
 0. Go back";

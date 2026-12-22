@@ -65,12 +65,14 @@ const PAY_NOW_ROW: &str = "7. Pay now\n";
 
 const PAYOUT_BATCHES: &str = "\
 Choose the payout batch to open.
+
 1. Lot 1 — 560,000 sats
 0. Go back";
 
 const WREN_S_BATCH: &str = "\
 Lot 1 — payout batch of 560,000 sats
 bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh — 560,000 sats
+
 1. Acknowledge
 2. Mark one paid
 3. Payment failed
@@ -78,6 +80,7 @@ bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh — 560,000 sats
 
 const TWO_PAYOUT_BATCHES: &str = "\
 Choose the payout batch to open.
+
 1. Lot 1 — 50,000 sats
 2. Lot 1 — 60,000 sats
 0. Go back";
@@ -86,6 +89,7 @@ const BATCH_OF_BOTH_EXTERNAL_SALES: &str = "\
 Lot 1 — payout batch of 110,000 sats
 bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 50,000 sats
 bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 60,000 sats
+
 1. Acknowledge
 2. Mark one paid
 3. Payment failed
@@ -95,6 +99,7 @@ const RESTORED_LOT_S_BATCH: &str = "\
 Lot 1 — payout batch of 50,000 sats
 This lot was restored. Check the inventory wallet before you pay.
 bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 50,000 sats
+
 1. Acknowledge
 2. Mark one paid
 3. Payment failed
@@ -102,12 +107,14 @@ bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 50,000 sats
 
 const FEE_PROMPT: &str = "\
 Enter the on-chain fee in sats.
+
 0. Go back";
 
 const CONFIRM: &str = "\
 Acknowledge this payout batch of lot 1.
 Payout batch: 560,000 sats
 On-chain fee: 2,000 sats
+
 2. Confirm
 0. Go back";
 
@@ -115,11 +122,13 @@ const CONFIRM_1_SAT: &str = "\
 Acknowledge this payout batch of lot 1.
 Payout batch: 560,000 sats
 On-chain fee: 1 sats
+
 2. Confirm
 0. Go back";
 
 const PAYOUT_BATCHES_OF_TWO_LOTS: &str = "\
 Choose the payout batch to open.
+
 1. Lot 1 — 560,000 sats
 2. Lot 2 — 50,000 sats
 0. Go back";
@@ -127,6 +136,7 @@ Choose the payout batch to open.
 const LOT_2_S_BATCH: &str = "\
 Lot 2 — payout batch of 50,000 sats
 bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq — 50,000 sats
+
 1. Acknowledge
 2. Mark one paid
 3. Payment failed
@@ -468,6 +478,7 @@ fn acknowledging_the_batch_of_50000_sats_lists_the_batch_of_60000_still_unacknow
     let expected = "\
 Payout batch of 50,000 sats acknowledged.
 Choose the payout batch to open.
+
 1. Lot 1 — 60,000 sats
 0. Go back";
     assert_eq!(
@@ -634,7 +645,7 @@ fn an_acknowledged_payout_batch_is_neither_counted_nor_listed() {
         (main, send_each(&mut desk.bb, "2 1")),
         (
             P2_MAIN.replace("Payouts (0)", "Payouts (1)"),
-            "Choose the payout batch to open.\n1. Lot 1 — 60,000 sats\n0. Go back".to_owned()
+            "Choose the payout batch to open.\n\n1. Lot 1 — 60,000 sats\n0. Go back".to_owned()
         )
     );
 }
@@ -677,6 +688,7 @@ fn payout_batches_lists_a_batch_of_lot_2_above_a_batch_lot_1_returned_after_it()
     }
     let in_the_order_returned = "\
 Choose the payout batch to open.
+
 1. Lot 2 — 50,000 sats
 2. Lot 1 — 560,000 sats
 0. Go back";
