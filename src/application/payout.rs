@@ -6,9 +6,10 @@
 //! the inventory wallet's history and broadcasts it. BB returns a restored lot's payouts
 //! (ADR-0067).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
+use super::purchase;
 use crate::adapters::sqlite::{Error, Write};
 use crate::domain::lot::{
     CustodyReservePayout, Lot, LotEvent, LotEventId, LotId, LotState, PayoutOutput,
@@ -154,9 +155,17 @@ pub(super) fn make_batch(
             Some(signed)
         }
     };
-    let allocations = allocations.into_keys().collect();
-    let batch = LotEvent::PayoutBatch { allocations, sent };
-    write.append(lot, now, batch).map(Some)
+    let allocations: BTreeSet<_> = allocations.into_keys().collect();
+    let is_sent = sent.is_some();
+    let batch = LotEvent::PayoutBatch {
+        allocations: allocations.clone(),
+        sent,
+    };
+    let batch = write.append(lot, now, batch)?;
+    if is_sent {
+        purchase::tell_sent(write, &allocations, now)?;
+    }
+    Ok(Some(batch))
 }
 
 /// Returns `lot`'s custody-reserve payout when it is due, or has the daemon send it. Its sats, or
@@ -284,15 +293,22 @@ pub(super) fn acknowledge(
     now: Time,
 ) -> Result<Option<Recorded>, Error> {
     let held = write.lot(lot)?;
-    let held = held.as_ref().and_then(|lot| lot.payout(payout));
-    if !held.is_some_and(|payout| payout.takes_acknowledgement(onchain_fee)) {
+    let acknowledged = held.as_ref().and_then(|lot| lot.payout(payout));
+    let Some(acknowledged) =
+        acknowledged.filter(|payout| payout.takes_acknowledgement(onchain_fee))
+    else {
         return Ok(None);
-    }
+    };
     let acknowledgement = LotEvent::PayoutAcknowledgement {
         payout,
         onchain_fee,
     };
     let id = write.append(lot, now, acknowledgement)?;
+    if acknowledged.transaction().is_none()
+        && let Some(allocations) = acknowledged.allocations()
+    {
+        purchase::tell_sent(write, allocations, now)?;
+    }
     let returned_custody_reserve_sats =
         return_custody_reserve_payout_if_due(write, lot, electrum, now)?;
     allocate_referral_commission_sats_if_locked(write, lot)?;

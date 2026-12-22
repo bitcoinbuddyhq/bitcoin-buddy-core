@@ -32,18 +32,21 @@ const NO_PAYMENT_SLOT_OF_THE_LOT: FiatAccountId = FiatAccountId(2);
 
 const OFFER_TO_WREN: &str = "\
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 2. Rs. 33,520 — 403,855 sats at Rs. 83,00,000 per bitcoin
 0. Back";
 
 const OFFER_TO_CID: &str = "\
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Rs. 46,480 — 554,653 sats at Rs. 83,80,000 per bitcoin
 2. Rs. 33,520 — 400,000 sats at Rs. 83,80,000 per bitcoin
 0. Back";
 
 const OFFER_TO_WREN_AT_TWO_PREMIUMS: &str = "\
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 2. Rs. 23,520 — 282,692 sats at Rs. 83,20,000 per bitcoin
 3. Rs. 10,000 — 120,192 sats at Rs. 83,20,000 per bitcoin
@@ -174,10 +177,11 @@ fn records_an_external_sale(bb: &mut Bb, account: FiatAccountId, sats: u64, fiat
         .is_some()
 }
 
-fn oversized_request(maximum_available: u64) -> SaleOutcome {
-    SaleOutcome::NoSale(NoSale::OversizedRequest {
-        maximum_available: maximum_available.into(),
-    })
+fn maximum_available(outcome: &SaleOutcome) -> (u64, u128) {
+    let SaleOutcome::NoSale(NoSale::OversizedRequest { maximum_available }) = outcome else {
+        panic!("not an oversized request: {outcome:?}");
+    };
+    (maximum_available.fiat.get(), maximum_available.sats().get())
 }
 
 fn no_free_payment_slot(free: &[u64]) -> SaleOutcome {
@@ -292,8 +296,11 @@ fn the_p1c_s_46480_on_the_taken_payment_slot_opens_no_sale_and_the_maximum_avail
     opens(&mut bb, WREN, 46_480);
     let outcome = names(&mut bb, CID, 46_480);
     assert_eq!(
-        (outcome, recovered_reserved_and_state(&bb)),
-        (oversized_request(33_520), (0, 46_480, LotState::Open))
+        (
+            maximum_available(&outcome),
+            recovered_reserved_and_state(&bb)
+        ),
+        ((33_520, 400_000), (0, 46_480, LotState::Open))
     );
 }
 
@@ -367,8 +374,8 @@ fn a_free_payment_slot_whose_price_is_below_the_base_price_is_not_the_maximum_av
     let folder = Folder::fresh();
     let mut bb = with_p1s(&folder, lot_with(&[46_000, 24_000, 10_000]));
     assert_eq!(
-        names_at_spot(&mut bb, 7_700_000, WREN, 46_000),
-        oversized_request(24_000)
+        maximum_available(&names_at_spot(&mut bb, 7_700_000, WREN, 46_000)),
+        (24_000, 299_700)
     );
 }
 

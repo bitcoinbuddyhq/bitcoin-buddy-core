@@ -1,3 +1,4 @@
+mod onboarded;
 mod sends;
 mod support;
 
@@ -14,6 +15,7 @@ use bitcoin_buddy::dev::FakeClock;
 use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::lot::{CustodyMode, Time};
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
+use onboarded::add_onboarded;
 use sends::answer_sends;
 use support::Folder;
 
@@ -207,7 +209,7 @@ fn check_price_on(currency: Currency, exchanges: [&Fake; 4]) -> Reply {
         Currency::Rupees => 46_480,
         Currency::Dollars => 200,
     };
-    bb.add_p1(NewP1 {
+    let wren = NewP1 {
         signal_number: WREN.parse().unwrap(),
         display_name: "Wren".to_owned(),
         nickname: "Wren".to_owned(),
@@ -215,10 +217,8 @@ fn check_price_on(currency: Currency, exchanges: [&Fake; 4]) -> Reply {
         introduction: None,
         default_trade_amount: default_trade_amount.into(),
         custody_mode: CustodyMode::SelfCustody,
-    })
-    .unwrap()
-    .unwrap();
-    answer_sends(&mut bb);
+    };
+    add_onboarded(&mut bb, wren);
     send(&mut bb, &oracle, "trade");
     let sent = Instant::now();
     let reply = send(&mut bb, &oracle, "2");
@@ -270,7 +270,7 @@ fn spot_is_coindcxs_price_to_the_nearest_whole_fiat_a_half_rounded_up_and_prices
         reply.lines[..2],
         [
             "Spot: Rs. 80,00,050 per bitcoin",
-            "Your price: Rs. 85,60,054 per bitcoin"
+            "Your price: Rs. 83,20,052 per bitcoin, at your base premium"
         ]
     );
 }
@@ -458,7 +458,7 @@ fn spot_is_coinbases_price_to_the_nearest_whole_dollar_a_half_rounded_up_and_pri
         reply.lines[..2],
         [
             "Spot: $80,001 per bitcoin",
-            "Your price: $85,601 per bitcoin"
+            "Your price: $83,201 per bitcoin, at your base premium"
         ]
     );
 }

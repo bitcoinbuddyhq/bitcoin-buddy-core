@@ -53,6 +53,7 @@ pub fn open_sale_of(p1: P1Id, lots: &[(LotId, Lot)]) -> Option<OpenSale<'_>> {
 
 #[derive(Clone, Copy, Debug)]
 pub struct CompletedPurchase<'a> {
+    pub sale: LotEventId,
     pub opened: &'a SaleOpened,
     pub confirmed: Time,
 }
@@ -65,6 +66,10 @@ pub fn completed_purchases_of(p1: P1Id, lots: &[(LotId, Lot)]) -> Vec<CompletedP
     purchases.sort_by_key(|(sale, _, confirmed)| Reverse((*confirmed, *sale)));
     let purchases = purchases.into_iter();
     purchases
-        .map(|(_, opened, confirmed)| CompletedPurchase { opened, confirmed })
+        .map(|(sale, opened, confirmed)| CompletedPurchase {
+            sale,
+            opened,
+            confirmed,
+        })
         .collect()
 }

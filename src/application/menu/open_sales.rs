@@ -1,6 +1,8 @@
 use serde_json::{Value, json};
 
-use super::{NO_OPEN_SALE, P2Screen, p2_main_menu, row};
+use super::{
+    CONFIRM_ON_2_ROWS, CONFIRM_ROWS, GO_BACK, NO_OPEN_SALE, P2Screen, ScreenText, p2_main_menu, row,
+};
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::sale::{self, EndedSale};
 use crate::domain::currency::Currency;
@@ -21,17 +23,20 @@ pub(super) struct Screen(State);
 enum State {
     Shown(Vec<SaleRef>),
     Sale(SaleRef),
+    ConfirmFiat(SaleRef),
     Cancel(SaleRef),
 }
 
-pub(super) fn open(write: &Write<'_>) -> Result<(P2Screen, String), Error> {
+pub(super) fn open(write: &Write<'_>) -> Result<(P2Screen, ScreenText), Error> {
     Ok(match list(write)? {
         Some(listed) => listed,
-        None => (
-            P2Screen::Main,
-            format!("{NO_OPEN_SALE}\n{}", p2_main_menu(write)?),
-        ),
+        None => (P2Screen::Main, p2_main_menu(write)?.below(NO_OPEN_SALE)),
     })
+}
+
+pub(super) fn open_on(sale: SaleRef, above: &str) -> (P2Screen, ScreenText) {
+    let screen = P2Screen::OpenSales(Screen(State::Sale(sale)));
+    (screen, ScreenText::new(above, SALE_ROWS))
 }
 
 impl Screen {
@@ -40,22 +45,23 @@ impl Screen {
         text: &str,
         write: &mut Write<'_>,
         now: Time,
-    ) -> Result<(P2Screen, String), Error> {
+    ) -> Result<(P2Screen, ScreenText), Error> {
         let state = match (self.0, text) {
             (State::Shown(_), "0") => return Ok((P2Screen::Main, p2_main_menu(write)?)),
             (State::Shown(rows), _) => row(&rows, text).copied().map(State::Sale),
             (State::Sale(_), "0") => None,
-            (State::Sale(sale), "1") => match sale::confirm_fiat(write, sale, now)? {
+            (State::Sale(sale), "1") => Some(State::ConfirmFiat(sale)),
+            (State::Sale(sale), "2") => Some(State::Cancel(sale)),
+            (State::ConfirmFiat(sale) | State::Cancel(sale), "0") => Some(State::Sale(sale)),
+            (State::ConfirmFiat(sale), "2") => match sale::confirm_fiat(write, sale, now)? {
                 Some(confirmed) => return after_ending(&confirmed, "confirmed", write),
                 None => None,
             },
-            (State::Sale(sale), "2") => Some(State::Cancel(sale)),
-            (State::Cancel(sale), "0") => Some(State::Sale(sale)),
             (State::Cancel(sale), "1") => match sale::cancel_sale(write, sale, now)? {
                 Some(cancelled) => return after_ending(&cancelled, "cancelled", write),
                 None => None,
             },
-            (state @ (State::Sale(_) | State::Cancel(_)), _) => Some(state),
+            (state @ (State::Sale(_) | State::ConfirmFiat(_) | State::Cancel(_)), _) => Some(state),
         };
         let lots = write.lots()?;
         let p1s = write.p1s()?;
@@ -65,11 +71,18 @@ impl Screen {
             Some(State::Sale(sale)) => named(sale).map(|open| {
                 let heading = heading(open, &p1s, currency);
                 let fiat_account = open.fiat_account;
-                format!("{heading}\nFiat account: {fiat_account}\n{SALE_ROWS}")
+                let above = format!("{heading}\nFiat account: {fiat_account}");
+                ScreenText::new(above, SALE_ROWS)
+            }),
+            Some(State::ConfirmFiat(sale)) => named(sale).map(|open| {
+                let nickname = &p1_of(open, &p1s).nickname;
+                let fiat = currency.show(open.opened.fiat);
+                let above = format!("Did {fiat} from {nickname} arrive?");
+                ScreenText::new(above, CONFIRM_ON_2_ROWS)
             }),
             Some(State::Cancel(sale)) => named(sale).map(|open| {
                 let sale = sale_of(p1_of(open, &p1s), open.opened.fiat, currency);
-                format!("Cancel {sale}?\n1. Confirm\n0. Go back")
+                ScreenText::new(format!("Cancel {sale}?"), CONFIRM_ROWS)
             }),
             Some(State::Shown(_)) | None => None,
         };
@@ -86,6 +99,7 @@ impl Screen {
                 json!({ "screen": "Open sales", "rows": rows.collect::<Vec<_>>() })
             }
             State::Sale(sale) => stored_on("Open sale", *sale),
+            State::ConfirmFiat(sale) => stored_on("Confirm fiat", *sale),
             State::Cancel(sale) => stored_on("Cancel a sale", *sale),
         };
         stored.to_string()
@@ -107,6 +121,7 @@ impl Screen {
                 State::Shown(rows.collect::<Option<_>>()?)
             }
             "Open sale" => State::Sale(sale(row.get("lot")?, row.get("sale")?)?),
+            "Confirm fiat" => State::ConfirmFiat(sale(row.get("lot")?, row.get("sale")?)?),
             "Cancel a sale" => State::Cancel(sale(row.get("lot")?, row.get("sale")?)?),
             _ => return None,
         };
@@ -122,17 +137,16 @@ fn after_ending(
     ended: &EndedSale,
     how: &str,
     write: &Write<'_>,
-) -> Result<(P2Screen, String), Error> {
-    let (screen, below) = match list(write)? {
+) -> Result<(P2Screen, ScreenText), Error> {
+    let (screen, shown) = match list(write)? {
         Some(listed) => listed,
         None => (P2Screen::Main, p2_main_menu(write)?),
     };
     let sale = sale_of(&ended.p1, ended.fiat, write.desk_currency()?);
-    let reply = format!("{sale} {how}.\n{below}");
-    Ok((screen, reply))
+    Ok((screen, shown.below(&format!("{sale} {how}."))))
 }
 
-fn list(write: &Write<'_>) -> Result<Option<(P2Screen, String)>, Error> {
+fn list(write: &Write<'_>) -> Result<Option<(P2Screen, ScreenText)>, Error> {
     let lots = write.lots()?;
     let p1s = write.p1s()?;
     let currency = write.desk_currency()?;
@@ -142,11 +156,9 @@ fn list(write: &Write<'_>) -> Result<Option<(P2Screen, String)>, Error> {
     }
     let lines = open.iter().zip(1..);
     let lines =
-        lines.map(|(open, number)| format!("\n{number}. {}", heading(*open, &p1s, currency)));
-    let list = format!(
-        "Choose the sale to open.{}\n0. Go back",
-        lines.collect::<String>()
-    );
+        lines.map(|(open, number)| format!("{number}. {}\n", heading(*open, &p1s, currency)));
+    let rows = lines.collect::<String>() + GO_BACK;
+    let list = ScreenText::new("Choose the sale to open.", rows);
     let shown = State::Shown(open.iter().map(|open| open.sale).collect());
     Ok(Some((P2Screen::OpenSales(Screen(shown)), list)))
 }

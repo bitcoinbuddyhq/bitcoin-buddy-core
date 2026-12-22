@@ -32,18 +32,21 @@ const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 const OFFER_TO_WREN: &str = "\
 Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Accept
 0. Back";
 
 const OFFER_TO_CID: &str = "\
 Rs. 33,520 — 400,000 sats at Rs. 83,80,000 per bitcoin
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Accept
 0. Back";
 
 const OFFER_OF_10000: &str = "\
 Rs. 10,000 — 119,047 sats at Rs. 84,00,000 per bitcoin
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Accept
 0. Back";
 
@@ -68,10 +71,12 @@ const P1_MENU: &str = "\
 
 const ADDRESS_PROMPT: &str = "\
 Enter your bitcoin address.
+
 0. Go back";
 
 const PAY_46480: &str = "\
 Pay Rs. 46,480 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel";
 

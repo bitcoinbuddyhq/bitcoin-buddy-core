@@ -24,31 +24,36 @@ const RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 
 const HOW_PAID_MENU: &str = "\
 4/7 How is this lot paid?
+
 1. One fiat account
 2. Split across fiat accounts
 3. Split, with a cap on each fiat account
 4. Payment slots, an exact amount to each fiat account
 0. Go back";
 
-const BASE_PRICE_PROMPT: &str = "3/7 Enter the base price per bitcoin, like 95,00,000.\n0. Go back";
-const FIAT_ACCOUNT_PROMPT: &str = "4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.\n0. Go back";
-const CAP_PROMPT_80000_LEFT: &str = "4/7 Enter the most this fiat account takes, like 40,000. Rs. 80,000 left to place.\n0. Go back";
-const CAP_PROMPT_40000_LEFT: &str = "4/7 Enter the most this fiat account takes, like 40,000. Rs. 40,000 left to place.\n0. Go back";
+const BASE_PRICE_PROMPT: &str =
+    "3/7 Enter the base price per bitcoin, like 95,00,000.\n\n0. Go back";
+const FIAT_ACCOUNT_PROMPT: &str = "4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.\n\n0. Go back";
+const CAP_PROMPT_80000_LEFT: &str = "4/7 Enter the most this fiat account takes, like 40,000. Rs. 80,000 left to place.\n\n0. Go back";
+const CAP_PROMPT_40000_LEFT: &str = "4/7 Enter the most this fiat account takes, like 40,000. Rs. 40,000 left to place.\n\n0. Go back";
 
 const ANOTHER_FIAT_ACCOUNT_MENU: &str = "\
 4/7 Add another fiat account?
+
 1. Yes
 2. No
 0. Go back";
 
 const OFFERED_MENU: &str = "\
 5/7 Offer this lot to your friends?
+
 1. Yes
 2. No
 0. Go back";
 
 const COMMENT_MENU: &str = "\
 6/7 Add a comment? You can skip it.
+
 1. Enter
 2. Skip
 0. Go back";
@@ -64,6 +69,7 @@ p2-upi1@fixture
 p2-upi2@fixture
 Not offered
 No comment
+
 1. Confirm
 0. Go back";
 
@@ -78,6 +84,7 @@ p2-upi1@fixture, up to Rs. 40,000
 p2-upi2@fixture, up to Rs. 40,000
 Not offered
 No comment
+
 1. Confirm
 0. Go back";
 
@@ -126,24 +133,27 @@ p2-upi2@fixture: Rs. 40,000 left of Rs. 40,000
 5. Remove lot
 0. Go back";
 
-const SATS_PROMPT: &str = "Enter the sats sold.\n0. Go back";
-const FIAT_PROMPT: &str = "Enter the fiat received, like 10,000.\n0. Go back";
-const RECIPIENT_PROMPT: &str = "Enter the recipient's bitcoin address.\n0. Go back";
+const SATS_PROMPT: &str = "Enter the sats sold.\n\n0. Go back";
+const FIAT_PROMPT: &str = "Enter the fiat received, like 10,000.\n\n0. Go back";
+const RECIPIENT_PROMPT: &str = "Enter the recipient's bitcoin address.\n\n0. Go back";
 
 const NOTE_MENU: &str = "\
 Add a note? You can skip it.
+
 1. Enter
 2. Skip
 0. Go back";
 
 const SEND_MENU: &str = "\
 Send the sats now or later?
+
 1. Send now (To a recipient address, in the next payout batch)
 2. Send later (With the custody-reserve payout)
 0. Go back";
 
 const WHICH_FIAT_ACCOUNT_MENU: &str = "\
 Which fiat account?
+
 1. p2-upi1@fixture
 2. p2-upi2@fixture
 0. Go back";
@@ -156,6 +166,7 @@ Price: Rs. 80,00,000 per bitcoin
 No note
 Send later
 Fiat account: p2-upi2@fixture
+
 1. Confirm
 0. Go back";
 
@@ -168,6 +179,7 @@ No note
 Send now
 Recipient: bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq
 Fiat account: p2-upi2@fixture
+
 1. Confirm
 0. Go back";
 
@@ -530,30 +542,31 @@ fn the_p1_s_pay_screen_shows_upi1_and_the_p1c_s_then_shows_upi2() {
     assert_eq!(
         pay_screens,
         [
-            "Pay Rs. 40,000 to p2-upi1@fixture.\n1. I've paid\n2. Cancel",
-            "Pay Rs. 33,520 to p2-upi2@fixture.\n1. I've paid\n2. Cancel",
+            "Pay Rs. 40,000 to p2-upi1@fixture.\n\n1. I've paid\n2. Cancel",
+            "Pay Rs. 33,520 to p2-upi2@fixture.\n\n1. I've paid\n2. Cancel",
         ]
     );
 }
 
 #[test]
-fn the_i_ve_paid_notice_names_the_sale_s_fiat_account() {
+fn the_i_ve_paid_alert_and_notice_each_name_that_sale_s_fiat_account() {
     let (_folder, mut bb) = with_the_p1_s_open_sale_of_40000();
     buys(&mut bb, CID, "West", "5%", "33520");
     p2(&mut bb, "menu");
-    let notices = [WREN, CID].map(|p1| {
+    let told = [WREN, CID].map(|p1| {
         let sends = sends(&mut bb, p1, "1").into_iter();
         let mut to_p2 = sends.filter(|(to, _)| to == P2);
-        to_p2.next().map(|(_, notice)| notice)
+        to_p2.next().map(|(_, told)| told)
     });
     assert_eq!(
-        notices.each_ref().map(Option::as_deref),
+        told.each_ref().map(Option::as_deref),
         [
             Some(
-                "Wren marked I've paid on a sale of Rs. 40,000. Check p2-upi1@fixture, then confirm the fiat in Open sales."
+                "Wren marked Rs. 40,000 as paid.\nCheck p2-upi1@fixture.\n\n\
+                1. Confirm fiat\n2. Cancel\n0. Go back"
             ),
             Some(
-                "West marked I've paid on a sale of Rs. 33,520. Check p2-upi2@fixture, then confirm the fiat in Open sales."
+                "West marked Rs. 33,520 as paid. Check p2-upi2@fixture, then confirm the fiat in Open sales."
             ),
         ]
     );
@@ -667,6 +680,7 @@ fn bank_details_on_two_lines_take_one_row_of_the_fiat_account_menu_and_show_as_t
                 "2",
                 "\
 Which fiat account?
+
 1. 1. A/C: 000000000001 2. IFSC: FIXT0000001
 2. p2-upi2@fixture
 0. Go back",
@@ -682,6 +696,7 @@ No note
 Send later
 Fiat account: 1. A/C: 000000000001
 2. IFSC: FIXT0000001
+
 1. Confirm
 0. Go back",
             ),
@@ -704,6 +719,7 @@ fn bank_details_with_any_line_break_take_one_row_of_the_fiat_account_menu() {
             Some(
                 "\
 Which fiat account?
+
 1. 1. A/C: 000000000001 2. IFSC: FIXT0000001
 2. p2-upi2@fixture
 0. Go back"

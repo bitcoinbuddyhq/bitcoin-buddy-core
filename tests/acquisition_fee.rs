@@ -42,17 +42,20 @@ const ROW: &str = "6. Acquisition fee\n";
 
 const PROMPT: &str = "\
 Enter the acquisition fee in sats.
+
 0. Go back";
 
 const CONFIRM: &str = "\
 Confirm this acquisition fee on lot 1.
 Sats: 30,000
+
 1. Confirm
 0. Go back";
 
 const CONFIRM_6_SATS: &str = "\
 Confirm this acquisition fee on lot 1.
 Sats: 6
+
 1. Confirm
 0. Go back";
 

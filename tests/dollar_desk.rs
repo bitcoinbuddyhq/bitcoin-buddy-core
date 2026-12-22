@@ -26,33 +26,41 @@ const SECOND: i64 = 1_000;
 
 const MINIMUM_BUY_PROMPT: &str = "\
 Enter the default minimum buy, like 50.
+
 0. Go back";
 
 const MINIMUM_BUY_SET: &str = "\
 Default minimum buy set.
+
 1. Status
 2. Default minimum buy
 3. Wallet
 4. Phone
 5. Backups
+6. Base premium range
 0. Go back";
 
-const NET_SATS_PROMPT: &str = "1/7 Enter the sats to sell.\n0. Go back";
+const SIGNAL_NUMBER_PROMPT: &str =
+    "1/8 Enter the Signal number, with the country code, like +1 202 555 0123.\n\n0. Go back";
+
+const NET_SATS_PROMPT: &str = "1/7 Enter the sats to sell.\n\n0. Go back";
 const ACQUISITION_PRICE_PROMPT: &str =
-    "2/7 Enter the acquisition price per bitcoin, like 92,000.\n0. Go back";
+    "2/7 Enter the acquisition price per bitcoin, like 92,000.\n\n0. Go back";
 const OUTSIDE_THE_PRICE_RANGE: &str = "\
 A price is from $1,000 to $10,000,000 per bitcoin.
 2/7 Enter the acquisition price per bitcoin, like 92,000.
+
 0. Go back";
-const BASE_PRICE_PROMPT: &str = "3/7 Enter the base price per bitcoin, like 95,000.\n0. Go back";
+const BASE_PRICE_PROMPT: &str = "3/7 Enter the base price per bitcoin, like 95,000.\n\n0. Go back";
 const HOW_PAID_MENU: &str = "\
 4/7 How is this lot paid?
+
 1. One fiat account
 2. Split across fiat accounts
 3. Split, with a cap on each fiat account
 4. Payment slots, an exact amount to each fiat account
 0. Go back";
-const FIAT_ACCOUNT_PROMPT: &str = "4/7 Enter the fiat account that receives payment, such as a Zelle email or ACH bank details.\n0. Go back";
+const FIAT_ACCOUNT_PROMPT: &str = "4/7 Enter the fiat account that receives payment, such as a Zelle email or ACH bank details.\n\n0. Go back";
 
 const CONFIRM: &str = "\
 7/7 Confirm this lot.
@@ -63,6 +71,7 @@ Base price: $80,000 per bitcoin
 Fiat account: p2-bank@fixture
 Not offered
 No comment
+
 1. Confirm
 0. Go back";
 
@@ -70,8 +79,10 @@ const TO_THE_CONFIRM: &str = "menu 3 1 2000000 75000 80000 1 p2-bank@fixture 2 2
 
 const CHECK_BITCOIN_PRICE: &str = "\
 Spot: $80,000 per bitcoin
-Your price: $85,600 per bitcoin
-Your premium: 7%
+Your price: $83,200 per bitcoin, at your base premium
+Base premium: 4%
+Premium now: 7%, on a 30-day volume of $0
+
 1. Buy
 2. Check bitcoin price
 3. Purchases
@@ -87,10 +98,11 @@ const BUY: &str = "\
 5. Other amount
 0. Go back";
 
-const OTHER_AMOUNT: &str = "Enter the amount, like 200.\n0. Go back";
+const OTHER_AMOUNT: &str = "Enter the amount, like 200.\n\n0. Go back";
 
-const ABOVE_THE_MAXIMUM_AVAILABLE: &str = "\
-That is above the maximum available of $1,000.
+const ABOVE_THE_MAXIMUM_BUY: &str = "\
+That is above the maximum buy of $1,000.
+
 2. Change amount
 0. Go back";
 
@@ -176,14 +188,12 @@ fn wren_sends(bb: &mut Bb, oracle: &FixedSpot, text: &str) -> Option<String> {
     receive(bb, Sender::Other(WREN.parse().unwrap()), text, oracle)
 }
 
-/// Wren's Buy `row`: the price line and the premium line.
-fn buy_row(row: &str) -> (String, String) {
+fn figures_on_buy(row: &str) -> Vec<String> {
     let (_folder, mut bb, oracle) = wren_on_the_p1_main_menu();
     wren_sends(&mut bb, &oracle, "1");
     let shown = wren_sends(&mut bb, &oracle, row).unwrap();
-    let lines: Vec<_> = shown.lines().map(str::to_owned).collect();
-    let premium = lines.iter().find(|line| line.starts_with("Your premium"));
-    (lines[0].clone(), premium.cloned().unwrap_or_default())
+    let above_the_rows = shown.lines().take_while(|line| !line.is_empty());
+    above_the_rows.map(str::to_owned).collect()
 }
 
 fn lots(bb: &Bb) -> Vec<(LotId, LotState, Fiat, Sats)> {
@@ -241,6 +251,13 @@ fn a_default_minimum_buy_of_50_replaces_it_and_shows_desk() {
 }
 
 #[test]
+fn friends_1_prompts_for_a_signal_number_like_a_us_one() {
+    let (_folder, mut bb) = dollar_desk();
+    send_all(&mut bb, "menu 4");
+    assert_eq!(send(&mut bb, "1").as_deref(), Some(SIGNAL_NUMBER_PROMPT));
+}
+
+#[test]
 fn record_a_lot_prompts_with_dollar_examples() {
     let (_folder, mut bb) = dollar_desk();
     send_all(&mut bb, "menu 3");
@@ -283,6 +300,27 @@ fn check_bitcoin_price_shows_dollar_spot_price_and_premium() {
 }
 
 #[test]
+fn faq_1_shows_each_volume_adjustment_with_its_dollar_volumes_and_a_30_day_volume_of_0() {
+    let (_folder, mut bb, oracle) = wren_on_the_p1_main_menu();
+    wren_sends(&mut bb, &oracle, "4");
+    let shown = wren_sends(&mut bb, &oracle, "1").unwrap_or_default();
+    let lines: Vec<_> = shown.lines().collect();
+    assert_eq!(
+        (&lines[4..9], lines[12]),
+        (
+            &[
+                "Under $100: +3%, so 7%",
+                "$100 to under $200: +1%, so 5%",
+                "$200 to under $500: no change, so 4%",
+                "$500 to $1,000: −0.25%, so 3.75%",
+                "Above $1,000: −0.5%, so 3.5%"
+            ][..],
+            "Your 30-day volume: $0"
+        )
+    );
+}
+
+#[test]
 fn p1_main_1_shows_the_dollar_buy_amounts() {
     let (_folder, mut bb, oracle) = wren_on_the_p1_main_menu();
     assert_eq!(wren_sends(&mut bb, &oracle, "1").as_deref(), Some(BUY));
@@ -290,42 +328,50 @@ fn p1_main_1_shows_the_dollar_buy_amounts() {
 
 #[test]
 fn buy_1_prices_50_dollars_at_a_premium_of_7_percent() {
-    let expected = (
-        "$50 — 58,411 sats at $85,600 per bitcoin",
+    let expected = [
+        "Amount: $50",
+        "You receive: 58,411 sats",
+        "Spot: $80,000 per bitcoin",
+        "Your price: $85,600 per bitcoin",
         "Your premium: 7%",
-    );
-    let (line, premium) = buy_row("1");
-    assert_eq!((line.as_str(), premium.as_str()), expected);
+    ];
+    assert_eq!(figures_on_buy("1"), expected);
 }
 
 #[test]
 fn buy_2_prices_100_dollars_at_a_premium_of_5_percent() {
-    let expected = (
-        "$100 — 119,047 sats at $84,000 per bitcoin",
+    let expected = [
+        "Amount: $100",
+        "You receive: 119,047 sats",
+        "Spot: $80,000 per bitcoin",
+        "Your price: $84,000 per bitcoin",
         "Your premium: 5%",
-    );
-    let (line, premium) = buy_row("2");
-    assert_eq!((line.as_str(), premium.as_str()), expected);
+    ];
+    assert_eq!(figures_on_buy("2"), expected);
 }
 
 #[test]
 fn buy_3_prices_200_dollars_at_a_premium_of_4_percent() {
-    let expected = (
-        "$200 — 240,384 sats at $83,200 per bitcoin",
+    let expected = [
+        "Amount: $200",
+        "You receive: 240,384 sats",
+        "Spot: $80,000 per bitcoin",
+        "Your price: $83,200 per bitcoin",
         "Your premium: 4%",
-    );
-    let (line, premium) = buy_row("3");
-    assert_eq!((line.as_str(), premium.as_str()), expected);
+    ];
+    assert_eq!(figures_on_buy("3"), expected);
 }
 
 #[test]
 fn buy_4_prices_500_dollars_at_a_premium_of_3_75_percent() {
-    let expected = (
-        "$500 — 602,409 sats at $83,000 per bitcoin",
+    let expected = [
+        "Amount: $500",
+        "You receive: 602,409 sats",
+        "Spot: $80,000 per bitcoin",
+        "Your price: $83,000 per bitcoin",
         "Your premium: 3.75%",
-    );
-    let (line, premium) = buy_row("4");
-    assert_eq!((line.as_str(), premium.as_str()), expected);
+    ];
+    assert_eq!(figures_on_buy("4"), expected);
 }
 
 #[test]
@@ -345,25 +391,58 @@ fn other_amount_1000_prices_1000_dollars() {
         wren_sends(&mut bb, &oracle, text);
     }
     let shown = wren_sends(&mut bb, &oracle, "1000").unwrap_or_default();
-    let first = shown.lines().next();
     assert_eq!(
-        first,
-        Some("$1,000 — 1,204,819 sats at $83,000 per bitcoin")
+        shown.lines().take(4).collect::<Vec<_>>(),
+        [
+            "Amount: $1,000",
+            "You receive: 1,204,819 sats",
+            "Spot: $80,000 per bitcoin",
+            "Your price: $83,000 per bitcoin"
+        ]
     );
 }
 
 #[test]
-fn other_amount_1001_is_above_the_maximum_available_of_1000_dollars() {
+fn other_amount_1001_is_above_the_maximum_buy_of_1000_dollars() {
     let (_folder, mut bb, oracle) = wren_on_the_p1_main_menu();
     for text in ["1", "5"] {
         wren_sends(&mut bb, &oracle, text);
     }
     let shown = wren_sends(&mut bb, &oracle, "1001");
-    assert_eq!(shown.as_deref(), Some(ABOVE_THE_MAXIMUM_AVAILABLE));
+    assert_eq!(shown.as_deref(), Some(ABOVE_THE_MAXIMUM_BUY));
 }
 
 /// Wren's purchase of $100 at $84,000 per bitcoin, its fiat confirmed at `confirmed`, then her
 /// Purchases row with the phone's clock 5 hours behind UTC.
+#[test]
+fn a_purchase_complete_message_on_500_dollars_says_501_dollars_more_drops_the_premium_to_3_5_percent()
+ {
+    let (_folder, mut bb) = dollar_desk();
+    bb.record_lot(the_dollar_lot(), Time(0)).unwrap().unwrap();
+    let in_custody = NewP1 {
+        custody_mode: CustodyMode::Custody,
+        ..wren()
+    };
+    add_onboarded(&mut bb, in_custody);
+    let oracle = FixedSpot::new(Some(per_bitcoin(80_000)));
+    let (wren, request) = (WREN.parse().unwrap(), Request::Fiat(500.into()));
+    let opened = bb.open_sale(&wren, request, None, Time(0), &oracle);
+    let Some(SaleOutcome::Opened { sale, .. }) = opened.unwrap() else {
+        panic!("no sale of $500 opened");
+    };
+    bb.confirm_fiat(sale, Time(0)).unwrap();
+    let told = answer_sends(&mut bb).pop().unwrap();
+    let dollars: Vec<_> = told.lines().filter(|line| line.contains('$')).collect();
+    assert_eq!(
+        dollars,
+        [
+            "Amount: $500",
+            "30-day volume: $500",
+            "$501 more now drops your premium to 3.5%."
+        ]
+    );
+}
+
 fn purchases_row_of_100_confirmed_at(confirmed: i64) -> Option<String> {
     let (_folder, mut bb, oracle) = wren_on_the_p1_main_menu();
     let wren = WREN.parse().unwrap();

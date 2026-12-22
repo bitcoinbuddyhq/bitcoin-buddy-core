@@ -120,13 +120,19 @@ _Avoid_: country, locale
 The fiat-per-bitcoin rate from the price oracle.
 
 **Base premium**:
-The percent P2 records for one P1, from 1% through 5%. 2.5% is inside that range.
+The percent P2 records for one P1, inside the base premium range when P2 records it.
+
+**Base premium range**:
+The lowest and the highest base premium P2 gives a P1, each from 1% through 20%. Before P2 sets it, it is 1% through 5%.
 
 **Trailing buy volume**:
 The fiat of one P1's completed purchases counted toward a sale or an offer, plus that sale's or that offer's fiat.
 
 **Volume adjustment**:
 The change trailing buy volume adds to a base premium.
+
+**Volume tier**:
+The trailing buy volumes that have one volume adjustment.
 
 **Premium**:
 The rate that prices a sale a P1 opens and an offer: that P1's base premium plus the volume adjustment, and at least 1%.
@@ -178,6 +184,10 @@ A P1's acquisition of one sale's sats under that P1's custody mode.
 
 **Completed purchase**:
 A purchase whose fiat P2 has confirmed.
+
+**Saying**:
+One of six fixed lines about bitcoin that BB ends a purchase-complete message with.
+_Avoid_: quote, quotation
 
 **Cancellation**:
 The end of an open sale by P2, or by the P1 before that P1 has marked the fiat paid.

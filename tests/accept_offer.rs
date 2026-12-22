@@ -38,24 +38,34 @@ const TWENTY_FOUR_HOURS: Time = Time(24 * 60 * 60 * 1_000);
 const OFFER_TO_WREN: &str = "\
 Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Accept
 0. Back";
 
 const ADDRESS_PROMPT: &str = "\
 Enter your bitcoin address.
+
 0. Go back";
 
 const PAY_46480: &str = "\
 Pay Rs. 46,480 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel";
 
 const PAY_33520: &str = "\
 Pay Rs. 33,520 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel";
 
-const WREN_S_NOTICE: &str = "Wren marked I've paid on a sale of Rs. 46,480. Check p2-lot@fixture, then confirm the fiat in Open sales.";
+const WREN_S_ALERT: &str = "\
+Wren marked Rs. 46,480 as paid.
+Check p2-lot@fixture.
+
+1. Confirm fiat
+2. Cancel
+0. Go back";
 
 type Reply = (String, Option<SendFile>);
 
@@ -507,7 +517,7 @@ fn i_ve_paid_after_wren_accepts_her_offer_tells_p2_and_the_sale_stays_open() {
     assert_eq!(
         (sent, states),
         (
-            vec![(P2.to_owned(), WREN_S_NOTICE.to_owned())],
+            vec![(P2.to_owned(), WREN_S_ALERT.to_owned())],
             vec![SaleState::Open { marked_paid: true }]
         )
     );

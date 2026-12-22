@@ -24,8 +24,8 @@ Preconditions:
 - **Open the menu (`p1-wake`).** Run `$B say +910000000001 trade`. Asha gets `1. Buy`, `2. Check bitcoin price`, `3. Purchases`, `4. FAQ`, `5. More`, `0. Back to chat`. `buy` gets the same.
 - **Purchases (`p1-purchases`).** `3` gets `There are no purchases yet.` above the P1 menu.
 - **FAQ (`p1-faq`).** `4` gets `1. Premium`, `2. Privacy`, `3. SIP`, `0. Go back`. Then:
-  - `1`: `Your premium is your base premium plus a volume adjustment, and at least 1%.`, then FAQ.
-  - `2`: `This desk runs on my phone. Anything else stays a chat with me.`, then FAQ.
+  - `1`: `How your premium works`, `Your base premium is 2%. Your buys over 30 days adjust it, with the buy you are making included:`, five lines from `Under Rs. 5,000: +3%, so 5%` to `Above Rs. 50,000: −0.5%, so 1.5%`, `Your premium is never below 1%.`, `Your 30-day volume: Rs. 0`, `Your premium now: 5%`, then FAQ.
+  - `2`: `Privacy`, `This desk runs on my phone. It is an app on my device, not a cloud server.`, four lines that start with `•`, `You already trust me in person. I see your Signal number and the details of each purchase.`, then FAQ.
   - `3`: `A SIP is a recurring buy. Ask me and I'll set one up.`, then FAQ.
   - `9`: FAQ again. `0`: the P1 menu.
 - **More (`p1-more`).** `5` gets `1. Refer a friend`, `0. Go back`. `1` gets `To be implemented.` above More. `0`: the P1 menu.

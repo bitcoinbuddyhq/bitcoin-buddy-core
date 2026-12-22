@@ -36,89 +36,128 @@ const BUY: &str = "\
 
 const OTHER_AMOUNT: &str = "\
 Enter the amount, like 10,000.
+
 0. Go back";
 
 const NOT_ACCEPTED_AT_OTHER_AMOUNT: &str = "\
 That was not accepted.
 Enter the amount, like 10,000.
+
 0. Go back";
 
 const BUY_1: &str = "\
-Rs. 2,500 — 29,205 sats at Rs. 85,60,000 per bitcoin
+Amount: Rs. 2,500
+You receive: 29,205 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 85,60,000 per bitcoin
 Your premium: 7%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
 const BUY_2: &str = "\
-Rs. 5,000 — 59,523 sats at Rs. 84,00,000 per bitcoin
+Amount: Rs. 5,000
+You receive: 59,523 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 84,00,000 per bitcoin
 Your premium: 5%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
 const BUY_3: &str = "\
-Rs. 10,000 — 120,192 sats at Rs. 83,20,000 per bitcoin
+Amount: Rs. 10,000
+You receive: 120,192 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 83,20,000 per bitcoin
 Your premium: 4%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
 const BUY_4: &str = "\
-Rs. 25,000 — 301,204 sats at Rs. 83,00,000 per bitcoin
+Amount: Rs. 25,000
+You receive: 301,204 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 83,00,000 per bitcoin
 Your premium: 3.75%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
 const BUY_4_AT_BASE_PREMIUM_1_PERCENT: &str = "\
-Rs. 25,000 — 309,405 sats at Rs. 80,80,000 per bitcoin
+Amount: Rs. 25,000
+You receive: 309,405 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 80,80,000 per bitcoin
 Your premium: 1%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
 const OTHER_AMOUNT_50000: &str = "\
-Rs. 50,000 — 602,409 sats at Rs. 83,00,000 per bitcoin
+Amount: Rs. 50,000
+You receive: 602,409 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 83,00,000 per bitcoin
 Your premium: 3.75%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
 const OTHER_AMOUNT_46480: &str = "\
-Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
+Amount: Rs. 46,480
+You receive: 560,000 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 83,00,000 per bitcoin
 Your premium: 3.75%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
 const OTHER_AMOUNT_4860_AT_BASE_PREMIUM_5_PERCENT: &str = "\
-Rs. 4,860 — 56,250 sats at Rs. 86,40,000 per bitcoin
+Amount: Rs. 4,860
+You receive: 56,250 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 86,40,000 per bitcoin
 Your premium: 8%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
 const ADDRESS_PROMPT: &str = "\
 Enter your bitcoin address.
+
 0. Go back";
 
 const NO_PRICE: &str = "\
 There is no price now.
+
 2. Change amount
 0. Go back";
 
 const BELOW_THE_DEFAULT_MINIMUM_BUY: &str = "\
 That is below the default minimum buy of Rs. 1,000.
+
 2. Change amount
 0. Go back";
 
 const SATS_NOT_AVAILABLE: &str = "\
 Sats are not available for sale now.
+
 0. Go back";
 
 const NO_PRICE_ON_THE_P1_MAIN_MENU: &str = "\
 There is no price now.
+
 1. Buy
 2. Check bitcoin price
 3. Purchases
@@ -128,6 +167,7 @@ There is no price now.
 
 const SATS_NOT_AVAILABLE_ON_THE_P1_MAIN_MENU: &str = "\
 Sats are not available for sale now.
+
 1. Buy
 2. Check bitcoin price
 3. Purchases
@@ -139,8 +179,12 @@ const SECOND: i64 = 1_000;
 const MINUTE: i64 = 60 * SECOND;
 
 const BUY_1_AT_SPOT_6000000_WITH_THE_NEWER_LOT: &str = "\
-Rs. 2,500 — 38,940 sats at Rs. 64,20,000 per bitcoin
+Amount: Rs. 2,500
+You receive: 38,940 sats
+Spot: Rs. 60,00,000 per bitcoin
+Your price: Rs. 64,20,000 per bitcoin
 Your premium: 7%
+
 1. Confirm
 2. Change amount
 0. Go back";
@@ -152,14 +196,38 @@ const FAQ: &str = "\
 0. Go back";
 
 const FAQ_PREMIUM: &str = "\
-Your premium is your base premium plus a volume adjustment, and at least 1%.
+How your premium works
+
+Your base premium is 4%. Your buys over 30 days adjust it, with the buy you are making included:
+
+Under Rs. 5,000: +3%, so 7%
+Rs. 5,000 to under Rs. 10,000: +1%, so 5%
+Rs. 10,000 to under Rs. 25,000: no change, so 4%
+Rs. 25,000 to Rs. 50,000: −0.25%, so 3.75%
+Above Rs. 50,000: −0.5%, so 3.5%
+
+Your premium is never below 1%.
+
+Your 30-day volume: Rs. 0
+Your premium now: 7%
+
 1. Premium
 2. Privacy
 3. SIP
 0. Go back";
 
 const FAQ_PRIVACY: &str = "\
-This desk runs on my phone. Anything else stays a chat with me.
+Privacy
+
+This desk runs on my phone. It is an app on my device, not a cloud server.
+
+• Signal encrypts our messages end to end.
+• Your purchases stay in a database on my phone. If I back it up, the backup is encrypted.
+• Bitcoin sent to your wallet moves on-chain, where anyone can see the transaction.
+• Fiat goes to my account, and your bank or payment app can see it like any other transfer.
+
+You already trust me in person. I see your Signal number and the details of each purchase.
+
 1. Premium
 2. Privacy
 3. SIP
@@ -167,6 +235,7 @@ This desk runs on my phone. Anything else stays a chat with me.
 
 const FAQ_SIP: &str = "\
 A SIP is a recurring buy. Ask me and I'll set one up.
+
 1. Premium
 2. Privacy
 3. SIP
@@ -224,7 +293,7 @@ impl<O: PriceOracle> Chat<O> {
             p1: sender,
         };
         chat.walk(&[
-            "start",
+            "trade",
             "sip",
             "4 years",
             "Bitcoin only",
@@ -567,7 +636,7 @@ fn faq_on_the_p1_main_menu_shows_premium_privacy_and_sip() {
 }
 
 #[test]
-fn faq_1_shows_the_premium_answer_then_faq() {
+fn faq_1_shows_the_base_premium_each_volume_adjustment_the_30_day_volume_and_the_premium_now() {
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_p1_main_menu(&folder, NoSpot, wren());
     chat.walk(&["4"]);
@@ -575,7 +644,26 @@ fn faq_1_shows_the_premium_answer_then_faq() {
 }
 
 #[test]
-fn faq_2_shows_that_the_desk_runs_on_p2s_phone_then_faq() {
+fn faq_1_at_base_premium_1_percent_holds_the_two_negative_adjustments_at_1_percent() {
+    let folder = Folder::fresh();
+    let p1 = NewP1 {
+        base_premium: "1%".parse().unwrap(),
+        ..wren()
+    };
+    let mut chat = Chat::on_the_p1_main_menu(&folder, NoSpot, p1);
+    chat.walk(&["4"]);
+    let reply = chat.send("1").unwrap_or_default();
+    assert_eq!(
+        reply.lines().skip(7).take(2).collect::<Vec<_>>(),
+        [
+            "Rs. 25,000 to Rs. 50,000: −0.25%, so 1%",
+            "Above Rs. 50,000: −0.5%, so 1%"
+        ]
+    );
+}
+
+#[test]
+fn faq_2_shows_where_the_desk_runs_and_who_can_see_what_then_faq() {
     let folder = Folder::fresh();
     let mut chat = Chat::on_the_p1_main_menu(&folder, NoSpot, wren());
     chat.walk(&["4"]);

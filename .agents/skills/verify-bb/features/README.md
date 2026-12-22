@@ -5,7 +5,7 @@ This folder is the maintained source for verifying what P2 and P1s see in BB's S
 ## Baseline preconditions
 
 - Launch with `bb.sh launch --spot 9000000`, unless a recipe names other flags. Each run starts from an empty dev database.
-- P2 then picks the desk currency: `menu`, then `2` for Indian rupees ([desk.md](./desk.md)). Each baseline starts with that pick. The recipes are for a rupee desk.
+- P2 then picks the desk currency: `menu`, then `2` for Indian rupees, then `menu` again, which leaves the default minimum buy and the base premium range unset ([desk.md](./desk.md)). Each baseline starts with those three. The recipes are for a rupee desk.
 - `bb.sh doctor` exits 0.
 - P2 is `+910000000000`. P1s are `+910000000001` upward. Use only these seeded fixture numbers.
 - Never drive a `bitcoin-buddy dev` that this run did not launch.
@@ -67,10 +67,10 @@ P1:
 - [P1 menu](./p1-menu.md): wake words, FAQ, More, Purchases, Back to chat, and the no-reply rules.
 - [Buy](./buy.md): a buy from an open lot, I've paid, P2's Open sales, Confirm fiat, and the P1's Purchases.
 - [Buy variants](./buy-variants.md): other amounts, Change amount, custody, and each reply for an amount that opens no sale.
-- [Check bitcoin price](./check-price.md): spot, the P1's price, and their premium, or that there is no price.
+- [Check bitcoin price](./check-price.md): spot, the P1's price, their base premium, and their premium now, or that there is no price.
 
 P2, Desk and system:
 
-- [Desk, Reports, and Payouts](./desk.md): Status, payout batches, the custody-reserve payout, the rows not built yet, and Open sales with no sale.
+- [Desk, Reports, and Payouts](./desk.md): the setup of a fresh desk, Status, payout batches, the custody-reserve payout, the rows not built yet, and Open sales with no sale.
 - [Backups](./backups.md): the backup key and holder, Back up now, reminders, and the holder's `Backup` message.
 - [Restart, the data-folder lock, and restore](./system.md): screens and sales across a restart, the lock, and restore's refusals.

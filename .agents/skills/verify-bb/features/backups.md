@@ -24,7 +24,7 @@ Preconditions:
 - **Show (`backup-show`).** As P2: `menu`, `6`, `5`. P2 gets `Backup key: not set`, `Backup holder: not set`, `1. Backup key`, `2. Backup holder`, `3. Back up now`, `4. How to make a backup key`, `0. Go back`.
 - **Nothing set (`backup-now`).** `3` gets `No backup sent. Set the backup key and the backup holder in Desk → Backups.` above Backups.
 - **Help (`backup-help`).** `4` gets `Make the backup key on a computer, not this phone. Install age 1.3 or later from age-encryption.org, then run:`, `age-keygen -pq=false -o backup-key.txt`, a line about the public key, and `0. Go back`. `0` shows Backups.
-- **Holder (`backup-holder`).** `2` gets `Enter the backup holder's Signal number, with the country code.`. `+910000000000` gets `The backup holder must be another number.` above it. `+910000000002` gets `Backup holder set. Turn off disappearing messages in that chat.`, then Backups with `Backup holder: +910000000002`, then a separate message, `No backup sent. Set the backup key in Desk → Backups.`.
+- **Holder (`backup-holder`).** `2` gets `Enter the backup holder's Signal number, with the country code.`. `+910000000000` gets `The backup holder must be another number.` above it. `+91 00000 00002` gets `Backup holder set. Turn off disappearing messages in that chat.`, then Backups with `Backup holder: +910000000002`, then a separate message, `No backup sent. Set the backup key in Desk → Backups.`.
 - **Key (`backup-key`).** `1` gets `Enter the backup key, the age public key that starts with age1.`. Then:
   - `age1notakey`: `That was not accepted.` above the prompt.
   - `age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq5cu47z`, a key BB can't encrypt to: `That was not accepted.` above the prompt.

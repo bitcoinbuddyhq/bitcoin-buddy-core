@@ -37,6 +37,7 @@ const P1_MENU: &str = "\
 
 const NO_PURCHASES_YET: &str = "\
 There are no purchases yet.
+
 1. Buy
 2. Check bitcoin price
 3. Purchases
@@ -48,6 +49,7 @@ const ROW_OF_46480: &str = "Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bit
 
 const THE_ONE_PURCHASE: &str = "\
 Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin, 2 Nov 2026
+
 1. Next page
 2. Add from CSV
 3. Export to CSV
@@ -55,6 +57,7 @@ Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin, 2 Nov 2026
 
 const THE_ONE_REMAINING: &str = "\
 Rs. 1,001 — 11,693 sats at Rs. 85,60,000 per bitcoin, 1 Sep 2026
+
 1. Next page
 2. Add from CSV
 3. Export to CSV
@@ -283,8 +286,9 @@ fn a_purchase_whose_sale_opened_the_day_before_ends_in_the_date_p2_confirmed_the
 fn of_eleven_purchases_the_first_page_shows_the_newest_ten_newest_first() {
     let mut desk = Desk::with_eleven_purchases();
     let shown = desk.opens_purchases().unwrap();
-    let lines: Vec<_> = shown.lines().collect();
-    let (rows, menu) = lines.split_at(10);
+    let (rows, menu) = shown.split_once("\n\n").unwrap();
+    let rows: Vec<_> = rows.lines().collect();
+    let menu: Vec<_> = menu.lines().collect();
     let fiats = rows.iter().map(|row| row.split(" — ").next().unwrap());
     let newest_first = [
         "Rs. 46,480",
@@ -300,7 +304,7 @@ fn of_eleven_purchases_the_first_page_shows_the_newest_ten_newest_first() {
     ];
     assert_eq!(
         (rows[0], fiats.collect(), menu),
-        (ROW_OF_46480, Vec::from(newest_first), &MENU_ROWS[..])
+        (ROW_OF_46480, Vec::from(newest_first), Vec::from(MENU_ROWS))
     );
 }
 

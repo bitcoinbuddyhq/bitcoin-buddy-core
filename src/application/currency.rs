@@ -10,6 +10,7 @@ pub(super) struct Examples {
     pub(super) acquisition_price: &'static str,
     pub(super) base_price: &'static str,
     pub(super) fiat_account: &'static str,
+    pub(super) signal_number: &'static str,
 }
 
 const RUPEE_EXAMPLES: Examples = Examples {
@@ -20,6 +21,7 @@ const RUPEE_EXAMPLES: Examples = Examples {
     acquisition_price: "92,00,000",
     base_price: "95,00,000",
     fiat_account: "a UPI ID or NEFT bank details",
+    signal_number: "+91 00000 00000",
 };
 
 const DOLLAR_EXAMPLES: Examples = Examples {
@@ -30,6 +32,8 @@ const DOLLAR_EXAMPLES: Examples = Examples {
     acquisition_price: "92,000",
     base_price: "95,000",
     fiat_account: "a Zelle email or ACH bank details",
+    // Reserved for fiction.
+    signal_number: "+1 202 555 0123",
 };
 
 pub(super) const fn examples(currency: Currency) -> &'static Examples {

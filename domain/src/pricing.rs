@@ -11,7 +11,7 @@ use crate::p1::outside_buy_bounds;
 use crate::sale::completed_purchases_of;
 use crate::{BasePremium, P1Id};
 
-const MINIMUM_PREMIUM: Percent = Percent::whole(1);
+pub const MINIMUM_PREMIUM: Percent = Percent::whole(1);
 /// A kept spot this old is fetched again.
 const FETCH_AT_MILLIS: i64 = 5 * 60 * 1000;
 /// When a fetch gives no spot, a kept spot up to this old stands in.
@@ -54,15 +54,21 @@ pub fn spot_need(kept: Option<KeptSpot>, now: Time) -> SpotNeed {
 pub struct Priced {
     pub fiat: Fiat,
     pub premium: Percent,
-    /// Exact, not rounded to a whole fiat.
-    pub price: FiatPerBitcoin,
+    /// What the premium marks up: spot, or the lot's base price for an offer.
+    pub rate: FiatPerBitcoin,
 }
 
 impl Priced {
+    /// Exact, not rounded to a whole fiat.
+    #[must_use]
+    pub fn price(self) -> FiatPerBitcoin {
+        self.rate.marked_up(self.premium)
+    }
+
     /// The sats a sale of this fiat would take at this price, rounded down.
     #[must_use]
     pub fn sats(self) -> Sats {
-        self.fiat.sats_at(self.price)
+        self.fiat.sats_at(self.price())
     }
 }
 
@@ -73,7 +79,7 @@ pub enum NoSale {
     BelowDefaultMinimumBuy(Fiat),
     /// The named amount fits on no open lot, and it is above the maximum available.
     OversizedRequest {
-        maximum_available: Fiat,
+        maximum_available: Priced,
     },
     NoFreePaymentSlot {
         /// The fiat of each free payment slot that fits, once for each fiat, oldest lot first and
@@ -81,10 +87,7 @@ pub enum NoSale {
         free: Vec<Fiat>,
     },
     BelowBasePrice,
-    /// No lot is open, and at most one is offered.
     LotNotOpen,
-    /// No lot is open, and at least two are offered.
-    OnlyOfferedLots,
     /// A lot is open at this price, and the greatest amount that fits on any open lot is below the
     /// default minimum buy.
     NoMaximumAvailable,
@@ -96,6 +99,63 @@ pub struct Opening {
     pub priced: Priced,
     pub lot: LotId,
     pub fiat_account: FiatAccountId,
+}
+
+/// The trailing buy volumes that have one volume adjustment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Volumes {
+    Under(Fiat),
+    /// From the first, and under the second.
+    FromUnder(Fiat, Fiat),
+    /// From the first through the second.
+    Through(Fiat, Fiat),
+    Above(Fiat),
+}
+
+impl Volumes {
+    fn holds(self, volume: Fiat) -> bool {
+        match self {
+            Self::Under(end) => volume < end,
+            Self::FromUnder(start, end) => (start..end).contains(&volume),
+            Self::Through(start, last) => (start..=last).contains(&volume),
+            Self::Above(last) => volume > last,
+        }
+    }
+
+    fn least(self) -> Fiat {
+        match self {
+            Self::Under(_) => Fiat::default(),
+            Self::FromUnder(start, _) | Self::Through(start, _) => start,
+            Self::Above(last) => last.saturating_add(1.into()),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VolumeTier {
+    pub volumes: Volumes,
+    pub adjustment: SignedPercent,
+}
+
+fn volume_tiers(currency: Currency) -> [VolumeTier; 5] {
+    let [first, second, third, last] = currency.volume_adjustment_bounds();
+    let tier = |volumes, hundredths| VolumeTier {
+        volumes,
+        adjustment: SignedPercent::hundredths(hundredths),
+    };
+    [
+        tier(Volumes::Under(first), 300),
+        tier(Volumes::FromUnder(first, second), 100),
+        tier(Volumes::FromUnder(second, third), 0),
+        tier(Volumes::Through(third, last), -25),
+        tier(Volumes::Above(last), -50),
+    ]
+}
+
+fn volume_adjustment(trailing_buy_volume: Fiat, currency: Currency) -> SignedPercent {
+    let mut tiers = volume_tiers(currency).into_iter();
+    let tier = tiers.find(|tier| tier.volumes.holds(trailing_buy_volume));
+    tier.expect("a tier holds every volume").adjustment
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -126,15 +186,50 @@ impl P1Premium {
         }
     }
 
+    #[must_use]
+    pub const fn base_premium(self) -> Percent {
+        self.base_premium.get()
+    }
+
+    #[must_use]
+    pub const fn purchased_in_the_30_days(self) -> Fiat {
+        self.purchased_in_the_30_days
+    }
+
     /// The premium on `fiat`: the base premium plus the volume adjustment for the trailing buy
-    /// volume, and at least 1%.
+    /// volume, and at least [`MINIMUM_PREMIUM`].
     #[must_use]
     pub fn on(self, fiat: Fiat) -> Percent {
         let trailing_buy_volume = self.purchased_in_the_30_days.saturating_add(fiat);
-        let adjusted = self
-            .base_premium
-            .get()
-            .saturating_add_signed(volume_adjustment(trailing_buy_volume, self.currency));
+        self.adjusted(volume_adjustment(trailing_buy_volume, self.currency))
+    }
+
+    #[must_use]
+    pub fn current(self) -> Percent {
+        self.on(Fiat::default())
+    }
+
+    /// Each volume tier, lowest volumes first, with this P1's premium in it.
+    #[must_use]
+    pub fn tiers(self) -> [(VolumeTier, Percent); 5] {
+        volume_tiers(self.currency).map(|tier| (tier, self.adjusted(tier.adjustment)))
+    }
+
+    /// The least further fiat that brings the 30 days to a volume tier with a premium below
+    /// [`P1Premium::current`], and that premium. None when no volume tier has one.
+    #[must_use]
+    pub fn next_lower(self) -> Option<(Fiat, Percent)> {
+        let current = self.current();
+        let mut tiers = self.tiers().into_iter();
+        let (tier, premium) = tiers.find(|(_, premium)| *premium < current)?;
+        Some((
+            tier.volumes.least() - self.purchased_in_the_30_days,
+            premium,
+        ))
+    }
+
+    fn adjusted(self, adjustment: SignedPercent) -> Percent {
+        let adjusted = self.base_premium().saturating_add_signed(adjustment);
         adjusted.max(MINIMUM_PREMIUM)
     }
 }
@@ -147,11 +242,10 @@ struct P1Price {
 
 impl P1Price {
     fn of(self, fiat: Fiat) -> Priced {
-        let premium = self.premium.on(fiat);
         Priced {
             fiat,
-            premium,
-            price: self.rate.marked_up(premium),
+            premium: self.premium.on(fiat),
+            rate: self.rate,
         }
     }
 
@@ -202,12 +296,11 @@ impl P1Price {
 ///
 /// # Errors
 ///
-/// [`NoSale::NoSpot`] without a spot, else [`NoSale::LotNotOpen`] or [`NoSale::OnlyOfferedLots`]
-/// when no lot is open. Else, when `fiat` fits on no open lot: with a maximum available,
-/// [`NoSale::OversizedRequest`] above it, [`NoSale::BelowDefaultMinimumBuy`] below the default
-/// minimum buy, and [`NoSale::NoFreePaymentSlot`] otherwise; without one,
-/// [`NoSale::BelowBasePrice`] when its price is below the base price of every open lot, else
-/// [`NoSale::NoMaximumAvailable`].
+/// [`NoSale::NoSpot`] without a spot, else [`NoSale::LotNotOpen`] when no lot is open. Else, when
+/// `fiat` fits on no open lot: with a maximum available, [`NoSale::OversizedRequest`] above it,
+/// [`NoSale::BelowDefaultMinimumBuy`] below the default minimum buy, and
+/// [`NoSale::NoFreePaymentSlot`] otherwise; without one, [`NoSale::BelowBasePrice`] when its price
+/// is below the base price of every open lot, else [`NoSale::NoMaximumAvailable`].
 pub fn opening(
     premium: P1Premium,
     fiat: Fiat,
@@ -216,14 +309,9 @@ pub fn opening(
     lots: &[(LotId, Lot)],
 ) -> Result<Opening, NoSale> {
     let spot = spot.ok_or(NoSale::NoSpot)?;
-    let is = |state| move |(_, lot): &&(LotId, Lot)| lot.state() == state;
-    let open = || lots.iter().filter(is(LotState::Open));
+    let open = || lots.iter().filter(|(_, lot)| lot.state() == LotState::Open);
     if open().next().is_none() {
-        let offered = lots.iter().filter(is(LotState::Offered)).count();
-        return Err(match offered {
-            0 | 1 => NoSale::LotNotOpen,
-            _ => NoSale::OnlyOfferedLots,
-        });
+        return Err(NoSale::LotNotOpen);
     }
     let p1_price = P1Price {
         premium,
@@ -243,9 +331,9 @@ pub fn opening(
         .filter_map(|(_, lot)| p1_price.maximum_available_on(lot, minimum))
         .max();
     Err(match maximum_available {
-        Some(maximum_available) if maximum_available < fiat => {
-            NoSale::OversizedRequest { maximum_available }
-        }
+        Some(most) if most < fiat => NoSale::OversizedRequest {
+            maximum_available: p1_price.of(most),
+        },
         Some(_) if fiat < minimum.get() => NoSale::BelowDefaultMinimumBuy(minimum.get()),
         Some(_) => {
             let mut free = Vec::new();
@@ -256,7 +344,7 @@ pub fn opening(
             }
             NoSale::NoFreePaymentSlot { free }
         }
-        None if is_below_every_base_price(priced.price, open().map(|(_, lot)| lot)) => {
+        None if is_below_every_base_price(priced.price(), open().map(|(_, lot)| lot)) => {
             NoSale::BelowBasePrice
         }
         None => NoSale::NoMaximumAvailable,
@@ -264,9 +352,10 @@ pub fn opening(
 }
 
 fn fitting_account(priced: Priced, lot: &Lot, minimum: DefaultMinimumBuy) -> Option<FiatAccountId> {
+    let price = priced.price();
     let in_bounds = outside_buy_bounds(priced.fiat, minimum).is_none()
-        && !priced.price.is_below(lot.recorded().base_price)
-        && priced.fiat.buys_at_most(priced.price, lot.saleable_sats());
+        && !price.is_below(lot.recorded().base_price)
+        && priced.fiat.buys_at_most(price, lot.saleable_sats());
     in_bounds
         .then(|| lot.takes_p1_sale(priced.fiat, priced.sats()))
         .flatten()
@@ -311,24 +400,8 @@ pub fn price_default_minimum_buy<'l>(
     }
     .of(minimum.get());
     let open = lots.into_iter().filter(|lot| lot.state() == LotState::Open);
-    if is_below_every_base_price(priced.price, open) {
+    if is_below_every_base_price(priced.price(), open) {
         return Err(NoSale::BelowBasePrice);
     }
     Ok(priced)
-}
-
-fn volume_adjustment(trailing_buy_volume: Fiat, currency: Currency) -> SignedPercent {
-    let [
-        plus_one_from,
-        zero_from,
-        minus_a_quarter_from,
-        minus_a_quarter_through,
-    ] = currency.volume_adjustment_bounds();
-    SignedPercent::hundredths(match trailing_buy_volume {
-        volume if volume < plus_one_from => 300,
-        volume if volume < zero_from => 100,
-        volume if volume < minus_a_quarter_from => 0,
-        volume if volume <= minus_a_quarter_through => -25,
-        _ => -50,
-    })
 }

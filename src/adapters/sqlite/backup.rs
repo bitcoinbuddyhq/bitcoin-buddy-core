@@ -177,13 +177,14 @@ impl Write<'_> {
         Ok(())
     }
 
-    /// A restored database starts with a backup due at once, and with no send, no message BB had
-    /// read and not answered, and no screen.
+    /// A restored database starts with a backup due at once, and with no send, no announcement
+    /// whose result P2 has not had, no message BB had read and not answered, and no screen.
     pub(crate) fn forget_what_a_restore_drops(&mut self) -> Result<(), Error> {
         self.transaction
             .execute("UPDATE backup SET due_at = ?1", (AT_ONCE,))?;
         self.transaction.execute_batch(
             "DELETE FROM outbound;
+            DELETE FROM announcement_copy;
             DELETE FROM inbox;
             DELETE FROM screen;
             DELETE FROM awaiting_screen;",

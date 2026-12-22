@@ -19,11 +19,12 @@ const SECOND_DEPOSIT_ADDRESS: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq
 
 const COMMENT_MENU: &str = "\
 6/7 Add a comment? You can skip it.
+
 1. Enter
 2. Skip
 0. Go back";
 
-const COMMENT_PROMPT: &str = "6/7 Enter the comment.\n0. Go back";
+const COMMENT_PROMPT: &str = "6/7 Enter the comment.\n\n0. Go back";
 
 const CONFIRM_WITH_THE_DEPOSIT_ADDRESS: &str = "\
 7/7 Confirm this lot.
@@ -35,11 +36,13 @@ Fiat account: p2-lot@fixture
 Not offered
 No comment
 Deposit address: bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh
+
 1. Confirm
 0. Go back";
 
 const NO_DEPOSIT_ADDRESS: &str = "\
 7/7 Electrum gave no deposit address.
+
 1. Retry
 0. Go back";
 

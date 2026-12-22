@@ -716,7 +716,7 @@ fn the_weekly_batch_includes_both_sales_after_pay_now_signed_nothing() {
                 add(AAAA),
                 broadcast(AAAA)
             ],
-            "Choose the payout batch to open.\n1. Lot 1 — 100,000 sats\n0. Go back"
+            "Choose the payout batch to open.\n\n1. Lot 1 — 100,000 sats\n0. Go back"
         )
     );
 }
@@ -760,7 +760,7 @@ fn a_batch_falling_due_includes_the_same_lot_s_unsigned_allocation() {
         ),
         (
             vec![sign(&[(AR0S, 50_000), (XY2K, 50_000)])],
-            "Choose the payout batch to open.\n1. Lot 1 — 100,000 sats\n0. Go back"
+            "Choose the payout batch to open.\n\n1. Lot 1 — 100,000 sats\n0. Go back"
         )
     );
 }
@@ -828,7 +828,7 @@ fn a_batch_falling_due_is_signed_and_listed_before_a_batch_being_retried() {
                 sign(&[(AR0S, 50_000)]),
                 sign(&[(XY2K, 50_000)])
             ],
-            "Choose the payout batch to open.\n1. Lot 2 — 50,000 sats\n2. Lot 1 — 50,000 sats\n0. Go back"
+            "Choose the payout batch to open.\n\n1. Lot 2 — 50,000 sats\n2. Lot 1 — 50,000 sats\n0. Go back"
         )
     );
 }
@@ -876,7 +876,7 @@ fn at_start_the_batch_falling_due_is_signed_and_listed_before_the_batch_that_fel
                 add(BBBB),
                 broadcast(BBBB)
             ],
-            "Choose the payout batch to open.\n1. Lot 2 — 50,000 sats\n2. Lot 1 — 50,000 sats\n0. Go back"
+            "Choose the payout batch to open.\n\n1. Lot 2 — 50,000 sats\n2. Lot 1 — 50,000 sats\n0. Go back"
         )
     );
 }

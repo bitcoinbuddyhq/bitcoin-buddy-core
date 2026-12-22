@@ -36,11 +36,13 @@ const PAYOUTS: &str = "\
 
 const THE_LIST: &str = "\
 Choose the custody-reserve payout to open.
+
 1. Lot 1 — 320,000 sats
 0. Go back";
 
 const ADDRESS_PROMPT: &str = "\
 Enter lot 1's reserve address, a new address outside the inventory wallet.
+
 0. Go back";
 
 const CONFIRM_ADDRESS: &str = "\
@@ -49,6 +51,7 @@ bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
 Custodial sats: 320,000
 Send-later sats: 0
 Acquisition fee: none
+
 1. Confirm
 0. Go back";
 
@@ -59,6 +62,7 @@ Custodial sats: 320,000
 Send-later sats: 0
 Acquisition fee: none
 Confirm returns this payout. Its address and the acquisition fee cannot change after that.
+
 1. Confirm
 0. Go back";
 
@@ -69,6 +73,7 @@ Custodial sats: 320,000
 Send-later sats: 0
 Acquisition fee: none
 Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+
 1. Change the reserve address
 0. Go back";
 
@@ -78,6 +83,7 @@ Custodial sats: 320,000
 Send-later sats: 0
 Acquisition fee: none
 Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+
 1. Acknowledge
 0. Go back";
 
@@ -87,6 +93,7 @@ Custodial sats: 320,000
 Send-later sats: 0
 Acquisition fee: 30,000 sats
 Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+
 1. Acknowledge
 0. Go back";
 
@@ -97,6 +104,7 @@ Custodial sats: 320,000
 Send-later sats: 0
 Acquisition fee: none
 Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+
 1. Acknowledge
 0. Go back";
 
@@ -106,34 +114,40 @@ Custodial sats: 0
 Send-later sats: 1,000,000
 Acquisition fee: none
 Reserve address: bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4
+
 1. Acknowledge
 0. Go back";
 
 const FEE_PROMPT: &str = "\
 Enter the on-chain fee in sats.
+
 0. Go back";
 
 const CONFIRM_FEE: &str = "\
 Acknowledge this custody-reserve payout of lot 1.
 Custody-reserve payout: 320,000 sats
 On-chain fee: 1,000 sats
+
 2. Confirm
 0. Go back";
 
 const THE_LIST_OF_TWO_LOTS: &str = "\
 Choose the custody-reserve payout to open.
+
 1. Lot 1 — 320,000 sats
 2. Lot 2 — 1,000,000 sats
 0. Go back";
 
 const THE_LIST_OF_LOT_2: &str = "\
 Choose the custody-reserve payout to open.
+
 1. Lot 2 — 1,000,000 sats
 0. Go back";
 
 const WREN_S_BATCH: &str = "\
 Lot 1 — payout batch of 560,000 sats
 bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh — 560,000 sats
+
 1. Acknowledge
 2. Mark one paid
 3. Payment failed
@@ -143,6 +157,7 @@ const CONFIRM_WREN_S_FEE: &str = "\
 Acknowledge this payout batch of lot 1.
 Payout batch: 560,000 sats
 On-chain fee: 2,000 sats
+
 2. Confirm
 0. Go back";
 
@@ -197,7 +212,7 @@ fn not_accepted(screen: &str) -> String {
 }
 
 fn no_payout() -> String {
-    format!("There is no custody-reserve payout.\n{PAYOUTS}")
+    format!("There is no custody-reserve payout.\n\n{PAYOUTS}")
 }
 
 fn address_recorded(desk: &Desk) -> Option<String> {
@@ -378,6 +393,7 @@ fn acknowledging_wren_s_batch_says_the_custody_reserve_payout_is_returned() {
     let expected = format!(
         "Payout batch of 560,000 sats acknowledged.\n\
          Custody-reserve payout of 320,000 sats returned. It is in Payouts.\n\
+         \n\
          {PAYOUTS}"
     );
     assert_eq!((reply, how_many_returned(&desk)), (expected, 1));
@@ -453,7 +469,7 @@ fn confirm_acknowledges_the_payout_with_1000_sats_locks_the_lot_and_none_is_coun
             shown(&mut desk, "2 2")
         ),
         (
-            format!("Custody-reserve payout of 320,000 sats acknowledged.\n{PAYOUTS}"),
+            format!("Custody-reserve payout of 320,000 sats acknowledged.\n\n{PAYOUTS}"),
             Some(1_000.into()),
             LotState::Locked,
             Some("2. Payouts (0)"),
@@ -556,7 +572,10 @@ fn when_the_payout_is_acknowledged_with_3000_sats_under_the_fee_confirm_2_is_not
     let reply = shown(&mut desk, "2");
     assert_eq!(
         (reply, desk.lot().payout(payout).unwrap().onchain_fee()),
-        (not_accepted(PAYOUTS), Some(3_000.into()))
+        (
+            format!("That was not accepted.\n\n{PAYOUTS}"),
+            Some(3_000.into())
+        )
     );
 }
 
@@ -656,11 +675,12 @@ fn a_restart_before_every_message_from_payouts_to_the_acknowledgement_of_the_cus
     let returned = format!(
         "Payout batch of 560,000 sats acknowledged.\n\
          Custody-reserve payout of 320,000 sats returned. It is in Payouts.\n\
+         \n\
          {PAYOUTS}"
     );
     let recorded = format!("Reserve address recorded.\n{NOT_RETURNED_YET}");
-    let batches = "Choose the payout batch to open.\n1. Lot 1 — 560,000 sats\n0. Go back";
-    let acknowledged = format!("Custody-reserve payout of 320,000 sats acknowledged.\n{PAYOUTS}");
+    let batches = "Choose the payout batch to open.\n\n1. Lot 1 — 560,000 sats\n0. Go back";
+    let acknowledged = format!("Custody-reserve payout of 320,000 sats acknowledged.\n\n{PAYOUTS}");
     let messages = [
         ("2", THE_LIST),
         ("1", ADDRESS_PROMPT),

@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 
 use super::{
-    NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, below_default_minimum_buy, is_digit,
-    number, p1_premium, priced_line,
+    GO_BACK, NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, ScreenText,
+    above_maximum_buy, below_default_minimum_buy, is_digit, number, p1_premium, spot_line,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::SpotSource;
@@ -25,26 +25,15 @@ const NO_SALE_ROWS: &str = "\
 2. Change amount
 0. Go back";
 
-const GO_BACK: &str = "0. Go back";
-
-pub(super) const ADDRESS_PROMPT: &str = "\
-Enter your bitcoin address.
-0. Go back";
-
 const PAY_ROWS: &str = "\
 1. I've paid
 2. Cancel";
 
 const SATS_NOT_AVAILABLE: &str = "Sats are not available for sale now.";
 
-const LOT_NOT_OPEN: &str = "The lot is not open.";
-
-const NO_MAXIMUM_AVAILABLE: &str = "There is no maximum available.";
+const CANNOT_FILL: &str = "I can't fill this right now. Try a smaller amount, or check back later.";
 
 const NO_FREE_PAYMENT_SLOT: &str = "That amount is no free payment slot. The free ones are:";
-
-const ADD_LIQUIDITY: &str =
-    "Sats are not available for sale now. Add liquidity by recording an open lot.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Screen {
@@ -89,11 +78,10 @@ pub(super) fn open(
             | NoSale::OversizedRequest { .. }
             | NoSale::NoFreePaymentSlot { .. }
             | NoSale::LotNotOpen
-            | NoSale::OnlyOfferedLots
             | NoSale::NoMaximumAvailable),
         ) => panic!("the default minimum buy is priced without a lot, not {why:?}"),
     };
-    let reply = format!("{line}\n{P1_MAIN_MENU}");
+    let reply = ScreenText::new(line, P1_MAIN_MENU);
     Ok(P1Answer::replies(Some(P1Screen::Main), reply))
 }
 
@@ -137,7 +125,7 @@ impl Screen {
             }
             (Self::OtherAmount, _) => {
                 let prompt = other_amount(write.desk_currency()?);
-                P1Answer::replies(open(), format!("{NOT_ACCEPTED}\n{prompt}"))
+                P1Answer::replies(open(), prompt.below(NOT_ACCEPTED))
             }
             (Self::Price(Ok(shown)), "1") => {
                 let address = shown.accepted_address.clone();
@@ -145,7 +133,7 @@ impl Screen {
             }
             (Self::Address(priced), _) => match text.parse() {
                 Ok(address) => confirm(*priced, Some(address), sender, write, oracle)?,
-                Err(_) => P1Answer::replies(open(), format!("{NOT_ACCEPTED}\n{ADDRESS_PROMPT}")),
+                Err(_) => P1Answer::replies(open(), address_prompt().below(NOT_ACCEPTED)),
             },
             (Self::Pay(_), "1") => {
                 sale::mark_paid(write, sender, oracle.now)?;
@@ -156,7 +144,7 @@ impl Screen {
                     let fiat = write.desk_currency()?.show(cancelled.fiat);
                     let reply =
                         format!("You cancelled your sale of {fiat}.\ntrade or buy opens the menu");
-                    P1Answer::replies(None, reply)
+                    P1Answer::replies(None, ScreenText::new(reply, ""))
                 }
                 None => shows_open_sale_or_main(sender, write)?,
             },
@@ -172,38 +160,58 @@ impl Screen {
         }))
     }
 
-    pub(super) fn show(&self, currency: Currency) -> String {
+    pub(super) fn show(&self, currency: Currency) -> ScreenText {
         match self {
             Self::Amounts => {
                 let rows = (1..).zip(currency.buy_amounts()).map(|(row, fiat)| {
                     let fiat = currency.show(fiat);
                     format!("{row}. {fiat}\n")
                 });
-                format!("{}5. Other amount\n0. Go back", rows.collect::<String>())
+                let rows = rows.collect::<String>();
+                ScreenText::new("", format!("{rows}5. Other amount\n{GO_BACK}"))
             }
             Self::OtherAmount => other_amount(currency),
-            Self::Price(Ok(PriceShown { priced, .. })) => format!(
-                "{}\nYour premium: {}\n{PRICE_ROWS}",
-                priced_line(priced.fiat, priced.sats(), priced.price, currency),
-                priced.premium,
-            ),
-            Self::Address(_) => ADDRESS_PROMPT.to_owned(),
-            Self::Pay(Paying { fiat, account, .. }) => {
-                format!("Pay {} to {account}.\n{PAY_ROWS}", currency.show(*fiat))
+            Self::Price(Ok(PriceShown { priced, .. })) => {
+                let above = format!(
+                    "Amount: {}\nYou receive: {} sats\n{}\nYour price: {} per bitcoin\n\
+                    Your premium: {}",
+                    currency.show(priced.fiat),
+                    priced.sats(),
+                    spot_line(priced.rate, currency),
+                    currency.show(priced.price().nearest_per_bitcoin()),
+                    priced.premium,
+                );
+                ScreenText::new(above, PRICE_ROWS)
             }
-            Self::Paid(Paying { fiat, account, .. }) => format!(
-                "You marked I've paid {} to {account}. I'll confirm once it arrives.",
-                currency.show(*fiat)
-            ),
+            Self::Address(_) => address_prompt(),
+            Self::Pay(Paying { fiat, account, .. }) => {
+                let above = format!("Pay {} to {account}.", currency.show(*fiat));
+                ScreenText::new(above, PAY_ROWS)
+            }
+            Self::Paid(Paying { fiat, account, .. }) => {
+                let fiat = currency.show(*fiat);
+                let message = format!(
+                    "⏳ Waiting for me to confirm your {fiat} to {account}.\n\n\
+                    This may take a few minutes to a few hours. You'll get a message when I \
+                    confirm it."
+                );
+                ScreenText::new(message, "")
+            }
             Self::Price(Err(why)) => {
                 let line = match why {
                     NoSale::NoSpot => NO_PRICE.to_owned(),
                     NoSale::BelowDefaultMinimumBuy(least) => {
                         below_default_minimum_buy(*least, currency)
                     }
+                    NoSale::OversizedRequest { maximum_available }
+                        if is_the_maximum_buy(*maximum_available, currency) =>
+                    {
+                        above_maximum_buy(maximum_available.fiat, currency)
+                    }
                     NoSale::OversizedRequest { maximum_available } => format!(
-                        "That is above the maximum available of {}.",
-                        currency.show(*maximum_available)
+                        "{CANNOT_FILL}\nAvailable now: {} sats, for {}",
+                        maximum_available.sats(),
+                        currency.show(maximum_available.fiat),
                     ),
                     NoSale::NoFreePaymentSlot { free } => {
                         let free = free
@@ -211,18 +219,15 @@ impl Screen {
                             .map(|fiat| format!("\n{}", currency.show(*fiat)));
                         format!("{NO_FREE_PAYMENT_SLOT}{}", free.collect::<String>())
                     }
-                    NoSale::BelowBasePrice | NoSale::OnlyOfferedLots => {
-                        SATS_NOT_AVAILABLE.to_owned()
-                    }
-                    NoSale::LotNotOpen => LOT_NOT_OPEN.to_owned(),
-                    NoSale::NoMaximumAvailable => NO_MAXIMUM_AVAILABLE.to_owned(),
+                    NoSale::BelowBasePrice => SATS_NOT_AVAILABLE.to_owned(),
+                    NoSale::LotNotOpen | NoSale::NoMaximumAvailable => CANNOT_FILL.to_owned(),
                 };
                 let rows = if offers_change_amount(why) {
                     NO_SALE_ROWS
                 } else {
                     GO_BACK
                 };
-                format!("{line}\n{rows}")
+                ScreenText::new(line, rows)
             }
         }
     }
@@ -254,7 +259,7 @@ impl Screen {
             }
             Self::Price(Err(NoSale::OversizedRequest { maximum_available })) => json!({
                 "no sale": "oversized request",
-                "maximum available": maximum_available.get(),
+                "maximum available": encode_priced(*maximum_available),
             }),
             Self::Price(Err(NoSale::NoFreePaymentSlot { free })) => json!({
                 "no sale": "no free payment slot",
@@ -263,8 +268,7 @@ impl Screen {
             Self::Price(Err(NoSale::BelowBasePrice)) => {
                 json!({ "no sale": "below the base price" })
             }
-            Self::Price(Err(NoSale::LotNotOpen)) => json!({ "no sale": "the lot is not open" }),
-            Self::Price(Err(NoSale::OnlyOfferedLots)) => json!({ "no sale": "only offered lots" }),
+            Self::Price(Err(NoSale::LotNotOpen)) => json!({ "no sale": "no lot is open" }),
             Self::Price(Err(NoSale::NoMaximumAvailable)) => {
                 json!({ "no sale": "no maximum available" })
             }
@@ -312,7 +316,7 @@ impl Screen {
                 Err(NoSale::BelowDefaultMinimumBuy(whole(&row, "bound")?.into()))
             }
             Some(Some("oversized request")) => Err(NoSale::OversizedRequest {
-                maximum_available: whole(&row, "maximum available")?.into(),
+                maximum_available: decode_priced(row.get("maximum available")?)?,
             }),
             Some(Some("no free payment slot")) => {
                 let free = row.get("free")?.as_array()?.iter();
@@ -322,8 +326,7 @@ impl Screen {
                 })
             }
             Some(Some("below the base price")) => Err(NoSale::BelowBasePrice),
-            Some(Some("the lot is not open")) => Err(NoSale::LotNotOpen),
-            Some(Some("only offered lots")) => Err(NoSale::OnlyOfferedLots),
+            Some(Some("no lot is open")) => Err(NoSale::LotNotOpen),
             Some(Some("no maximum available")) => Err(NoSale::NoMaximumAvailable),
             Some(_) => return None,
         };
@@ -372,7 +375,7 @@ pub(super) fn encode_priced(priced: Priced) -> Value {
     json!({
         "fiat": priced.fiat.get(),
         "premium": priced.premium.to_string(),
-        "price": encode_rate(priced.price),
+        "rate": encode_rate(priced.rate),
     })
 }
 
@@ -380,7 +383,7 @@ pub(super) fn decode_priced(row: &Value) -> Option<Priced> {
     Some(Priced {
         fiat: row.get("fiat")?.as_u64()?.into(),
         premium: row.get("premium")?.as_str()?.parse().ok()?,
-        price: decode_rate(row.get("price")?)?,
+        rate: decode_rate(row.get("rate")?)?,
     })
 }
 
@@ -411,7 +414,7 @@ fn confirm(
         }
         SaleOutcome::AddressNeeded => shows(Screen::Address(priced)),
         SaleOutcome::PriceMoved(moved) => shows(Screen::shown(moved, address)),
-        SaleOutcome::NoSale(why) => no_sale_alerting_p2(why, write)?,
+        SaleOutcome::NoSale(why) => no_sale_alerting_p2(why, priced.fiat, sender, write)?,
     })
 }
 
@@ -429,26 +432,64 @@ fn price(
     let opening = pricing::opening(premium, fiat, minimum, spot, &lots);
     Ok(match opening {
         Ok(opening) => shows(Screen::shown(opening.priced, None)),
-        Err(why) => no_sale_alerting_p2(why, write)?,
+        Err(why) => no_sale_alerting_p2(why, fiat, sender, write)?,
     })
 }
 
-fn no_sale_alerting_p2(why: NoSale, write: &mut Write<'_>) -> Result<P1Answer<'static>, Error> {
-    if why == NoSale::OnlyOfferedLots
+fn no_sale_alerting_p2(
+    why: NoSale,
+    fiat: Fiat,
+    sender: &SignalNumber,
+    write: &mut Write<'_>,
+) -> Result<P1Answer<'static>, Error> {
+    let currency = write.desk_currency()?;
+    if let Some(shortage) = shortage(&why, currency)
         && let Some(p2) = write.p2()?
     {
-        write.queue(&p2, ADD_LIQUIDITY, None)?;
+        let p1 = write.p1(sender)?;
+        let nickname = p1.expect("the menu answers only an active P1").nickname;
+        let fiat = currency.show(fiat);
+        let notice = format!(
+            "{nickname} wants to buy {fiat}, and {shortage}. Record an open lot in Inventory."
+        );
+        write.queue(&p2, &notice, None)?;
     }
     Ok(shows(Screen::Price(Err(why))))
 }
 
-fn other_amount(currency: Currency) -> String {
+fn shortage(why: &NoSale, currency: Currency) -> Option<&'static str> {
+    match why {
+        NoSale::LotNotOpen => Some("no lot is open"),
+        NoSale::OversizedRequest { maximum_available }
+            if is_the_maximum_buy(*maximum_available, currency) =>
+        {
+            None
+        }
+        NoSale::OversizedRequest { .. } | NoSale::NoMaximumAvailable => {
+            Some("no open lot has room for it")
+        }
+        NoSale::NoSpot
+        | NoSale::BelowDefaultMinimumBuy(_)
+        | NoSale::NoFreePaymentSlot { .. }
+        | NoSale::BelowBasePrice => None,
+    }
+}
+
+fn is_the_maximum_buy(maximum_available: Priced, currency: Currency) -> bool {
+    maximum_available.fiat == currency.maximum_buy()
+}
+
+fn other_amount(currency: Currency) -> ScreenText {
     let like = examples(currency).fiat_amount;
-    format!("Enter the amount, like {like}.\n0. Go back")
+    ScreenText::new(format!("Enter the amount, like {like}."), GO_BACK)
+}
+
+pub(super) fn address_prompt() -> ScreenText {
+    ScreenText::new("Enter your bitcoin address.", GO_BACK)
 }
 
 const fn offers_change_amount(why: &NoSale) -> bool {
-    !matches!(why, NoSale::BelowBasePrice | NoSale::OnlyOfferedLots)
+    !matches!(why, NoSale::BelowBasePrice)
 }
 
 fn row(text: &str, currency: Currency) -> Option<Fiat> {
