@@ -36,12 +36,14 @@ const MINUTE: Duration = Duration::from_secs(60);
 
 const ADDRESS_PROMPT: &str = "\
 Enter your bitcoin address.
+
 0. Go back";
 
 const EXPIRED_ABOVE_WREN_S_OFFER: &str = "\
 The offer has expired.
 Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Accept
 0. Back";
 
