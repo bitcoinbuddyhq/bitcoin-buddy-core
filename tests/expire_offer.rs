@@ -1,6 +1,7 @@
 #[expect(dead_code, reason = "these cases run with the Electrum plugin off")]
 mod case_desk;
 mod onboarded;
+mod rate_png;
 mod sends;
 mod support;
 
@@ -17,9 +18,10 @@ use bitcoin_buddy::domain::fiat_account::FiatAccountId;
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotEvent, LotId, LotState, NoAcceptance, SaleState, Sending, Time,
 };
-use bitcoin_buddy::domain::{File, NewP1, SendFile, SignalNumber};
+use bitcoin_buddy::domain::{NewP1, SendFile, SignalNumber};
 use case_desk::{Desk, P2, WREN};
 use onboarded::add_onboarded;
+use rate_png::rate_png;
 use sends::{answer_sends_until, answer_sends_with_files};
 use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout};
@@ -27,8 +29,6 @@ use tokio::time::{sleep, timeout};
 const CID: &str = "+910000000012";
 const BEA: &str = "+910000000002";
 const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
-
-const RATE_PNG_ID: &str = "9bd8f2c1.png";
 
 const WAIT: Duration = Duration::from_secs(4);
 const QUIET: Duration = Duration::from_secs(2);
@@ -130,12 +130,7 @@ impl Desk {
 }
 
 fn expired_above_wren_s_offer() -> Reply {
-    let rate_png = File {
-        id: RATE_PNG_ID.to_owned(),
-        name: "rate.png".to_owned(),
-        content_type: "image/png".to_owned(),
-    };
-    let file = Some(SendFile::Held(rate_png));
+    let file = Some(SendFile::Held(rate_png()));
     (EXPIRED_ABOVE_WREN_S_OFFER.to_owned(), file)
 }
 
@@ -430,7 +425,7 @@ fn serve(signal: SignalCli, desk: &Desk, clock: &FakeClock) -> Bot {
 
 async fn fake_signal_cli_with_rate_png() -> Result<FakeSignalCli, Box<dyn Error>> {
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, P2.parse()?).await?;
-    fake.hold_attachment(RATE_PNG_ID, b"rate");
+    fake.hold_attachment(&rate_png().id, b"rate");
     Ok(fake)
 }
 
