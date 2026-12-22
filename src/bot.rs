@@ -55,16 +55,20 @@ pub async fn serve(
     loop {
         let now = clock.now();
         let poll_first = !nothing_waits && sale_expiry_from <= now;
-        let expire_from = (!poll_first).then_some(sale_expiry_from);
-        let mut wake = clock_step(&mut bb, now, expire_from, &mut broadcast_again)?;
-        if !poll_first && in_flight.is_none() {
-            match bb.due(now)? {
-                Due::Send(send) => {
-                    signal.post(send.to(), send.body(), send.file()).await?;
-                    in_flight = Some(InFlight::Send(Box::new(send)));
+        let mut wake = None;
+        if !poll_first {
+            wake = clock_step(&mut bb, now, Some(sale_expiry_from), &mut broadcast_again)?;
+            wake = wake.into_iter().chain(bb.backup_due(now)?).min();
+            let another_is_due = wake.is_some_and(|due| due <= clock.now());
+            if !another_is_due && in_flight.is_none() {
+                match bb.due(now)? {
+                    Due::Send(send) => {
+                        signal.post(send.to(), send.body(), send.file()).await?;
+                        in_flight = Some(InFlight::Send(Box::new(send)));
+                    }
+                    Due::At(time) => wake = Some(wake.map_or(time, |due| due.min(time))),
+                    Due::Nothing => {}
                 }
-                Due::At(time) => wake = Some(wake.map_or(time, |due| due.min(time))),
-                Due::Nothing => {}
             }
         }
         nothing_waits = false;
@@ -116,8 +120,9 @@ pub async fn serve(
     }
 }
 
-/// Run each clock command but the outbound queue's, in the order `docs/spec/clock.md` gives, and
-/// return their next wake time.
+/// Run each clock command but the backup's and the outbound queue's, in the order
+/// `docs/spec/clock.md` gives, and return their next wake time. Sale expiry runs only from
+/// `sale_expiry_from`.
 fn clock_step(
     bb: &mut Bb<impl ElectrumRpc>,
     now: Time,
@@ -133,8 +138,7 @@ fn clock_step(
         *broadcast_again = bb.broadcast_again(now)?;
     }
     let payouts = bb.payouts_due(now)?;
-    let backup = bb.backup_due(now)?;
-    let wakes = [offer_expiry, sale_expiry, *broadcast_again, payouts, backup];
+    let wakes = [offer_expiry, sale_expiry, *broadcast_again, payouts];
     Ok(wakes.into_iter().flatten().min())
 }
 
