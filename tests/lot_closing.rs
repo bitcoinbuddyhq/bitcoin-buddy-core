@@ -8,7 +8,7 @@ use bitcoin_buddy::dev::FixedSpot;
 use bitcoin_buddy::domain::fiat_account::FiatAccountId;
 use bitcoin_buddy::domain::lot::{CustodyMode, ExternalSale, Lot, LotId, LotState, Sending, Time};
 use bitcoin_buddy::domain::money::Fiat;
-use bitcoin_buddy::domain::pricing::{NoSale, Priced};
+use bitcoin_buddy::domain::pricing::NoSale;
 use bitcoin_buddy::domain::{NewIntroduction, NewP1};
 use per_bitcoin::per_bitcoin;
 use support::Folder;
@@ -135,9 +135,8 @@ fn premium_and_price(outcome: Option<&SaleOutcome>) -> (String, Option<u64>) {
     let Some(SaleOutcome::Opened { priced, .. }) = outcome else {
         panic!("no sale opened: {outcome:?}");
     };
-    let Priced { premium, price, .. } = priced;
-    let price = price.whole_per_bitcoin().map(Fiat::get);
-    (premium.to_string(), price)
+    let price = priced.price().whole_per_bitcoin().map(Fiat::get);
+    (priced.premium.to_string(), price)
 }
 
 /// Each open sale's fiat and sale allocation, then reserved fiat, recovered fiat, and the state.

@@ -128,6 +128,9 @@ The fiat of one P1's completed purchases counted toward a sale or an offer, plus
 **Volume adjustment**:
 The change trailing buy volume adds to a base premium.
 
+**Volume tier**:
+The trailing buy volumes that have one volume adjustment.
+
 **Premium**:
 The rate that prices a sale a P1 opens and an offer: that P1's base premium plus the volume adjustment, and at least 1%.
 _Avoid_: spread, markup

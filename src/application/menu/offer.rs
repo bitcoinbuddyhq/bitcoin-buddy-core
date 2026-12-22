@@ -99,7 +99,7 @@ impl Screen {
             return address_prompt();
         }
         let line =
-            |priced: &Priced| priced_line(priced.fiat, priced.sats(), priced.price, currency);
+            |priced: &Priced| priced_line(priced.fiat, priced.sats(), priced.price(), currency);
         let base_price = currency.show(self.base_price.nearest_per_bitcoin());
         let base_price = format!("Base price: {base_price} per bitcoin");
         match &self.offered {

@@ -67,7 +67,7 @@ P1:
 - [P1 menu](./p1-menu.md): wake words, FAQ, More, Purchases, Back to chat, and the no-reply rules.
 - [Buy](./buy.md): a buy from an open lot, I've paid, P2's Open sales, Confirm fiat, and the P1's Purchases.
 - [Buy variants](./buy-variants.md): other amounts, Change amount, custody, and each reply for an amount that opens no sale.
-- [Check bitcoin price](./check-price.md): spot, the P1's price, and their premium, or that there is no price.
+- [Check bitcoin price](./check-price.md): spot, the P1's price, their base premium, and their premium now, or that there is no price.
 
 P2, Desk and system:
 

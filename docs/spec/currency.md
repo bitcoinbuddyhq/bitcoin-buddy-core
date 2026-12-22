@@ -117,8 +117,9 @@ Given the dollar lot open, spot 80,000 per bitcoin, and a P1 with base premium 4
 
 ```
 Spot: $80,000 per bitcoin
-Your price: $85,600 per bitcoin
-Your premium: 7%
+Your price: $83,200 per bitcoin, at your base premium
+Base premium: 4%
+Premium now: 7%, on a 30-day volume of $0
 
 1. Buy
 2. Check bitcoin price
@@ -139,7 +140,9 @@ P1 main `1` shows:
 0. Go back
 ```
 
-Buy `1` shows `$50 — 58,411 sats at $85,600 per bitcoin` and `Your premium: 7%`. Buy `2` shows `$100 — 119,047 sats at $84,000 per bitcoin` and `Your premium: 5%`. Buy `3` shows `$200 — 240,384 sats at $83,200 per bitcoin` and `Your premium: 4%`. Buy `4` shows `$500 — 602,409 sats at $83,000 per bitcoin` and `Your premium: 3.75%`. Other amount prompts `Enter the amount, like 200.` `1000` shows `$1,000 — 1,204,819 sats at $83,000 per bitcoin`. `1001` says `That is above the maximum available of $1,000.`, with `2. Change amount` and `0. Go back` on the lines below it.
+Buy `1` shows `Amount: $50`, `You receive: 58,411 sats`, `Spot: $80,000 per bitcoin`, `Your price: $85,600 per bitcoin`, and `Your premium: 7%`. Each other amount shows that spot too. Buy `2` shows `Amount: $100`, `You receive: 119,047 sats`, `Your price: $84,000 per bitcoin`, and `Your premium: 5%`. Buy `3` shows `Amount: $200`, `You receive: 240,384 sats`, `Your price: $83,200 per bitcoin`, and `Your premium: 4%`. Buy `4` shows `Amount: $500`, `You receive: 602,409 sats`, `Your price: $83,000 per bitcoin`, and `Your premium: 3.75%`. Other amount prompts `Enter the amount, like 200.` `1000` shows `Amount: $1,000`, `You receive: 1,204,819 sats`, and `Your price: $83,000 per bitcoin`. `1001` says `That is above the maximum available of $1,000.`, with `2. Change amount` and `0. Go back` on the lines below it.
+
+For that P1, FAQ `1` shows the volume adjustments as `Under $100: +3%, so 7%`, `$100 to under $200: +1%, so 5%`, `$200 to under $500: no change, so 4%`, `$500 to $1,000: −0.25%, so 3.75%`, and `Above $1,000: −0.5%, so 3.5%`, and `Your 30-day volume: $0`.
 
 Given the phone's clock 5 hours behind UTC, and a P1's completed purchase of fiat 100 and 119,047 sats at price 84,000 per bitcoin whose fiat P2 confirmed at 04:59:59 UTC on 1 January 2027, P1 main `3` shows the row `$100 — 119,047 sats at $84,000 per bitcoin, 31 Dec 2026`. Standing alone, P2 confirmed it one second later, and the row ends in `1 Jan 2027`.
 
@@ -149,7 +152,7 @@ A P1 with base premium 4% opens Check bitcoin price ([menu](menu.md)), with no s
 
 This runs with Code item `dollar-desk` ([roadmap](../roadmap.md)).
 
-On a dollar desk, in each case, the fake Kraken's latest trade is at 100,000 per bitcoin, and the fake Coinbase's ticker time is when the P1 sends the message, unless the case says otherwise. Given the fake Coinbase's price at 80,000 per bitcoin, the screen shows `Spot: $80,000 per bitcoin`, and the fake Kraken, the fake CoinDCX, and the fake Zebpay count no request. Standing alone, that price is 80,000.5 per bitcoin, and the screen shows `Spot: $80,001 per bitcoin` and `Your price: $85,601 per bitcoin`. Standing alone, it is 1,000 per bitcoin, and the screen shows `Spot: $1,000 per bitcoin`. Standing alone, it is 10,000,000 per bitcoin, and the screen shows `Spot: $10,000,000 per bitcoin`. Standing alone, the ticker time is 1 millisecond less than 5 minutes before the P1's message, and the screen shows `Spot: $80,000 per bitcoin`.
+On a dollar desk, in each case, the fake Kraken's latest trade is at 100,000 per bitcoin, and the fake Coinbase's ticker time is when the P1 sends the message, unless the case says otherwise. Given the fake Coinbase's price at 80,000 per bitcoin, the screen shows `Spot: $80,000 per bitcoin`, and the fake Kraken, the fake CoinDCX, and the fake Zebpay count no request. Standing alone, that price is 80,000.5 per bitcoin, and the screen shows `Spot: $80,001 per bitcoin` and `Your price: $83,201 per bitcoin, at your base premium`. Standing alone, it is 1,000 per bitcoin, and the screen shows `Spot: $1,000 per bitcoin`. Standing alone, it is 10,000,000 per bitcoin, and the screen shows `Spot: $10,000,000 per bitcoin`. Standing alone, the ticker time is 1 millisecond less than 5 minutes before the P1's message, and the screen shows `Spot: $80,000 per bitcoin`.
 
 In each of these cases, standing alone, the fake Coinbase gives none, and the screen shows `Spot: $100,000 per bitcoin`: it answers status 503; it answers status 200 with an HTML page; its price is 999 per bitcoin; its price is 10,000,001 per bitcoin; its ticker time is 5 minutes before the P1's message; its ticker has no time; its ticker has no price.
 

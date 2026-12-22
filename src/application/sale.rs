@@ -34,7 +34,7 @@ impl Request {
         };
         asked.fiat == priced.fiat
             && asked.premium == priced.premium
-            && asked.price.is_same_rate(priced.price)
+            && asked.rate.is_same_rate(priced.rate)
     }
 }
 
@@ -113,7 +113,7 @@ pub(super) fn open_sale(
         fiat_account: opening.fiat_account,
         fiat: priced.fiat,
         sats: priced.sats(),
-        price: priced.price,
+        price: priced.price(),
     };
     let sale = append_sale_and_drop_offer(write, number, opening.lot, opened, now)?;
     Ok(Some(SaleOutcome::Opened { sale, priced }))
@@ -152,7 +152,7 @@ pub(super) fn accept_offer(
         fiat_account,
         fiat,
         sats,
-        price: priced.price,
+        price: priced.price(),
     };
     let sale = append_sale_and_drop_offer(write, number, lot, opened, now)?;
     Ok(Some(AcceptanceOutcome::Opened(sale)))

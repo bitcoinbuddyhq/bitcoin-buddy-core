@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use super::{
     GO_BACK, NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, ScreenText,
-    below_default_minimum_buy, is_digit, number, p1_premium, priced_line,
+    below_default_minimum_buy, is_digit, number, p1_premium, spot_line,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::SpotSource;
@@ -178,8 +178,15 @@ impl Screen {
             }
             Self::OtherAmount => other_amount(currency),
             Self::Price(Ok(PriceShown { priced, .. })) => {
-                let figures = priced_line(priced.fiat, priced.sats(), priced.price, currency);
-                let above = format!("{figures}\nYour premium: {}", priced.premium);
+                let above = format!(
+                    "Amount: {}\nYou receive: {} sats\n{}\nYour price: {} per bitcoin\n\
+                    Your premium: {}",
+                    currency.show(priced.fiat),
+                    priced.sats(),
+                    spot_line(priced.rate, currency),
+                    currency.show(priced.price().nearest_per_bitcoin()),
+                    priced.premium,
+                );
                 ScreenText::new(above, PRICE_ROWS)
             }
             Self::Address(_) => address_prompt(),
@@ -371,7 +378,7 @@ pub(super) fn encode_priced(priced: Priced) -> Value {
     json!({
         "fiat": priced.fiat.get(),
         "premium": priced.premium.to_string(),
-        "price": encode_rate(priced.price),
+        "rate": encode_rate(priced.rate),
     })
 }
 
@@ -379,7 +386,7 @@ pub(super) fn decode_priced(row: &Value) -> Option<Priced> {
     Some(Priced {
         fiat: row.get("fiat")?.as_u64()?.into(),
         premium: row.get("premium")?.as_str()?.parse().ok()?,
-        price: decode_rate(row.get("price")?)?,
+        rate: decode_rate(row.get("rate")?)?,
     })
 }
 

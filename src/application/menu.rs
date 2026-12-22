@@ -539,7 +539,7 @@ fn p1<'a>(
         (Some(P1Screen::Purchases(purchases)), _) => {
             purchases.answer(text, number, write, clock)?
         }
-        (Some(P1Screen::Faq), _) => faq::answer(text),
+        (Some(P1Screen::Faq), _) => faq::answer(text, number, write, oracle.now)?,
         (Some(P1Screen::Offer(offer)), _) => offer.answer(text, number, write, oracle.now)?,
         (Some(P1Screen::Main | P1Screen::More | P1Screen::Step(_)) | None, _) => {
             P1Answer::stays(screen)
@@ -547,21 +547,26 @@ fn p1<'a>(
     })
 }
 
-/// Check bitcoin price: spot, this P1's price, and this P1's premium, then the P1 main menu.
+/// Check bitcoin price: spot, this P1's price at the base premium, the base premium, and the
+/// premium before a further buy, then the P1 main menu.
 fn check_price(
     number: &SignalNumber,
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
 ) -> Result<ScreenText, Error> {
-    let premium = p1_premium(number, write, &write.lots()?, oracle.now)?.on(Fiat::default());
+    let premium = p1_premium(number, write, &write.lots()?, oracle.now)?;
     let Some(spot) = oracle.spot(write)? else {
         return Ok(ScreenText::new(NO_PRICE, P1_MAIN_MENU));
     };
     let currency = write.desk_currency()?;
+    let base_premium = premium.base_premium();
     let above = format!(
-        "{}\nYour price: {} per bitcoin\nYour premium: {premium}",
+        "{}\nYour price: {} per bitcoin, at your base premium\nBase premium: {base_premium}\n\
+        Premium now: {}, on a 30-day volume of {}",
         spot_line(spot, currency),
-        currency.show(spot.marked_up(premium).nearest_per_bitcoin()),
+        currency.show(spot.marked_up(base_premium).nearest_per_bitcoin()),
+        premium.current(),
+        currency.show(premium.purchased_in_the_30_days()),
     );
     Ok(ScreenText::new(above, P1_MAIN_MENU))
 }

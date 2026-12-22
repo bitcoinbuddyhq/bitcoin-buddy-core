@@ -130,7 +130,10 @@ Rs. 33,520
 0. Go back";
 
 const PRICE_OF_46480: &str = "\
-Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
+Amount: Rs. 46,480
+You receive: 560,000 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 83,00,000 per bitcoin
 Your premium: 3.75%
 
 1. Confirm

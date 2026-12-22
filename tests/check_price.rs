@@ -10,7 +10,7 @@ use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::lot::Time;
 use bitcoin_buddy::domain::money::Fiat;
-use bitcoin_buddy::domain::{Message, Sender};
+use bitcoin_buddy::domain::{Message, NewP1, Sender};
 use bitcoin_buddy::ports::PriceOracle;
 use onboarded::add_onboarded;
 use per_bitcoin::per_bitcoin as spot;
@@ -24,8 +24,9 @@ const MINUTE: i64 = 60 * SECOND;
 
 const CHECK_BITCOIN_PRICE: &str = "\
 Spot: Rs. 80,00,000 per bitcoin
-Your price: Rs. 85,60,000 per bitcoin
-Your premium: 7%
+Your price: Rs. 83,20,000 per bitcoin, at your base premium
+Base premium: 4%
+Premium now: 7%, on a 30-day volume of Rs. 0
 
 1. Buy
 2. Check bitcoin price
@@ -33,6 +34,9 @@ Your premium: 7%
 4. FAQ
 5. More
 0. Back to chat";
+
+const FAQ_1_AFTER_A_PURCHASE_OF_46480: [&str; 2] =
+    ["Your 30-day volume: Rs. 46,480", "Your premium now: 3.75%"];
 
 const NO_PRICE: &str = "\
 There is no price now.
@@ -64,6 +68,16 @@ fn wren_on_the_p1_main_menu(folder: &Folder, oracle: &impl PriceOracle) -> Bb {
     add_onboarded(&mut bb, wren());
     send(&mut bb, oracle, Time(0), "trade");
     bb
+}
+
+/// Wren on the P1 main menu, with the worked lot and that purchase.
+fn wren_after_a_completed_purchase_of_46480(folder: &Folder) -> (Bb, FixedSpot) {
+    let oracle = FixedSpot::new(Some(spot(8_000_000)));
+    let mut bb = wren_on_the_p1_main_menu(folder, &oracle);
+    bb.record_lot(worked_lot(), Time(0)).unwrap();
+    wren_completes_a_purchase_of_46480(&mut bb, &oracle);
+    send(&mut bb, &oracle, Time(0), "trade");
+    (bb, oracle)
 }
 
 fn wren_completes_a_purchase_of_46480(bb: &mut Bb, oracle: &FixedSpot) {
@@ -110,35 +124,49 @@ fn check_bitcoin_price_with_no_spot_says_there_is_no_price_then_the_p1_main_menu
 fn check_bitcoin_price_shows_a_price_that_is_not_whole_as_the_nearest_whole_fiat_a_half_rounded_up()
 {
     let folder = Folder::fresh();
-    let oracle = FixedSpot::new(Some(spot(8_000_050)));
-    let mut bb = wren_on_the_p1_main_menu(&folder, &oracle);
+    let oracle = FixedSpot::new(Some(spot(8_000_010)));
+    let mut bb = open(&folder);
+    let at_5_percent = NewP1 {
+        base_premium: "5%".parse().unwrap(),
+        ..wren()
+    };
+    add_onboarded(&mut bb, at_5_percent);
+    send(&mut bb, &oracle, Time(0), "trade");
     let reply = send(&mut bb, &oracle, Time(0), "2").unwrap_or_default();
     assert_eq!(
         reply.lines().take(2).collect::<Vec<_>>(),
         [
-            "Spot: Rs. 80,00,050 per bitcoin",
-            "Your price: Rs. 85,60,054 per bitcoin"
+            "Spot: Rs. 80,00,010 per bitcoin",
+            "Your price: Rs. 84,00,011 per bitcoin, at your base premium"
         ]
     );
 }
 
 #[test]
-fn check_bitcoin_price_with_a_completed_purchase_of_46480_in_the_30_days_shows_price_8300000_and_premium_3_75_percent()
+fn check_bitcoin_price_with_a_completed_purchase_of_46480_in_the_30_days_shows_that_volume_and_premium_now_3_75_percent()
  {
     let folder = Folder::fresh();
-    let oracle = FixedSpot::new(Some(spot(8_000_000)));
-    let mut bb = wren_on_the_p1_main_menu(&folder, &oracle);
-    bb.record_lot(worked_lot(), Time(0)).unwrap();
-    wren_completes_a_purchase_of_46480(&mut bb, &oracle);
-    send(&mut bb, &oracle, Time(0), "trade");
+    let (mut bb, oracle) = wren_after_a_completed_purchase_of_46480(&folder);
     let reply = send(&mut bb, &oracle, Time(0), "2").unwrap_or_default();
     assert_eq!(
-        reply.lines().skip(1).take(2).collect::<Vec<_>>(),
+        reply.lines().skip(1).take(3).collect::<Vec<_>>(),
         [
-            "Your price: Rs. 83,00,000 per bitcoin",
-            "Your premium: 3.75%"
+            "Your price: Rs. 83,20,000 per bitcoin, at your base premium",
+            "Base premium: 4%",
+            "Premium now: 3.75%, on a 30-day volume of Rs. 46,480"
         ]
     );
+}
+
+#[test]
+fn faq_1_with_a_completed_purchase_of_46480_in_the_30_days_shows_that_volume_and_premium_now_3_75_percent()
+ {
+    let folder = Folder::fresh();
+    let (mut bb, oracle) = wren_after_a_completed_purchase_of_46480(&folder);
+    send(&mut bb, &oracle, Time(0), "4");
+    let reply = send(&mut bb, &oracle, Time(0), "1").unwrap_or_default();
+    let now = reply.lines().skip(12).take(2).collect::<Vec<_>>();
+    assert_eq!(now, FAQ_1_AFTER_A_PURCHASE_OF_46480);
 }
 
 #[test]

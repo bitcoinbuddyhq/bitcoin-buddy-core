@@ -49,7 +49,7 @@ Buy shows six rows: `1` is 2,500, `2` is 5,000, `3` is 10,000, `4` is 25,000, `5
    4. Rs. 25,000
    5. Other amount
    0. Go back
-   fiat, sats, price, premium
+   fiat, sats, spot, price, premium
       1. Confirm
          Self-custody: one mainnet address. That address is the destination. A Lightning invoice is refused.
          Custody: no address and no destination.
@@ -59,7 +59,7 @@ Buy shows six rows: `1` is 2,500, `2` is 5,000, `3` is 10,000, `4` is 25,000, `5
       2. Change amount
       0. Go back
    No sale — there is no price; the maximum available; there is no maximum available; the amount is no free payment slot, with the free ones that fit; the amount is below the default minimum buy; the lot is not open; sats are not available for sale now
-2. Check bitcoin price — spot, this P1's price, this P1's premium. No sale opens.
+2. Check bitcoin price — spot, this P1's price at the base premium, the base premium, the premium now, the fiat of the 30 days. No sale opens.
 3. Purchases — completed purchases, ten per page. Empty: no purchases yet.
    1. Next page
    2. Add from CSV (later)
@@ -82,7 +82,7 @@ P1 main `1` prices the default minimum buy before it shows Buy, because no amoun
 
 Buy `1` through Buy `4` each reach the next screen for that fiat amount. Buy `5` prompts for another fiat amount. A value that is not a fiat amount repeats that prompt.
 
-A fiat amount that the open-a-sale command in [sale](sale.md) would open shows the fiat, the sats, the price, and the premium. The word quote is the avoided name for a sale and for an offer ([GLOSSARY](../../GLOSSARY.md)). This screen is neither. On this screen, `1` is Confirm and `2` is Change amount. Change amount prompts for another fiat amount, and `0` shows Buy. Confirm in self-custody prompts for one mainnet address ([GLOSSARY](../../GLOSSARY.md)). The accepted address is the purchase's destination. The open-a-sale command opens the sale from the fiat amount ([sale](sale.md)) and carries that destination, which the sale opened keeps ([lot](lot.md)). The payout batch pays the sale allocation to that destination ([payouts](payouts.md)). A Lightning invoice, or any other text that is not a mainnet address, is refused and the address prompt repeats. Custody mode asks for no address and records no destination. The pay screen shows the sale's fiat account and the amount. `1` I've paid sends the I've-paid command, which tells P2. The sale stays open. The 24 hours are the time for the P1 to mark I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. A clock 24 hours after the sale opened, with no I've paid, expires it ([lot](lot.md)). Before I've paid, the pay screen shows `2` Cancel. That sends the cancel-a-sale command. The release is the same as P2's cancellation ([lot](lot.md)). It leaves that P1 no screen. After I've paid, Cancel is not on the screen, and the P1's cancel does not end the sale. P2's Cancel shows a confirm, whose Confirm sends the cancel-a-sale command, before or after I've paid. BB then tells that P1 not to pay, and leaves them no screen. P2's Confirm fiat sends the confirm-fiat command, before or after I've paid. BB then tells that P1 that the fiat arrived and where the sats go, and leaves them no screen.
+A fiat amount that the open-a-sale command in [sale](sale.md) would open shows the fiat, the sats, spot, the price, and the premium. The word quote is the avoided name for a sale and for an offer ([GLOSSARY](../../GLOSSARY.md)). This screen is neither. On this screen, `1` is Confirm and `2` is Change amount. Change amount prompts for another fiat amount, and `0` shows Buy. Confirm in self-custody prompts for one mainnet address ([GLOSSARY](../../GLOSSARY.md)). The accepted address is the purchase's destination. The open-a-sale command opens the sale from the fiat amount ([sale](sale.md)) and carries that destination, which the sale opened keeps ([lot](lot.md)). The payout batch pays the sale allocation to that destination ([payouts](payouts.md)). A Lightning invoice, or any other text that is not a mainnet address, is refused and the address prompt repeats. Custody mode asks for no address and records no destination. The pay screen shows the sale's fiat account and the amount. `1` I've paid sends the I've-paid command, which tells P2. The sale stays open. The 24 hours are the time for the P1 to mark I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. A clock 24 hours after the sale opened, with no I've paid, expires it ([lot](lot.md)). Before I've paid, the pay screen shows `2` Cancel. That sends the cancel-a-sale command. The release is the same as P2's cancellation ([lot](lot.md)). It leaves that P1 no screen. After I've paid, Cancel is not on the screen, and the P1's cancel does not end the sale. P2's Cancel shows a confirm, whose Confirm sends the cancel-a-sale command, before or after I've paid. BB then tells that P1 not to pay, and leaves them no screen. P2's Confirm fiat sends the confirm-fiat command, before or after I've paid. BB then tells that P1 that the fiat arrived and where the sats go, and leaves them no screen.
 
 A sale opens only at the price the P1 last saw. Its price is fixed when it opens, after Confirm and the address, and spot can move before that, by hours when BB was stopped. If the sale opened at the new price, the P1 would not see that price, because the pay screen shows the fiat account and the amount. If BB held the shown price, P2 would take the whole move, because a screen never times out. When the price has changed since the screen showed it, Confirm, or an accepted address, shows that screen again with the new price and sats, and no sale opens. Confirm on it does not ask again for an address BB accepted. When the amount would no longer open a sale, BB says why, as below.
 
@@ -90,11 +90,11 @@ A fiat amount that the open-a-sale command would not open does not show Confirm 
 
 When a sale expires ([lot](lot.md)), that P1's screen becomes the P1 main menu, and BB sends that P1 a message that shows it. BB sends P2 one in Note to Self, which leaves P2's screen as it is.
 
-Check bitcoin price shows spot, this P1's price, and this P1's premium, then the P1 main menu. No sale opens. When the oracle has no spot, the screen says there is no price. A spot or a price that is not a whole fiat amount shows as the nearest whole fiat, with a half rounded up.
+Check bitcoin price shows spot, then spot at this P1's base premium as this P1's price, then the base premium. It then shows the premium now, which counts the fiat of that P1's completed purchases in the 30 days and no further buy ([sale](sale.md)), and that fiat. The P1 main menu is below them. No sale opens. When the oracle has no spot, the screen says there is no price. A spot or a price that is not a whole fiat amount shows as the nearest whole fiat, with a half rounded up.
 
 Purchases lists that P1's completed purchases, newest first, ten per page: fiat, sats, the price, and the date P2 confirmed the fiat, on the phone's calendar ([desk currency](currency.md#phones-calendar)). The price is the sale's price, kept from when it opened. With no completed purchase, BB says there are no purchases yet and shows the P1 main menu. Next page shows the next ten. On the last page it says there are no more, and the page stays. Back on any page shows the P1 main menu. Add from CSV and Export to CSV answer `To be implemented.`.
 
-FAQ `1` shows that the premium is that P1's base premium plus the volume adjustment, and at least 1% ([sale](sale.md)). FAQ `2` shows that the desk runs on P2's phone and that any other message stays a chat with P2. FAQ `3` shows that a SIP is a recurring buy, and that P2 configures it when the P1 asks. This screen does not configure one. No sale opens. The schedule stays unsettled in [roadmap](../roadmap.md). Each answer shows FAQ below it. `0` returns to the P1 main menu.
+FAQ `1` shows that P1's base premium, each volume tier with its volume adjustment and the premium it gives that P1, and that a premium is at least 1% ([sale](sale.md)). It then shows the fiat of that P1's completed purchases in the 30 days, and the premium now, as Check bitcoin price does. FAQ `2` shows where the desk runs, and who can see that P1's messages, purchases, sats, and fiat. FAQ `3` shows that a SIP is a recurring buy, and that P2 configures it when the P1 asks. This screen does not configure one. No sale opens. The schedule stays unsettled in [roadmap](../roadmap.md). Each answer shows FAQ below it. `0` returns to the P1 main menu.
 
 More: Refer a friend answers `To be implemented.`.
 
@@ -549,7 +549,53 @@ Enter the amount, like 10,000.
 0. Go back
 ```
 
-FAQ `1` shows that the premium is that P1's base premium plus the volume adjustment, and at least 1%. It replies `Your premium is your base premium plus a volume adjustment, and at least 1%.`, then FAQ. FAQ `2` replies `This desk runs on my phone. Anything else stays a chat with me.`, then FAQ. FAQ `3` shows that a SIP is a recurring buy, and that P2 configures it when the P1 asks. It replies `A SIP is a recurring buy. Ask me and I'll set one up.`, then FAQ. This screen does not configure one. No sale opens. FAQ `0` shows the P1 main menu.
+For the worked self-custody P1, with base premium 4% and no completed purchase in the 30 days, FAQ `1` replies:
+
+```
+How your premium works
+
+Your base premium is 4%. Your buys over 30 days adjust it, with the buy you are making included:
+
+Under Rs. 5,000: +3%, so 7%
+Rs. 5,000 to under Rs. 10,000: +1%, so 5%
+Rs. 10,000 to under Rs. 25,000: no change, so 4%
+Rs. 25,000 to Rs. 50,000: −0.25%, so 3.75%
+Above Rs. 50,000: −0.5%, so 3.5%
+
+Your premium is never below 1%.
+
+Your 30-day volume: Rs. 0
+Your premium now: 7%
+
+1. Premium
+2. Privacy
+3. SIP
+0. Go back
+```
+
+Standing alone, base premium is 1%, and the last two of those five lines are `Rs. 25,000 to Rs. 50,000: −0.25%, so 1%` and `Above Rs. 50,000: −0.5%, so 1%`. With Code item `confirm-fiat`, given that P1's completed purchase of fiat 46,480 confirmed in the 30 days, FAQ `1` shows `Your 30-day volume: Rs. 46,480` and `Your premium now: 3.75%`.
+
+FAQ `2` replies:
+
+```
+Privacy
+
+This desk runs on my phone. It is an app on my device, not a cloud server.
+
+• Signal encrypts our messages end to end.
+• Your purchases stay in a database on my phone. If I back it up, the backup is encrypted.
+• Bitcoin sent to your wallet moves on-chain, where anyone can see the transaction.
+• Fiat goes to my account, and your bank or payment app can see it like any other transfer.
+
+You already trust me in person. I see your Signal number and the details of each purchase.
+
+1. Premium
+2. Privacy
+3. SIP
+0. Go back
+```
+
+FAQ `3` shows that a SIP is a recurring buy, and that P2 configures it when the P1 asks. It replies `A SIP is a recurring buy. Ask me and I'll set one up.`, then FAQ. This screen does not configure one. No sale opens. FAQ `0` shows the P1 main menu.
 
 P2 main `1` shows Open sales. P2 main `2` shows Payouts. P2 main `3` shows Inventory. P2 main `6` shows Desk. With no open sale, P2 main `1` replies `There is no open sale.`, then the P2 main menu. At spot 8,000,000 per bitcoin, with the worked lot open and no sale, Desk `1` shows Status:
 
@@ -572,7 +618,10 @@ Given P2 is adding a P1, the Signal number `+910000000003` has been entered, `+9
 On the worked lot, plugin off, spot 8,000,000 per bitcoin, the worked self-custody P1's default trade amount is 46,480 ([offer](offer.md)). Standing alone, Buy `1` shows fiat 2,500, premium 7%, price 8,560,000 per bitcoin, sale allocation 29,205 sats, and Confirm:
 
 ```
-Rs. 2,500 — 29,205 sats at Rs. 85,60,000 per bitcoin
+Amount: Rs. 2,500
+You receive: 29,205 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 85,60,000 per bitcoin
 Your premium: 7%
 
 1. Confirm
@@ -607,7 +656,7 @@ That screen has no rows, and any digit repeats it. `0` on the pay screen repeats
 
 Standing alone, the address prompt also accepts `bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0`, `1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2`, and `3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy`. Each opens the sale of fiat 2,500 with that address as its destination. Standing alone, it refuses `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlj` and `1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN3`, whose checksums fail, the segwit version 2 address `bc1z0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vq2tdauy`, the testnet address `tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx`, and the Lightning invoice `lnbc2500u1pvjluezpp5qqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqqqsyqcyq5rqwzqfqypq`. Each refusal repeats the prompt with `That was not accepted.` on the line above it. No sale opens. Reserved fiat stays 0.
 
-Standing alone, with no open sale, Other amount `46480` shows fiat 46,480, 560,000 sats, price 8,300,000 per bitcoin, premium 3.75%, and Confirm, as `Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin` and `Your premium: 3.75%` above those three rows. Confirm leads to the address prompt. The address prompt accepts `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. That address is the destination. The open-a-sale command is sent with the fiat amount 46,480 and carries that destination. The open sale is fiat 46,480 and sale allocation 560,000 sats. A Lightning invoice is refused, and the address prompt repeats. In custody mode the same amount sends the open-a-sale command with no address and no destination. The pay screen shows fiat account `p2-lot@fixture` and 46,480. I've paid tells P2. The sale stays open. P2 Confirm fiat on that open sale sends the confirm-fiat command. Before I've paid, `2` Cancel sends the cancel-a-sale command. Reserved fiat is 0. There is no open sale. `buy` shows the P1 menu. After I've paid, Cancel is not on the screen. The P1's cancel leaves the sale open. Reserved fiat stays 46,480. P2 Cancel sends the cancel-a-sale command. A clock 24 hours after that sale opened, with no I've paid, no confirmation, and no cancellation, expires it. `buy` shows the P1 menu, and the sale is not on the screen. Reserved fiat is 0. Standing alone, I've paid, then a clock 24 hours after that sale opened, leaves the sale open. Reserved fiat stays 46,480.
+Standing alone, with no open sale, Other amount `46480` shows fiat 46,480, 560,000 sats, price 8,300,000 per bitcoin, premium 3.75%, and Confirm, as `Amount: Rs. 46,480`, `You receive: 560,000 sats`, `Spot: Rs. 80,00,000 per bitcoin`, `Your price: Rs. 83,00,000 per bitcoin`, and `Your premium: 3.75%` above those three rows. Confirm leads to the address prompt. The address prompt accepts `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`. That address is the destination. The open-a-sale command is sent with the fiat amount 46,480 and carries that destination. The open sale is fiat 46,480 and sale allocation 560,000 sats. A Lightning invoice is refused, and the address prompt repeats. In custody mode the same amount sends the open-a-sale command with no address and no destination. The pay screen shows fiat account `p2-lot@fixture` and 46,480. I've paid tells P2. The sale stays open. P2 Confirm fiat on that open sale sends the confirm-fiat command. Before I've paid, `2` Cancel sends the cancel-a-sale command. Reserved fiat is 0. There is no open sale. `buy` shows the P1 menu. After I've paid, Cancel is not on the screen. The P1's cancel leaves the sale open. Reserved fiat stays 46,480. P2 Cancel sends the cancel-a-sale command. A clock 24 hours after that sale opened, with no I've paid, no confirmation, and no cancellation, expires it. `buy` shows the P1 menu, and the sale is not on the screen. Reserved fiat is 0. Standing alone, I've paid, then a clock 24 hours after that sale opened, leaves the sale open. Reserved fiat stays 46,480.
 
 The alert cases run with Code item `mark-paid`. Given that open sale, the worked self-custody P1's nickname `Wren`, and P2 on the main menu, the P1's I've paid tells P2. BB sends P2, in Note to Self, `Wren marked I've paid on a sale of Rs. 46,480. Check p2-lot@fixture, then confirm the fiat in Open sales.` `1` then shows Open sales:
 
@@ -633,7 +682,7 @@ Its `0` shows Open sales. The sale stays open. Reserved fiat stays 46,480. Stand
 
 On that lot, Buy shows at spot 8,000,000 per bitcoin, and the oracle then gives no spot. 65 minutes and 1 second after that spot was fetched, Other amount `46480` says `There is no price now.`, with `2. Change amount` and `0. Go back` below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0.
 
-With spot 6,000,000 per bitcoin, P1 main `1` says `Sats are not available for sale now.`, then shows the P1 main menu. Buy is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, with spot 7,600,000 per bitcoin, P1 main `1` shows Buy, because the price of 1,000 is 8,132,000 per bitcoin. Standing alone, Buy shows at spot 8,000,000 per bitcoin, and spot then moves to 6,000,000 per bitcoin. 5 minutes after the first fetch, Other amount `46480` says `Sats are not available for sale now.`, with `0. Go back` below it, because its price is 6,225,000 per bitcoin. `2` there repeats that screen. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, a newer lot is open, with purchase cost 20,000, acquisition price 4,000,000 per bitcoin, base price 5,000,000 per bitcoin, and net sats 500,000. At spot 6,000,000 per bitcoin, P1 main `1` shows Buy, and Buy `1` shows `Rs. 2,500 — 38,940 sats at Rs. 64,20,000 per bitcoin`, `Your premium: 7%`, and Confirm. That price is below the worked lot's base price and at least the newer lot's.
+With spot 6,000,000 per bitcoin, P1 main `1` says `Sats are not available for sale now.`, then shows the P1 main menu. Buy is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, with spot 7,600,000 per bitcoin, P1 main `1` shows Buy, because the price of 1,000 is 8,132,000 per bitcoin. Standing alone, Buy shows at spot 8,000,000 per bitcoin, and spot then moves to 6,000,000 per bitcoin. 5 minutes after the first fetch, Other amount `46480` says `Sats are not available for sale now.`, with `0. Go back` below it, because its price is 6,225,000 per bitcoin. `2` there repeats that screen. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, a newer lot is open, with purchase cost 20,000, acquisition price 4,000,000 per bitcoin, base price 5,000,000 per bitcoin, and net sats 500,000. At spot 6,000,000 per bitcoin, P1 main `1` shows Buy, and Buy `1` shows `Amount: Rs. 2,500`, `You receive: 38,940 sats`, `Spot: Rs. 60,00,000 per bitcoin`, `Your price: Rs. 64,20,000 per bitcoin`, `Your premium: 7%`, and Confirm. That price is below the worked lot's base price and at least the newer lot's.
 
 With spot 8,000,000 per bitcoin, Other amount `50001` says `That is above the maximum available of Rs. 50,000.`, with `2. Change amount` and `0. Go back` below it. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. Standing alone, the worked lot is open with no recovered fiat and base price 8,000,000 per bitcoin. A newer lot is open, with purchase cost 20,000, acquisition price 4,000,000 per bitcoin, base price 5,000,000 per bitcoin, and net sats 500,000. Spot is 6,000,000 per bitcoin. Other amount `25000` says `That is above the maximum available of Rs. 20,000.` Confirm is not on the screen. No sale opens. Reserved fiat on both lots stays 0. Standing alone, with spot 7,700,000 per bitcoin, Other amount `30000` says `That is above the maximum available of Rs. 24,999.`, because its price of 7,988,750 per bitcoin is below the base price and 24,999 has price 8,008,000 per bitcoin. Confirm is not on the screen. No sale opens. Reserved fiat stays 0. This screen runs with Code item `oversized-request`.
 
@@ -2032,8 +2081,9 @@ Given the worked self-custody P1, base premium 4%, no completed purchase in the 
 
 ```
 Spot: Rs. 80,00,000 per bitcoin
-Your price: Rs. 85,60,000 per bitcoin
-Your premium: 7%
+Your price: Rs. 83,20,000 per bitcoin, at your base premium
+Base premium: 4%
+Premium now: 7%, on a 30-day volume of Rs. 0
 
 1. Buy
 2. Check bitcoin price
@@ -2043,9 +2093,9 @@ Your premium: 7%
 0. Back to chat
 ```
 
-It has no Premium row. No sale opens. Reserved fiat stays 0. When the oracle has no spot, `2` replies `There is no price now.`, then the P1 main menu, and no sale opens. Standing alone, spot is 8,000,050 per bitcoin. The price is 8,560,053.5 per bitcoin, so `2` shows `Spot: Rs. 80,00,050 per bitcoin` and `Your price: Rs. 85,60,054 per bitcoin`.
+It has no Premium row. No sale opens. Reserved fiat stays 0. When the oracle has no spot, `2` replies `There is no price now.`, then the P1 main menu, and no sale opens. Standing alone, base premium is 5%, and spot is 8,000,010 per bitcoin. The price is 8,400,010.5 per bitcoin, so `2` shows `Spot: Rs. 80,00,010 per bitcoin` and `Your price: Rs. 84,00,011 per bitcoin, at your base premium`.
 
-With Code item `confirm-fiat`, given that P1's completed purchase of fiat 46,480 confirmed in the 30 days, and spot 8,000,000 per bitcoin, `2` shows `Your price: Rs. 83,00,000 per bitcoin` and `Your premium: 3.75%`.
+With Code item `confirm-fiat`, given that P1's completed purchase of fiat 46,480 confirmed in the 30 days, and spot 8,000,000 per bitcoin, `2` shows `Your price: Rs. 83,20,000 per bitcoin, at your base premium`, `Base premium: 4%`, and `Premium now: 3.75%, on a 30-day volume of Rs. 46,480`.
 
 ### Message: after a restart
 
@@ -2061,11 +2111,11 @@ With Code item `external-sale`, BB restarts before every message from the worked
 
 Given P2 adding `+910000000003`, at the introduction menu with the base premium `3%` accepted, `2` prompts for the default trade amount.
 
-Given the worked self-custody P1 at Buy's Other amount prompt, spot 8,000,000 per bitcoin, `46480` shows fiat 46,480, 560,000 sats, price 8,300,000 per bitcoin, premium 3.75%, and Confirm, as `Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin` and `Your premium: 3.75%` above `1. Confirm`, `2. Change amount`, and `0. Go back`.
+Given the worked self-custody P1 at Buy's Other amount prompt, spot 8,000,000 per bitcoin, `46480` shows fiat 46,480, 560,000 sats, price 8,300,000 per bitcoin, premium 3.75%, and Confirm, as `Amount: Rs. 46,480`, `You receive: 560,000 sats`, `Spot: Rs. 80,00,000 per bitcoin`, `Your price: Rs. 83,00,000 per bitcoin`, and `Your premium: 3.75%` above `1. Confirm`, `2. Change amount`, and `0. Go back`.
 
-The price cases run with Code item `reserve-fiat`. Given that price screen, with spot still 8,000,000 per bitcoin, `1` leads to the address prompt. Standing alone, spot is now 10,000,000 per bitcoin. `1` shows fiat 46,480, 448,000 sats, price 10,375,000 per bitcoin, premium 3.75%, and Confirm. No sale opens. Reserved fiat stays 0. `1` then leads to the address prompt, and `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` opens a sale of fiat 46,480 and sale allocation 448,000 sats. Standing alone, a custody-mode P1 with base premium 4% and no completed purchase in the 30 days is on that price screen, and spot is now 10,000,000 per bitcoin. `1` shows those same figures. `1` then opens a sale of fiat 46,480 and sale allocation 448,000 sats, with no address and no destination. Standing alone, spot is now 6,000,000 per bitcoin. `1` says sats are not available for sale now, and opens no sale. Standing alone, there is now no spot. `1` says there is no price, and no sale opens. Standing alone, that custody-mode P1 names `46480` at spot 10,000,000 per bitcoin, and spot is now 8,000,000 per bitcoin. `1` shows fiat 46,480, 560,000 sats, price 8,300,000 per bitcoin, premium 3.75%, and Confirm. No sale opens. Reserved fiat stays 0.
+The price cases run with Code item `reserve-fiat`. Given that price screen, with spot still 8,000,000 per bitcoin, `1` leads to the address prompt. Standing alone, spot is now 10,000,000 per bitcoin. `1` shows fiat 46,480, 448,000 sats, spot 10,000,000 per bitcoin, price 10,375,000 per bitcoin, premium 3.75%, and Confirm. No sale opens. Reserved fiat stays 0. `1` then leads to the address prompt, and `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` opens a sale of fiat 46,480 and sale allocation 448,000 sats. Standing alone, a custody-mode P1 with base premium 4% and no completed purchase in the 30 days is on that price screen, and spot is now 10,000,000 per bitcoin. `1` shows those same figures. `1` then opens a sale of fiat 46,480 and sale allocation 448,000 sats, with no address and no destination. Standing alone, spot is now 6,000,000 per bitcoin. `1` says sats are not available for sale now, and opens no sale. Standing alone, there is now no spot. `1` says there is no price, and no sale opens. Standing alone, that custody-mode P1 names `46480` at spot 10,000,000 per bitcoin, and spot is now 8,000,000 per bitcoin. `1` shows fiat 46,480, 560,000 sats, spot 8,000,000 per bitcoin, price 8,300,000 per bitcoin, premium 3.75%, and Confirm. No sale opens. Reserved fiat stays 0.
 
-Given that P1 at the address prompt, with spot still 8,000,000 per bitcoin, `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` opens a sale of fiat 46,480 and sale allocation 560,000 sats. Standing alone, spot is now 10,000,000 per bitcoin. That address shows the price screen with 448,000 sats and price 10,375,000 per bitcoin, and no sale opens. `1` opens a sale of fiat 46,480 and sale allocation 448,000 sats with that destination, and does not ask for the address. Standing alone, spot is now 6,000,000 per bitcoin. That address says `Sats are not available for sale now.`, with `0. Go back` below it, and no sale opens.
+Given that P1 at the address prompt, with spot still 8,000,000 per bitcoin, `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` opens a sale of fiat 46,480 and sale allocation 560,000 sats. Standing alone, spot is now 10,000,000 per bitcoin. That address shows the price screen with 448,000 sats, spot 10,000,000 per bitcoin, and price 10,375,000 per bitcoin, and no sale opens. `1` opens a sale of fiat 46,480 and sale allocation 448,000 sats with that destination, and does not ask for the address. Standing alone, spot is now 6,000,000 per bitcoin. That address says `Sats are not available for sale now.`, with `0. Go back` below it, and no sale opens.
 
 With Code item `reserve-fiat`, and no restart, spot moving to 10,000,000 per bitcoin while that price screen, or that address prompt, is open gives those same replies.
 

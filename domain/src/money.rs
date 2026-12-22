@@ -318,12 +318,25 @@ impl Percent {
 }
 
 /// A percent that may be negative, held in hundredths. Only a volume adjustment is one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+///
+/// It shows as a [`Percent`] does, after its sign, as in `+3%` or `−0.25%`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SignedPercent(i32);
 
 impl SignedPercent {
     pub(crate) const fn hundredths(hundredths: i32) -> Self {
         Self(hundredths)
+    }
+}
+
+impl fmt::Display for SignedPercent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self.0 {
+            ..0 => "−",
+            0 => "",
+            1.. => "+",
+        })?;
+        Percent(self.0.unsigned_abs()).fmt(f)
     }
 }
 

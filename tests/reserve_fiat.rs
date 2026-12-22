@@ -12,7 +12,6 @@ use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::Fiat;
-use bitcoin_buddy::domain::pricing::Priced;
 use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, Sender, SignalNumber};
 use bitcoin_buddy::ports::PriceOracle;
 use per_bitcoin::per_bitcoin as spot;
@@ -32,7 +31,10 @@ const AT_1500_ON_2_OCTOBER_2026: i64 = 1_790_933_400_000;
 const AT_1500_ON_1_NOVEMBER_2026: i64 = 1_793_525_400_000;
 
 const BUY_1: &str = "\
-Rs. 2,500 — 29,205 sats at Rs. 85,60,000 per bitcoin
+Amount: Rs. 2,500
+You receive: 29,205 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 85,60,000 per bitcoin
 Your premium: 7%
 
 1. Confirm
@@ -69,7 +71,10 @@ Pay Rs. 1,000 to p2-lot@fixture.
 2. Cancel";
 
 const OTHER_AMOUNT_46480_AT_SPOT_10000000: &str = "\
-Rs. 46,480 — 448,000 sats at Rs. 1,03,75,000 per bitcoin
+Amount: Rs. 46,480
+You receive: 448,000 sats
+Spot: Rs. 1,00,00,000 per bitcoin
+Your price: Rs. 1,03,75,000 per bitcoin
 Your premium: 3.75%
 
 1. Confirm
@@ -77,7 +82,10 @@ Your premium: 3.75%
 0. Go back";
 
 const OTHER_AMOUNT_46480: &str = "\
-Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
+Amount: Rs. 46,480
+You receive: 560,000 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 83,00,000 per bitcoin
 Your premium: 3.75%
 
 1. Confirm
@@ -85,7 +93,10 @@ Your premium: 3.75%
 0. Go back";
 
 const OTHER_AMOUNT_46480_AFTER_A_PURCHASE_OF_10000: &str = "\
-Rs. 46,480 — 561,352 sats at Rs. 82,80,000 per bitcoin
+Amount: Rs. 46,480
+You receive: 561,352 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 82,80,000 per bitcoin
 Your premium: 3.5%
 
 1. Confirm
@@ -352,9 +363,8 @@ fn premium_and_price(outcome: Option<&SaleOutcome>) -> (String, Option<u64>) {
     let Some(SaleOutcome::Opened { priced, .. }) = outcome else {
         panic!("no sale opened: {outcome:?}");
     };
-    let Priced { premium, price, .. } = priced;
-    let price = price.whole_per_bitcoin().map(Fiat::get);
-    (premium.to_string(), price)
+    let price = priced.price().whole_per_bitcoin().map(Fiat::get);
+    (priced.premium.to_string(), price)
 }
 
 fn states(chat: &Chat<FixedSpot>) -> Vec<LotState> {
