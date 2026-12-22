@@ -132,6 +132,18 @@ Settle this before Code item `electrum-rpc`.
 - What BB does when the daemon cannot be reached at start, and when the URL is not loopback.
 - Which Electrum 4.8.1 RPC methods sign without broadcasting, add a transaction to the wallet's history, broadcast, and report confirmations.
 
+## 35. Does sale expiry wait when BB was offline and did not restart?
+
+**Review severity** Medium
+
+Settle this before Code item `publish-binary`. The phone check shows how often it happens.
+
+A sale expiry waits one minute after signal-cli answers `subscribeReceive`, so that BB first reads an I've paid that waited at Signal ([clock](docs/spec/clock.md)). BB subscribes once, when it starts. When P2's phone loses its network for hours, BB keeps running. An I've paid sent meanwhile waits at Signal. When the 24 hours end before the network is back, the sale expires before BB reads it. That P1 is told they did not mark I've paid, and another sale can take those sats. No bitcoin moves, because P2 cannot confirm the fiat of an expired sale, even after it arrives. This was read in the code, not run.
+
+Not settled:
+
+- How BB learns that signal-cli was offline.
+
 # After the phone check
 
 Gemini, Codex, and one unnamed model each reviewed the whole repository, between v0.0.122 and v0.0.125. Claude checked their findings against v0.0.128. This section holds the conclusions, with Claude's severities. Nothing here starts before Code item `on-device-check` is done.

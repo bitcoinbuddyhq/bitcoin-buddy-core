@@ -288,12 +288,6 @@ impl SignalCli {
         }
     }
 
-    /// Whether an event read during an earlier call waits for [`SignalCli::next`].
-    #[must_use]
-    pub fn holds_an_event(&self) -> bool {
-        !self.read_during_call.is_empty()
-    }
-
     fn event(&mut self, line: &Value) -> Option<Event> {
         if let Some(message) = message(line) {
             return Some(Event::Message(message));

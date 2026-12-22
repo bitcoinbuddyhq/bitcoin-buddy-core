@@ -3,8 +3,10 @@
 use std::convert::Infallible;
 use std::fmt;
 use std::future::pending;
+use std::time::Duration;
 
 use tokio::select;
+use tokio::time::sleep;
 
 use crate::adapters::signal_cli::{self, Answer, Event, SignalCli};
 use crate::adapters::sqlite;
@@ -18,8 +20,9 @@ const SALE_EXPIRY_WAIT_MILLIS: i64 = 60_000;
 /// Give BB each message signal-cli delivers, run the offer-expiry, sale-expiry, payout, and backup
 /// clock commands, and send what the clock driver finds due.
 ///
-/// No sale expires until one minute after the start, or while a message the bot read is not
-/// answered, so an I've paid that waited at Signal or in the bot is recorded first.
+/// No sale expires until one minute after the start, or while a message waits for the bot, so an
+/// I've paid that waited at Signal or on the connection is recorded first. After that minute no send
+/// goes while one waits either, so a kept pay screen does not go right before its sale expires.
 ///
 /// With the Electrum plugin on, the broadcast-again command runs at start and every hour.
 ///
@@ -52,11 +55,13 @@ pub async fn serve(
     bb.answer_read(clock.now(), &clock, &oracle)?;
     let mut in_flight = None;
     let mut broadcast_again = Some(clock.now());
+    let mut nothing_waits = false;
     loop {
         let now = clock.now();
-        let sale_expiry_from = (!signal.holds_an_event()).then_some(sale_expiry_from);
+        let poll_first = !nothing_waits && sale_expiry_from <= now;
+        let sale_expiry_from = (!poll_first).then_some(sale_expiry_from);
         let mut wake = clock_step(&mut bb, now, sale_expiry_from, &mut broadcast_again)?;
-        if in_flight.is_none() {
+        if !poll_first && in_flight.is_none() {
             match bb.due(now)? {
                 Due::Send(send) => {
                     signal.post(send.to(), send.body(), send.file()).await?;
@@ -66,7 +71,9 @@ pub async fn serve(
                 Due::Nothing => {}
             }
         }
+        nothing_waits = false;
         select! {
+            biased;
             event = signal.next() => match event? {
                 Event::Message(mut message) => {
                     if matches!(message.sender, Sender::P2(_)) {
@@ -103,10 +110,12 @@ pub async fn serve(
             },
             () = async {
                 match wake {
+                    // tokio reads the connections before it ends a sleep.
+                    _ if poll_first => sleep(Duration::ZERO).await,
                     Some(time) => clock.at(time).await,
                     None => pending().await,
                 }
-            } => {}
+            } => nothing_waits = true,
         }
     }
 }

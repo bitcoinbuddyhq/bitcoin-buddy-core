@@ -8,23 +8,29 @@ mod support;
 
 use std::convert::Infallible;
 use std::error::Error;
+use std::sync::{Mutex, mpsc};
 use std::time::Duration;
 
 use bitcoin_buddy::adapters::signal_cli::SignalCli;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, FixedSpot};
+use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::FiatAccountId;
 use bitcoin_buddy::domain::lot::{
     ExternalSale, LotEvent, LotId, LotState, SaleState, Sending, Time,
 };
+use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{Message, Sender, SignalNumber};
+use bitcoin_buddy::ports::PriceOracle;
 use case_desk::{Desk, P2, WREN, last_to, sent};
 use per_bitcoin::per_bitcoin;
 use rate_png::rate_png;
 use rusqlite::Connection;
 use sends::answer_sends_with_recipients;
-use tokio::task::JoinHandle;
+use tokio::runtime::Handle;
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
+use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::{sleep, timeout};
 
 const CID: &str = "+910000000012";
@@ -482,6 +488,21 @@ impl Phones {
         timeout(WAIT, menu).await?
     }
 
+    /// Waits for Wren's `text` on P2's terminal. The fake hands each message to P2's terminal and to
+    /// the bot's connection together, so the bot's connection has it too once this returns.
+    async fn p2_s_terminal_gets_wren_s(&mut self, text: &str) -> Result<(), Box<dyn Error>> {
+        let wren = Sender::Other(WREN.parse()?);
+        let gets = async {
+            loop {
+                let message = self.note_to_self.receive().await?;
+                if message.sender == wren && message.text.as_deref() == Some(text) {
+                    return Ok::<_, Box<dyn Error>>(());
+                }
+            }
+        };
+        timeout(WAIT, gets).await?
+    }
+
     async fn next_to_wren(&mut self) -> Result<Option<String>, Box<dyn Error>> {
         Ok(timeout(WAIT, self.wren.receive()).await??.text)
     }
@@ -490,6 +511,19 @@ impl Phones {
         let sent = self.fake.sent().into_iter();
         sent.filter(|sent| sent.to.as_str() == to && sent.body == body)
             .count()
+    }
+}
+
+/// A price oracle that says when BB asks for spot, and gives it when the test does.
+struct SlowOracle {
+    asked: UnboundedSender<()>,
+    answer: Mutex<mpsc::Receiver<FiatPerBitcoin>>,
+}
+
+impl PriceOracle for SlowOracle {
+    fn spot(&self, _: Time, _: Currency) -> Option<FiatPerBitcoin> {
+        let _ = self.asked.send(());
+        self.answer.lock().unwrap().recv().ok()
     }
 }
 
@@ -652,6 +686,43 @@ async fn an_i_ve_paid_read_while_bb_checks_p2_s_file_as_the_24_hours_end_keeps_t
 
     clock.advance(4 * SECOND);
     phones.fake.answer_get_attachment(id);
+
+    let reply = phones.next_to_wren().await?;
+    assert_eq!(
+        (reply.as_deref(), desk.sale_and_reserved_fiat()),
+        (Some(I_VE_PAID), (MARKED, 46_480))
+    );
+    Ok(())
+}
+
+/// The oracle blocks the thread the bot runs on. As in `main`, that is not a runtime worker, so the
+/// worker still runs the fake.
+#[tokio::test(flavor = "multi_thread", worker_threads = 1)]
+async fn an_i_ve_paid_that_waits_for_bb_while_cid_s_spot_is_fetched_as_the_24_hours_end_keeps_the_sale_open()
+-> Result<(), Box<dyn Error>> {
+    let mut desk = Desk::with_wren_on_the_pay_screen_of("p1_sale_open");
+    desk.runs(&["add_p1c"]);
+    let mut phones = Phones::on_signal().await?;
+    let mut cid = SignalCli::connect_as(phones.fake.url(), CID.parse()?).await?;
+    let (asked, mut asks) = unbounded_channel();
+    let (answers, answer) = mpsc::channel();
+    let answer = Mutex::new(answer);
+    let clock = FakeClock::new(before_24_hours(2 * MINUTE));
+    let signal = SignalCli::connect(phones.fake.url()).await?;
+    let oracle = SlowOracle { asked, answer };
+    let bot = bot::serve(signal, Bb::open(&desk.path())?, clock.clone(), oracle);
+    let runtime = Handle::current();
+    let _bot = spawn_blocking(move || runtime.block_on(bot));
+    cid.send(&phones.p2, "buy").await?;
+    phones.p2_opens_the_menu().await?;
+    clock.advance(118 * SECOND);
+    cid.send(&phones.p2, "2").await?;
+    timeout(WAIT, asks.recv()).await?;
+    phones.wren.send(&phones.p2, "1").await?;
+    phones.p2_s_terminal_gets_wren_s("1").await?;
+
+    clock.advance(4 * SECOND);
+    answers.send(per_bitcoin(8_000_000))?;
 
     let reply = phones.next_to_wren().await?;
     assert_eq!(
