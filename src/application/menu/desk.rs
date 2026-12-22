@@ -41,7 +41,7 @@ const HOLDER_PROMPT: &str = "Enter the backup holder's Signal number, with the c
 
 const NO_SPOT: &str = "There is no spot now.";
 
-const MINIMUM_BUY_SET: &str = "Default minimum buy set.";
+pub(super) const MINIMUM_BUY_SET: &str = "Default minimum buy set.";
 const BASE_PREMIUM_RANGE_SET: &str = "Base premium range set.";
 const SECRET_KEY: &str = "That is a secret key. Delete that message, and make a new key pair.";
 const OWN_NUMBER: &str = "The backup holder must be another number.";
@@ -100,10 +100,13 @@ impl Screen {
             }
             (State::Desk, "1") | (State::Status, _) => (None, State::Status),
             (State::Desk, "2") => (None, State::MinimumBuyPrompt),
-            (State::MinimumBuyPrompt, _) => confirm_minimum_buy(text, write, oracle.now)?,
+            (State::MinimumBuyPrompt, _) => match set_minimum_buy(text, write, oracle.now)? {
+                Some(rejected) => (Some(rejected), State::MinimumBuyPrompt),
+                None => (Some(MINIMUM_BUY_SET.to_owned()), State::Desk),
+            },
             (State::Desk, "6") => (None, State::BasePremiumRangePrompt),
             (State::BasePremiumRangePrompt, _) => {
-                match confirm_base_premium_range(text, write, oracle.now)? {
+                match set_base_premium_range(text, write, oracle.now)? {
                     Some(rejected) => (Some(rejected), State::BasePremiumRangePrompt),
                     None => (Some(BASE_PREMIUM_RANGE_SET.to_owned()), State::Desk),
                 }
@@ -148,11 +151,7 @@ impl Screen {
         let screen = match state {
             State::Desk => ScreenText::new("", DESK),
             State::Status => status(write, oracle)?,
-            State::MinimumBuyPrompt => {
-                let like = examples(write.desk_currency()?).default_minimum_buy;
-                let prompt = format!("Enter the default minimum buy, like {like}.");
-                ScreenText::new(prompt, GO_BACK)
-            }
+            State::MinimumBuyPrompt => ScreenText::new(minimum_buy_prompt(write)?, GO_BACK),
             State::Backups => backups(write)?,
             State::KeyPrompt => ScreenText::new(KEY_PROMPT, GO_BACK),
             State::HolderPrompt => ScreenText::new(HOLDER_PROMPT, GO_BACK),
@@ -184,19 +183,24 @@ impl Screen {
     }
 }
 
-fn confirm_minimum_buy(
+pub(super) fn minimum_buy_prompt(write: &Write<'_>) -> Result<String, Error> {
+    let like = examples(write.desk_currency()?).default_minimum_buy;
+    Ok(format!("Enter the default minimum buy, like {like}."))
+}
+
+/// Sets the default minimum buy `text` names. Otherwise, it gives the lines above the repeated
+/// prompt.
+pub(super) fn set_minimum_buy(
     text: &str,
     write: &mut Write<'_>,
     now: Time,
-) -> Result<(Option<String>, State), Error> {
+) -> Result<Option<String>, Error> {
     let Some(fiat) = number(text) else {
-        return Ok((Some(NOT_ACCEPTED.to_owned()), State::MinimumBuyPrompt));
+        return Ok(Some(NOT_ACCEPTED.to_owned()));
     };
     let currency = write.desk_currency()?;
-    let above = match minimum_buy::set_default(write, fiat.into(), now)? {
-        DefaultMinimumBuyOutcome::Replaced => {
-            return Ok((Some(MINIMUM_BUY_SET.to_owned()), State::Desk));
-        }
+    let rejected = match minimum_buy::set_default(write, fiat.into(), now)? {
+        DefaultMinimumBuyOutcome::Replaced => return Ok(None),
         DefaultMinimumBuyOutcome::OutOfRange(NotADefaultMinimumBuy::BelowLowest(lowest)) => {
             let lowest = currency.show(lowest);
             format!("That is below the lowest default minimum buy of {lowest}.")
@@ -209,11 +213,11 @@ fn confirm_minimum_buy(
             lines.join("\n")
         }
     };
-    Ok((Some(above), State::MinimumBuyPrompt))
+    Ok(Some(rejected))
 }
 
 /// Sets the range `text` names. Otherwise, it gives the line above the repeated prompt.
-fn confirm_base_premium_range(
+pub(super) fn set_base_premium_range(
     text: &str,
     write: &mut Write<'_>,
     now: Time,

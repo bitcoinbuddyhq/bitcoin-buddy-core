@@ -125,7 +125,7 @@ From Code item `onboarding`, until the P1 finishes onboarding ([P1](p1.md)), a w
 
 ## P2
 
-On a fresh desk, each message from P2 shows the desk currency pick until P2 picks ([desk currency](currency.md)). After that:
+On a fresh desk, BB asks P2 for three choices, and no other screen opens until P2 picks the desk currency ([set up a fresh desk](currency.md#set-up-a-fresh-desk)). After that:
 
 `menu`
 
@@ -326,7 +326,7 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | The offers Record a lot sends for an offered lot, and the offer screen | `send-offers` |
 | Offer `1` Accept and its address prompt | `accept-offer` |
 | Desk → Default minimum buy | `default-minimum-buy` |
-| The desk currency pick on a fresh desk, and every screen of a dollar desk | `dollar-desk` |
+| The three choices on a fresh desk, and every screen of a dollar desk | `dollar-desk` |
 | Buy: there is no maximum available | `final-sale` |
 | Open a lot → Acquisition fee | `acquisition-fee` |
 | Pay screen → Cancel, and Open sales → Cancel | `cancel-sale` |

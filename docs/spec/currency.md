@@ -1,8 +1,16 @@
 # Desk currency
 
+## Set up a fresh desk
+
+A fresh desk asks P2 for three choices: the desk currency, the default minimum buy, and the base premium range. P2's first message, whatever it says, shows the welcome with the first choice. An accepted answer shows the next choice, and the last one shows the P2 main menu.
+
+P2 has to make the first choice, because no other screen opens before it. The other two are the set-the-default-minimum-buy command ([default minimum buy](minimum-buy.md)) and the set-the-base-premium-range command ([P1](p1.md#set-the-base-premium-range)). Each takes and rejects what its Desk prompt does ([menu](menu.md)), and makes a backup due as that prompt does ([backup](backup.md)). `menu` on either shows the P2 main menu, and what P2 did not set stays what it is before P2 sets it. BB does not ask again. P2 sets both later in Desk.
+
+2/3 has no `0. Go back`, because the desk currency cannot change. `0` there is a fiat amount, below the lowest default minimum buy. `0` on 3/3 shows 2/3.
+
 ## Pick the desk currency
 
-A desk sells for rupees or for US dollars. P2 picks the desk currency once, with the first message P2 sends BB on a fresh desk, and it never changes after that, because a recorded fiat amount would change meaning under it ([ADR-0083](../adr/0083-one-currency-per-desk.md)). Until P2 picks, each message from P2 shows the pick, and no other screen opens, so no lot, P1, or default minimum buy is recorded before it. Picking is not a change that makes a backup due ([backup](backup.md)).
+A desk sells for rupees or for US dollars. P2 picks the desk currency once, as the first of a fresh desk's three choices, and it never changes after that, because a recorded fiat amount would change meaning under it ([ADR-0083](../adr/0083-one-currency-per-desk.md)). Until P2 picks, each message from P2 shows the pick, and only the first also shows the welcome. A digit picks only once BB has shown the pick. No other screen opens, so no lot, P1, or default minimum buy is recorded before it. Picking is not a change that makes a backup due ([backup](backup.md)).
 
 Every case in another spec starts on a desk where P2 picked rupees, and its figures and literals are for a rupee desk. This spec states what differs on a dollar desk.
 
@@ -45,25 +53,58 @@ A date BB shows is on the phone's local calendar: the time it dates, in the time
 
 ## Seams
 
-### Message: desk currency pick
+### Message: set up a fresh desk
 
-P2 sends a message on a fresh desk, then a digit on the pick.
+P2 sends a message on a fresh desk, then answers each choice.
 
 This runs with Code item `dollar-desk` ([roadmap](../roadmap.md)).
 
-Given a fresh desk, `menu` shows the pick:
+Given a fresh desk, `hello` shows the welcome and the first choice:
 
 ```
-Pick the desk currency. It cannot be changed later.
+Welcome to Bitcoin Buddy.
+
+Cypherpunks write code. You get to run it.
+
+This desk lives on your phone and answers only to you. No company in the middle, no server in the cloud. Just your keys, your friends, and your word.
+
+Three choices set it up.
+
+1/3 Pick the desk currency. It cannot be changed later.
 
 1. US dollars
 2. Indian rupees
 ```
 
-`hello`, `9`, `0`, and `menu` each repeat it. `1` replies:
+Standing alone, `menu`, `1`, and `2` each show the same as the first message, and pick nothing. After it, `hello`, `9`, `0`, and `menu` each show only the first choice:
 
 ```
-Desk currency set to US dollars.
+1/3 Pick the desk currency. It cannot be changed later.
+
+1. US dollars
+2. Indian rupees
+```
+
+`2` replies:
+
+```
+Desk currency set to Indian rupees.
+2/3 Enter the default minimum buy, like 2,500. You can change it later in Desk.
+```
+
+`2500` replaces the default minimum buy with `2500`, and replies:
+
+```
+Default minimum buy set.
+3/3 Enter the lowest and the highest base premium you give a friend, like 1 to 5. You can change them later in Desk.
+
+0. Go back
+```
+
+`0` there shows `2/3 Enter the default minimum buy, like 2,500. You can change it later in Desk.` with no line above it. `2 to 8` on 3/3 sets the base premium range to 2% through 8%, and replies:
+
+```
+Your desk is ready. Add a friend in Friends, and record a lot in Inventory.
 
 1. Open sales (0)
 2. Payouts (0)
@@ -73,11 +114,19 @@ Desk currency set to US dollars.
 6. Desk
 ```
 
-`menu` then shows the P2 main menu. Standing alone, `2` replies `Desk currency set to Indian rupees.` above the P2 main menu. BB restarts on the pick, and `1` replies `Desk currency set to US dollars.` above the P2 main menu.
+`1` then replies `There is no open sale.` above that menu.
+
+Standing alone, `1` on the pick replies `Desk currency set to US dollars.`, then `2/3 Enter the default minimum buy, like 50. You can change it later in Desk.` on the line below it.
+
+On 2/3 of a rupee desk, `999` and `0` each repeat the prompt with `That is below the lowest default minimum buy of Rs. 1,000.` on the line above. `50001` repeats it with `That is above the maximum buy of Rs. 50,000.` on the line above, and `abc` with `That was not accepted.` Each of those leaves `1000`. On 3/3, `0.5 to 5` repeats the prompt with `Base premiums go from 1% to 20%.` on the line above, and `5 to 1` and `abc` each with `That was not accepted.` Each of those leaves 1% through 5%.
+
+`menu` on 2/3 shows the P2 main menu. The default minimum buy stays `1000`, and the base premium range stays 1% through 5%. Standing alone, `menu` on 3/3 shows the P2 main menu after `2500` on 2/3. The default minimum buy stays `2500`, and the base premium range stays 1% through 5%. After either, `hello` shows the P2 main menu.
+
+BB restarts on the pick, and `1` replies as above. Standing alone, BB restarts on 2/3, and `2500` replies as above. Standing alone, BB restarts on 3/3, and `2 to 8` replies as above.
 
 Given US dollars picked, the set-the-desk-currency command for rupees records nothing, and the desk currency stays US dollars.
 
-Standing alone, given a fresh desk, `1` makes no backup or reminder due: the backup-due command 1 hour later queues nothing.
+Given no backup key and no backup holder, `1` on the pick makes no backup or reminder due: the backup-due command 1 hour later queues nothing. Standing alone, `2500` on 2/3 at 1 March 10:00 makes a reminder due: the backup-due command queues nothing at 10:59, and one reminder at 11:00. `2 to 8` on 3/3 at 12:00 makes the next one due: the backup-due command queues nothing at 12:59, and one reminder at 13:00.
 
 ### Message: a dollar desk
 

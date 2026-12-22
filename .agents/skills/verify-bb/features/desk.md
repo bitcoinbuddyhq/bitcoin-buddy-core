@@ -1,10 +1,11 @@
 # Desk, Reports, and Payouts
 
-P2's first message on a fresh desk gets the desk currency pick, which stays until P2 picks. P2's Desk shows Status (spot, saleable sats, open sales, reserved fiat, purchase cost left) and Backups ([backups.md](./backups.md)). Its other rows, the main menu's Payouts and Reports, and Open sales with no sale are covered here too.
+P2's first message on a fresh desk gets the welcome and the first of three choices, the desk currency, which stays until P2 picks. The default minimum buy and the base premium range follow, and `menu` leaves them. P2's Desk shows Status (spot, saleable sats, open sales, reserved fiat, purchase cost left) and Backups ([backups.md](./backups.md)). Its other rows, the main menu's Payouts and Reports, and Open sales with no sale are covered here too.
 
 ## Sub-features
 
-- `desk-currency-pick`: the pick on a fresh desk, the texts that repeat it, a pick, and the pick across a restart.
+- `desk-currency-pick`: the welcome and the pick on a fresh desk, the texts that repeat it, a pick, and the pick across a restart.
+- `desk-setup`: the two choices after the pick, the texts they refuse, Back, a restart, and `menu` out of them.
 - `desk-status`: Status with a spot, and with none.
 - `desk-minimum`: Default minimum buy: its prompt, the amounts it refuses, a confirm that a lot or a sale blocks, and a new minimum.
 - `desk-premium-range`: Base premium range: its prompt, the texts it refuses, a new range, and that range on a friend's base premium prompt.
@@ -19,7 +20,7 @@ P2's first message on a fresh desk gets the desk currency pick, which stays unti
 
 ## How to get to it (user POV)
 
-- P2, on a fresh desk: any message, then `1` (US dollars) or `2` (Indian rupees).
+- P2, on a fresh desk: any message, then `1` (US dollars) or `2` (Indian rupees), then a default minimum buy, then a base premium range.
 - P2: `menu`, then `6` (Desk), `2` (Payouts), `5` (Reports), or `1` (Open sales).
 
 ## Driving it with bb.sh
@@ -28,7 +29,9 @@ Preconditions:
 
 - A launch with `--spot 9000000`, and nothing recorded yet, unless a step says otherwise.
 
-- **Desk currency pick (`desk-currency-pick`).** Right after launch, as P2: `menu` gets `Pick the desk currency. It cannot be changed later.`, `1. US dollars`, `2. Indian rupees`. `hello`, `9`, `0`, and `menu` each get it again. Run `$B restart`, then `2` gets `Desk currency set to Indian rupees.` above the main menu, which shows `1. Open sales (0)`. `$B db "select * from desk_currency;"` prints `1|rupees`. `menu` then gets the main menu. Every step below needs this pick.
+- **Desk currency pick (`desk-currency-pick`).** The launch probe was the first message, so `evidence/launch-probe.txt` holds the welcome: `Welcome to Bitcoin Buddy.`, two paragraphs about the desk, `Three choices set it up.`, `1/3 Pick the desk currency. It cannot be changed later.`, `1. US dollars`, `2. Indian rupees`. Right after launch, as P2: `menu`, `hello`, `9`, and `0` each get only the last three lines. Run `$B restart`, then `2` gets `Desk currency set to Indian rupees.`, then `2/3 Enter the default minimum buy, like 2,500. You can change it later in Desk.` `$B db "select * from desk_currency;"` prints `1|rupees`. Every step below needs this pick.
+- **The other two choices (`desk-setup`).** On a launch of its own, after that pick: `0` and `999` each get `That is below the lowest default minimum buy of Rs. 1,000.` above the 2/3 prompt, and `abc` gets `That was not accepted.` `2500` gets `Default minimum buy set.`, then `3/3 Enter the lowest and the highest base premium you give a friend, like 1 to 5. You can change them later in Desk.`, `0. Go back`. `0` gets the 2/3 prompt, and `2500` gets 3/3 again. Run `$B restart`. `5 to 1` gets `That was not accepted.` above the 3/3 prompt, and `2 to 8` gets `Your desk is ready. Add a friend in Friends, and record a lot in Inventory.` above the main menu. `$B db "select * from default_minimum_buy; select * from base_premium_range;"` prints `1|2500` and `1|200|800`.
+- **Leave the setup (`desk-setup`).** Right after the pick, `menu` gets the main menu, which shows `1. Open sales (0)`, and both tables stay empty. Every step below starts from here.
 - **No open sale (`main-no-sale`).** As P2: `menu`, then `1`. P2 gets `There is no open sale.` above the main menu.
 - **Reports (`main-reports`).** `5` gets `To be implemented.` above the main menu.
 - **Payouts (`main-payouts`).** `2` gets `1. Payout batches`, `2. Custody-reserve payouts`, `3. Referral payout`, `4. Broadcast with Electrum`, `0. Go back`. `1` gets `There is no payout batch.` above those rows, `2` gets `There is no custody-reserve payout.` above them, and `3` and `4` each get `To be implemented.` above them. `0` gets the main menu.

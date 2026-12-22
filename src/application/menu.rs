@@ -1,6 +1,5 @@
 mod buy;
 mod desk;
-mod desk_currency;
 mod faq;
 mod friends;
 mod inventory;
@@ -9,6 +8,7 @@ mod onboarding;
 mod open_sales;
 mod payouts;
 mod purchases;
+mod setup;
 
 use super::SpotSource;
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
@@ -41,6 +41,8 @@ enum P2Screen {
     DeskCurrencyPick {
         shown: bool,
     },
+    /// P2's screen once P2 picks it.
+    Setup(setup::Prompt),
     Main,
     Inventory(inventory::Screen),
     Friends(friends::Screen),
@@ -362,7 +364,8 @@ pub(super) fn pay_screen_text(open: OpenSale<'_>, currency: Currency) -> String 
 impl P2Screen {
     fn stored(&self) -> String {
         match self {
-            Self::DeskCurrencyPick { .. } => desk_currency::STORED.to_owned(),
+            Self::DeskCurrencyPick { .. } => setup::STORED_PICK.to_owned(),
+            Self::Setup(prompt) => prompt.stored(),
             Self::Main => "P2 main".to_owned(),
             Self::Inventory(screen) => screen.stored(),
             Self::Friends(screen) => screen.stored(),
@@ -376,8 +379,9 @@ impl P2Screen {
     fn from_stored(stored: &str, currency: Currency) -> Option<Self> {
         match stored {
             "P2 main" => Some(Self::Main),
-            _ => inventory::Screen::from_stored(stored)
-                .map(Self::Inventory)
+            _ => setup::Prompt::from_stored(stored)
+                .map(Self::Setup)
+                .or_else(|| inventory::Screen::from_stored(stored).map(Self::Inventory))
                 .or_else(|| friends::Screen::from_stored(stored, currency).map(Self::Friends))
                 .or_else(|| desk::Screen::from_stored(stored).map(Self::Desk))
                 .or_else(|| open_sales::Screen::from_stored(stored).map(Self::OpenSales))
@@ -410,7 +414,7 @@ pub(super) fn answer(
         ActiveSender::P2 if !skipping || is_menu(text) => {
             let screen = match write.picked_desk_currency()? {
                 None => Some(P2Screen::DeskCurrencyPick {
-                    shown: stored == Some(desk_currency::STORED),
+                    shown: stored == Some(setup::STORED_PICK),
                 }),
                 Some(currency) => stored.and_then(|stored| P2Screen::from_stored(stored, currency)),
             };
@@ -468,10 +472,9 @@ fn p2(
     let now = oracle.now;
     let main = |write: &Write<'_>| Ok::<_, Error>((P2Screen::Main, p2_main_menu(write)?));
     Ok(match (screen, text) {
-        (Some(P2Screen::DeskCurrencyPick { shown }), _) => {
-            desk_currency::answer(shown, text, write)?
-        }
+        (Some(P2Screen::DeskCurrencyPick { shown }), _) => setup::pick(shown, text, write)?,
         _ if is_menu(text) => main(write)?,
+        (Some(P2Screen::Setup(prompt)), _) => prompt.answer(text, write, now)?,
         (Some(P2Screen::Main), "1") => open_sales::open(write)?,
         (Some(P2Screen::Main), "2") => {
             let (screen, reply) = payouts::open();
