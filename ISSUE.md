@@ -375,3 +375,8 @@ Code item `electrum-rpc` builds what these describe.
 - [`bot.rs:78`](src/bot.rs): No case fails when the `select!` polls the clock before the Signal connection. An I've paid that arrives in the instant the 24 hours end would then lose its sale. Codex.
 - [`bot.rs:57`](src/bot.rs): After the first minute, BB makes no backup and releases no send while events keep arriving with no gap, even from a sender it does not answer. CodeRabbit.
 - [`clock.md:21`](docs/spec/clock.md): The spec says an I've paid that reached BB in time holds the sale, and does not say that the cutoff is BB's look for a waiting message. CodeRabbit.
+
+## PR 50
+
+- [`review.sh:106`](.agents/skills/review-loop/review.sh): A name in `reviewers` that is not a known reviewer stops the round, but a reviewer already started runs on until it ends. Codex and Gemini.
+- [`discuss.md:1`](.agents/skills/review-loop/discuss.md): The prompt counts three reviewers, also while Grok is off. Codex.

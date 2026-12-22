@@ -13,12 +13,14 @@ Work in a checkout of the pull request's branch, with no uncommitted changes. If
 
 | Command | What it does |
 |---|---|
-| `models` | Starts a round. Codex `gpt-6.2-sol` at xhigh, Cursor `grok-4.7-xhigh`, and Antigravity `gemini-4-neon` at high review the whole diff, read-only. The reports are in `var/review-loop/<PR>/round-<n>/` |
+| `models` | Starts a round. Codex `gpt-6.3-astra` at high, Cursor `grok-4.7-xhigh` when it is on, and Antigravity `gemini-4-neon` at high review the whole diff, read-only. The reports are in `var/review-loop/<PR>/round-<n>/` |
 | `settle` | Records a verdict, or changes it: `settle <PR> <id> <severity> fix\|fixed\|noted\|dismissed\|asked "<why>"` |
 | `discuss` | Sends the round's verdicts to every reviewer, once every finding has one, and prints each one they do not agree with |
 | `coderabbit` | Waits for CodeRabbit's review of the last commit, and asks for it, once, if CodeRabbit skipped the commit |
 | `findings` | Prints CodeRabbit's findings that have no final verdict, worst first |
 | `settled` | Prints every verdict |
+
+Grok is off for now, so `models` and `discuss` start only Codex and Gemini, and do not need `cursor-agent`. `reviewers` in [`review.sh`](review.sh) is the list. Grok did not fail, so do not name it as a reviewer that did not answer.
 
 Run `models`, `discuss`, and `coderabbit` in the background. Do not change the checkout while `models` or `discuss` runs, because the reviewers read it.
 
