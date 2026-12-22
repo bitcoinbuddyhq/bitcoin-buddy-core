@@ -42,6 +42,8 @@ const ADA_S_BASE_PREMIUM_SET_TO_4: &str = "2 1 4 4";
 const ADA_DEACTIVATED: &str = "2 1 2 1";
 const DEFAULT_MINIMUM_BUY_SET_TO_2500: &str = "menu 6 2 2500";
 const BASE_PREMIUM_RANGE_SET_TO_2_TO_8: &str = "menu 6 6 2-8";
+const ELECTRUM_TURNED_ON: &str = "menu 6 4 4 1";
+const TO_ELECTRUM_ON_OR_OFF: &str = "menu 6 4 4";
 const WAIT: Duration = Duration::from_secs(4);
 const MAY_BE_DELETED: &str = "Backup sent, but Signal may delete it. Turn off disappearing messages in the backup holder's chat, then back up again in Desk → Backups.";
 const NOT_REACHED: &str = "The backup did not reach the backup holder. BB tries again in an hour.";
@@ -76,6 +78,13 @@ const P1_MENU: &str = "\
 4. FAQ
 5. More
 0. Back to chat";
+
+const ELECTRUM_ON: &str = "\
+Electrum: on
+
+1. Turn on
+2. Turn off
+0. Go back";
 
 const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
 To be implemented.
@@ -938,6 +947,28 @@ async fn the_backup_an_hour_after_p2_set_the_base_premium_range_gives_2_to_8_whe
     let range = started_next(data.path()).base_premium_range().unwrap();
     let (lowest, highest) = (range.lowest().to_string(), range.highest().to_string());
     assert_eq!((lowest.as_str(), highest.as_str()), ("2%", "8%"));
+}
+
+#[test]
+fn turning_electrum_on_from_desk_makes_no_backup_fall_due() {
+    let (_folder, mut bb, _secret) = bb_with_a_backup_sent();
+    from_p2_at(&mut bb, at(15, 0), ELECTRUM_TURNED_ON);
+    let queued = queued_at(&mut bb, at(16, 0));
+    let on = from_p2(&mut bb, TO_ELECTRUM_ON_OR_OFF);
+    assert_eq!((queued, on.as_deref()), (vec![], Some(ELECTRUM_ON)));
+}
+
+#[tokio::test]
+async fn a_backup_made_with_electrum_on_gives_it_on_when_restored() {
+    let (_folder, mut bb, secret) = bb_with_a_backup_sent();
+    from_p2_at(&mut bb, at(15, 0), ELECTRUM_TURNED_ON);
+    from_p2_at(&mut bb, at(16, 0), "menu 6 5 3");
+    bb.backup_due(at(16, 0)).unwrap();
+    let (_shown, files) = answer_sends(&mut bb, None);
+    let data = Folder::fresh();
+    restore(data.path(), &files[0], &secret).await;
+    let on = from_p2(&mut started_next(data.path()), TO_ELECTRUM_ON_OR_OFF);
+    assert_eq!(on.as_deref(), Some(ELECTRUM_ON));
 }
 
 #[test]

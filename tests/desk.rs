@@ -137,13 +137,10 @@ fn zero_or_menu_on_desk_shows_the_p2_main_menu() {
 }
 
 #[test]
-fn desk_wallet_and_phone_answer_to_be_implemented() {
+fn desk_wallet_answers_to_be_implemented() {
     let (_folder, mut bb) = bb_at(TO_DESK);
     let to_be_implemented = format!("To be implemented.\n\n{DESK}");
-    walk(
-        &mut bb,
-        &[("3", &to_be_implemented), ("4", &to_be_implemented)],
-    );
+    walk(&mut bb, &[("3", &to_be_implemented)]);
 }
 
 #[test]

@@ -7,12 +7,14 @@ use crate::application::backup::{
     self, BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber,
 };
 use crate::application::currency::examples;
-use crate::application::{DefaultMinimumBuyOutcome, SpotSource, minimum_buy};
-use crate::domain::lot::Time;
+use crate::application::{
+    DefaultMinimumBuyOutcome, SpotSource, TurnedOff, UnconfirmedPayout, electrum, minimum_buy,
+};
+use crate::domain::lot::{PayoutKind, Time};
 use crate::domain::minimum_buy::{Blocker, NotADefaultMinimumBuy};
 use crate::domain::status::Status;
 use crate::domain::{BasePremiumRange, NotABasePremiumRange, SignalNumber};
-use crate::ports::PriceOracle;
+use crate::ports::{ElectrumRpc, PriceOracle};
 
 const DESK: &str = "\
 1. Status
@@ -21,6 +23,18 @@ const DESK: &str = "\
 4. Phone
 5. Backups
 6. Base premium range
+0. Go back";
+
+const PHONE: &str = "\
+1. Analytics export
+2. Update signal-cli
+3. Info
+4. Electrum on or off
+0. Go back";
+
+const ELECTRUM_ROWS: &str = "\
+1. Turn on
+2. Turn off
 0. Go back";
 
 const BACKUPS_ROWS: &str = "\
@@ -48,6 +62,15 @@ const OWN_NUMBER: &str = "The backup holder must be another number.";
 const KEY_SET: &str = "Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.";
 const HOLDER_SET: &str = "Backup holder set. Turn off disappearing messages in that chat.";
 const BACKING_UP: &str = "Backing up now.";
+const ELECTRUM_IS_ON: &str = "Electrum is on.";
+const ELECTRUM_DID_NOT_ANSWER: &str =
+    "Electrum is on, but it did not answer. Start it, then load and unlock the wallet.";
+const ELECTRUM_IS_OFF: &str = "Electrum is off.";
+const NOT_CONFIRMED: &str = "Electrum is off. These payouts are not confirmed:";
+const SPEND_NOTHING_BY_HAND: &str = "Until each one confirms, or you have replaced it in Electrum, spend nothing from the inventory wallet by hand. BB broadcasts them again only while Electrum is on.";
+const CANNOT_TELL: &str = "\
+Electrum is off. It did not answer, so BB cannot tell which payouts are confirmed.
+Before you spend from the inventory wallet by hand, check in Electrum that each payout BB sent is confirmed. One that Electrum does not show is not confirmed. BB broadcasts a payout again only while Electrum is on.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
@@ -59,10 +82,12 @@ enum State {
     HolderPrompt,
     HowToMakeABackupKey,
     BasePremiumRangePrompt,
+    Phone,
+    Electrum,
 }
 
 /// Each screen with the name BB stores it by.
-const NAMES: [(State, &str); 8] = [
+const NAMES: [(State, &str); 10] = [
     (State::Desk, "Desk"),
     (State::Status, "Status"),
     (State::MinimumBuyPrompt, "Default minimum buy"),
@@ -71,7 +96,44 @@ const NAMES: [(State, &str); 8] = [
     (State::HolderPrompt, "Backup holder"),
     (State::HowToMakeABackupKey, "How to make a backup key"),
     (State::BasePremiumRangePrompt, "Base premium range"),
+    (State::Phone, "Phone"),
+    (State::Electrum, "Electrum on or off"),
 ];
+
+impl State {
+    fn show(
+        self,
+        write: &mut Write<'_>,
+        oracle: SpotSource<'_, impl PriceOracle>,
+    ) -> Result<ScreenText, Error> {
+        Ok(match self {
+            Self::Desk => ScreenText::new("", DESK),
+            Self::Status => status(write, oracle)?,
+            Self::MinimumBuyPrompt => ScreenText::new(minimum_buy_prompt(write)?, GO_BACK),
+            Self::Phone => ScreenText::new("", PHONE),
+            Self::Electrum => {
+                let on_or_off = if write.electrum_plugin_is_on()? {
+                    "on"
+                } else {
+                    "off"
+                };
+                ScreenText::new(format!("Electrum: {on_or_off}"), ELECTRUM_ROWS)
+            }
+            Self::Backups => backups(write)?,
+            Self::KeyPrompt => ScreenText::new(KEY_PROMPT, GO_BACK),
+            Self::HolderPrompt => ScreenText::new(HOLDER_PROMPT, GO_BACK),
+            Self::HowToMakeABackupKey => ScreenText::new(HOW_TO_MAKE_A_BACKUP_KEY, GO_BACK),
+            Self::BasePremiumRangePrompt => {
+                let range = write.base_premium_range()?;
+                let above = format!(
+                    "Base premium range: {range}\n\
+                     Enter the lowest and the highest base premium, like 1 to 5."
+                );
+                ScreenText::new(above, GO_BACK)
+            }
+        })
+    }
+}
 
 #[derive(Debug)]
 pub(super) struct Screen(State);
@@ -88,16 +150,35 @@ impl Screen {
         own: &SignalNumber,
         write: &mut Write<'_>,
         oracle: SpotSource<'_, impl PriceOracle>,
+        daemon: &impl ElectrumRpc,
     ) -> Result<Option<(Self, ScreenText)>, Error> {
         let (above, state) = match (self.0, text) {
             (State::Desk, "0") => return Ok(None),
-            (State::Desk, "3" | "4") => {
-                let reply = ScreenText::new(TO_BE_IMPLEMENTED, DESK);
-                return Ok(Some((Self(State::Desk), reply)));
+            (State::Desk, "3") => (Some(TO_BE_IMPLEMENTED.to_owned()), State::Desk),
+            (
+                State::Status
+                | State::MinimumBuyPrompt
+                | State::BasePremiumRangePrompt
+                | State::Phone,
+                "0",
+            ) => (None, State::Desk),
+            (State::Phone, "1" | "2" | "3") => (Some(TO_BE_IMPLEMENTED.to_owned()), State::Phone),
+            (State::Electrum, "1") => {
+                let answers = electrum::turn_on(write, daemon)?;
+                let turned_on = if answers {
+                    ELECTRUM_IS_ON
+                } else {
+                    ELECTRUM_DID_NOT_ANSWER
+                };
+                (Some(turned_on.to_owned()), State::Electrum)
             }
-            (State::Status | State::MinimumBuyPrompt | State::BasePremiumRangePrompt, "0") => {
-                (None, State::Desk)
+            (State::Electrum, "2") => {
+                let turned_off = electrum::turn_off(write, daemon)?;
+                (Some(turned_off_lines(&turned_off)), State::Electrum)
             }
+            (State::Desk, "4") | (State::Electrum, "0") => (None, State::Phone),
+            (State::Phone, "4") | (State::Electrum, _) => (None, State::Electrum),
+            (State::Phone, _) => (None, State::Phone),
             (State::Desk, "1") | (State::Status, _) => (None, State::Status),
             (State::Desk, "2") => (None, State::MinimumBuyPrompt),
             (State::MinimumBuyPrompt, _) => match set_minimum_buy(text, write, oracle.now)? {
@@ -148,23 +229,7 @@ impl Screen {
                 }
             }
         };
-        let screen = match state {
-            State::Desk => ScreenText::new("", DESK),
-            State::Status => status(write, oracle)?,
-            State::MinimumBuyPrompt => ScreenText::new(minimum_buy_prompt(write)?, GO_BACK),
-            State::Backups => backups(write)?,
-            State::KeyPrompt => ScreenText::new(KEY_PROMPT, GO_BACK),
-            State::HolderPrompt => ScreenText::new(HOLDER_PROMPT, GO_BACK),
-            State::HowToMakeABackupKey => ScreenText::new(HOW_TO_MAKE_A_BACKUP_KEY, GO_BACK),
-            State::BasePremiumRangePrompt => {
-                let range = write.base_premium_range()?;
-                let above = format!(
-                    "Base premium range: {range}\n\
-                     Enter the lowest and the highest base premium, like 1 to 5."
-                );
-                ScreenText::new(above, GO_BACK)
-            }
-        };
+        let screen = state.show(write, oracle)?;
         let reply = match above {
             Some(line) => screen.below(&line),
             None => screen,
@@ -268,6 +333,25 @@ fn status(
         currency.show(status.purchase_cost_left),
     );
     Ok(ScreenText::new(above, GO_BACK))
+}
+
+fn turned_off_lines(turned_off: &TurnedOff) -> String {
+    let payouts = match turned_off {
+        TurnedOff::CannotTell => return CANNOT_TELL.to_owned(),
+        TurnedOff::NotConfirmed(payouts) if payouts.is_empty() => {
+            return ELECTRUM_IS_OFF.to_owned();
+        }
+        TurnedOff::NotConfirmed(payouts) => payouts,
+    };
+    let payouts = payouts.iter().map(|UnconfirmedPayout { lot, kind, sats }| {
+        let payout = match kind {
+            PayoutKind::Batch => "payout batch",
+            PayoutKind::CustodyReserve => "custody-reserve payout",
+        };
+        format!("Lot {} — {payout} of {sats} sats", lot.0)
+    });
+    let payouts = payouts.collect::<Vec<_>>().join("\n");
+    format!("{NOT_CONFIRMED}\n{payouts}\n{SPEND_NOTHING_BY_HAND}")
 }
 
 /// Backups shows what P2 has set as of this write.

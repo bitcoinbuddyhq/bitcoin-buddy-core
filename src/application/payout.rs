@@ -242,7 +242,7 @@ pub(super) fn broadcast_again(lots: &[(LotId, Lot)], daemon: &impl ElectrumRpc) 
 
 /// Each sent payout of `lots`, in the order BB recorded them. A payout can spend the change of
 /// another lot's, so only this order adds each transaction after the ones it spends from.
-fn sent_payouts(lots: &[(LotId, Lot)]) -> Vec<(LotId, SentPayout<'_>)> {
+pub(super) fn sent_payouts(lots: &[(LotId, Lot)]) -> Vec<(LotId, SentPayout<'_>)> {
     let sent = lots.iter().flat_map(|(id, lot)| {
         let payouts = lot.sent_payouts();
         payouts.map(|payout| (*id, payout))

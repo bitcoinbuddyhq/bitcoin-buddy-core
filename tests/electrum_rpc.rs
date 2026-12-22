@@ -24,6 +24,7 @@ use bitcoin_buddy::domain::SignalNumber;
 use bitcoin_buddy::domain::fiat_account::FiatAccountId;
 use bitcoin_buddy::domain::lot::{ExternalSale, LotEvent, LotId, Sending, Time};
 use bitcoin_buddy::domain::money::Sats;
+use bitcoin_buddy::ports::ElectrumRpc;
 use case_desk::{Desk, P2, WREN};
 use fake_electrum::{
     Answer, Call, DEPOSIT_TXID, FIRST, FIRST_TXID, FakeElectrum, Home, NOT_IN_WALLET, NOT_LOADED,
@@ -92,6 +93,13 @@ const P1_MENU: &str = "\
 
 type OnDesk = Desk<ElectrumDaemon>;
 
+/// `desk` with the Electrum plugin on, asking `daemon`.
+fn electrum_on<D: ElectrumRpc>(desk: Desk, daemon: D) -> Desk<D> {
+    let mut desk = desk.with_electrum(daemon);
+    desk.bb.turn_on_electrum().unwrap();
+    desk
+}
+
 /// The worked lot open, with the P1's completed self-custody purchase of 50,000 sats to `XY2K`.
 fn with_the_purchase() -> (FakeElectrum, OnDesk) {
     let fake = FakeElectrum::start();
@@ -102,7 +110,7 @@ fn with_the_purchase() -> (FakeElectrum, OnDesk) {
         "p1_opens_small_sale",
         "confirm_small_sale",
     ]);
-    let desk = desk.with_electrum_on(fake.daemon());
+    let desk = electrum_on(desk, fake.daemon());
     (fake, desk)
 }
 
@@ -412,7 +420,7 @@ fn once_the_wallet_takes_the_first_batch_the_one_that_spends_its_change_goes_aft
 #[test]
 fn a_batch_of_lot_1_that_spends_the_change_of_an_earlier_batch_of_lot_2_goes_after_it() {
     let fake = FakeElectrum::start();
-    let mut desk = Desk::at("desk").with_electrum_on(fake.daemon());
+    let mut desk = electrum_on(Desk::at("desk"), fake.daemon());
     records_lot(&mut desk, LotId(1), 20_000, AR0S);
     records_lot(&mut desk, LotId(2), 50_000, XY2K);
     desk.bb.pay_now(LotId(2), desk.now).unwrap().unwrap();
@@ -504,7 +512,7 @@ fn with_the_connection_closed_on_the_ask_about_the_deposit_the_second_lot_s_batc
 fn the_confirm_of_a_lot(answers: impl FnOnce(&FakeElectrum)) -> (Vec<String>, Option<String>) {
     let fake = FakeElectrum::start();
     answers(&fake);
-    let mut desk = Desk::at("desk").with_electrum_on(fake.daemon());
+    let mut desk = electrum_on(Desk::at("desk"), fake.daemon());
     for text in TO_THE_COMMENT_MENU {
         desk.p2(text);
     }
@@ -548,7 +556,7 @@ async fn starts_and_answers_trade(home: &Path) -> (Option<String>, String) {
     let mut desk = Desk::at("desk");
     desk.runs(&["add_p1"]);
     desk.p2("menu");
-    let desk = desk.with_electrum_on(NoDaemon);
+    let desk = electrum_on(desk, NoDaemon);
     let p2: SignalNumber = P2.parse().unwrap();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse().unwrap(), p2.clone());
     let fake = fake.await.unwrap();

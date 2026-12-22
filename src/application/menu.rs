@@ -541,10 +541,12 @@ fn p2(
             Some((screen, reply)) => (P2Screen::Friends(screen), reply),
             None => main(write)?,
         },
-        (Some(P2Screen::Desk(screen)), _) => match screen.answer(text, own, write, oracle)? {
-            Some((screen, reply)) => (P2Screen::Desk(screen), reply),
-            None => main(write)?,
-        },
+        (Some(P2Screen::Desk(screen)), _) => {
+            match screen.answer(text, own, write, oracle, electrum)? {
+                Some((screen, reply)) => (P2Screen::Desk(screen), reply),
+                None => main(write)?,
+            }
+        }
         (Some(P2Screen::OpenSales(screen)), _) => screen.answer(text, write, now)?,
         (Some(P2Screen::Payouts(screen)), _) => {
             screen.answer(text, write, now, electrum.while_on())?

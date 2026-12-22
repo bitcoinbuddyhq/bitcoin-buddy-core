@@ -57,13 +57,11 @@ impl Desk {
         }
     }
 
-    /// The same desk with the Electrum plugin on, asking `daemon`.
-    pub fn with_electrum_on<D: ElectrumRpc>(self, daemon: D) -> Desk<D> {
-        let mut bb = self.bb.with_electrum(daemon);
-        bb.turn_on_electrum().unwrap();
+    /// The same desk, asking `daemon` once the Electrum plugin is on.
+    pub fn with_electrum<D: ElectrumRpc>(self, daemon: D) -> Desk<D> {
         Desk {
             cases: self.cases,
-            bb,
+            bb: self.bb.with_electrum(daemon),
             now: self.now,
             daemon: None,
             ran: self.ran,

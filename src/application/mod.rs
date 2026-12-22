@@ -37,6 +37,7 @@ use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
 pub use backup::{BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber, Reminder};
 pub use currency::DeskCurrencyOutcome;
+pub use electrum::{TurnedOff, UnconfirmedPayout};
 pub use minimum_buy::DefaultMinimumBuyOutcome;
 pub use outbound::{Due, Outbound};
 pub use restore::{NotRestored, restore};
@@ -755,15 +756,17 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(self.database.electrum_plugin_is_on()? && !self.electrum.answers())
     }
 
-    /// P2's turn-off-Electrum command. BB then calls no daemon.
+    /// P2's turn-off-Electrum command. Before the Electrum plugin goes off, BB asks the daemon
+    /// which sent payouts are not confirmed. BB then calls no daemon.
     ///
     /// # Errors
     ///
     /// The write does not complete. The plugin then stays as it was.
-    pub fn turn_off_electrum(&mut self) -> Result<(), sqlite::Error> {
+    pub fn turn_off_electrum(&mut self) -> Result<TurnedOff, sqlite::Error> {
         let mut write = self.database.write()?;
-        electrum::turn_off(&mut write)?;
-        write.commit()
+        let turned_off = electrum::turn_off(&mut write, &self.electrum)?;
+        write.commit()?;
+        Ok(turned_off)
     }
 
     /// P2's set-the-desk-currency command. Nothing is recorded once P2 has picked the desk
