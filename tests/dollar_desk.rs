@@ -39,6 +39,9 @@ Default minimum buy set.
 5. Backups
 0. Go back";
 
+const SIGNAL_NUMBER_PROMPT: &str =
+    "1/8 Enter the Signal number, with the country code, like +1 202 555 0123.\n\n0. Go back";
+
 const NET_SATS_PROMPT: &str = "1/7 Enter the sats to sell.\n\n0. Go back";
 const ACQUISITION_PRICE_PROMPT: &str =
     "2/7 Enter the acquisition price per bitcoin, like 92,000.\n\n0. Go back";
@@ -244,6 +247,13 @@ fn a_default_minimum_buy_of_50_replaces_it_and_shows_desk() {
         (reply.as_deref(), minimum),
         (Some(MINIMUM_BUY_SET), 50.into())
     );
+}
+
+#[test]
+fn friends_1_prompts_for_a_signal_number_like_a_us_one() {
+    let (_folder, mut bb) = dollar_desk();
+    send_all(&mut bb, "menu 4");
+    assert_eq!(send(&mut bb, "1").as_deref(), Some(SIGNAL_NUMBER_PROMPT));
 }
 
 #[test]

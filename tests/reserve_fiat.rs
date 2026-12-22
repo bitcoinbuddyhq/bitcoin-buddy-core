@@ -135,7 +135,7 @@ const P2_MAIN_MENU_WITH_ONE_OPEN_SALE: &str = "\
 6. Desk";
 
 const SIGNAL_NUMBER_PROMPT: &str =
-    "1/8 Enter the Signal number, with the country code.\n\n0. Go back";
+    "1/8 Enter the Signal number, with the country code, like +91 00000 00000.\n\n0. Go back";
 
 fn wren_in_custody() -> NewP1 {
     NewP1 {

@@ -133,6 +133,11 @@ const ENTER_OR_SKIP_ROWS: &str = "\
 2. Skip
 0. Go back";
 
+const YES_OR_NO_ROWS: &str = "\
+1. Yes
+2. No
+0. Go back";
+
 const NO_PRICE: &str = "There is no price now.";
 
 const BACK_REPLY: &str = "\
@@ -153,6 +158,11 @@ fn number(text: &str) -> Option<u64> {
     // `u64` also takes a leading `+`, which this number does not.
     let unsigned = digits.bytes().all(|byte| byte.is_ascii_digit());
     unsigned.then(|| digits.parse().ok()).flatten()
+}
+
+/// The Signal number typed, without the spaces, hyphens, and parentheses a phone shows one with.
+fn typed_signal_number(text: &str) -> String {
+    text.replace([' ', '-', '(', ')'], "")
 }
 
 fn row<'a, T>(rows: &'a [T], text: &str) -> Option<&'a T> {

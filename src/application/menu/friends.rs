@@ -3,8 +3,8 @@ mod announce;
 use serde_json::{Map, Value, json};
 
 use super::{
-    CONFIRM_ROWS, ENTER_OR_SKIP_ROWS, GO_BACK, NOT_ACCEPTED, ScreenText, TO_BE_IMPLEMENTED,
-    above_maximum_buy, below_default_minimum_buy, number, row,
+    CONFIRM_ROWS, GO_BACK, NOT_ACCEPTED, ScreenText, TO_BE_IMPLEMENTED, YES_OR_NO_ROWS,
+    above_maximum_buy, below_default_minimum_buy, number, row, typed_signal_number,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::currency::examples;
@@ -490,7 +490,10 @@ impl Step {
 
     fn show(&self, currency: Currency) -> ScreenText {
         let prompt = match self {
-            Self::SignalNumber => "1/8 Enter the Signal number, with the country code.",
+            Self::SignalNumber => {
+                let like = examples(currency).signal_number;
+                &format!("1/8 Enter the Signal number, with the country code, like {like}.")
+            }
             Self::DisplayName(_) => "2/8 Enter the display name. They see this name.",
             Self::Nickname(..) => "3/8 Enter the nickname. Only you see this name.",
             Self::BasePremium(_) => &format!("4/8 {}", Prompt::BasePremium.text(currency)),
@@ -498,15 +501,16 @@ impl Step {
             Self::DefaultTradeAmount(..) => {
                 &format!("6/8 {}", Prompt::DefaultTradeAmount.text(currency))
             }
-            Self::IntroductionMenu(_) => {
-                let ask = "5/8 Add the friend who introduced them? You can skip it.";
-                return ScreenText::new(ask, ENTER_OR_SKIP_ROWS);
+            Self::IntroductionMenu(profile) => {
+                let ask = format!("5/8 Did anyone refer {}?", profile.names.nickname);
+                return ScreenText::new(ask, YES_OR_NO_ROWS);
             }
-            Self::FriendList(_, friends) => {
+            Self::FriendList(profile, friends) => {
                 let rows = friends.iter().zip(1..);
                 let rows = rows.map(|(friend, row)| format!("{row}. {}\n", friend.nickname));
                 let rows = rows.collect::<String>() + GO_BACK;
-                return ScreenText::new("5/8 Choose the friend who introduced them.", rows);
+                let ask = format!("5/8 Who referred {}?", profile.names.nickname);
+                return ScreenText::new(ask, rows);
             }
             Self::CustodyMode(_) => {
                 return ScreenText::new("7/8 Choose the custody mode.", CUSTODY_MODE_ROWS);
@@ -660,6 +664,7 @@ const ALREADY_A_FRIEND: &str = "That Signal number is already a friend.";
 const NICKNAME_TAKEN: &str = "That nickname is already taken.";
 
 fn signal_number(text: &str) -> Result<SignalNumber, String> {
+    let text = typed_signal_number(text);
     if let Some(rest) = text.strip_prefix("+91")
         && !(rest.len() == 10 && rest.bytes().all(|byte| byte.is_ascii_digit()))
     {

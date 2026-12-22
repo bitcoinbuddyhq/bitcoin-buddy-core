@@ -1,5 +1,6 @@
 use super::{
     GO_BACK, NOT_ACCEPTED, ScreenText, TO_BE_IMPLEMENTED, above_maximum_buy, number, spot_line,
+    typed_signal_number,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::backup::{
@@ -120,7 +121,8 @@ impl Screen {
                 Err(NotABackupKey) => (Some(NOT_ACCEPTED.to_owned()), State::KeyPrompt),
             },
             (State::HolderPrompt, _) => {
-                match text.parse().map(|number| BackupHolder::new(number, own)) {
+                let number = typed_signal_number(text).parse();
+                match number.map(|number| BackupHolder::new(number, own)) {
                     Ok(Ok(holder)) => {
                         backup::set_holder(write, &holder)?;
                         (Some(HOLDER_SET.to_owned()), State::Backups)

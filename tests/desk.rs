@@ -227,6 +227,7 @@ fn backups_2_prompts_for_the_holder_and_p2s_own_number_repeats_it_and_records_no
         &[
             ("2", HOLDER_PROMPT),
             (P2, &own_number),
+            ("+91 00000 00000", &own_number),
             ("0", BACKUPS_WITH_NOTHING_SET),
         ],
     );
@@ -238,6 +239,13 @@ fn another_number_sets_the_backup_holder_and_backups_shows_the_key_and_the_holde
     let (_folder, mut bb) = bb_at(&format!("{TO_THE_KEY_PROMPT} {key} 2"));
     let set = above(HOLDER_SET, &backups(&key, HOLDER));
     walk(&mut bb, &[(HOLDER, &set)]);
+}
+
+#[test]
+fn the_holder_prompt_ignores_spaces_hyphens_and_parentheses_and_backups_shows_none() {
+    let (_folder, mut bb) = bb_at(&format!("{TO_BACKUPS} 2"));
+    let set = above(HOLDER_SET, &backups("not set", HOLDER));
+    walk(&mut bb, &[("+91 (00000) 00-005", &set)]);
 }
 
 #[test]

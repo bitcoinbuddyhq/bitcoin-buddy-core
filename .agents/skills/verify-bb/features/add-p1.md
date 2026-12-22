@@ -23,12 +23,12 @@ Preconditions:
 - A fresh launch. `+910000000001` is not a P1.
 
 - **Listen as the P1.** Run `$B listen +910000000001`. It prints `listening as +910000000001`.
-- **Open Add.** Run `$B say +910000000000 menu`, then `4`, then `1`. P2 gets `1/8 Enter the Signal number, with the country code.` and `0. Go back`.
+- **Open Add.** Run `$B say +910000000000 menu`, then `4`, then `1`. P2 gets `1/8 Enter the Signal number, with the country code, like +91 00000 00000.` and `0. Go back`.
 - **Fill the steps.** Send each value as P2 and check P2's reply:
-  - `+910000000001`: `2/8 Enter the display name. They see this name.`
+  - `+91 00000 00001`: `2/8 Enter the display name. They see this name.`
   - `Asha`: `3/8 Enter the nickname. Only you see this name.`
   - `Asha`: `4/8 Enter the base premium as a number from 1 to 5, like 3.`
-  - `2`: `5/8 Add the friend who introduced them? You can skip it.`, then `1. Enter`, `2. Skip`, `0. Go back`.
+  - `2`: `5/8 Did anyone refer Asha?`, then `1. Yes`, `2. No`, `0. Go back`.
   - `2`: `6/8 Enter the default trade amount, like 10,000.`
   - `10000`: `7/8 Choose the custody mode.`, then `1. Custody (You hold sats on their behalf)`, `2. Self-custody (You send to their wallet)`, `0. Go back`.
   - `2`: `8/8 Confirm this friend.`, then `Signal number: +910000000001`, `Display name: Asha`, `Nickname: Asha`, `Base premium: 2%`, `No introduction`, `Default trade amount: Rs. 10,000`, `Custody mode: self-custody`, `1. Confirm`, `0. Go back`.
@@ -46,6 +46,7 @@ Preconditions:
 ## Gotchas
 
 - Run `listen` before Confirm, or the invitation reaches no terminal and is lost.
+- The Signal number prompt ignores spaces, hyphens, and parentheses, and the confirm shows the number without them.
 - The base premium prompt takes a bare number. `2%` repeats the prompt.
 - The fifth disclaimer depends on custody mode. Custody is `I hold your bitcoin until you ask for it.` with `Reply: You hold it`.
 - P2's transcript also shows the P1's `trade` and each reply, because the bot is P2's account. Read the P1's section of `say` output for the P1's screens.

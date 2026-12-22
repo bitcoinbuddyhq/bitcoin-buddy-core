@@ -4,7 +4,8 @@ mod fiat_accounts;
 use serde_json::{Map, Value, json};
 
 use super::{
-    CONFIRM_ROWS, ENTER_OR_SKIP_ROWS, GO_BACK, NOT_ACCEPTED, ScreenText, TO_BE_IMPLEMENTED, number,
+    CONFIRM_ROWS, ENTER_OR_SKIP_ROWS, GO_BACK, NOT_ACCEPTED, ScreenText, TO_BE_IMPLEMENTED,
+    YES_OR_NO_ROWS, number,
 };
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::currency::examples;
@@ -37,11 +38,6 @@ const LOT_ROWS: &str = "\
 /// How a stored lot's screen says it showed row `6`, and row `7`.
 const FEE_ROW: &str = " with fee row";
 const PAY_NOW_ROW: &str = " with Pay now row";
-
-const YES_OR_NO_ROWS: &str = "\
-1. Yes
-2. No
-0. Go back";
 
 const NO_DEPOSIT_ADDRESS_ROWS: &str = "\
 1. Retry

@@ -35,7 +35,7 @@ Total friends: 0
 0. Go back";
 
 const SIGNAL_NUMBER_PROMPT: &str =
-    "1/8 Enter the Signal number, with the country code.\n\n0. Go back";
+    "1/8 Enter the Signal number, with the country code, like +91 00000 00000.\n\n0. Go back";
 const DISPLAY_NAME_PROMPT: &str = "2/8 Enter the display name. They see this name.\n\n0. Go back";
 const NICKNAME_PROMPT: &str = "3/8 Enter the nickname. Only you see this name.\n\n0. Go back";
 const BASE_PREMIUM_PROMPT: &str =
@@ -46,14 +46,21 @@ const DEFAULT_TRADE_AMOUNT_PROMPT: &str =
     "6/8 Enter the default trade amount, like 10,000.\n\n0. Go back";
 
 const INTRODUCTION_MENU: &str = "\
-5/8 Add the friend who introduced them? You can skip it.
+5/8 Did anyone refer North?
 
-1. Enter
-2. Skip
+1. Yes
+2. No
+0. Go back";
+
+const INTRODUCTION_MENU_FOR_WEST: &str = "\
+5/8 Did anyone refer West?
+
+1. Yes
+2. No
 0. Go back";
 
 const FRIEND_LIST: &str = "\
-5/8 Choose the friend who introduced them.
+5/8 Who referred West?
 
 1. North
 0. Go back";
@@ -552,12 +559,30 @@ fn default_trade_amounts_1000_and_2499_record() {
 #[test]
 fn a_91_number_without_10_more_digits_repeats_the_signal_number_prompt_and_says_so() {
     let (_folder, mut bb) = bb_at(TO_THE_SIGNAL_NUMBER_PROMPT);
-    let replies = repeats(&mut bb, &["+9100000000011", "+91000000"]);
+    let replies = repeats(&mut bb, &["+9100000000011", "+91000000", "+91 00000 0000"]);
     let why = above(
         "A +91 number has 10 digits after +91.",
         SIGNAL_NUMBER_PROMPT,
     );
-    assert_eq!(replies, vec![Some(why); 2]);
+    assert_eq!(replies, vec![Some(why); 3]);
+}
+
+#[test]
+fn the_signal_number_prompt_ignores_spaces_hyphens_and_parentheses_and_the_confirm_shows_none() {
+    let shown = ["+91 00000 00001", "+1 (202) 555-0123"].map(|typed| {
+        let (_folder, mut bb) = bb_at(TO_THE_SIGNAL_NUMBER_PROMPT);
+        let next = send(&mut bb, typed);
+        (next, send_all(&mut bb, "Ada North 3 2 10000 1"))
+    });
+    let display_name = Some(DISPLAY_NAME_PROMPT.to_owned());
+    let in_the_us = CONFIRM.replace("+910000000001", "+12025550123");
+    assert_eq!(
+        shown,
+        [
+            (display_name.clone(), Some(CONFIRM.to_owned())),
+            (display_name, Some(in_the_us))
+        ]
+    );
 }
 
 #[test]
@@ -583,7 +608,11 @@ fn after_ada_is_added_that_signal_number_repeats_the_prompt_and_says_so() {
         "That Signal number is already a friend.",
         SIGNAL_NUMBER_PROMPT,
     );
-    assert_eq!(send_all(&mut bb, "1 1 +910000000001"), Some(why));
+    send_all(&mut bb, "1 1");
+    assert_eq!(
+        repeats(&mut bb, &["+910000000001", "+91 00000 00001"]),
+        vec![Some(why); 2]
+    );
 }
 
 #[test]
@@ -720,7 +749,7 @@ fn adding_cid_shows_the_introduction_menu_the_friend_list_and_prompts_then_cid_s
             (CID, DISPLAY_NAME_PROMPT),
             ("Cid", NICKNAME_PROMPT),
             ("West", BASE_PREMIUM_PROMPT),
-            ("3", INTRODUCTION_MENU),
+            ("3", INTRODUCTION_MENU_FOR_WEST),
             ("1", FRIEND_LIST),
             ("1", REFERRAL_SHARE_PROMPT),
             ("50%", DEFAULT_TRADE_AMOUNT_PROMPT),
@@ -779,7 +808,7 @@ fn text_that_is_no_row_s_number_on_the_friend_list_repeats_it() {
 fn with_bea_added_after_ada_as_east_the_friend_list_shows_east_then_north() {
     let (_folder, mut bb) = after_ada(BEA_ADDED_AS_EAST);
     let friend_list = "\
-5/8 Choose the friend who introduced them.
+5/8 Who referred West?
 
 1. east
 2. North
@@ -823,7 +852,7 @@ fn zero_goes_back_one_screen_from_each_screen_of_adding_cid() {
             ("0", DEFAULT_TRADE_AMOUNT_PROMPT),
             ("0", REFERRAL_SHARE_PROMPT),
             ("0", FRIEND_LIST),
-            ("0", INTRODUCTION_MENU),
+            ("0", INTRODUCTION_MENU_FOR_WEST),
             ("0", BASE_PREMIUM_PROMPT),
         ],
     );
@@ -878,7 +907,7 @@ fn a_restart_before_every_message_of_adding_cid_changes_no_reply_and_adds_cid_as
         (CID, DISPLAY_NAME_PROMPT),
         ("Cid", NICKNAME_PROMPT),
         ("West", BASE_PREMIUM_PROMPT),
-        ("3", INTRODUCTION_MENU),
+        ("3", INTRODUCTION_MENU_FOR_WEST),
         ("1", FRIEND_LIST),
         ("1", REFERRAL_SHARE_PROMPT),
         ("2.5%", DEFAULT_TRADE_AMOUNT_PROMPT),
