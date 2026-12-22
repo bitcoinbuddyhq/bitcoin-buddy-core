@@ -213,6 +213,7 @@ impl<E: ElectrumRpc> Desk<E> {
                 let appended = self.lot_events().split_off(before);
                 return matches!(appended[..], [(.., LotEvent::OfferExpiry)]);
             }
+            "sale expiry" => return self.expires_sales(&act),
             "payout batch due" => return self.returns_batch(name, &act),
             "custody-reserve payout" => {
                 let lot = self.lot();
@@ -254,6 +255,17 @@ impl<E: ElectrumRpc> Desk<E> {
         };
         self.sales.insert(name.to_owned(), opened);
         true
+    }
+
+    fn expires_sales(&mut self, act: &Value) -> bool {
+        let before = self.lot_events().len();
+        self.bb.sale_expiry_due(self.now).unwrap();
+        let appended = self.lot_events().split_off(before).into_iter();
+        let named = act["sales"].as_array().unwrap().iter();
+        let named = named.map(|sale| self.sale(text(sale)).sale);
+        appended
+            .map(|(.., event)| event)
+            .eq(named.map(|sale| LotEvent::SaleExpiry { sale }))
     }
 
     fn records_lot(&mut self, name: &str, act: &Value) -> bool {
@@ -539,6 +551,7 @@ fn figure(lot: &Lot, read: &str) -> Value {
         "saleable_sats" => lot.saleable_sats().get(),
         "custodial_sats" => lot.custodial_sats().get(),
         "custody_reserve_payout" => lot.custody_reserve_payout_sats().get(),
+        "purchase_cost_left" => lot.purchase_cost_left().get().into(),
         "reserved_fiat" => lot.reserved_fiat().get().into(),
         "recovered_fiat" => lot.recovered_fiat().get().into(),
         "gross_profit_sats" => return signed(lot.gross_profit_sats()),
@@ -556,10 +569,13 @@ fn signed(sats: SignedSats) -> Value {
 }
 
 fn sale_state(state: SaleState) -> Value {
-    match state {
-        SaleState::Open { .. } => "open".into(),
-        state => format!("{state:?}").into(),
-    }
+    let state = match state {
+        SaleState::Open { .. } => "open",
+        SaleState::CompletedPurchase { .. } => "completed purchase",
+        SaleState::Cancelled => "cancelled",
+        SaleState::Expired => "expired",
+    };
+    state.into()
 }
 
 pub fn last_to(recipient: &str, sends: Vec<(String, String)>) -> Option<String> {
