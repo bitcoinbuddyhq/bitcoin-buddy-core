@@ -12,6 +12,7 @@ mod sale;
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::slice;
 
 use crate::adapters::clock;
 use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
@@ -25,7 +26,7 @@ use crate::domain::lot::{
 use crate::domain::minimum_buy::DefaultMinimumBuy;
 use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedSats};
 use crate::domain::pricing::{self, KeptSpot, P1Premium, SpotNeed};
-use crate::domain::sale::{SaleRef, open_sale_of};
+use crate::domain::sale::{SaleRef, open_sale_of, open_sales};
 use crate::domain::{
     Attachment, BasePremium, BasePremiumRange, DefaultTradeAmount, File, MainnetAddress, Message,
     NewP1, P1, P1Id, P1Setting, Sender, SignalNumber,
@@ -366,6 +367,31 @@ impl<E: ElectrumRpc> Bb<E> {
                 }
                 due => next = next.into_iter().chain(due).min(),
             }
+        }
+        Ok(next)
+    }
+
+    /// The sale-expiry clock command. Each open sale that opened 24 hours before `now` or earlier
+    /// and is not marked I've paid expires, and its P1 and P2 are told, in one write for each lot.
+    /// Returns when the next sale expiry falls due, or None when no other is left.
+    ///
+    /// # Errors
+    ///
+    /// A write does not complete. That lot's sale expiries then stay due, and no one is told.
+    pub fn sale_expiry_due(&mut self, now: Time) -> Result<Option<Time>, sqlite::Error> {
+        let mut next = None;
+        for lot in &self.database.lots()? {
+            let (due, later): (Vec<_>, Vec<_>) = open_sales(slice::from_ref(lot))
+                .partition(|open| open.expires.is_some_and(|due| due <= now));
+            if !due.is_empty() {
+                let mut write = self.database.write()?;
+                for open in due {
+                    sale::expire(&mut write, open, now)?;
+                }
+                write.commit()?;
+            }
+            let later = later.iter().filter_map(|open| open.expires);
+            next = next.into_iter().chain(later).min();
         }
         Ok(next)
     }

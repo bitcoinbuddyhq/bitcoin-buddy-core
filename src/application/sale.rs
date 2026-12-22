@@ -268,6 +268,24 @@ pub(super) fn confirm_fiat(
     Ok(Some(confirmed))
 }
 
+pub(super) fn expire(write: &mut Write<'_>, open: OpenSale<'_>, now: Time) -> Result<(), Error> {
+    let expiry = LotEvent::SaleExpiry {
+        sale: open.sale.sale,
+    };
+    let EndedSale { fiat, p1, .. } = end(write, open, expiry, now)?;
+    let fiat = write.desk_currency()?.show(fiat);
+    let told = format!("Your sale of {fiat} expired. You did not mark I've paid within 24 hours.");
+    open_screen(write, &p1.signal_number, &menu::p1_main_menu_below(&told))?;
+    let notice = format!(
+        "{}'s sale of {fiat} expired. I've paid was not marked within 24 hours.",
+        p1.nickname
+    );
+    if let Some(p2) = write.p2()? {
+        write.queue(&p2, &notice, None)?;
+    }
+    Ok(())
+}
+
 fn tell(write: &mut Write<'_>, p1: &P1, told: String) -> Result<(), Error> {
     let answer = menu::Answer {
         screen: None,

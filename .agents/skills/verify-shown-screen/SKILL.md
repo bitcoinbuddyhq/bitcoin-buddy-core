@@ -28,7 +28,7 @@ About five minutes on 12 cores. It needs Java 11 or later and `cargo`. Where Jav
 | `model` | Checks every rule in every order of steps, within the bounds | `ok` |
 | `breaks` | Breaks one part of the code in the model at a time | `ok`: each break is caught |
 | `lag` | Checks the rules when Signal is slow | `KNOWN`: the open finding below |
-| `deep` | As `model`, with 3 messages, 2 stops, and no sale that P2 ends, in about 70 minutes and 30 GB of disk. Not in the default run | `ok` |
+| `deep` | As `model`, with 3 messages, 2 stops, and no sale that P2 ends or that expires, in about 70 minutes and 30 GB of disk. Not in the default run | `ok` |
 
 `replay` is the part that reads your Rust. `model` reads only the TLA+. So after a change to the code, a pass of `model` alone says nothing about that change.
 
@@ -84,9 +84,10 @@ The last commit at which someone confirmed that the model describes `src/bot.rs`
 | `src/application/sale.rs` | `accept_offer` | `AnswersOldestMessage`, for `1` on an offer |
 | `src/application/sale.rs` | `mark_paid`, `cancel_own_sale` | `AnswersOldestMessage`, for `1` and `2` on the pay screen |
 | `src/application/sale.rs` | `cancel_sale`, `confirm_fiat` | `P2EndsSale` |
+| `src/application/mod.rs`, `src/application/sale.rs` | `sale_expiry_due`, `expire` | `ExpiresSale` |
 | `src/adapters/sqlite.rs` | the tables, `AUTOINCREMENT` on `outbound.id`, `Immediate` writes | `FirstNewId`, and each action as one step |
 | `src/adapters/sqlite/outbound.rs` | all | `OpenScreen`, `CloseScreen`, `WithoutPayScreens`, `ReadsAnswer` |
-| `src/bot.rs` | `serve` | `ReleasesSend` (one send in flight), `Stops`, `Starts` |
+| `src/bot.rs` | `serve`, `clock_step` | `ReleasesSend` (one send in flight), `Stops`, `Starts`, `ExpiresSale` (only with `inbox` empty) |
 | `src/adapters/signal_cli.rs` | `next`, `post` | `wire`, `SignalCliAnswers` |
 
 `replay` runs every row except the last two, which only a reader checks. `drift` names a change to those two, and to no other row.
@@ -98,7 +99,7 @@ The last commit at which someone confirmed that the model describes `src/bot.rs`
 
    ```sh
    git add -N src # so that the diff has new files too
-   git diff "$(git merge-base origin/main HEAD)" -- src | grep -E '^[+-].*(await_screen|stop_awaiting|close_screen|drop_offer|drop_shown_offer|open_screen|send_offers|record_lot|open_sale|accept_offer|cancel_own_sale|cancel_sale|confirm_fiat|deactivate_p1|dequeue_answered|dequeue_each_but_an_announcement|dequeue_all_but_a_backup|hold_until|paid_alert|\.screen|\.queue)\('
+   git diff "$(git merge-base origin/main HEAD)" -- src | grep -E '^[+-].*(await_screen|stop_awaiting|close_screen|drop_offer|drop_shown_offer|open_screen|send_offers|record_lot|open_sale|accept_offer|cancel_own_sale|cancel_sale|confirm_fiat|sale_expiry_due|expire|deactivate_p1|dequeue_answered|dequeue_each_but_an_announcement|dequeue_all_but_a_backup|hold_until|paid_alert|\.screen|\.queue)\('
    ```
 
    Each one needs an action in the model. A send that shows no screen, such as a backup, a purchase-complete message, an announcement's result, or the notice `mark_paid` sends P2 on another screen, acts as `Announces` does, and needs none. If your change adds a function that sends, shows, or drops a screen, add its name to this command.
@@ -109,7 +110,7 @@ The last commit at which someone confirmed that the model describes `src/bot.rs`
 
 ## Bounds and assumptions
 
-Checked: 2 P1s, 2 messages, 4 sends that BB queues, or 3 once P2 ends a sale, 1 sale that P2 cancels or confirms, and 1 stop, in every order, with every answer signal-cli gives. `deep` takes 3 messages and 2 stops, and P2 ends no sale there. A longer run can still hold a bug that none of these reach.
+Checked: 2 P1s, 2 messages, 4 sends that BB queues, or 3 once P2 ends a sale or one expires, 1 sale that P2 cancels or confirms or that expires, and 1 stop, in every order, with every answer signal-cli gives. `deep` takes 3 messages and 2 stops, and there P2 ends no sale and none expires. A longer run can still hold a bug that none of these reach.
 
 Assumed, and not checked:
 
@@ -122,9 +123,9 @@ Left out:
 - What a digit does on its screen, other than `1` on an offer, and I've paid and Cancel on the pay screen: prices, lots, and the wording. The seam tests cover those.
 - The bitcoin address that opens a self-custody sale from an offer. It is one write, as `1` is for a custody P1. The seam tests cover it.
 - A slot lot's offer, with a row for each payment slot. Each row does what `1` does on another offer. The seam tests cover it.
+- A sale expiry that ends a sale of each P1 in one write. The model ends one sale in a run.
 - A P1 `send_offers` skips because their default trade amount is above every account cap. That P1's rows stay as they were. The seam tests cover it.
 - Offer expiry. It sends, shows, and drops no screen, and `1` on that offer then opens no sale. The seam tests cover it.
-- Sale expiry, the other way a sale ends. No Code item on `main` builds it yet.
 - P2, and every screen of P2's. The alert in `mark_paid` opens a sale that P2 did not ask for, as an offer does for a P1, through the same `open_screen` and `answered`. `tests/mark_paid.rs` and `tests/fake_signal_cli.rs` cover it: which of P2's screens it replaces, two alerts in a row, P2's digit before signal-cli's answer, and an alert signal-cli rejects.
 - P2's `menu`, and a wake word from a P1 who has not finished onboarding, which shows the onboarding step to answer. They share `answer_read`, `open_screen`, and `answered` with a finished P1's wake word, but the model and the replay have only P1s who finished onboarding.
 - A screen that changed under its sender with no new send, such as a list whose record changed. [Menu](../../../docs/spec/menu.md) has its own rule for that.

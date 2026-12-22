@@ -19,6 +19,8 @@ pub struct OpenSale<'a> {
     pub opened: &'a SaleOpened,
     pub fiat_account: &'a str,
     pub marked_paid: bool,
+    /// When its sale expiry falls due. None once it is marked I've paid.
+    pub expires: Option<Time>,
 }
 
 /// Each open sale of every lot, oldest lot first.
@@ -37,6 +39,7 @@ pub fn open_sales(lots: &[(LotId, Lot)]) -> impl Iterator<Item = OpenSale<'_>> {
                     .expect("a sale is on a fiat account of its lot")
                     .name,
                 marked_paid: held.sale_state(sale) == Some(SaleState::Open { marked_paid: true }),
+                expires: held.sale_expiry_due(sale),
             }
         })
     })
