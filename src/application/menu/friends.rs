@@ -8,7 +8,7 @@ use super::{
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::currency::examples;
-use crate::application::{Deactivation, add_p1, deactivate_p1, nickname_taken};
+use crate::application::{Deactivation, add_p1, deactivate_p1, nickname_taken, recipients};
 use crate::domain::currency::Currency;
 use crate::domain::lot::{CustodyMode, Time};
 use crate::domain::minimum_buy::DefaultMinimumBuy;
@@ -119,8 +119,18 @@ enum Next {
     Add(P1),
 }
 
-pub(super) fn open() -> (Screen, ScreenText) {
-    (Screen(State::Friends), ScreenText::new("", ROWS))
+pub(super) fn open(write: &Write<'_>) -> Result<(Screen, ScreenText), Error> {
+    Ok((Screen(State::Friends), friends(write)?))
+}
+
+/// How many P1s are not deactivated.
+pub(super) fn count(write: &Write<'_>) -> Result<usize, Error> {
+    Ok(recipients(write)?.len())
+}
+
+fn friends(write: &Write<'_>) -> Result<ScreenText, Error> {
+    let total = format!("Total friends: {}", count(write)?);
+    Ok(ScreenText::new(total, ROWS))
 }
 
 impl Screen {
@@ -252,7 +262,7 @@ impl Screen {
 fn show(state: State, write: &Write<'_>) -> Result<(State, ScreenText), Error> {
     let currency = write.desk_currency()?;
     let screen = match &state {
-        State::Friends => ScreenText::new("", ROWS),
+        State::Friends => friends(write)?,
         State::OpenAFriend => open_a_friend(&write.p1s()?),
         State::Friend(id) => match friend(write, *id)? {
             Some(p1) => friend_screen(&p1, currency),

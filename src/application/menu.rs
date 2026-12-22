@@ -139,12 +139,6 @@ const BACK_REPLY: &str = "\
 Thanks for securing generational wealth.
 trade or buy opens the menu";
 
-const P2_MAIN_MENU_BELOW_PAYOUTS: &str = "\
-3. Inventory
-4. Friends
-5. Reports
-6. Desk";
-
 const TO_BE_IMPLEMENTED: &str = "To be implemented.";
 
 const NO_OPEN_SALE: &str = "There is no open sale.";
@@ -434,8 +428,16 @@ fn p2_main_menu(write: &Write<'_>) -> Result<ScreenText, Error> {
     let lots = write.lots()?;
     let open = sale::open_sales(&lots).count();
     let payouts = payouts::count(&lots);
-    let rows =
-        format!("1. Open sales ({open})\n2. Payouts ({payouts})\n{P2_MAIN_MENU_BELOW_PAYOUTS}");
+    let inventory = inventory::count(&lots);
+    let friends = friends::count(write)?;
+    let rows = format!(
+        "1. Open sales ({open})\n\
+         2. Payouts ({payouts})\n\
+         3. Inventory ({inventory})\n\
+         4. Friends ({friends})\n\
+         5. Reports\n\
+         6. Desk"
+    );
     Ok(ScreenText::new("", rows))
 }
 
@@ -465,7 +467,7 @@ fn p2(
             (P2Screen::Inventory(screen), reply)
         }
         (Some(P2Screen::Main), "4") => {
-            let (screen, reply) = friends::open();
+            let (screen, reply) = friends::open(write)?;
             (P2Screen::Friends(screen), reply)
         }
         (Some(P2Screen::Main), "6") => {

@@ -194,6 +194,11 @@ pub(super) fn open(write: &Write<'_>) -> Result<(Screen, ScreenText), Error> {
     Ok((Screen(State::List), list))
 }
 
+/// How many lots Inventory lists.
+pub(super) fn count(lots: &[(LotId, Lot)]) -> usize {
+    lots.iter().filter(|(_, lot)| is_listed(lot)).count()
+}
+
 fn list(lots: &[(LotId, Lot)], currency: Currency) -> ScreenText {
     let listed = lots.iter().filter(|(_, lot)| is_listed(lot));
     let listed = listed.map(|(id, lot)| three_lines(*id, lot, currency));

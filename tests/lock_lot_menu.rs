@@ -145,6 +145,19 @@ fn with_a_later_lot_recorded_inventory_lists_only_it_and_open_a_lot_shows_its_sc
 }
 
 #[test]
+fn with_a_later_lot_recorded_the_p2_main_menu_counts_only_it_on_inventory() {
+    let mut desk = Desk::at("later_lot_recorded");
+    let main_menu = "\
+1. Open sales (0)
+2. Payouts (0)
+3. Inventory (1)
+4. Friends (2)
+5. Reports
+6. Desk";
+    assert_eq!(desk.p2("menu").as_deref(), Some(main_menu));
+}
+
+#[test]
 fn with_a_later_lot_recorded_archive_lists_only_the_locked_lot() {
     let mut desk = on_inventory("later_lot_recorded");
     assert_eq!(desk.p2("3").as_deref(), Some(ARCHIVE));

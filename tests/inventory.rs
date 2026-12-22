@@ -24,8 +24,8 @@ const P2: &str = "+910000000000";
 const P2_MAIN_MENU: &str = "\
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (0)
 5. Reports
 6. Desk";
 
@@ -267,6 +267,10 @@ fn line_starting<'r>(reply: Option<&'r str>, start: &str) -> Option<&'r str> {
 
 fn to_be_implemented(screen: &str) -> String {
     format!("To be implemented.\n{screen}")
+}
+
+fn main_menu_with_lots(count: u32) -> String {
+    P2_MAIN_MENU.replace("Inventory (0)", &format!("Inventory ({count})"))
 }
 
 fn not_accepted(prompt: &str) -> String {
@@ -776,7 +780,13 @@ fn zero_on_a_lots_screen_shows_inventory_with_that_lot() {
 #[test]
 fn menu_on_a_lots_screen_shows_the_p2_main_menu() {
     let (_folder, mut bb) = bb_at(TO_LOT_1S_SCREEN);
-    assert_eq!(send(&mut bb, "Menu").as_deref(), Some(P2_MAIN_MENU));
+    assert_eq!(send(&mut bb, "Menu"), Some(main_menu_with_lots(1)));
+}
+
+#[test]
+fn with_a_second_lot_recorded_the_p2_main_menu_shows_inventory_2() {
+    let (_folder, mut bb) = bb_with_both_lots();
+    assert_eq!(send(&mut bb, "menu"), Some(main_menu_with_lots(2)));
 }
 
 #[test]

@@ -160,7 +160,7 @@ On a fresh desk, each message from P2 shows the desk currency pick until P2 pick
    3. Referral payout (later)
    4. Broadcast with Electrum (later)
    0. Go back
-3. Inventory
+3. Inventory (n)
    Each lot that is not locked, with its state, net sats, purchase cost, saleable sats, and purchase cost left
    1. Record a lot — seven steps, each screen starting with its step, as in 2/7
       1/7 Net sats
@@ -198,7 +198,8 @@ On a fresh desk, each message from P2 shows the desk currency pick until P2 pick
       Each row keeps its digit. A lot that qualifies for both `6` and `7` shows both.
    3. Archive — locked lots
    0. Go back
-4. Friends
+4. Friends (n)
+   Total friends: n
    1. Add
       Signal number
       Display name
@@ -247,7 +248,7 @@ On a fresh desk, each message from P2 shows the desk currency pick until P2 pick
    0. Go back
 ```
 
-`(n)` on Open sales is the count of open sales. `(n)` on Payouts is the count of payout batches returned or sent and not yet acknowledged, one for each batch, and of custody-reserve payouts not yet acknowledged. A custody-reserve payout with no reserve address is in that count. Both rows stay when the count is 0.
+`(n)` on Open sales is the count of open sales. `(n)` on Payouts is the count of payout batches returned or sent and not yet acknowledged, one for each batch, and of custody-reserve payouts not yet acknowledged. A custody-reserve payout with no reserve address is in that count. `(n)` on Inventory is the count of the lots Inventory lists, so a locked lot is not in it. `(n)` on Friends is the count of P1s who are not deactivated, and `Total friends: n` on Friends is the same number. All four rows stay when the count is 0.
 
 Open sales lists each open sale by nickname and fiat. Opening one shows that sale's fiat account above Confirm fiat ([fiat account](fiat-account.md)). There is no comment row. Confirm fiat sends the confirm-fiat command at once, with no confirm. Cancel shows a confirm, so a repeated `2` never cancels a sale P2 only meant to open. Confirm there sends the cancel-a-sale command. After either, BB shows Open sales, or the P2 main menu when no sale is open. BB does not tell P2 when a P1 cancels. The Note to Self alert for that sale is a notice that names its fiat account. It leaves P2's screen as it is, so one digit never confirms fiat P2 did not open.
 
@@ -263,7 +264,7 @@ Inventory lists each lot that is not locked above the rows, in the order the lot
 
 A lot's screen `3` is Edit the base price. The word floor is the avoided name for the default minimum buy. This row does not set that amount. It answers `To be implemented.`.
 
-Friends Add prompts, in this order, for the Signal number, the display name, the nickname, the base premium, the introduction menu, the referral share prompt only after an introduction is named, the default trade amount, and the custody mode, then confirm ([add a P1](p1.md)). A Signal number that starts with `+91` and does not have exactly 10 more digits repeats that prompt, says a `+91` number has 10 digits after `+91`, and does not record. A Signal number that is already a P1 repeats that prompt, says so, and does not record. A nickname another P1 has, ignoring case, repeats that prompt, says the name is taken, and does not record. Any other Signal number needs only the shape in [messaging](messaging.md). Enter on the introduction menu shows the friend list: each P1, P1Cs included, in alphabetical order of nickname, ignoring case, then in the order P2 added them. P2 types a row's number. A number that is not on that list repeats it. When there is no P1, Enter repeats the introduction menu and says there is no friend to choose. A referral share outside 0% through 100% repeats its prompt and does not record. The confirm shows each value entered, with the Signal number in full and the referring P1 by nickname, and says there is no introduction when it was skipped. A default trade amount below the default minimum buy repeats that prompt, says the amount is below the default minimum buy, and does not record. A default trade amount above 50,000 repeats that prompt, shows 50,000, and does not record. Friends shows no P1 above its rows. Open a friend lists each P1, in the order P2 added them, as the list-P1s command gives them ([list P1s](p1.md)), and a deactivated P1's row ends with `deactivated`. P2 types a row's number to open that friend's screen. A number that is not on that list repeats it. When there is no P1, it says there is no friend to open. A friend's screen shows that P1's nickname, display name, Signal number, base premium, default trade amount, and custody mode, then, for a deactivated P1, that it is deactivated, then a blank line and the rows. Its Default trade amount prompts for the new amount ([set a default trade amount](p1.md)). The same words repeat on that prompt, and the recorded amount stays as it was. Its Base premium prompts for the new base premium ([set the base premium](p1.md)). A base premium outside 1% through 5% repeats that prompt, and the recorded base premium stays as it was. That prompt and Add's base premium prompt take a number with no `%` sign. A value with `%` repeats the prompt. On a deactivated P1, Default trade amount and Base premium say it is deactivated and show no prompt. Its Deactivate shows a confirm, and the confirm sends the deactivate-a-P1 command for that P1. On a deactivated P1, Deactivate says so and shows no confirm. While that P1 has an open sale, the confirm leaves them active and the sale open. SIP and Referral share answer `To be implemented.`. Referral share is on a P1C's screen only, and each row keeps its digit. Announce prompts for the message, the file menu, and confirm of the count ([announce](p1.md)). Its file prompt takes the first file in P2's message.
+Friends Add prompts, in this order, for the Signal number, the display name, the nickname, the base premium, the introduction menu, the referral share prompt only after an introduction is named, the default trade amount, and the custody mode, then confirm ([add a P1](p1.md)). A Signal number that starts with `+91` and does not have exactly 10 more digits repeats that prompt, says a `+91` number has 10 digits after `+91`, and does not record. A Signal number that is already a P1 repeats that prompt, says so, and does not record. A nickname another P1 has, ignoring case, repeats that prompt, says the name is taken, and does not record. Any other Signal number needs only the shape in [messaging](messaging.md). Enter on the introduction menu shows the friend list: each P1, P1Cs included, in alphabetical order of nickname, ignoring case, then in the order P2 added them. P2 types a row's number. A number that is not on that list repeats it. When there is no P1, Enter repeats the introduction menu and says there is no friend to choose. A referral share outside 0% through 100% repeats its prompt and does not record. The confirm shows each value entered, with the Signal number in full and the referring P1 by nickname, and says there is no introduction when it was skipped. A default trade amount below the default minimum buy repeats that prompt, says the amount is below the default minimum buy, and does not record. A default trade amount above 50,000 repeats that prompt, shows 50,000, and does not record. Friends shows `Total friends: n` above its rows, and no P1. Open a friend lists each P1, in the order P2 added them, as the list-P1s command gives them ([list P1s](p1.md)), and a deactivated P1's row ends with `deactivated`. P2 types a row's number to open that friend's screen. A number that is not on that list repeats it. When there is no P1, it says there is no friend to open. A friend's screen shows that P1's nickname, display name, Signal number, base premium, default trade amount, and custody mode, then, for a deactivated P1, that it is deactivated, then a blank line and the rows. Its Default trade amount prompts for the new amount ([set a default trade amount](p1.md)). The same words repeat on that prompt, and the recorded amount stays as it was. Its Base premium prompts for the new base premium ([set the base premium](p1.md)). A base premium outside 1% through 5% repeats that prompt, and the recorded base premium stays as it was. That prompt and Add's base premium prompt take a number with no `%` sign. A value with `%` repeats the prompt. On a deactivated P1, Default trade amount and Base premium say it is deactivated and show no prompt. Its Deactivate shows a confirm, and the confirm sends the deactivate-a-P1 command for that P1. On a deactivated P1, Deactivate says so and shows no confirm. While that P1 has an open sale, the confirm leaves them active and the sale open. SIP and Referral share answer `To be implemented.`. Referral share is on a P1C's screen only, and each row keeps its digit. Announce prompts for the message, the file menu, and confirm of the count ([announce](p1.md)). Its file prompt takes the first file in P2's message.
 
 Reports, Wallet, and Phone answer `To be implemented.`. Status shows spot or that there is no spot, saleable sats, the open-sale count, reserved fiat, and purchase cost left. It has no uptime line and no SIP line. Status does not store a named amount, including across a restart. Two P1s naming amounts does not give Status an amount of its own, and a named amount that opens no sale leaves the lot Status already shows. Purchase cost left is the sum of every open lot's purchase cost left, and 0 when no lot is open, because it is for the lots a P1 can still buy from. The open-sale count is the count of open sales across all lots, the same count as Open sales `(n)`, including a sale on an offered lot or a closing lot. Saleable sats and reserved fiat are the sums across the Status lot set: when at least one lot is open, that set is every open lot plus every offered or closing lot that has an open sale; when no lot is open and at least one open sale exists, that set is every lot that has an open sale; when no lot is open and no open sale exists, that set is every offered lot when at least one lot is offered, and otherwise every settlement-pending, locked, and loss-closed lot. An open lot with no open sale stays in that set, including when open sales are on more than one lot, because dropping it would hide a lot that can still take a sale. With no inventory lot, saleable sats, the open-sale count, reserved fiat, and purchase cost left are 0. The worked Status cases are in the reply-on-an-open-screen seam. Default minimum buy prompts for the fiat amount ([set the default minimum buy](minimum-buy.md)). A confirm below 1,000 repeats that prompt, says the amount is below the lowest default minimum buy, and does not replace the minimum. A confirm above 50,000 repeats that prompt, shows 50,000, and does not replace the minimum. An out-of-range confirm shows those words when an open sale, an offer that was not accepted and has not expired, or an offered or open lot would also block it. A confirm inside that range, while an open sale exists, an offer that was not accepted and has not expired exists, or a lot is offered or open, repeats that prompt and says each of those that is present. It does not replace the minimum. The words are: there is an open sale; an offer has not been accepted and has not expired; a lot is offered; a lot is open.
 
@@ -468,11 +469,13 @@ Given P2 `+910000000000`, `menu` shows:
 ```
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (0)
 5. Reports
 6. Desk
 ```
+
+With Code item `record-lot`, given the worked lot recorded, that menu shows `3. Inventory (1)` in place of `3. Inventory (0)`, and with a second lot recorded, `3. Inventory (2)`. With Code item `lock-lot`, given the worked lot locked and a later lot recorded, it shows `3. Inventory (1)`. With Code item `add-p1`, given Ada added, it shows `4. Friends (1)` in place of `4. Friends (0)`. With Code item `deactivate-p1`, given the Ada, Bea, and Cid of the Open a friend seam below, it shows `4. Friends (3)`, and with Bea deactivated, `4. Friends (2)`.
 
 `menu` from Inventory returns to that main menu. Digit `9` on the main menu repeats it. On that menu, text that is not a digit and not `menu` repeats it. `trade` from P2 shows that main menu, not the P1 menu.
 
@@ -757,8 +760,8 @@ To be implemented.
 
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (0)
 5. Reports
 6. Desk
 ```
@@ -1645,9 +1648,11 @@ P2 sends a digit or a value on Friends or on a screen of Add.
 
 This runs with Code item `add-p1` ([roadmap](../roadmap.md)). Ada is the P1 the add-a-P1 seam in [p1](p1.md) gives `+910000000001`.
 
-Given P2 on the P2 main menu, `4` shows Friends:
+Given P2 on the P2 main menu and no P1, `4` shows Friends:
 
 ```
+Total friends: 0
+
 1. Add
 2. Open a friend
 3. Announce
@@ -1692,7 +1697,7 @@ Custody mode: custody
 0. Go back
 ```
 
-`1` adds Ada, queues the welcome from adding Ada to `+910000000001`, and replies `North added.`, then Friends. Standing alone, `2` on the custody mode menu shows that confirm with `Custody mode: self-custody`, and `1` there adds Ada in self-custody. Standing alone, `2.5` at the base premium prompt shows that confirm with `Base premium: 2.5%`, and `3` there shows it with `Base premium: 3%`. Standing alone, `10,000` at the default trade amount prompt shows that confirm.
+`1` adds Ada, queues the welcome from adding Ada to `+910000000001`, and replies `North added.`, then Friends with `Total friends: 1`. Standing alone, `2` on the custody mode menu shows that confirm with `Custody mode: self-custody`, and `1` there adds Ada in self-custody. Standing alone, `2.5` at the base premium prompt shows that confirm with `Base premium: 2.5%`, and `3` there shows it with `Base premium: 3%`. Standing alone, `10,000` at the default trade amount prompt shows that confirm.
 
 With Code item `add-p1c`, given Ada added, Friends `1`, `+910000000003`, `Cid`, `West`, and `3` show the introduction menu. `1` shows the friend list:
 
@@ -1720,7 +1725,7 @@ Custody mode: custody
 0. Go back
 ```
 
-`1` adds Cid as a P1C introduced by `+910000000001`, with referral share `50%`, queues the welcome from adding Cid to `+910000000003`, and replies `West added.`, then Friends. Standing alone, `0%` at the referral share prompt shows that confirm with `Referral share: 0%`, and `1` there records `0%`. On the friend list, `2`, `abc`, and `1,` each repeat it. Standing alone, with Bea (`+910000000002`) added after Ada with the nickname `east`, the friend list shows `1. east` and `2. North`. `2` names Ada, and the confirm shows `Introduced by: North`. Given P2 adding Ada with no P1 recorded, `1` on the introduction menu repeats it with `There is no friend to choose.` on the line above. The referral share prompt repeats on `101%` and `abc`, with `That was not accepted.` on the line above.
+`1` adds Cid as a P1C introduced by `+910000000001`, with referral share `50%`, queues the welcome from adding Cid to `+910000000003`, and replies `West added.`, then Friends with `Total friends: 2`. Standing alone, `0%` at the referral share prompt shows that confirm with `Referral share: 0%`, and `1` there records `0%`. On the friend list, `2`, `abc`, and `1,` each repeat it. Standing alone, with Bea (`+910000000002`) added after Ada with the nickname `east`, the friend list shows `1. east` and `2. North`. `2` names Ada, and the confirm shows `Introduced by: North`. Given P2 adding Ada with no P1 recorded, `1` on the introduction menu repeats it with `There is no friend to choose.` on the line above. The referral share prompt repeats on `101%` and `abc`, with `That was not accepted.` on the line above.
 
 At the Signal number prompt, each `+91` number the reply-on-an-open-screen seam refuses repeats it with `A +91 number has 10 digits after +91.` on the line above. `910000000001` and `+0123` each repeat it with `That was not accepted.` on the line above. After Ada is added, `+910000000001` repeats it with `That Signal number is already a friend.` on the line above. The display name prompt and the nickname prompt each repeat on a message of three spaces, with `That was not accepted.` on the line above. With Code item `add-p1c`, after Ada is added, `North` and `north` each repeat the nickname prompt with `That nickname is already taken.` on the line above. `Menu` at the display name prompt shows the P2 main menu. The base premium prompt repeats on `0.5`, `6`, `3%`, and `abc`, with `That was not accepted.` on the line above. At the default trade amount prompt, the amount below the default minimum buy in the reply-on-an-open-screen seam repeats it with `That is below the default minimum buy of Rs. 1,000.` on the line above, the amount above 50,000 there repeats it with `That is above the maximum buy of Rs. 50,000.` on the line above, and `abc` repeats it with `That was not accepted.` on the line above. `9` repeats the custody mode menu and the confirm.
 
@@ -1818,7 +1823,7 @@ Status: deactivated
 0. Go back
 ```
 
-`2` there replies `East is already deactivated.`, then that screen, and records nothing. `0` there shows Open a friend's list with `2. East, base premium 5%, deactivated` in place of `2. East, base premium 5%`. Standing alone, `2` then `1` on Cid's screen deactivates `+910000000003` and replies `West deactivated.`, then Cid's screen with `Status: deactivated` on the line after `Custody mode: custody`. `0` there shows Open a friend's list with `3. West, base premium 3%, referral share 50%, deactivated` in place of `3. West, base premium 3%, referral share 50%`.
+`2` there replies `East is already deactivated.`, then that screen, and records nothing. `0` there shows Open a friend's list with `2. East, base premium 5%, deactivated` in place of `2. East, base premium 5%`. `0` on that list shows Friends with `Total friends: 2` in place of `Total friends: 3`. Standing alone, `2` then `1` on Cid's screen deactivates `+910000000003` and replies `West deactivated.`, then Cid's screen with `Status: deactivated` on the line after `Custody mode: custody`. `0` there shows Open a friend's list with `3. West, base premium 3%, referral share 50%, deactivated` in place of `3. West, base premium 3%, referral share 50%`.
 
 This case runs with Code item `reserve-fiat`. Given Ada's open sale of fiat 46,480, `2` then `1` on Ada's screen replies `North has an open sale and stays active.`, then Ada's screen, and records nothing. The sale stays open. Reserved fiat stays 46,480.
 

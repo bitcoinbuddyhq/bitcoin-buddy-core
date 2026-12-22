@@ -31,8 +31,8 @@ const A_WEEK_LATER: Time = Time(168 * 60 * 60 * 1000);
 const P2_MAIN: &str = "\
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (1)
+4. Friends (0)
 5. Reports
 6. Desk";
 
@@ -712,7 +712,7 @@ fn a_restart_before_every_message_from_the_lots_screen_to_the_payout_batch_s_0_c
     let shown = without_its_pay_now_row(CLOSING_LOT);
     let expected = [
         &format!("Payout batch of 560,000 sats returned. It is in Payouts.\n{shown}"),
-        "1. Open sales (1)\n2. Payouts (1)\n3. Inventory\n4. Friends\n5. Reports\n6. Desk",
+        "1. Open sales (1)\n2. Payouts (1)\n3. Inventory (1)\n4. Friends (2)\n5. Reports\n6. Desk",
         PAYOUTS,
         PAYOUT_BATCHES,
         WREN_S_BATCH,

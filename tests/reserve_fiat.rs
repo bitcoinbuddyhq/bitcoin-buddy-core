@@ -129,8 +129,8 @@ There is no price now.
 const P2_MAIN_MENU_WITH_ONE_OPEN_SALE: &str = "\
 1. Open sales (1)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (1)
+4. Friends (1)
 5. Reports
 6. Desk";
 

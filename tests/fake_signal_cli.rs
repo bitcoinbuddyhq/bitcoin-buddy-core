@@ -56,16 +56,16 @@ const P1_MENU_THEN_BLANK_LINE: &str = "\
 const P2_MAIN_MENU: &str = "\
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (0)
 5. Reports
 6. Desk";
 
 const P2_MAIN_MENU_THEN_BLANK_LINE: &str = "\
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (0)
 5. Reports
 6. Desk
 
@@ -76,8 +76,8 @@ To be implemented.
 
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (0)
 5. Reports
 6. Desk";
 
@@ -147,6 +147,7 @@ trade or buy opens the menu";
 
 const ANNOUNCED: &str = "\
 Announced.
+Total friends: 2
 
 1. Add
 2. Open a friend
@@ -1008,7 +1009,8 @@ async fn after_a_reply_signal_cli_rejected_the_next_1_gets_no_reply_and_menu_sho
     type_on_p2s_phone(&fake, &mut note_to_self, &p2, "menu").await?;
 
     let menu = next_body(&mut note_to_self).await?;
-    assert_eq!((skipped, menu.as_str()), (true, P2_MAIN_MENU));
+    let with_the_lot = P2_MAIN_MENU.replace("Inventory (0)", "Inventory (1)");
+    assert_eq!((skipped, menu), (true, with_the_lot));
     Ok(())
 }
 
@@ -1102,7 +1104,13 @@ async fn a_welcome_failed_on_the_network_is_kept_and_goes_before_the_first_onboa
             step.as_str(),
             welcomes.count()
         ),
-        (P2_MAIN_MENU, true, WELCOME, ADA_S_FIRST_STEP, 2)
+        (
+            P2_MAIN_MENU.replace("Friends (0)", "Friends (1)").as_str(),
+            true,
+            WELCOME,
+            ADA_S_FIRST_STEP,
+            2
+        )
     );
     Ok(())
 }
@@ -1769,7 +1777,12 @@ async fn an_announcement_whose_file_signal_cli_no_longer_holds_bytes_for_is_drop
     let p1_menu = next_body(&mut ada).await?;
     assert_eq!(
         (reply.as_str(), announced, menu.as_str(), p1_menu.as_str()),
-        (ANNOUNCED, 0, P2_MAIN_MENU, P1_MENU)
+        (
+            ANNOUNCED,
+            0,
+            P2_MAIN_MENU.replace("Friends (0)", "Friends (2)").as_str(),
+            P1_MENU
+        )
     );
     Ok(())
 }

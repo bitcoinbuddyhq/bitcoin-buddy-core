@@ -51,8 +51,8 @@ const SET_THE_KEY: &str = "No backup sent. Set the backup key in Desk → Backup
 const P2_MAIN_MENU: &str = "\
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (0)
 5. Reports
 6. Desk";
 
@@ -1171,10 +1171,8 @@ async fn a_message_from_p2_whose_reply_waited_when_the_backup_was_made_shows_the
     let data = Folder::fresh();
     restore(data.path(), &backup, &secret).await;
     let mut bb = started_next(data.path());
-    assert_eq!(
-        reply(&mut bb, &p2(), "hello").as_deref(),
-        Some(P2_MAIN_MENU)
-    );
+    let with_ada = P2_MAIN_MENU.replace("Friends (0)", "Friends (1)");
+    assert_eq!(reply(&mut bb, &p2(), "hello"), Some(with_ada));
 }
 
 #[tokio::test]

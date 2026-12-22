@@ -21,12 +21,14 @@ const CID: &str = "+910000000003";
 const P2_MAIN_MENU: &str = "\
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (0)
 5. Reports
 6. Desk";
 
 const FRIENDS: &str = "\
+Total friends: 0
+
 1. Add
 2. Open a friend
 3. Announce
@@ -348,6 +350,14 @@ fn above(line: &str, screen: &str) -> String {
     format!("{line}\n{screen}")
 }
 
+fn friends(total: u32) -> String {
+    FRIENDS.replace("Total friends: 0", &format!("Total friends: {total}"))
+}
+
+fn main_menu_with_friends(count: u32) -> String {
+    P2_MAIN_MENU.replace("Friends (0)", &format!("Friends ({count})"))
+}
+
 fn not_accepted(prompt: &str) -> String {
     above("That was not accepted.", prompt)
 }
@@ -426,8 +436,34 @@ fn zero_or_menu_on_friends_shows_the_p2_main_menu() {
 #[test]
 fn with_no_p1_friends_2_says_there_is_no_friend_to_open() {
     let (_folder, mut bb) = bb_at(TO_FRIENDS);
-    let no_friend = format!("There is no friend to open.\n\n{FRIENDS}");
+    let no_friend = above("There is no friend to open.", FRIENDS);
     assert_eq!(send(&mut bb, "2"), Some(no_friend));
+}
+
+#[test]
+fn with_ada_added_the_p2_main_menu_shows_friends_1() {
+    let (_folder, mut bb) = bb_at(ADA_ADDED);
+    assert_eq!(send(&mut bb, "menu"), Some(main_menu_with_friends(1)));
+}
+
+#[test]
+fn with_ada_bea_and_cid_added_the_p2_main_menu_shows_friends_3_and_with_bea_deactivated_2() {
+    let (_folder, mut bb) = bb_at(ADA_BEA_AND_CID_ADDED);
+    let with_all_three = send(&mut bb, "menu");
+    send_all(&mut bb, "4 2 2 2 1");
+    assert_eq!(
+        (with_all_three, send(&mut bb, "menu")),
+        (
+            Some(main_menu_with_friends(3)),
+            Some(main_menu_with_friends(2))
+        )
+    );
+}
+
+#[test]
+fn with_bea_deactivated_friends_shows_total_friends_2() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 2 2 1 0");
+    assert_eq!(send(&mut bb, "0"), Some(friends(2)));
 }
 
 #[test]
@@ -453,7 +489,7 @@ fn confirm_queues_the_welcome_to_ada_and_replies_north_added_then_friends() {
     let (_folder, mut bb) = bb_at(TO_THE_CONFIRM);
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
-    let added = format!("North added.\n\n{FRIENDS}");
+    let added = above("North added.", &friends(1));
     assert_eq!(
         answer_sends_with_recipients(&mut bb),
         [(ADA.to_owned(), WELCOME.to_owned()), (P2.to_owned(), added)]
@@ -646,7 +682,7 @@ fn back_keeps_the_values_entered_before_the_screen_it_returns_to() {
 
 #[test]
 fn a_restart_before_every_message_of_add_changes_no_reply_and_adds_one_p1_in_that_custody_mode() {
-    let added = format!("North added.\n\n{FRIENDS}");
+    let added = above("North added.", &friends(1));
     let self_custody = CONFIRM.replace("Custody mode: custody", "Custody mode: self-custody");
     let recorded = [("1", CONFIRM), ("2", &self_custody)].map(|(digit, confirm)| {
         let folder = Folder::fresh();
@@ -699,7 +735,7 @@ fn confirm_queues_the_welcome_to_cid_and_replies_west_added_then_friends() {
     let (_folder, mut bb) = after_ada(TO_CID_S_CONFIRM);
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
-    let added = format!("West added.\n\n{FRIENDS}");
+    let added = above("West added.", &friends(2));
     assert_eq!(
         answer_sends_with_recipients(&mut bb),
         [
@@ -834,9 +870,10 @@ fn a_restart_before_every_message_of_adding_cid_changes_no_reply_and_adds_cid_as
     let folder = Folder::fresh();
     send_all(&mut open(&folder), &format!("{ADA_ADDED} 0"));
     let confirm = CID_S_CONFIRM.replace("Referral share: 50%", "Referral share: 2.5%");
-    let added = format!("West added.\n\n{FRIENDS}");
+    let added = above("West added.", &friends(2));
+    let friends = friends(1);
     let steps = [
-        ("4", FRIENDS),
+        ("4", &*friends),
         ("1", SIGNAL_NUMBER_PROMPT),
         (CID, DISPLAY_NAME_PROMPT),
         ("Cid", NICKNAME_PROMPT),
@@ -872,7 +909,7 @@ fn text_that_is_no_row_s_number_on_open_a_friend_s_list_repeats_it() {
 #[test]
 fn zero_on_open_a_friend_s_list_shows_friends() {
     let (_folder, mut bb) = after_ada_bea_and_cid("2");
-    assert_eq!(send(&mut bb, "0").as_deref(), Some(FRIENDS));
+    assert_eq!(send(&mut bb, "0"), Some(friends(3)));
 }
 
 #[test]
@@ -904,7 +941,8 @@ fn zero_on_a_friend_s_screen_shows_open_a_friend_s_list() {
 #[test]
 fn menu_on_a_friend_s_screen_shows_the_p2_main_menu() {
     let (_folder, mut bb) = after_ada_bea_and_cid("2");
-    walk(&mut bb, &[("1", ADA_S_SCREEN), ("Menu", P2_MAIN_MENU)]);
+    let main_menu = main_menu_with_friends(3);
+    walk(&mut bb, &[("1", ADA_S_SCREEN), ("Menu", &main_menu)]);
 }
 
 #[test]
@@ -1326,7 +1364,7 @@ fn confirm_queues_desk_note_to_910000000001_at_once_and_to_910000000003_15_secon
     send(&mut bb, "2");
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
-    let announced = format!("Announced.\n\n{FRIENDS}");
+    let announced = above("Announced.", &friends(2));
     assert_eq!(
         answer_sends_until(&mut bb, None, Time(15_000)),
         [
@@ -1361,7 +1399,7 @@ fn confirm_with_note_png_queues_desk_note_with_that_file_to_910000000001_and_910
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
     let note_png = Some(SendFile::Held(note_png()));
-    let announced = format!("Announced.\n\n{FRIENDS}");
+    let announced = above("Announced.", &friends(2));
     assert_eq!(
         answer_sends_until(&mut bb, None, Time(15_000)),
         [
@@ -1406,7 +1444,7 @@ fn with_ada_and_cid_deactivated_as_well_confirm_queues_nothing_and_replies_annou
     send(&mut bb, "2");
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
-    let announced = format!("Announced.\n\n{FRIENDS}");
+    let announced = above("Announced.", &friends(0));
     assert_eq!(
         answer_sends_with_recipients(&mut bb),
         [(P2.to_owned(), announced)]
@@ -1453,7 +1491,7 @@ fn zero_goes_back_one_screen_from_each_screen_of_announce() {
             ("1", FILE_PROMPT),
             ("0", FILE_MENU),
             ("0", ANNOUNCEMENT_PROMPT),
-            ("0", FRIENDS),
+            ("0", &friends(2)),
         ],
     );
 }
@@ -1486,7 +1524,7 @@ fn a_restart_before_every_message_of_announce_with_note_png_changes_no_reply_and
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
     let note_png = Some(SendFile::Held(note_png()));
-    let announced = format!("Announced.\n\n{FRIENDS}");
+    let announced = above("Announced.", &friends(2));
     let sent = answer_sends_until(&mut bb, None, Time(15_000)).into_iter();
     assert_eq!(
         (

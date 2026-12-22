@@ -24,7 +24,7 @@ Preconditions:
 - **Friend list (`p1c-list`).** `1` gets `5/8 Choose the friend who introduced them.`, `1. Asha`, `0. Go back`.
 - **Referral share (`p1c-share`).** `1` gets `5/8 Enter the referral share, from 0% to 100%, like 50%.` and `0. Go back`. `2.5` gets `6/8 Enter the default trade amount, like 10,000.`.
 - **Custody (`p1c-custody`).** `5000`, then `1` gets `8/8 Confirm this friend.`, `Signal number: +910000000003`, `Display name: Ravi`, `Nickname: Ravi`, `Base premium: 3%`, `Introduced by: Asha`, `Referral share: 2.5%`, `Default trade amount: Rs. 5,000`, `Custody mode: custody`, `1. Confirm`, `0. Go back`.
-- **Confirm (`p1c-confirm`).** `1` gets `Ravi added.` and the Friends menu. Ravi receives the invitation in [add-p1.md](./add-p1.md) with `Hi Ravi,`, `Your base premium is 3%. It drops as you buy more over 30 days.`, and `Reply with the menu numbers, pay in fiat, and I hold your sats until you ask for them. Anything else you type stays a normal chat with me.`.
+- **Confirm (`p1c-confirm`).** `1` gets `Ravi added.`, `Total friends: 2`, and the Friends rows. Ravi receives the invitation in [add-p1.md](./add-p1.md) with `Hi Ravi,`, `Your base premium is 3%. It drops as you buy more over 30 days.`, and `Reply with the menu numbers, pay in fiat, and I hold your sats until you ask for them. Anything else you type stays a normal chat with me.`.
 - **Check the record.** `$B db "select nickname, referring_p1, referral_share, custody_mode from p1;"` shows `Ravi|1|250|custody`.
 - **Onboard.** As Ravi: `trade`, `SIP`, `4 years`, `Bitcoin only`, `Signal only`. The fifth disclaimer ends `Reply: You hold it`. `You hold it` gets `You're set. trade or buy opens the menu. Anything else stays a chat with me.`.
 

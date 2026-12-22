@@ -148,8 +148,8 @@ External sale — Rs. 4,000, 50,000 sats, send now
 const P2_MAIN_MENU_WITH_AN_OPEN_SALE: &str = "\
 1. Open sales (1)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (1)
+4. Friends (1)
 5. Reports
 6. Desk";
 
