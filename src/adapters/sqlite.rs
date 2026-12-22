@@ -1,10 +1,11 @@
 //! The one SQLite file.
 //!
 //! It keeps each lot ledger, the referral commission sats of each locked lot, each P1, each
-//! sender's screen, the messages the bot read and BB has not answered, the outbound queue, the
-//! backup key and backup holder, the kept spot, the default minimum buy, the base premium range,
-//! and the desk currency.
+//! sender's screen, the messages the bot read and BB has not answered, the outbound queue, each
+//! announcement whose result P2 has not had, the backup key and backup holder, the kept spot, the
+//! default minimum buy, the base premium range, and the desk currency.
 
+mod announcement;
 mod backup;
 mod base_premium_range;
 mod currency;
@@ -23,14 +24,16 @@ use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior};
 use crate::domain::lot::{CustodyMode, Lot, LotEvent, LotEventId, LotId, Refused, Time};
 use crate::domain::{File, OnboardingStep, P1Id, SignalNumber};
 
+pub(crate) use announcement::AnnouncementResult;
 pub(crate) use backup::SendKind;
 pub(crate) use lot_event::{decode_file, encode_file};
 
 /// `REPLACE` removes a row and fires no delete trigger, so an insert that could conflict is refused.
 /// The `CHECK` names the other columns, so none can be dropped. `outbound` never reuses an id, so
-/// the send an `awaiting_screen` row or the `backup` row names is never a later one, and that
-/// backup or reminder waits only while `outbound` holds it. `secure_delete` overwrites a removed
-/// row, so a message BB answered leaves none of its text in the file.
+/// the send an `awaiting_screen` row, the `backup` row, or an `announcement_copy` row names is
+/// never a later one, and that backup, reminder, or copy waits only while `outbound` holds it.
+/// `secure_delete` overwrites a removed row, so a message BB answered leaves none of its text in
+/// the file.
 const TABLES: &str = "
 PRAGMA journal_mode = WAL;
 PRAGMA secure_delete = ON;
@@ -89,6 +92,12 @@ CREATE TABLE IF NOT EXISTS outbound (
 CREATE TABLE IF NOT EXISTS awaiting_screen (
     sender TEXT PRIMARY KEY NOT NULL,
     send INTEGER NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS announcement_copy (
+    send INTEGER PRIMARY KEY,
+    announcement INTEGER NOT NULL,
+    p1 INTEGER NOT NULL REFERENCES p1 (id),
+    accepted INTEGER CHECK (accepted IN (0, 1))
 ) STRICT;
 CREATE TABLE IF NOT EXISTS backup (
     id INTEGER PRIMARY KEY CHECK (id = 1),

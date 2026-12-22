@@ -163,8 +163,8 @@ const I_CANCELLED_10000: &str = "\
 I cancelled your sale of Rs. 10,000. Do not pay it. If you already paid, message me.
 trade or buy opens the menu";
 
-const ANNOUNCED: &str = "\
-Announced.
+const SENDING_TO_2_FRIENDS: &str = "\
+Sending to 2 friends. The result comes when the last one is done.
 Total friends: 2
 
 1. Add
@@ -1753,7 +1753,7 @@ async fn an_announcement_s_file_named_rates_plus_fees_pdf_reaches_910000000001_t
 }
 
 #[tokio::test]
-async fn with_disappearing_messages_on_in_p2s_chats_with_910000000001_and_910000000003_an_announcement_with_note_png_gets_p2_announced_and_no_other_message()
+async fn with_disappearing_messages_on_in_p2s_chats_with_910000000001_and_910000000003_an_announcement_with_note_png_gets_p2_only_the_reply_and_the_result()
 -> Result<(), Box<dyn Error>> {
     let p2: SignalNumber = P2.parse()?;
     let folder = Folder::fresh();
@@ -1774,8 +1774,16 @@ async fn with_disappearing_messages_on_in_p2s_chats_with_910000000001_and_910000
     let reply = next_body(&mut note_to_self).await?;
 
     clock.advance(Duration::from_secs(15));
+    let result = timeout(SCREEN_WAIT, next_body(&mut note_to_self)).await??;
     let no_other_message = nothing_within_quiet(&mut note_to_self).await;
-    assert_eq!((reply.as_str(), no_other_message), (ANNOUNCED, true));
+    assert_eq!(
+        (reply.as_str(), result.as_str(), no_other_message),
+        (
+            SENDING_TO_2_FRIENDS,
+            "Announcement sent to 2 friends.",
+            true
+        )
+    );
     Ok(())
 }
 
@@ -1797,7 +1805,7 @@ async fn announce_s_file_prompt_repeats_on_a_file_signal_cli_holds_no_bytes_for(
 }
 
 #[tokio::test]
-async fn an_announcement_whose_file_signal_cli_no_longer_holds_bytes_for_is_dropped_and_p2s_menu_and_910000000001_s_trade_still_get_their_menus()
+async fn an_announcement_whose_file_signal_cli_no_longer_holds_bytes_for_fails_for_each_friend_and_p2s_menu_and_910000000001_s_trade_still_get_their_menus()
 -> Result<(), Box<dyn Error>> {
     let p2: SignalNumber = P2.parse()?;
     let folder = Folder::fresh();
@@ -1815,6 +1823,7 @@ async fn an_announcement_whose_file_signal_cli_no_longer_holds_bytes_for_is_drop
     note_to_self.send(&p2, "1").await?;
     let reply = next_body(&mut note_to_self).await?;
     clock.advance(Duration::from_secs(15));
+    let result = timeout(SCREEN_WAIT, next_body(&mut note_to_self)).await??;
 
     note_to_self.send(&p2, "menu").await?;
 
@@ -1824,9 +1833,12 @@ async fn an_announcement_whose_file_signal_cli_no_longer_holds_bytes_for_is_drop
     ada.send(&p2, "trade").await?;
     let p1_menu = next_body(&mut ada).await?;
     assert_eq!(
-        (reply.as_str(), announced, menu.as_str(), p1_menu.as_str()),
+        ([reply, result], announced, menu.as_str(), p1_menu.as_str()),
         (
-            ANNOUNCED,
+            [
+                SENDING_TO_2_FRIENDS.to_owned(),
+                "Announcement sent to 0 friends.\n2 failed:\nNorth\nWest".to_owned()
+            ],
             0,
             P2_MAIN_MENU.replace("Friends (0)", "Friends (2)").as_str(),
             P1_MENU

@@ -275,6 +275,10 @@ Custody mode: custody
 4. Base premium
 0. Go back";
 
+const SENDING_TO_2: &str = "Sending to 2 friends. The result comes when the last one is done.";
+const SENDING_TO_1: &str = "Sending to 1 friend. The result comes when the last one is done.";
+const SENT_TO_2: &str = "Announcement sent to 2 friends.";
+
 const ANNOUNCEMENT_PROMPT: &str = "1/3 Enter the announcement.\n\n0. Go back";
 
 const FILE_MENU: &str = "\
@@ -1393,20 +1397,37 @@ fn friends_3_prompts_for_the_announcement_desk_note_shows_the_file_menu_and_2_sh
 }
 
 #[test]
-fn confirm_queues_desk_note_to_910000000001_at_once_and_to_910000000003_15_seconds_later_and_replies_announced_then_friends()
+fn confirm_queues_desk_note_to_910000000001_at_once_and_to_910000000003_15_seconds_later_and_replies_sending_to_2_friends_then_friends()
  {
     let (_folder, mut bb) = on_the_file_menu();
     send(&mut bb, "2");
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
-    let announced = above("Announced.", &friends(2));
+    let announced = above(SENDING_TO_2, &friends(2));
     assert_eq!(
         answer_sends_until(&mut bb, None, Time(15_000)),
         [
             (Time(0), ADA.to_owned(), "Desk note".to_owned(), None),
             (Time(0), P2.to_owned(), announced, None),
             (Time(15_000), CID.to_owned(), "Desk note".to_owned(), None),
+            (Time(15_000), P2.to_owned(), SENT_TO_2.to_owned(), None),
         ]
+    );
+}
+
+#[test]
+fn with_cid_deactivated_as_well_the_confirm_shows_recipients_1_and_1_replies_sending_to_1_friend() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 2 2 1 0 3 2 1 0 0 3");
+    send(&mut bb, "Desk note");
+    let recipients_1 = ANNOUNCE_CONFIRM.replace("Recipients: 2", "Recipients: 1");
+    let confirm = send(&mut bb, "2");
+    bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
+    let sent = answer_sends_with_recipients(&mut bb);
+    let sending = above(SENDING_TO_1, &friends(1));
+    assert_eq!(
+        (confirm, sent.contains(&(P2.to_owned(), sending))),
+        (Some(recipients_1), true)
     );
 }
 
@@ -1434,7 +1455,7 @@ fn confirm_with_note_png_queues_desk_note_with_that_file_to_910000000001_and_910
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
     let note_png = Some(SendFile::Held(note_png()));
-    let announced = above("Announced.", &friends(2));
+    let announced = above(SENDING_TO_2, &friends(2));
     assert_eq!(
         answer_sends_until(&mut bb, None, Time(15_000)),
         [
@@ -1451,6 +1472,7 @@ fn confirm_with_note_png_queues_desk_note_with_that_file_to_910000000001_and_910
                 "Desk note".to_owned(),
                 note_png
             ),
+            (Time(15_000), P2.to_owned(), SENT_TO_2.to_owned(), None),
         ]
     );
 }
@@ -1473,13 +1495,13 @@ fn with_ada_and_cid_deactivated_as_well_the_confirm_shows_recipients_0() {
 }
 
 #[test]
-fn with_ada_and_cid_deactivated_as_well_confirm_queues_nothing_and_replies_announced_then_friends()
-{
+fn with_ada_and_cid_deactivated_as_well_confirm_queues_nothing_and_says_there_is_no_friend_to_announce_to()
+ {
     let (_folder, mut bb) = on_the_file_menu_with_ada_and_cid_deactivated_as_well();
     send(&mut bb, "2");
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
-    let announced = above("Announced.", &friends(0));
+    let announced = above("There is no friend to announce to.", &friends(0));
     assert_eq!(
         answer_sends_with_recipients(&mut bb),
         [(P2.to_owned(), announced)]
@@ -1559,7 +1581,7 @@ fn a_restart_before_every_message_of_announce_with_note_png_changes_no_reply_and
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
     let note_png = Some(SendFile::Held(note_png()));
-    let announced = above("Announced.", &friends(2));
+    let announced = above(SENDING_TO_2, &friends(2));
     let sent = answer_sends_until(&mut bb, None, Time(15_000)).into_iter();
     assert_eq!(
         (
@@ -1573,6 +1595,7 @@ fn a_restart_before_every_message_of_announce_with_note_png_changes_no_reply_and
                 (ADA.to_owned(), "Desk note".to_owned(), note_png.clone()),
                 (P2.to_owned(), announced, None),
                 (CID.to_owned(), "Desk note".to_owned(), note_png),
+                (P2.to_owned(), SENT_TO_2.to_owned(), None),
             ]
         )
     );

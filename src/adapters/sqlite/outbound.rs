@@ -128,13 +128,16 @@ impl Write<'_> {
         Ok(())
     }
 
+    /// Removes each send of `body` to `recipient` but an announcement's copy.
     pub(crate) fn dequeue_each(
         &mut self,
         recipient: &SignalNumber,
         body: &str,
     ) -> Result<(), Error> {
         self.transaction.execute(
-            "DELETE FROM outbound WHERE recipient = ?1 AND body = ?2",
+            "DELETE FROM outbound
+            WHERE recipient = ?1 AND body = ?2
+                AND id NOT IN (SELECT send FROM announcement_copy)",
             (recipient.as_str(), body),
         )?;
         Ok(())

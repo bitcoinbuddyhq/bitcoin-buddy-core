@@ -183,8 +183,6 @@ BB removes some queued sends that a later change makes wrong, such as a pay scre
 - A P1 gets the offers on two offered lots, one after the other, and can accept only the second.
 - After P2 changes the backup holder, BB keeps trying to send the queued backup to the old one. The new one gets a backup only after the old send leaves the queue, or after BB restarts.
 
-The first PR 21 note below has the same cause.
-
 Proposal: each queued send records what it is for, and a change that makes it wrong removes it. An offer on a second lot does not make the first one wrong, because that P1 is owed both. 28 decides how a P1 can accept either.
 
 ## 32. Does BB check one exchange's price against the other?
@@ -241,7 +239,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 ## PR 21
 
-- [`outbound.rs:131`](src/adapters/sqlite/outbound.rs): A cancel or a fiat confirmation finds that P1's unsent pay screens by recipient and text, so it also drops an unsent announcement whose text is exactly that pay screen. A column on `outbound` that names the screen a send shows would tell them apart. Codex.
 - [`buy.rs:148`](src/application/menu/buy.rs): A `1` or `2` that a P1 sent on a cancelled sale's pay screen can arrive after the pay screen of that P1's next sale. It then marks I've paid on the next sale, or cancels it. BB reads a digit on the screen its sender has now, and `Message` carries no time. The delivery receipt that 24 proposes does not stop it. CodeRabbit.
 
 ## PR 31

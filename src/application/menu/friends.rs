@@ -9,7 +9,9 @@ use super::{
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::currency::examples;
-use crate::application::{Deactivation, add_p1, deactivate_p1, nickname_taken, recipients};
+use crate::application::{
+    Deactivation, add_p1, counted_friends, deactivate_p1, nickname_taken, recipients,
+};
 use crate::domain::currency::Currency;
 use crate::domain::lot::{CustodyMode, Time};
 use crate::domain::minimum_buy::DefaultMinimumBuy;
@@ -204,8 +206,19 @@ impl Screen {
                     (Some(NOT_ACCEPTED.to_owned()), State::Announce(step))
                 }
                 announce::Next::Announce(announcement, file) => {
-                    crate::application::announce(write, &announcement, file.as_ref(), now)?;
-                    (Some("Announced.".to_owned()), State::Friends)
+                    let line = match crate::application::announce(
+                        write,
+                        &announcement,
+                        file.as_ref(),
+                        now,
+                    )? {
+                        0 => "There is no friend to announce to.".to_owned(),
+                        count => format!(
+                            "Sending to {}. The result comes when the last one is done.",
+                            counted_friends(count)
+                        ),
+                    };
+                    (Some(line), State::Friends)
                 }
             },
             (State::Add(step), _) => match step.answer(text, write)? {

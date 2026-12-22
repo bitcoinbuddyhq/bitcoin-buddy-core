@@ -15,7 +15,7 @@ use std::path::Path;
 
 use crate::adapters::clock;
 use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
-use crate::adapters::sqlite::{self, ActiveSender, Database, SendId, Write};
+use crate::adapters::sqlite::{self, ActiveSender, AnnouncementResult, Database, SendId, Write};
 use crate::domain::currency::Currency;
 use crate::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use crate::domain::lot::{
@@ -568,7 +568,8 @@ impl<E: ElectrumRpc> Bb<E> {
 
     /// P2's deactivate-a-P1 command. The P1 stays recorded, introduction included. BB drops their
     /// screen, an offer included, and each send still queued to them, except a backup. For P2's own
-    /// number, it drops neither. None for a Signal number that is no P1's, and for a P1 with an
+    /// number, it drops neither. When the last copy of an announcement goes this way, P2 gets its
+    /// result in the same write. None for a Signal number that is no P1's, and for a P1 with an
     /// open sale, who stays active.
     ///
     /// # Errors
@@ -692,7 +693,8 @@ impl<E: ElectrumRpc> Bb<E> {
     /// P2's confirm-fiat command on any open sale, before or after I've paid. The sale becomes a
     /// completed purchase. Its P1's pay screens and screen go as [`Bb::cancel_own_sale`] leaves
     /// them, and the message that tells that P1 the fiat arrived, or in custody mode that the
-    /// purchase is complete, goes on the outbound queue in the same write. None, with nothing recorded and nothing queued, for a sale that is not open.
+    /// purchase is complete, goes on the outbound queue in the same write. None, with nothing
+    /// recorded and nothing queued, for a sale that is not open.
     ///
     /// # Errors
     ///
@@ -822,7 +824,8 @@ impl<E: ElectrumRpc> Bb<E> {
     }
 
     /// P2's announce command (ADR-0064). Queues `body`, with `file` when P2 gave one, to every P1
-    /// who is not deactivated, in one write, and returns how many.
+    /// who is not deactivated, in one write, and returns how many. P2 gets its result once the last
+    /// copy leaves the outbound queue ([`Bb::answered`], [`Bb::deactivate_p1`]).
     ///
     /// # Errors
     ///
@@ -862,7 +865,8 @@ impl<E: ElectrumRpc> Bb<E> {
     /// signal-cli answered `send`. A timestamp removes it. A network failure keeps it for 60
     /// seconds from `now`, and any other rejection drops it, with the offer it shows. An offer
     /// whose address prompt was rejected stays. A rejected backup or reminder falls due again an
-    /// hour after BB made it, and a rejected backup gets P2 a note.
+    /// hour after BB made it, and a rejected backup gets P2 a note. When `send` is the last copy of
+    /// an announcement and leaves the queue, P2 gets its result in the same write.
     ///
     /// # Errors
     ///
@@ -879,6 +883,7 @@ impl<E: ElectrumRpc> Bb<E> {
         let mut write = self.database.write()?;
         match answer {
             Answer::Accepted => {
+                write.copy_answered(id, true)?;
                 write.dequeue(id)?;
                 write.stop_awaiting(id)?;
                 backup::accepted(&mut write, id)?;
@@ -891,6 +896,7 @@ impl<E: ElectrumRpc> Bb<E> {
                 reason: Reason::Other,
                 ..
             } => {
+                write.copy_answered(id, false)?;
                 write.dequeue(id)?;
                 if write.awaits(id)? {
                     menu::drop_shown_offer(&mut write, &to)?;
@@ -898,6 +904,7 @@ impl<E: ElectrumRpc> Bb<E> {
                 backup::rejected(&mut write, id)?;
             }
         }
+        tell_finished_announcements(&mut write)?;
         write.commit()
     }
 
@@ -1145,15 +1152,16 @@ fn deactivate_p1(
     if write.p2()?.as_ref() != Some(number) {
         write.close_screen(number)?;
         write.dequeue_all_but_a_backup(number)?;
+        tell_finished_announcements(write)?;
     }
     Ok(Deactivation::Deactivated)
 }
 
 /// Every P1 who is not deactivated, in the order P2 added them: who an announcement goes to.
-fn recipients(write: &Write<'_>) -> Result<Vec<SignalNumber>, sqlite::Error> {
+fn recipients(write: &Write<'_>) -> Result<Vec<(P1Id, SignalNumber)>, sqlite::Error> {
     let p1s = write.p1s()?.into_iter();
     let active = p1s.filter(|(_, p1)| !p1.deactivated);
-    Ok(active.map(|(_, p1)| p1.signal_number).collect())
+    Ok(active.map(|(id, p1)| (id, p1.signal_number)).collect())
 }
 
 /// One P1 at a time, 15 seconds apart. No announcement awaits a screen, so it skips no P1's
@@ -1164,14 +1172,38 @@ fn announce(
     file: Option<&File>,
     now: Time,
 ) -> Result<usize, sqlite::Error> {
-    let recipients = recipients(write)?;
+    let mut copies = vec![];
     let mut at = now;
-    for to in &recipients {
-        let send = write.queue(to, body, file)?;
+    for (p1, to) in recipients(write)? {
+        let send = write.queue(&to, body, file)?;
         write.hold_until(send, at)?;
+        copies.push((send, p1));
         at = Time(at.0 + ONE_P1_AT_A_TIME_MILLIS);
     }
-    Ok(recipients.len())
+    write.record_announcement(&copies)?;
+    Ok(copies.len())
+}
+
+/// Queues P2 the result of each announcement whose last copy has left the outbound queue.
+fn tell_finished_announcements(write: &mut Write<'_>) -> Result<(), sqlite::Error> {
+    for AnnouncementResult { sent, failed } in write.take_finished_announcements()? {
+        let mut lines = vec![format!("Announcement sent to {}.", counted_friends(sent))];
+        if !failed.is_empty() {
+            lines.push(format!("{} failed:", failed.len()));
+            lines.extend(failed);
+        }
+        if let Some(p2) = write.p2()? {
+            write.queue(&p2, &lines.join("\n"), None)?;
+        }
+    }
+    Ok(())
+}
+
+fn counted_friends(count: usize) -> String {
+    match count {
+        1 => "1 friend".to_owned(),
+        _ => format!("{count} friends"),
+    }
 }
 
 /// Whether a recorded P1 has `nickname`, ignoring case.

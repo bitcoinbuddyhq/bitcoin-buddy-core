@@ -28,6 +28,7 @@ use tokio::time::{sleep, timeout};
 const P2: &str = "+910000000000";
 const P1: &str = "+910000000001";
 const BEA: &str = "+910000000002";
+const CID: &str = "+910000000003";
 const HOLDER: &str = "+910000000005";
 const NEW_HOLDER: &str = "+910000000006";
 const WORKED_LOT_RECORDED: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2 2 1";
@@ -437,6 +438,34 @@ fn a_backup_made_while_adas_welcome_waits_behind_another_send() -> (Vec<u8>, Ide
         shown,
         [to_p2(P2_MAIN_MENU), welcome, backup_to(HOLDER)],
         "the welcome waited behind another send when the backup was made"
+    );
+    (files.remove(0), secret)
+}
+
+/// signal-cli has accepted Ada's copy of `Desk note`, and Cid's waits on the outbound queue when
+/// the 15:20 backup is made.
+fn a_backup_made_while_the_last_copy_of_desk_note_waits() -> (Vec<u8>, Identity) {
+    let (_folder, mut bb, secret) = bb_with_a_backup_sent();
+    let cid = NewP1 {
+        signal_number: CID.parse().unwrap(),
+        display_name: "Cid".to_owned(),
+        nickname: "West".to_owned(),
+        ..ada()
+    };
+    for p1 in [ada(), cid] {
+        bb.add_p1(p1).unwrap().unwrap();
+    }
+    answer_sends(&mut bb, None);
+    bb.announce("Desk note", None, Time(0)).unwrap();
+    let (copies, _files) = answer_sends(&mut bb, None);
+    bb.back_up_now().unwrap();
+    bb.backup_due(at(15, 20)).unwrap();
+    let (shown, mut files) = answer_sends(&mut bb, None);
+    let ada_s = (P1.to_owned(), "Desk note".to_owned(), None);
+    assert_eq!(
+        (copies, shown),
+        (vec![ada_s], vec![backup_to(HOLDER)]),
+        "Cid's copy waited when the backup was made"
     );
     (files.remove(0), secret)
 }
@@ -1171,6 +1200,23 @@ async fn a_welcome_that_waited_on_the_outbound_queue_when_the_backup_was_made_is
     assert_eq!(
         (p1s, sends::answer_sends_with_recipients(&mut bb)),
         (vec![P1.to_owned()], vec![])
+    );
+}
+
+#[tokio::test]
+async fn an_announcement_whose_last_copy_waited_when_the_backup_was_made_sends_neither_that_copy_nor_a_result_after_a_restore()
+ {
+    let (backup, secret) = a_backup_made_while_the_last_copy_of_desk_note_waits();
+    let data = Folder::fresh();
+    restore(data.path(), &backup, &secret).await;
+    let mut bb = started_next(data.path());
+    bb.receive(&message(&p2(), "menu"), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
+    let sent = sends::answer_sends_until(&mut bb, None, Time(15_000)).into_iter();
+    let with_ada_and_cid = P2_MAIN_MENU.replace("Friends (0)", "Friends (2)");
+    assert_eq!(
+        sent.map(|(_, to, body, _)| (to, body)).collect::<Vec<_>>(),
+        [(P2.to_owned(), with_ada_and_cid)]
     );
 }
 

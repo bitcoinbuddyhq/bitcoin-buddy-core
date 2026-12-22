@@ -9,9 +9,10 @@ use crate::adapters::clock;
 use crate::adapters::sqlite::{self, Database};
 use crate::domain::lot::LotEvent;
 
-/// Installs `backup` as the database file at `database`, where no database is there. Each lot in
-/// it becomes a restored lot, and it keeps no send, no message BB had read and not answered, and
-/// no screen.
+/// Installs `backup` as the database file at `database`, where no database is there.
+///
+/// Each lot in it becomes a restored lot, and it keeps no send, no announcement whose result P2
+/// has not had, no message BB had read and not answered, and no screen.
 ///
 /// The secret key is the first line of `secret_key` that is neither empty nor a `#` comment, so
 /// the file `age-keygen` writes works as it is.
