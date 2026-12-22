@@ -508,6 +508,23 @@ fn with_the_connection_closed_on_the_ask_about_the_deposit_the_second_lot_s_batc
     waits_for_an_answer_about(&[FIRST_TXID, DEPOSIT_TXID], Answer::Closes);
 }
 
+/// The daemon gives `answer` about the deposit that the first batch spends.
+fn is_broadcast_and_not_added_an_hour_later(answer: Answer) {
+    let (fake, mut desk) = with_the_purchase_sent_and_its_deposit(answer);
+    assert_eq!(told_an_hour_later(&fake, &mut desk), [broadcast(FIRST)]);
+}
+
+#[test]
+fn with_the_error_wallet_not_loaded_about_the_deposit_the_first_batch_is_broadcast_an_hour_later() {
+    is_broadcast_and_not_added_an_hour_later(Answer::Error(NOT_LOADED));
+}
+
+#[test]
+fn with_the_connection_closed_on_the_ask_about_the_deposit_the_first_batch_is_broadcast_an_hour_later()
+ {
+    is_broadcast_and_not_added_an_hour_later(Answer::Closes);
+}
+
 /// P2 skips the comment, after `answers`. Returns the methods BB asks, and the screen.
 fn the_confirm_of_a_lot(answers: impl FnOnce(&FakeElectrum)) -> (Vec<String>, Option<String>) {
     let fake = FakeElectrum::start();

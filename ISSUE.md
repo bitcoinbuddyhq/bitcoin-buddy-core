@@ -343,7 +343,7 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`electrum-plugin.md:47`](docs/spec/electrum-plugin.md): When P2 replaces a payout with a transaction that spends only some of its coins, a later payout can spend the rest. If the replacement then disappears, only one of the two payouts can confirm. Electrum's own fee bump and cancel keep every coin. CodeRabbit.
 - [`menu.md:2038`](docs/spec/menu.md): Turn off names a payout by its lot and sats, so it cannot tell two batches of the same sats on one lot apart. Codex and Grok.
-- [`electrum-plugin.md:19`](docs/spec/electrum-plugin.md): Turn off asks about each sent payout in turn, with 5 seconds for each answer and no limit on the whole. A daemon that answers slowly keeps BB from other messages. CodeRabbit.
+- [`electrum-plugin.md:19`](docs/spec/electrum-plugin.md): Turn off asks about each sent payout in turn, with 5 seconds for each answer and no limit on the whole. A daemon that answers slowly keeps BB from other messages. The broadcast-again command asks about each one too, when BB starts and every hour. CodeRabbit.
 
 ## PR 48
 
