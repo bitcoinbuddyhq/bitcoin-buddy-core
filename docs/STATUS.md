@@ -4,4 +4,4 @@ The scaffold, the first domain-modeling slice, and the stack decision are done. 
 
 Project check, setup, and layout: [`tests/README.md`](../tests/README.md).
 
-**Next:** `deposit-address`: With the Electrum plugin on, Record a lot shows a deposit address. Specified in [`inventory.md`](spec/inventory.md), [`menu.md`](spec/menu.md), and [`electrum-plugin.md`](spec/electrum-plugin.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).
+**Next:** `electrum-rpc`: Turn the Electrum plugin on with `electrum_rpc_url`, and reach the local Electrum daemon over its JSON-RPC: on the Unix socket in the Electrum datadir when the URL is `auto`, or on an explicit loopback TCP URL. Until it lands, only `bitcoin-buddy dev` turns the plugin on. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md). See [ADR-0039](adr/0039-an-external-wallet-builds-and-signs-every-transaction.md). The slice procedure is the development loop in [`AGENTS.md`](../AGENTS.md).
