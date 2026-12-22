@@ -88,22 +88,26 @@ lane() {
 
 newer="The pull request got a newer commit than the one they read. Pull, and start a new round."
 
+# Grok is off for now. To turn it on, put grok back in this list, and take the note out of SKILL.md.
+reviewers='codex gemini'
 # Every reviewer on the prompt $1, with their files in $out.
-reviewers='codex grok gemini'
 all() {
 	{
 		printf 'Read %s/worker.md before anything else.\n\n' "$poteto"
 		cat "$skill/$1"
 		printf '\nThe folder of this round is `%s`. The severity scale is in `%s/review.md`.\n' "${round#"$root"/}" "$skill"
 	} >"$out/prompt.md"
-	lane codex codex gpt-6.2-sol xhigh &
-	codex=$!
-	lane grok cursor grok-4.7-xhigh default &
-	grok=$!
-	lane gemini agy gemini-4-neon high &
-	gemini=$!
+	pids=
+	for name in $reviewers; do
+		case "$name" in
+		codex) lane codex codex gpt-6.2-sol xhigh & ;;
+		grok) lane grok cursor grok-4.7-xhigh default & ;;
+		gemini) lane gemini agy gemini-4-neon high & ;;
+		esac
+		pids="$pids $!"
+	done
 	dropped=0
-	for pid in "$codex" "$grok" "$gemini"; do wait "$pid" || dropped=1; done
+	for pid in $pids; do wait "$pid" || dropped=1; done
 	at_pr_head || die 7 "$newer"
 	return "$dropped"
 }

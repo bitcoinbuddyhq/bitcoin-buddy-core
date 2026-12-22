@@ -20,6 +20,8 @@ Work in a checkout of the pull request's branch, with no uncommitted changes. If
 | `findings` | Prints CodeRabbit's findings that have no final verdict, worst first |
 | `settled` | Prints every verdict |
 
+Grok is off for now, so `models` and `discuss` start only Codex and Gemini. `reviewers` in [`review.sh`](review.sh) is the list. Grok did not fail, so do not name it as a reviewer that did not answer.
+
 Run `models`, `discuss`, and `coderabbit` in the background. Do not change the checkout while `models` or `discuss` runs, because the reviewers read it.
 
 It needs `gh`, `jq`, pstack, `codex`, `cursor-agent`, and `agy`. Where one is missing, as on Cursor Cloud, run the step that works and say in the pull request which did not run.
