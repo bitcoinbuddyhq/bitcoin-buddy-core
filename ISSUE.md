@@ -345,6 +345,12 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`sale.md:91`](docs/spec/sale.md): Oversized request says BB reports the sats that the maximum available buys. When that amount is the maximum buy, BB names the maximum buy and no sats, as [menu](docs/spec/menu.md) says. Codex.
 - [`check-price.md:7`](.agents/skills/verify-bb/features/check-price.md): `price-spot` says the reply has three lines. It has four. Grok.
 - [`purchase.rs:33`](src/application/purchase.rs): Sayings follow the times at which P2 confirmed. When the phone's clock goes back between two confirmations for one P1, both messages end with the first saying. Codex.
+- [`bot.rs:89`](src/bot.rs): When P2 deactivates a P1 while signal-cli reads back the file of that P1's announcement copy, the copy still leaves. The bot does not ask BB again before it posts a send whose file is ready. The result counts that copy as neither sent nor failed. Codex.
+- [`purchase.rs:91`](src/application/purchase.rs): The receipt of a self-custody P1 says a message comes when the sats are sent. A P1 whom P2 deactivates before then gets none, as [payouts](docs/spec/payouts.md) says. Codex.
+- [`messaging.md:140`](docs/spec/messaging.md): The refused announcement file's exact reply leaves out the blank line before `0. Go back`. Codex.
+- [`currency.md:194`](docs/spec/currency.md): `1001` on a dollar desk has a blank line before its rows, and the case says the rows are on the lines below. Gemini.
+- [`SKILL.md:62`](.agents/skills/verify-bb/SKILL.md): The list of tables leaves out `announcement_copy`. Gemini.
+- [`dollar_desk.rs:415`](tests/dollar_desk.rs): The comment on `purchases_row_of_100_confirmed_at` is above another test. Gemini.
 
 ## PR 49
 
