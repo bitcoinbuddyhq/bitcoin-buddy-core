@@ -1,20 +1,21 @@
+mod per_bitcoin;
+mod rupee_desk;
 mod sends;
 mod support;
+mod worked_lot;
 
 use std::path::PathBuf;
 
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
-use bitcoin_buddy::domain::currency::Currency;
-use bitcoin_buddy::domain::fiat_account::FiatAccounts;
-use bitcoin_buddy::domain::lot::{
-    CustodyMode, LotEvent, LotId, Offering, Recorded, SaleState, Time,
-};
-use bitcoin_buddy::domain::money::FiatPerBitcoin;
+use bitcoin_buddy::domain::lot::{CustodyMode, LotEvent, LotId, SaleState, Time};
 use bitcoin_buddy::domain::{Message, NewP1, Sender, SignalNumber};
+use per_bitcoin::per_bitcoin as spot;
+use rupee_desk::open;
 use sends::{answer_sends, answer_sends_with_recipients};
 use support::Folder;
+use worked_lot::worked_lot;
 
 const P2: &str = "+910000000000";
 const WREN: &str = "+910000000005";
@@ -81,35 +82,12 @@ fn friend(signal_number: &str, nickname: &str) -> NewP1 {
     }
 }
 
-fn worked_lot() -> Recorded {
-    Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: spot(7_500_000),
-        purchase_cost: 80_000.into(),
-        base_price: spot(8_000_000),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
-        offering: Offering::NotOffered,
-        comment: None,
-    }
-}
-
-fn spot(fiat_per_bitcoin: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat_per_bitcoin.into()).unwrap()
-}
-
 fn number(text: &str) -> SignalNumber {
     text.parse().unwrap()
 }
 
 fn database_file(folder: &Folder) -> PathBuf {
     folder.path().join("bitcoin-buddy.db")
-}
-
-/// A desk where P2 picked rupees.
-fn open(folder: &Folder) -> Bb {
-    let mut bb = Bb::open(&database_file(folder)).unwrap();
-    bb.set_desk_currency(Currency::Rupees).unwrap();
-    bb
 }
 
 type OpenSale = (u64, u128, Option<String>);

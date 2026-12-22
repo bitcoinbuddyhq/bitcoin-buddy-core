@@ -1,18 +1,23 @@
+mod rate_png;
+mod rupee_desk;
 mod sends;
 mod support;
+mod worked_lot;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::dev::FakeClock;
-use bitcoin_buddy::domain::currency::Currency;
-use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
+use bitcoin_buddy::domain::fiat_account::FiatAccountId;
 use bitcoin_buddy::domain::lot::{
     ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
 };
-use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
+use bitcoin_buddy::domain::money::{Fiat, Sats};
 use bitcoin_buddy::domain::{File, Message, Sender};
+use rate_png::rate_png;
+use rupee_desk::open;
 use sends::answer_sends;
 use support::Folder;
+use worked_lot::worked_lot;
 
 const P2: &str = "+910000000000";
 
@@ -172,13 +177,6 @@ const TO_INVENTORY_WITH_LOT_1: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot
 const TO_LOT_1S_SCREEN: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2 2 1 2";
 const A_SECOND_LOT: &str = "1 266666 7500000 8000000 1 p2-lot@fixture 2 2 1";
 
-/// A desk where P2 picked rupees.
-fn open(folder: &Folder) -> Bb {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
-    bb.set_desk_currency(Currency::Rupees).unwrap();
-    bb
-}
-
 fn receive(bb: &mut Bb, text: Option<&str>, files: Vec<File>) -> Option<String> {
     let sender = Sender::P2(P2.parse().unwrap());
     let text = text.map(str::to_owned);
@@ -201,14 +199,6 @@ fn send(bb: &mut Bb, text: &str) -> Option<String> {
 
 fn send_file(bb: &mut Bb, file: File) -> Option<String> {
     receive(bb, None, vec![file])
-}
-
-fn rate_png() -> File {
-    File {
-        id: "9bd8f2c1.png".to_owned(),
-        name: "rate.png".to_owned(),
-        content_type: "image/png".to_owned(),
-    }
 }
 
 fn spot_png() -> File {
@@ -301,18 +291,6 @@ fn walk(bb: &mut Bb, steps: &[(&str, &str)]) {
 fn walk_with_restarts(folder: &Folder, steps: &[(&str, &str)]) {
     for step in steps {
         walk(&mut open(folder), &[*step]);
-    }
-}
-
-fn worked_lot() -> Recorded {
-    Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: FiatPerBitcoin::per_bitcoin(7_500_000.into()).unwrap(),
-        purchase_cost: 80_000.into(),
-        base_price: FiatPerBitcoin::per_bitcoin(8_000_000.into()).unwrap(),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
-        offering: Offering::NotOffered,
-        comment: None,
     }
 }
 

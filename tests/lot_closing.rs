@@ -1,17 +1,19 @@
+mod per_bitcoin;
 mod support;
+mod worked_lot;
+mod wren;
 
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::FixedSpot;
-use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
-use bitcoin_buddy::domain::lot::{
-    CustodyMode, ExternalSale, Lot, LotId, LotState, Offering, Recorded, Sending, Time,
-};
-use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
+use bitcoin_buddy::domain::fiat_account::FiatAccountId;
+use bitcoin_buddy::domain::lot::{CustodyMode, ExternalSale, Lot, LotId, LotState, Sending, Time};
+use bitcoin_buddy::domain::money::Fiat;
 use bitcoin_buddy::domain::pricing::{NoSale, Priced};
 use bitcoin_buddy::domain::{NewIntroduction, NewP1};
+use per_bitcoin::per_bitcoin;
 use support::Folder;
-
-const WREN: &str = "+910000000005";
+use worked_lot::worked_lot;
+use wren::{WREN, wren};
 const CID: &str = "+910000000003";
 const ADA: &str = "+910000000001";
 const DESTINATION: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
@@ -19,19 +21,6 @@ const RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 
 /// Past the 5 minutes a kept spot is used, so the P1C's sale fetches spot again.
 const AN_HOUR_LATER: Time = Time(60 * 60 * 1_000);
-
-/// The worked self-custody P1 of sale.md.
-fn wren() -> NewP1 {
-    NewP1 {
-        signal_number: WREN.parse().unwrap(),
-        display_name: "Wren".to_owned(),
-        nickname: "Wren".to_owned(),
-        base_premium: "4%".parse().unwrap(),
-        introduction: None,
-        default_trade_amount: 46_480.into(),
-        custody_mode: CustodyMode::SelfCustody,
-    }
-}
 
 /// The P1C of sale.md, introduced by Wren.
 fn cid() -> NewP1 {
@@ -59,22 +48,6 @@ fn ada() -> NewP1 {
         introduction: None,
         default_trade_amount: 10_000.into(),
         custody_mode: CustodyMode::Custody,
-    }
-}
-
-fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
-}
-
-fn worked_lot() -> Recorded {
-    Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: per_bitcoin(7_500_000),
-        purchase_cost: 80_000.into(),
-        base_price: per_bitcoin(8_000_000),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
-        offering: Offering::NotOffered,
-        comment: None,
     }
 }
 

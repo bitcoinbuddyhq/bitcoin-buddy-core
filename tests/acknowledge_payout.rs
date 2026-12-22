@@ -1,5 +1,6 @@
 mod batches;
 mod onboarded;
+mod per_bitcoin;
 mod sends;
 mod support;
 
@@ -11,9 +12,10 @@ use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, Lot, LotEventId, LotId, LotState, Offering, Recorded, Screenshot,
     Sending, Time,
 };
-use bitcoin_buddy::domain::money::{FiatPerBitcoin, Sats};
+use bitcoin_buddy::domain::money::Sats;
 use bitcoin_buddy::domain::{File, NewP1, SignalNumber};
 use onboarded::add_onboarded;
+use per_bitcoin::per_bitcoin;
 use support::Folder;
 
 const WREN: &str = "+910000000011";
@@ -27,10 +29,6 @@ const THE_PURCHASE: (&str, u128) = (DESTINATION, 50_000);
 
 const WHILE_THE_OFFER_LASTS: Time = Time(60 * 60 * 1000);
 const TWENTY_FOUR_HOURS: Time = Time(24 * 60 * 60 * 1000);
-
-fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
-}
 
 fn the_worked_lot(folder: &Folder, offering: Offering) -> Bb {
     let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();

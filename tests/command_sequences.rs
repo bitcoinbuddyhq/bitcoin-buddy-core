@@ -1,4 +1,5 @@
 mod onboarded;
+mod per_bitcoin;
 mod sends;
 mod support;
 
@@ -17,11 +18,12 @@ use bitcoin_buddy::domain::lot::{
     CancelledBy, CustodyMode, CustodyReservePayout, ExternalSale, Lot, LotEvent, LotEventId, LotId,
     Offering, OpenedBy, Payout, Recorded, SaleOpened, SaleState, Screenshot, Sending, Time,
 };
-use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
+use bitcoin_buddy::domain::money::{Fiat, Sats};
 use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{File, NewP1, SignalNumber};
 use bitcoin_buddy::ports::ElectrumRpc;
 use onboarded::add_onboarded;
+use per_bitcoin::per_bitcoin as spot;
 use support::Folder;
 
 const FIXED_SEEDS: RangeInclusive<u64> = 0..=23;
@@ -849,10 +851,6 @@ fn p1(nth: u64) -> NewP1 {
         default_trade_amount: 10_000.into(),
         custody_mode: mode(nth),
     }
-}
-
-fn spot(fiat_per_bitcoin: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat_per_bitcoin.into()).unwrap()
 }
 
 fn split_mix_64(state: &mut u64) -> u64 {

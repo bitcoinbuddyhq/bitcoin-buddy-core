@@ -1,15 +1,18 @@
 mod onboarded;
+mod per_bitcoin;
+mod rupee_desk;
 mod sends;
 mod support;
 
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
-use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{CappedAccount, FiatAccountId, FiatAccounts, OneOrMore};
 use bitcoin_buddy::domain::lot::{CustodyMode, LotSale, Offering, Recorded, Sending, Time};
-use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
+use bitcoin_buddy::domain::money::Fiat;
 use bitcoin_buddy::domain::{Message, NewP1, Sender, SignalNumber};
 use onboarded::add_onboarded;
+use per_bitcoin::per_bitcoin;
+use rupee_desk::open;
 use sends::answer_sends_with_recipients;
 use support::Folder;
 
@@ -210,19 +213,8 @@ fn caps_of_40000() -> FiatAccounts {
     caps(&[("p2-upi1@fixture", 40_000), ("p2-upi2@fixture", 40_000)])
 }
 
-fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
-}
-
 fn number(text: &str) -> SignalNumber {
     text.parse().unwrap()
-}
-
-/// A desk where P2 picked rupees.
-fn open(folder: &Folder) -> Bb {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
-    bb.set_desk_currency(Currency::Rupees).unwrap();
-    bb
 }
 
 fn sends(bb: &mut Bb, from: &str, text: &str) -> Vec<(String, String)> {

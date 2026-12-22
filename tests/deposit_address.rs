@@ -1,16 +1,17 @@
 mod sends;
 mod support;
+mod worked_lot;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Deposit, RecordedLot};
 use bitcoin_buddy::dev::{FakeClock, FixtureDaemon};
 use bitcoin_buddy::domain::currency::Currency;
-use bitcoin_buddy::domain::fiat_account::FiatAccounts;
-use bitcoin_buddy::domain::lot::{Lot, LotId, LotState, Offering, Recorded, Time};
-use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
+use bitcoin_buddy::domain::lot::{Lot, LotId, LotState, Time};
+use bitcoin_buddy::domain::money::{Fiat, Sats};
 use bitcoin_buddy::domain::{Message, Sender};
 use sends::answer_sends;
 use support::Folder;
+use worked_lot::worked_lot;
 
 const P2: &str = "+910000000000";
 const DEPOSIT_ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
@@ -112,18 +113,6 @@ fn at_the_comment_menu(daemon: &FixtureDaemon) -> (Folder, Bb<FixtureDaemon>) {
         send(&mut bb, message);
     }
     (folder, bb)
-}
-
-fn worked_lot() -> Recorded {
-    Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: FiatPerBitcoin::per_bitcoin(7_500_000.into()).unwrap(),
-        purchase_cost: 80_000.into(),
-        base_price: FiatPerBitcoin::per_bitcoin(8_000_000.into()).unwrap(),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
-        offering: Offering::NotOffered,
-        comment: None,
-    }
 }
 
 fn lots(bb: &Bb<FixtureDaemon>) -> Vec<(LotId, LotState, Fiat, Sats)> {

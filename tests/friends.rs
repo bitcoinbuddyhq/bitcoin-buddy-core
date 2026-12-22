@@ -1,14 +1,15 @@
+mod rupee_desk;
 mod sends;
 mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
-use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{File, Message, P1, SendFile, Sender};
+use rupee_desk::open;
 use sends::{answer_sends, answer_sends_until, answer_sends_with_recipients};
 use support::Folder;
 
@@ -256,13 +257,6 @@ const TO_CID_S_FRIEND_LIST: &str = "1 +910000000003 Cid West 3 1";
 const TO_CID_S_REFERRAL_SHARE_PROMPT: &str = "1 +910000000003 Cid West 3 1 1";
 const TO_CID_S_CONFIRM: &str = "1 +910000000003 Cid West 3 1 1 50% 10000 1";
 const BEA_ADDED_AS_EAST: &str = "1 +910000000002 Bea east 3 2 10000 1 1";
-
-/// A desk where P2 picked rupees.
-fn open(folder: &Folder) -> Bb {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
-    bb.set_desk_currency(Currency::Rupees).unwrap();
-    bb
-}
 
 fn message(text: &str) -> Message {
     Message {

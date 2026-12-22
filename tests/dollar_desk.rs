@@ -1,4 +1,5 @@
 mod onboarded;
+mod per_bitcoin;
 mod sends;
 mod support;
 
@@ -8,10 +9,11 @@ use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{CustodyMode, LotId, LotState, Offering, Recorded, Time};
-use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin, Sats};
+use bitcoin_buddy::domain::money::{Fiat, Sats};
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
 use bitcoin_buddy::ports::{OffsetFromUtc, PriceOracle};
 use onboarded::add_onboarded;
+use per_bitcoin::per_bitcoin;
 use sends::answer_sends;
 use support::Folder;
 
@@ -134,10 +136,6 @@ fn walk(bb: &mut Bb, steps: &[(&str, &str)]) {
 
 fn above(line: &str, screen: &str) -> String {
     format!("{line}\n{screen}")
-}
-
-fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
 }
 
 fn the_dollar_lot() -> Recorded {

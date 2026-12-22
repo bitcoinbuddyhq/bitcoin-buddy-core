@@ -1,6 +1,9 @@
 mod onboarded;
+mod per_bitcoin;
 mod sends;
 mod support;
+mod worked_lot;
+mod wren;
 
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
@@ -9,15 +12,16 @@ use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, Offering, Recorded, Screenshot, Sending, Time,
 };
-use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::sale::open_sales;
 use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, Sender};
 use onboarded::add_onboarded;
+use per_bitcoin::per_bitcoin as spot;
 use sends::{answer_sends, answer_sends_until, answer_sends_with_recipients};
 use support::Folder;
+use worked_lot::worked_lot;
+use wren::{WREN, wren};
 
 const P2: &str = "+910000000000";
-const WREN: &str = "+910000000005";
 const CID: &str = "+910000000003";
 const ADA: &str = "+910000000001";
 const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
@@ -41,18 +45,6 @@ const DESK: &str = "\
 const AFTER_THE_30_DAYS: Time = Time(31 * 24 * 60 * 60 * 1_000);
 
 const SPOT_8000000: &str = "Spot: Rs. 80,00,000 per bitcoin";
-
-fn wren() -> NewP1 {
-    NewP1 {
-        signal_number: WREN.parse().unwrap(),
-        display_name: "Wren".to_owned(),
-        nickname: "Wren".to_owned(),
-        base_premium: "4%".parse().unwrap(),
-        introduction: None,
-        default_trade_amount: 46_480.into(),
-        custody_mode: CustodyMode::SelfCustody,
-    }
-}
 
 fn cid() -> NewP1 {
     NewP1 {
@@ -78,18 +70,6 @@ fn ada() -> NewP1 {
     }
 }
 
-fn worked_lot() -> Recorded {
-    Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: spot(7_500_000),
-        purchase_cost: 80_000.into(),
-        base_price: spot(8_000_000),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
-        offering: Offering::NotOffered,
-        comment: None,
-    }
-}
-
 fn offered_lot() -> Recorded {
     let file = File {
         id: "9bd8f2c1.png".to_owned(),
@@ -112,10 +92,6 @@ fn newer_lot() -> Recorded {
         offering: Offering::NotOffered,
         comment: None,
     }
-}
-
-fn spot(fiat_per_bitcoin: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat_per_bitcoin.into()).unwrap()
 }
 
 fn recovers_78000_on_the_worked_lot(bb: &mut Bb) {

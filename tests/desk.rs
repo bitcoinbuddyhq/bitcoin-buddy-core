@@ -1,3 +1,4 @@
+mod rupee_desk;
 mod sends;
 mod support;
 
@@ -6,9 +7,9 @@ use age::x25519::Identity;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::dev::FakeClock;
-use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::lot::Time;
 use bitcoin_buddy::domain::{Message, Sender};
+use rupee_desk::open;
 use sends::{answer_sends, answer_sends_with_recipients};
 use support::Folder;
 
@@ -62,13 +63,6 @@ const NO_KEY_AND_NO_HOLDER: &str =
 const TO_DESK: &str = "menu 6";
 const TO_BACKUPS: &str = "menu 6 5";
 const TO_THE_KEY_PROMPT: &str = "menu 6 5 1";
-
-/// A desk where P2 picked rupees.
-fn open(folder: &Folder) -> Bb {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
-    bb.set_desk_currency(Currency::Rupees).unwrap();
-    bb
-}
 
 fn send(bb: &mut Bb, text: &str) -> Option<String> {
     let message = Message {

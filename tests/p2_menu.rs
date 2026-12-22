@@ -1,12 +1,13 @@
+mod rupee_desk;
 mod sends;
 mod support;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::dev::FakeClock;
-use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::lot::Time;
 use bitcoin_buddy::domain::{Message, Sender};
+use rupee_desk::open;
 use sends::answer_sends;
 use support::Folder;
 
@@ -37,13 +38,6 @@ There is no open sale.
 4. Friends
 5. Reports
 6. Desk";
-
-/// A desk where P2 picked rupees.
-fn open(folder: &Folder) -> Bb {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
-    bb.set_desk_currency(Currency::Rupees).unwrap();
-    bb
-}
 
 fn send(bb: &mut Bb, text: &str) -> Option<String> {
     let sender = Sender::P2(P2.parse().unwrap());

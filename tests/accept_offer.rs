@@ -1,27 +1,33 @@
 mod onboarded;
+mod per_bitcoin;
+mod rate_png;
 mod sends;
 mod support;
+mod worked_lot;
+mod wren;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::{AcceptanceOutcome, Bb, Request};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
-use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
+use bitcoin_buddy::domain::fiat_account::FiatAccountId;
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotEvent, LotId, LotState, NoAcceptance, Offering, Recorded,
     SaleState, Screenshot, Sending, Time,
 };
-use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::sale::SaleRef;
-use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, SendFile, Sender};
+use bitcoin_buddy::domain::{Message, NewIntroduction, NewP1, SendFile, Sender};
 use onboarded::add_onboarded;
+use per_bitcoin::per_bitcoin as spot;
+use rate_png::rate_png;
 use sends::{
     answer_sends, answer_sends_until, answer_sends_with_files, answer_sends_with_recipients,
 };
 use support::Folder;
+use worked_lot::worked_lot;
+use wren::{WREN, wren};
 
 const P2: &str = "+910000000000";
-const WREN: &str = "+910000000005";
 const CID: &str = "+910000000003";
 const BEA: &str = "+910000000002";
 const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
@@ -52,19 +58,6 @@ Pay Rs. 33,520 to p2-lot@fixture.
 const WREN_S_NOTICE: &str = "Wren marked I've paid on a sale of Rs. 46,480. Check p2-lot@fixture, then confirm the fiat in Open sales.";
 
 type Reply = (String, Option<SendFile>);
-
-/// The worked self-custody P1 of sale.md.
-fn wren() -> NewP1 {
-    NewP1 {
-        signal_number: WREN.parse().unwrap(),
-        display_name: "Wren".to_owned(),
-        nickname: "Wren".to_owned(),
-        base_premium: "4%".parse().unwrap(),
-        introduction: None,
-        default_trade_amount: 46_480.into(),
-        custody_mode: CustodyMode::SelfCustody,
-    }
-}
 
 fn wren_in_custody() -> NewP1 {
     NewP1 {
@@ -109,35 +102,11 @@ fn bea() -> NewP1 {
     }
 }
 
-fn rate_png() -> File {
-    File {
-        id: "9bd8f2c1.png".to_owned(),
-        name: "rate.png".to_owned(),
-        content_type: "image/png".to_owned(),
-    }
-}
-
-fn worked_lot() -> Recorded {
-    Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: spot(7_500_000),
-        purchase_cost: 80_000.into(),
-        base_price: spot(8_000_000),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
-        offering: Offering::NotOffered,
-        comment: None,
-    }
-}
-
 fn offered_lot() -> Recorded {
     Recorded {
         offering: Offering::Offered(Screenshot::try_from(&rate_png()).unwrap()),
         ..worked_lot()
     }
-}
-
-fn spot(fiat_per_bitcoin: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat_per_bitcoin.into()).unwrap()
 }
 
 fn open(folder: &Folder) -> Bb {
