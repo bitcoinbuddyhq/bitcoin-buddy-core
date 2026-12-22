@@ -76,9 +76,6 @@ impl ElectrumDaemon {
         let mut answer = vec![];
         let mut whole = connection.take(LONGEST_ANSWER);
         whole.read_to_end(&mut answer).ok()?;
-        if !answer.starts_with(b"HTTP/1.1 200 ") {
-            return None;
-        }
         let head_end = b"\r\n\r\n";
         let head_len = answer
             .windows(head_end.len())
