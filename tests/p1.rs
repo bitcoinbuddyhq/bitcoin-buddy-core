@@ -1,12 +1,12 @@
 mod onboarded;
 mod sends;
 mod support;
+mod worked_lot;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{AcceptanceOutcome, Bb, Request};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::currency::Currency;
-use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Screenshot, Time};
 use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{
@@ -17,6 +17,7 @@ use onboarded::add_onboarded;
 use rusqlite::Connection;
 use sends::{answer_sends, answer_sends_until};
 use support::Folder;
+use worked_lot::worked_lot;
 
 const ADA: &str = "1 +910000000001 Ada North 3% 10000 custody";
 const BEA: &str = "2 +910000000002 Bea East 5% 5000 self-custody";
@@ -145,19 +146,6 @@ fn send_with(bb: &mut Bb, oracle: &impl PriceOracle, sender: Sender, text: &str)
 fn at_8000000() -> FixedSpot {
     let spot = FiatPerBitcoin::per_bitcoin(8_000_000.into()).unwrap();
     FixedSpot::new(Some(spot))
-}
-
-fn worked_lot() -> Recorded {
-    let rate = |fiat: u64| FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap();
-    Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: rate(7_500_000),
-        purchase_cost: 80_000.into(),
-        base_price: rate(8_000_000),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
-        offering: Offering::NotOffered,
-        comment: None,
-    }
 }
 
 fn reservations(bb: &Bb) -> Vec<(u64, usize)> {

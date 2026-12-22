@@ -1,26 +1,32 @@
 mod batches;
 mod onboarded;
+mod per_bitcoin;
+mod rupee_desk;
 mod sends;
 mod support;
+mod worked_lot;
+mod wren;
 
 use batches::{batch, batches};
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
-use bitcoin_buddy::domain::currency::Currency;
-use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
+use bitcoin_buddy::domain::fiat_account::FiatAccountId;
 use bitcoin_buddy::domain::lot::{
-    CustodyMode, ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
+    ExternalSale, Lot, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
 use bitcoin_buddy::domain::sale::open_sales;
-use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
+use bitcoin_buddy::domain::{File, Message, Sender};
 use onboarded::add_onboarded;
+use per_bitcoin::per_bitcoin;
+use rupee_desk::open;
 use sends::answer_sends;
 use support::Folder;
+use worked_lot::worked_lot;
+use wren::{WREN, wren};
 
 const P2: &str = "+910000000000";
-const WREN: &str = "+910000000005";
 const RECIPIENT: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 const A_WEEK_LATER: Time = Time(168 * 60 * 60 * 1000);
 const DESTINATION: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
@@ -142,22 +148,6 @@ const P2_MAIN_MENU_WITH_AN_OPEN_SALE: &str = "\
 5. Reports
 6. Desk";
 
-fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
-}
-
-fn worked_lot() -> Recorded {
-    Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: per_bitcoin(7_500_000),
-        purchase_cost: 80_000.into(),
-        base_price: per_bitcoin(8_000_000),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
-        offering: Offering::NotOffered,
-        comment: None,
-    }
-}
-
 fn offered_lot() -> Recorded {
     let file = File {
         id: "9bd8f2c1.png".to_owned(),
@@ -167,19 +157,6 @@ fn offered_lot() -> Recorded {
     Recorded {
         offering: Offering::Offered(Screenshot::try_from(&file).unwrap()),
         ..worked_lot()
-    }
-}
-
-/// The worked self-custody P1 of sale.md.
-fn wren() -> NewP1 {
-    NewP1 {
-        signal_number: WREN.parse().unwrap(),
-        display_name: "Wren".to_owned(),
-        nickname: "Wren".to_owned(),
-        base_premium: "4%".parse().unwrap(),
-        introduction: None,
-        default_trade_amount: 46_480.into(),
-        custody_mode: CustodyMode::SelfCustody,
     }
 }
 
@@ -204,13 +181,6 @@ fn send_later(sats: u64, fiat: u64) -> ExternalSale {
 
 fn each_way(sats: u64, fiat: u64) -> [ExternalSale; 2] {
     [send_now(sats, fiat), send_later(sats, fiat)]
-}
-
-/// A desk where P2 picked rupees.
-fn open(folder: &Folder) -> Bb {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
-    bb.set_desk_currency(Currency::Rupees).unwrap();
-    bb
 }
 
 fn the_worked_lot(bb: &mut Bb) {

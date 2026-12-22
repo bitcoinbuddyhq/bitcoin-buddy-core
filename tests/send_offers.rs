@@ -1,24 +1,30 @@
 mod onboarded;
+mod per_bitcoin;
+mod rate_png;
+mod rupee_desk;
 mod sends;
 mod support;
+mod worked_lot;
+mod wren;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::signal_cli::{Answer, Reason};
 use bitcoin_buddy::application::{Bb, Due, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
-use bitcoin_buddy::domain::currency::Currency;
-use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{CustodyMode, Offering, Recorded, Screenshot, Time};
-use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, SendFile, Sender};
 use bitcoin_buddy::ports::PriceOracle;
 use onboarded::add_onboarded;
+use per_bitcoin::per_bitcoin as spot;
+use rate_png::rate_png;
+use rupee_desk::open;
 use sends::{answer_sends, answer_sends_until, answer_sends_with_files};
 use support::Folder;
+use worked_lot::worked_lot;
+use wren::{WREN, wren};
 
 const P2: &str = "+910000000000";
-const WREN: &str = "+910000000005";
 const CID: &str = "+910000000003";
 const BEA: &str = "+910000000002";
 const ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
@@ -71,18 +77,6 @@ Pay Rs. 46,480 to p2-lot@fixture.
 
 type Send = (Time, String, String, Option<SendFile>);
 
-fn wren() -> NewP1 {
-    NewP1 {
-        signal_number: WREN.parse().unwrap(),
-        display_name: "Wren".to_owned(),
-        nickname: "Wren".to_owned(),
-        base_premium: "4%".parse().unwrap(),
-        introduction: None,
-        default_trade_amount: 46_480.into(),
-        custody_mode: CustodyMode::SelfCustody,
-    }
-}
-
 fn cid() -> NewP1 {
     NewP1 {
         signal_number: CID.parse().unwrap(),
@@ -118,28 +112,8 @@ fn bea() -> NewP1 {
     }
 }
 
-fn rate_png() -> File {
-    File {
-        id: "9bd8f2c1.png".to_owned(),
-        name: "rate.png".to_owned(),
-        content_type: "image/png".to_owned(),
-    }
-}
-
 fn held_rate_png() -> SendFile {
     SendFile::Held(rate_png())
-}
-
-fn worked_lot() -> Recorded {
-    Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: spot(7_500_000),
-        purchase_cost: 80_000.into(),
-        base_price: spot(8_000_000),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
-        offering: Offering::NotOffered,
-        comment: None,
-    }
 }
 
 fn offered_lot() -> Recorded {
@@ -147,17 +121,6 @@ fn offered_lot() -> Recorded {
         offering: Offering::Offered(Screenshot::try_from(&rate_png()).unwrap()),
         ..worked_lot()
     }
-}
-
-fn spot(fiat_per_bitcoin: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat_per_bitcoin.into()).unwrap()
-}
-
-/// A desk where P2 picked rupees.
-fn open(folder: &Folder) -> Bb {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
-    bb.set_desk_currency(Currency::Rupees).unwrap();
-    bb
 }
 
 fn send(to: &str, body: &str, file: Option<SendFile>, at: i64) -> Send {

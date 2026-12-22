@@ -1,22 +1,26 @@
 mod onboarded;
+mod per_bitcoin;
 mod sends;
 mod support;
+mod worked_lot;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::currency::Currency;
-use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
+use bitcoin_buddy::domain::fiat_account::FiatAccountId;
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
 };
-use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
+use bitcoin_buddy::domain::money::Fiat;
 use bitcoin_buddy::domain::pricing::NoSale;
 use bitcoin_buddy::domain::{File, Message, NewP1, P1Id, Sender};
 use bitcoin_buddy::ports::PriceOracle;
 use onboarded::add_onboarded;
+use per_bitcoin::per_bitcoin;
 use sends::{answer_sends, answer_sends_with_recipients};
 use support::Folder;
+use worked_lot::worked_lot;
 
 const P2: &str = "+910000000000";
 const ADA: &str = "+910000000001";
@@ -169,24 +173,8 @@ fn with_default_trade_amount(p1: NewP1, fiat: u64) -> NewP1 {
     }
 }
 
-fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
-}
-
 fn at_8000000() -> FixedSpot {
     FixedSpot::new(Some(per_bitcoin(8_000_000)))
-}
-
-fn worked_lot() -> Recorded {
-    Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: per_bitcoin(7_500_000),
-        purchase_cost: 80_000.into(),
-        base_price: per_bitcoin(8_000_000),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
-        offering: Offering::NotOffered,
-        comment: None,
-    }
 }
 
 fn offered_lot() -> Recorded {

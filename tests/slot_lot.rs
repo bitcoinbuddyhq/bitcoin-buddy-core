@@ -1,4 +1,6 @@
 mod onboarded;
+mod per_bitcoin;
+mod rate_png;
 mod sends;
 mod support;
 
@@ -10,11 +12,12 @@ use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, Lot, LotEvent, LotId, LotState, NoAcceptance, Offering, OpenedBy,
     Recorded, SaleCustody, SaleOpened, Screenshot, Sending, Time,
 };
-use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::pricing::NoSale;
 use bitcoin_buddy::domain::sale::SaleRef;
-use bitcoin_buddy::domain::{File, NewIntroduction, NewP1, P1Id, SendFile};
+use bitcoin_buddy::domain::{NewIntroduction, NewP1, P1Id, SendFile};
 use onboarded::add_onboarded;
+use per_bitcoin::per_bitcoin;
+use rate_png::rate_png;
 use rusqlite::Connection;
 use sends::{answer_sends, answer_sends_until};
 use support::Folder;
@@ -73,14 +76,6 @@ fn cid() -> NewP1 {
     }
 }
 
-fn rate_png() -> File {
-    File {
-        id: "9bd8f2c1.png".to_owned(),
-        name: "rate.png".to_owned(),
-        content_type: "image/png".to_owned(),
-    }
-}
-
 fn payment_slots(fiat: &[u64]) -> FiatAccounts {
     let slots = (1..).zip(fiat).map(|(nth, fiat)| PaymentSlot {
         name: format!("p2-upi{nth}@fixture"),
@@ -110,10 +105,6 @@ fn offered(lot: Recorded) -> Recorded {
         offering: Offering::Offered(Screenshot::try_from(&rate_png()).unwrap()),
         ..lot
     }
-}
-
-fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
 }
 
 fn open(folder: &Folder) -> Bb {

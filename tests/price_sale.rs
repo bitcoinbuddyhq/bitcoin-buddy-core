@@ -1,16 +1,22 @@
+mod per_bitcoin;
 mod sends;
 mod support;
+mod worked_lot;
+mod wren;
 
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
 use bitcoin_buddy::domain::lot::{CustodyMode, LotState, Offering, Recorded, Time};
-use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
+use bitcoin_buddy::domain::money::Fiat;
 use bitcoin_buddy::domain::{Message, NewP1, Sender};
 use bitcoin_buddy::ports::PriceOracle;
+use per_bitcoin::per_bitcoin as spot;
 use sends::answer_sends;
 use support::Folder;
+use worked_lot::worked_lot;
+use wren::wren;
 
 const MAIN_MENU: &str = "\
 1. Buy
@@ -166,19 +172,6 @@ A SIP is a recurring buy. Ask me and I'll set one up.
 3. SIP
 0. Go back";
 
-/// The worked self-custody P1.
-fn wren() -> NewP1 {
-    NewP1 {
-        signal_number: "+910000000005".parse().unwrap(),
-        display_name: "Wren".to_owned(),
-        nickname: "Wren".to_owned(),
-        base_premium: "4%".parse().unwrap(),
-        introduction: None,
-        default_trade_amount: 46_480.into(),
-        custody_mode: CustodyMode::SelfCustody,
-    }
-}
-
 fn ada() -> NewP1 {
     NewP1 {
         signal_number: "+910000000001".parse().unwrap(),
@@ -188,18 +181,6 @@ fn ada() -> NewP1 {
         introduction: None,
         default_trade_amount: 10_000.into(),
         custody_mode: CustodyMode::Custody,
-    }
-}
-
-fn worked_lot() -> Recorded {
-    Recorded {
-        net_sats: 1_066_666.into(),
-        acquisition_price: spot(7_500_000),
-        purchase_cost: 80_000.into(),
-        base_price: spot(8_000_000),
-        fiat_accounts: FiatAccounts::one("p2-lot@fixture"),
-        offering: Offering::NotOffered,
-        comment: None,
     }
 }
 
@@ -213,10 +194,6 @@ fn newer_lot() -> Recorded {
         offering: Offering::NotOffered,
         comment: None,
     }
-}
-
-fn spot(fiat_per_bitcoin: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat_per_bitcoin.into()).unwrap()
 }
 
 fn open(folder: &Folder) -> Bb {

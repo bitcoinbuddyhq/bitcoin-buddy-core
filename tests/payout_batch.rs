@@ -1,5 +1,7 @@
 mod batches;
 mod onboarded;
+mod per_bitcoin;
+mod rupee_desk;
 mod sends;
 mod support;
 
@@ -14,16 +16,16 @@ use bitcoin_buddy::adapters::signal_cli::SignalCli;
 use bitcoin_buddy::application::{Bb, Request, SaleOutcome};
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeClock, FakeSignalCli, FixedSpot};
-use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, Offering, Recorded, Sending, Time,
 };
-use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{Message, NewP1, Sender, SignalNumber};
 use bitcoin_buddy::ports::{Clock, OffsetFromUtc};
 use onboarded::add_onboarded;
+use per_bitcoin::per_bitcoin;
+use rupee_desk::open;
 use rusqlite::Connection;
 use sends::answer_sends;
 use support::Folder;
@@ -50,10 +52,6 @@ type Bot = JoinHandle<Result<Infallible, bot::Error>>;
 /// `day` March at `hour`:`minute`, from 1 March at 00:00.
 const fn march(day: i64, hour: i64, minute: i64) -> Time {
     Time((((day - 1) * 24 + hour) * 60 + minute) * 60_000)
-}
-
-fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
-    FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
 }
 
 fn the_worked_lot() -> Recorded {
@@ -86,13 +84,6 @@ fn the_worked_lot_recorded_on_1_march(folder: &Folder) -> Bb {
     bb.record_lot(the_worked_lot(), march(1, 15, 0))
         .unwrap()
         .unwrap();
-    bb
-}
-
-/// A desk where P2 picked rupees.
-fn open(folder: &Folder) -> Bb {
-    let mut bb = Bb::open(&folder.path().join("bitcoin-buddy.db")).unwrap();
-    bb.set_desk_currency(Currency::Rupees).unwrap();
     bb
 }
 
