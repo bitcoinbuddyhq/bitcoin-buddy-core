@@ -1203,7 +1203,7 @@ Choose the payout batch to open.
 
 The batch of 60,000 sats stays unacknowledged, and the lot stays open.
 
-Standing alone, P2 is on the confirm for 2,000 sats when Wren's batch is acknowledged with 3,000 sats. `2` records nothing, and replies `That was not accepted.`, then Payouts. The recorded fee stays 3,000 sats. Standing alone, P2 is at the prompt then. `2000` shows Payouts, with `There is no payout batch.` on the line above it.
+Standing alone, P2 is on the confirm for 2,000 sats when Wren's batch is acknowledged with 3,000 sats. `2` records nothing, and replies `That was not accepted.`, then Payouts. The recorded fee stays 3,000 sats. Standing alone, P2 is at the prompt then. `2000` shows Payouts, with `There is no payout batch.` above it.
 
 ### Message: Custody-reserve payouts
 
