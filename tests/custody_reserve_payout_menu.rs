@@ -212,7 +212,7 @@ fn not_accepted(screen: &str) -> String {
 }
 
 fn no_payout() -> String {
-    format!("There is no custody-reserve payout.\n{PAYOUTS}")
+    format!("There is no custody-reserve payout.\n\n{PAYOUTS}")
 }
 
 fn address_recorded(desk: &Desk) -> Option<String> {
@@ -393,6 +393,7 @@ fn acknowledging_wren_s_batch_says_the_custody_reserve_payout_is_returned() {
     let expected = format!(
         "Payout batch of 560,000 sats acknowledged.\n\
          Custody-reserve payout of 320,000 sats returned. It is in Payouts.\n\
+         \n\
          {PAYOUTS}"
     );
     assert_eq!((reply, how_many_returned(&desk)), (expected, 1));
@@ -468,7 +469,7 @@ fn confirm_acknowledges_the_payout_with_1000_sats_locks_the_lot_and_none_is_coun
             shown(&mut desk, "2 2")
         ),
         (
-            format!("Custody-reserve payout of 320,000 sats acknowledged.\n{PAYOUTS}"),
+            format!("Custody-reserve payout of 320,000 sats acknowledged.\n\n{PAYOUTS}"),
             Some(1_000.into()),
             LotState::Locked,
             Some("2. Payouts (0)"),
@@ -571,7 +572,10 @@ fn when_the_payout_is_acknowledged_with_3000_sats_under_the_fee_confirm_2_is_not
     let reply = shown(&mut desk, "2");
     assert_eq!(
         (reply, desk.lot().payout(payout).unwrap().onchain_fee()),
-        (not_accepted(PAYOUTS), Some(3_000.into()))
+        (
+            format!("That was not accepted.\n\n{PAYOUTS}"),
+            Some(3_000.into())
+        )
     );
 }
 
@@ -671,11 +675,12 @@ fn a_restart_before_every_message_from_payouts_to_the_acknowledgement_of_the_cus
     let returned = format!(
         "Payout batch of 560,000 sats acknowledged.\n\
          Custody-reserve payout of 320,000 sats returned. It is in Payouts.\n\
+         \n\
          {PAYOUTS}"
     );
     let recorded = format!("Reserve address recorded.\n{NOT_RETURNED_YET}");
     let batches = "Choose the payout batch to open.\n\n1. Lot 1 — 560,000 sats\n0. Go back";
-    let acknowledged = format!("Custody-reserve payout of 320,000 sats acknowledged.\n{PAYOUTS}");
+    let acknowledged = format!("Custody-reserve payout of 320,000 sats acknowledged.\n\n{PAYOUTS}");
     let messages = [
         ("2", THE_LIST),
         ("1", ADDRESS_PROMPT),

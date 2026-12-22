@@ -54,7 +54,8 @@ There is no locked lot.
 const NET_SATS_PROMPT: &str = "1/7 Enter the sats to sell.\n\n0. Go back";
 const ACQUISITION_PRICE_PROMPT: &str =
     "2/7 Enter the acquisition price per bitcoin, like 92,00,000.\n\n0. Go back";
-const BASE_PRICE_PROMPT: &str = "3/7 Enter the base price per bitcoin, like 95,00,000.\n\n0. Go back";
+const BASE_PRICE_PROMPT: &str =
+    "3/7 Enter the base price per bitcoin, like 95,00,000.\n\n0. Go back";
 const HOW_PAID_MENU: &str = "\
 4/7 How is this lot paid?
 

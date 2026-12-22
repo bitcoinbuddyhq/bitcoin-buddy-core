@@ -1,3 +1,4 @@
+use super::ScreenText;
 use crate::adapters::sqlite::Onboarding;
 use crate::domain::OnboardingStep::{self, Fifth, First, Fourth, Second, Third};
 use crate::domain::lot::CustodyMode::{self, Custody, SelfCustody};
@@ -67,15 +68,16 @@ pub(super) fn answers(onboarding: &Onboarding, text: &str) -> bool {
 }
 
 /// `step`'s message for `onboarding`'s P1. The first opens with that P1's display name.
-pub(super) fn step(onboarding: &Onboarding, step: OnboardingStep) -> String {
+pub(super) fn step(onboarding: &Onboarding, step: OnboardingStep) -> ScreenText {
     let Disclaimer { text, reply } = disclaimer(step, onboarding.custody_mode);
     let body = format!("{}/5 {text}\nReply: {reply}", step.number());
-    match step {
+    let message = match step {
         First => format!(
             "{}, welcome to bitcoin.\nGovernments would rather you didn't hold it. Five things \
             before your first buy.\n\n{body}",
             onboarding.display_name
         ),
         Second | Third | Fourth | Fifth => body,
-    }
+    };
+    ScreenText::new(message, "")
 }

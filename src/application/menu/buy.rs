@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 
 use super::{
-    NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, below_default_minimum_buy, is_digit,
-    number, p1_premium, priced_line,
+    GO_BACK, NO_PRICE, NOT_ACCEPTED, P1_MAIN_MENU, P1Answer, P1Screen, ScreenText,
+    below_default_minimum_buy, is_digit, number, p1_premium, priced_line,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::SpotSource;
@@ -23,12 +23,6 @@ const PRICE_ROWS: &str = "\
 
 const NO_SALE_ROWS: &str = "\
 2. Change amount
-0. Go back";
-
-const GO_BACK: &str = "0. Go back";
-
-pub(super) const ADDRESS_PROMPT: &str = "\
-Enter your bitcoin address.
 0. Go back";
 
 const PAY_ROWS: &str = "\
@@ -93,7 +87,7 @@ pub(super) fn open(
             | NoSale::NoMaximumAvailable),
         ) => panic!("the default minimum buy is priced without a lot, not {why:?}"),
     };
-    let reply = format!("{line}\n{P1_MAIN_MENU}");
+    let reply = ScreenText::new(line, P1_MAIN_MENU);
     Ok(P1Answer::replies(Some(P1Screen::Main), reply))
 }
 
@@ -137,7 +131,7 @@ impl Screen {
             }
             (Self::OtherAmount, _) => {
                 let prompt = other_amount(write.desk_currency()?);
-                P1Answer::replies(open(), format!("{NOT_ACCEPTED}\n{prompt}"))
+                P1Answer::replies(open(), prompt.below(NOT_ACCEPTED))
             }
             (Self::Price(Ok(shown)), "1") => {
                 let address = shown.accepted_address.clone();
@@ -145,7 +139,7 @@ impl Screen {
             }
             (Self::Address(priced), _) => match text.parse() {
                 Ok(address) => confirm(*priced, Some(address), sender, write, oracle)?,
-                Err(_) => P1Answer::replies(open(), format!("{NOT_ACCEPTED}\n{ADDRESS_PROMPT}")),
+                Err(_) => P1Answer::replies(open(), address_prompt().below(NOT_ACCEPTED)),
             },
             (Self::Pay(_), "1") => {
                 sale::mark_paid(write, sender, oracle.now)?;
@@ -156,7 +150,7 @@ impl Screen {
                     let fiat = write.desk_currency()?.show(cancelled.fiat);
                     let reply =
                         format!("You cancelled your sale of {fiat}.\ntrade or buy opens the menu");
-                    P1Answer::replies(None, reply)
+                    P1Answer::replies(None, ScreenText::new(reply, ""))
                 }
                 None => shows_open_sale_or_main(sender, write)?,
             },
@@ -172,29 +166,34 @@ impl Screen {
         }))
     }
 
-    pub(super) fn show(&self, currency: Currency) -> String {
+    pub(super) fn show(&self, currency: Currency) -> ScreenText {
         match self {
             Self::Amounts => {
                 let rows = (1..).zip(currency.buy_amounts()).map(|(row, fiat)| {
                     let fiat = currency.show(fiat);
                     format!("{row}. {fiat}\n")
                 });
-                format!("{}5. Other amount\n0. Go back", rows.collect::<String>())
+                let rows = rows.collect::<String>();
+                ScreenText::new("", format!("{rows}5. Other amount\n{GO_BACK}"))
             }
             Self::OtherAmount => other_amount(currency),
-            Self::Price(Ok(PriceShown { priced, .. })) => format!(
-                "{}\nYour premium: {}\n{PRICE_ROWS}",
-                priced_line(priced.fiat, priced.sats(), priced.price, currency),
-                priced.premium,
-            ),
-            Self::Address(_) => ADDRESS_PROMPT.to_owned(),
-            Self::Pay(Paying { fiat, account, .. }) => {
-                format!("Pay {} to {account}.\n{PAY_ROWS}", currency.show(*fiat))
+            Self::Price(Ok(PriceShown { priced, .. })) => {
+                let figures = priced_line(priced.fiat, priced.sats(), priced.price, currency);
+                let above = format!("{figures}\nYour premium: {}", priced.premium);
+                ScreenText::new(above, PRICE_ROWS)
             }
-            Self::Paid(Paying { fiat, account, .. }) => format!(
-                "You marked I've paid {} to {account}. I'll confirm once it arrives.",
-                currency.show(*fiat)
-            ),
+            Self::Address(_) => address_prompt(),
+            Self::Pay(Paying { fiat, account, .. }) => {
+                let above = format!("Pay {} to {account}.", currency.show(*fiat));
+                ScreenText::new(above, PAY_ROWS)
+            }
+            Self::Paid(Paying { fiat, account, .. }) => {
+                let fiat = currency.show(*fiat);
+                let message = format!(
+                    "You marked I've paid {fiat} to {account}. I'll confirm once it arrives."
+                );
+                ScreenText::new(message, "")
+            }
             Self::Price(Err(why)) => {
                 let line = match why {
                     NoSale::NoSpot => NO_PRICE.to_owned(),
@@ -222,7 +221,7 @@ impl Screen {
                 } else {
                     GO_BACK
                 };
-                format!("{line}\n{rows}")
+                ScreenText::new(line, rows)
             }
         }
     }
@@ -442,9 +441,13 @@ fn no_sale_alerting_p2(why: NoSale, write: &mut Write<'_>) -> Result<P1Answer<'s
     Ok(shows(Screen::Price(Err(why))))
 }
 
-fn other_amount(currency: Currency) -> String {
+fn other_amount(currency: Currency) -> ScreenText {
     let like = examples(currency).fiat_amount;
-    format!("Enter the amount, like {like}.\n0. Go back")
+    ScreenText::new(format!("Enter the amount, like {like}."), GO_BACK)
+}
+
+pub(super) fn address_prompt() -> ScreenText {
+    ScreenText::new("Enter your bitcoin address.", GO_BACK)
 }
 
 const fn offers_change_amount(why: &NoSale) -> bool {

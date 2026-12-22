@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
-use super::buy::{self, ADDRESS_PROMPT, decode_priced, decode_rate, encode_priced, encode_rate};
-use super::{NOT_ACCEPTED, P1Answer, P1Screen, is_digit, priced_line, row};
+use super::buy::{self, address_prompt, decode_priced, decode_rate, encode_priced, encode_rate};
+use super::{NOT_ACCEPTED, P1Answer, P1Screen, ScreenText, is_digit, priced_line, row};
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::sale::{self, AcceptanceOutcome};
 use crate::domain::currency::Currency;
@@ -94,9 +94,9 @@ impl Screen {
         }
     }
 
-    pub(super) fn show(&self, currency: Currency) -> String {
+    pub(super) fn show(&self, currency: Currency) -> ScreenText {
         if self.is_at_the_address_prompt() {
-            return ADDRESS_PROMPT.to_owned();
+            return address_prompt();
         }
         let line =
             |priced: &Priced| priced_line(priced.fiat, priced.sats(), priced.price, currency);
@@ -104,12 +104,12 @@ impl Screen {
         let base_price = format!("Base price: {base_price} per bitcoin");
         match &self.offered {
             Offered::DefaultTradeAmount(priced) => {
-                format!("{}\n{base_price}\n{ROWS}", line(priced))
+                ScreenText::new(format!("{}\n{base_price}", line(priced)), ROWS)
             }
             Offered::PaymentSlots(slots) => {
                 let rows = (1..).zip(slots);
                 let rows = rows.map(|(row, (_, priced))| format!("{row}. {}\n", line(priced)));
-                format!("{base_price}\n{}0. Back", rows.collect::<String>())
+                ScreenText::new(base_price, rows.collect::<String>() + "0. Back")
             }
         }
     }
@@ -176,7 +176,7 @@ impl Screen {
         now: Time,
     ) -> Result<P1Answer<'static>, Error> {
         Ok(match (self.step, text) {
-            (Step::Offer, "0") => P1Answer::replies(None, BACK),
+            (Step::Offer, "0") => P1Answer::replies(None, ScreenText::new(BACK, "")),
             (Step::Offer, _) if let Some((slot, _)) = row(&self.offered.rows(), text) => {
                 self.accept(*slot, None, sender, write, now)?
             }
@@ -226,7 +226,7 @@ impl Screen {
     }
 
     fn repeats_below(self, line: &str, write: &Write<'_>) -> Result<P1Answer<'static>, Error> {
-        let reply = format!("{line}\n{}", self.show(write.desk_currency()?));
+        let reply = self.show(write.desk_currency()?).below(line);
         Ok(P1Answer::replies(Some(P1Screen::Offer(self)), reply))
     }
 }

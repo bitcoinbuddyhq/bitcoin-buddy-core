@@ -2,7 +2,9 @@ mod custody_reserve;
 
 use serde_json::{Value, json};
 
-use super::{NOT_ACCEPTED, P2Screen, number, p2_main_menu, row, to_be_implemented};
+use super::{
+    GO_BACK, NOT_ACCEPTED, P2Screen, ScreenText, TO_BE_IMPLEMENTED, number, p2_main_menu, row,
+};
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::payout;
 use crate::domain::lot::{Lot, LotEventId, LotId, Payout, PayoutOutput, Time};
@@ -22,9 +24,11 @@ const BATCH_ROWS: &str = "\
 3. Payment failed
 0. Go back";
 
-const ONCHAIN_FEE_PROMPT: &str = "\
-Enter the on-chain fee in sats.
+const ACKNOWLEDGEMENT_ROWS: &str = "\
+2. Confirm
 0. Go back";
+
+const ONCHAIN_FEE_PROMPT: &str = "Enter the on-chain fee in sats.";
 
 #[derive(Debug)]
 pub(super) struct Screen(State);
@@ -54,34 +58,34 @@ impl Batch<'_> {
         self.outputs.iter().map(|output| output.sats).sum()
     }
 
-    fn show(&self) -> String {
+    fn show(&self) -> ScreenText {
         let restored = restored_line(self.is_restored);
         let outputs = self.outputs.iter();
-        let outputs = outputs.map(|output| format!("{} — {} sats\n", output.address, output.sats));
-        format!(
-            "Lot {} — payout batch of {} sats\n{restored}{}{BATCH_ROWS}",
+        let outputs = outputs.map(|output| format!("\n{} — {} sats", output.address, output.sats));
+        let above = format!(
+            "Lot {} — payout batch of {} sats{restored}{}",
             self.lot.0,
             self.sats(),
             outputs.collect::<String>()
-        )
+        );
+        ScreenText::new(above, BATCH_ROWS)
     }
 
-    fn confirm(&self, onchain_fee: Sats) -> String {
-        format!(
+    fn confirm(&self, onchain_fee: Sats) -> ScreenText {
+        let above = format!(
             "Acknowledge this payout batch of lot {}.\n\
              Payout batch: {} sats\n\
-             On-chain fee: {onchain_fee} sats\n\
-             2. Confirm\n\
-             0. Go back",
+             On-chain fee: {onchain_fee} sats",
             self.lot.0,
             self.sats()
-        )
+        );
+        ScreenText::new(above, ACKNOWLEDGEMENT_ROWS)
     }
 }
 
 const fn restored_line(is_restored: bool) -> &'static str {
     if is_restored {
-        "This lot was restored. Check the inventory wallet before you pay.\n"
+        "\nThis lot was restored. Check the inventory wallet before you pay."
     } else {
         ""
     }
@@ -91,8 +95,8 @@ fn onchain_fee(text: &str) -> Option<Sats> {
     number(text).filter(|sats| *sats > 0).map(Sats::from)
 }
 
-pub(super) fn open() -> (Screen, String) {
-    (Screen(State::Payouts), PAYOUTS.to_owned())
+pub(super) fn open() -> (Screen, ScreenText) {
+    (Screen(State::Payouts), ScreenText::new("", PAYOUTS))
 }
 
 pub(super) fn count(lots: &[(LotId, Lot)]) -> usize {
@@ -116,35 +120,33 @@ fn unacknowledged(lots: &[(LotId, Lot)]) -> Vec<Batch<'_>> {
     batches
 }
 
-fn list(batches: &[Batch<'_>]) -> (State, String) {
+fn list(batches: &[Batch<'_>]) -> (State, ScreenText) {
     if batches.is_empty() {
-        let screen = format!("There is no payout batch.\n{PAYOUTS}");
+        let screen = ScreenText::new("There is no payout batch.", PAYOUTS);
         return (State::Payouts, screen);
     }
     let lines = batches.iter().zip(1..);
     let lines = lines.map(|(batch, number)| {
         let (lot, sats) = (batch.lot.0, batch.sats());
-        format!("\n{number}. Lot {lot} — {sats} sats")
+        format!("{number}. Lot {lot} — {sats} sats\n")
     });
-    let screen = format!(
-        "Choose the payout batch to open.{}\n0. Go back",
-        lines.collect::<String>()
-    );
-    let rows = batches.iter().map(|batch| batch.id).collect();
-    (State::Batches(rows), screen)
+    let rows = lines.collect::<String>() + GO_BACK;
+    let screen = ScreenText::new("Choose the payout batch to open.", rows);
+    let listed = batches.iter().map(|batch| batch.id).collect();
+    (State::Batches(listed), screen)
 }
 
 fn is_sent(id: LotEventId, batches: &[Batch<'_>]) -> bool {
     batches.iter().any(|batch| batch.id == id && batch.is_sent)
 }
 
-fn show_or_list(state: State, batches: &[Batch<'_>]) -> (State, String) {
+fn show_or_list(state: State, batches: &[Batch<'_>]) -> (State, ScreenText) {
     let find = |id: &LotEventId| batches.iter().find(|batch| batch.id == *id);
     let screen = match &state {
-        State::Payouts => Some(PAYOUTS.to_owned()),
+        State::Payouts => Some(ScreenText::new("", PAYOUTS)),
         State::Batches(_) | State::CustodyReserve(_) => None,
         State::Batch(id) => find(id).map(Batch::show),
-        State::OnchainFee(id) => find(id).map(|_| ONCHAIN_FEE_PROMPT.to_owned()),
+        State::OnchainFee(id) => find(id).map(|_| ScreenText::new(ONCHAIN_FEE_PROMPT, GO_BACK)),
         State::Confirm(id, onchain_fee) => find(id).map(|batch| batch.confirm(*onchain_fee)),
     };
     match screen {
@@ -160,7 +162,7 @@ fn acknowledge(
     write: &mut Write<'_>,
     electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
     now: Time,
-) -> Result<(State, String), Error> {
+) -> Result<(State, ScreenText), Error> {
     let mut reply = NOT_ACCEPTED.to_owned();
     if let Some(batch) = batches.iter().find(|batch| batch.id == id)
         && let Some(recorded) =
@@ -182,7 +184,7 @@ fn acknowledge(
     } else {
         list(&left)
     };
-    Ok((state, format!("{reply}\n{screen}")))
+    Ok((state, screen.below(&reply)))
 }
 
 impl Screen {
@@ -192,14 +194,16 @@ impl Screen {
         write: &mut Write<'_>,
         now: Time,
         electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
-    ) -> Result<(P2Screen, String), Error> {
+    ) -> Result<(P2Screen, ScreenText), Error> {
         let lots = write.lots()?;
         let batches = unacknowledged(&lots);
         let (state, screen) = match (self.0, text) {
             (State::Payouts, "0") => return Ok((P2Screen::Main, p2_main_menu(write)?)),
             (State::Payouts, "1") | (State::Batch(_), "0") => list(&batches),
             (State::Payouts, "2") => custody_reserve::open(&lots),
-            (State::Payouts, "3" | "4") => (State::Payouts, to_be_implemented(PAYOUTS)),
+            (State::Payouts, "3" | "4") => {
+                (State::Payouts, ScreenText::new(TO_BE_IMPLEMENTED, PAYOUTS))
+            }
             (State::Payouts, _) | (State::Batches(_), "0") => {
                 show_or_list(State::Payouts, &batches)
             }
@@ -215,13 +219,13 @@ impl Screen {
             }
             (State::Batch(batch), "2" | "3") => {
                 let (state, screen) = show_or_list(State::Batch(batch), &batches);
-                (state, to_be_implemented(&screen))
+                (state, screen.below(TO_BE_IMPLEMENTED))
             }
             (State::OnchainFee(batch), "0") => show_or_list(State::Batch(batch), &batches),
             (State::OnchainFee(batch), _) => match onchain_fee(text) {
                 None => {
                     let (state, screen) = show_or_list(State::OnchainFee(batch), &batches);
-                    (state, format!("{NOT_ACCEPTED}\n{screen}"))
+                    (state, screen.below(NOT_ACCEPTED))
                 }
                 Some(sats) => show_or_list(State::Confirm(batch, sats), &batches),
             },

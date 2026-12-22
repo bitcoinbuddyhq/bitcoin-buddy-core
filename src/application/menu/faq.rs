@@ -1,4 +1,4 @@
-use super::{P1Answer, P1Screen, is_digit};
+use super::{P1Answer, P1Screen, ScreenText, is_digit};
 
 pub(super) const MENU: &str = "\
 1. Premium
@@ -12,7 +12,7 @@ const PRIVACY: &str = "This desk runs on my phone. Anything else stays a chat wi
 const SIP: &str = "A SIP is a recurring buy. Ask me and I'll set one up.";
 
 pub(super) fn answer(text: &str) -> P1Answer<'static> {
-    let answers = |line| P1Answer::replies(Some(P1Screen::Faq), format!("{line}\n{MENU}"));
+    let answers = |line| P1Answer::replies(Some(P1Screen::Faq), ScreenText::new(line, MENU));
     match text {
         "0" => P1Answer::shows(P1Screen::Main),
         "1" => answers(PREMIUM),

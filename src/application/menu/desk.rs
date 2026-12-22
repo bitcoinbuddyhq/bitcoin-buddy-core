@@ -1,4 +1,6 @@
-use super::{NOT_ACCEPTED, above_maximum_buy, number, spot_line, to_be_implemented};
+use super::{
+    GO_BACK, NOT_ACCEPTED, ScreenText, TO_BE_IMPLEMENTED, above_maximum_buy, number, spot_line,
+};
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::backup::{
     self, BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber,
@@ -29,16 +31,11 @@ const BACKUPS_ROWS: &str = "\
 const HOW_TO_MAKE_A_BACKUP_KEY: &str = "\
 Make the backup key on a computer, not this phone. Install age 1.3 or later from age-encryption.org, then run:
 age-keygen -pq=false -o backup-key.txt
-It prints the public key, which starts with age1. Enter that at Backups 1. Keep backup-key.txt off this phone. It holds the secret key that opens each backup.
-0. Go back";
+It prints the public key, which starts with age1. Enter that at Backups 1. Keep backup-key.txt off this phone. It holds the secret key that opens each backup.";
 
-const KEY_PROMPT: &str = "\
-Enter the backup key, the age public key that starts with age1.
-0. Go back";
+const KEY_PROMPT: &str = "Enter the backup key, the age public key that starts with age1.";
 
-const HOLDER_PROMPT: &str = "\
-Enter the backup holder's Signal number, with the country code.
-0. Go back";
+const HOLDER_PROMPT: &str = "Enter the backup holder's Signal number, with the country code.";
 
 const NO_SPOT: &str = "There is no spot now.";
 
@@ -74,8 +71,8 @@ const NAMES: [(State, &str); 7] = [
 #[derive(Debug)]
 pub(super) struct Screen(State);
 
-pub(super) fn open() -> (Screen, String) {
-    (Screen(State::Desk), DESK.to_owned())
+pub(super) fn open() -> (Screen, ScreenText) {
+    (Screen(State::Desk), ScreenText::new("", DESK))
 }
 
 impl Screen {
@@ -86,11 +83,12 @@ impl Screen {
         own: &SignalNumber,
         write: &mut Write<'_>,
         oracle: SpotSource<'_, impl PriceOracle>,
-    ) -> Result<Option<(Self, String)>, Error> {
+    ) -> Result<Option<(Self, ScreenText)>, Error> {
         let (above, state) = match (self.0, text) {
             (State::Desk, "0") => return Ok(None),
             (State::Desk, "3" | "4") => {
-                return Ok(Some((Self(State::Desk), to_be_implemented(DESK))));
+                let reply = ScreenText::new(TO_BE_IMPLEMENTED, DESK);
+                return Ok(Some((Self(State::Desk), reply)));
             }
             (State::Status | State::MinimumBuyPrompt, "0") => (None, State::Desk),
             (State::Desk, "1") | (State::Status, _) => (None, State::Status),
@@ -133,19 +131,20 @@ impl Screen {
             }
         };
         let screen = match state {
-            State::Desk => DESK.to_owned(),
+            State::Desk => ScreenText::new("", DESK),
             State::Status => status(write, oracle)?,
             State::MinimumBuyPrompt => {
                 let like = examples(write.desk_currency()?).default_minimum_buy;
-                format!("Enter the default minimum buy, like {like}.\n0. Go back")
+                let prompt = format!("Enter the default minimum buy, like {like}.");
+                ScreenText::new(prompt, GO_BACK)
             }
             State::Backups => backups(write)?,
-            State::KeyPrompt => KEY_PROMPT.to_owned(),
-            State::HolderPrompt => HOLDER_PROMPT.to_owned(),
-            State::HowToMakeABackupKey => HOW_TO_MAKE_A_BACKUP_KEY.to_owned(),
+            State::KeyPrompt => ScreenText::new(KEY_PROMPT, GO_BACK),
+            State::HolderPrompt => ScreenText::new(HOLDER_PROMPT, GO_BACK),
+            State::HowToMakeABackupKey => ScreenText::new(HOW_TO_MAKE_A_BACKUP_KEY, GO_BACK),
         };
         let reply = match above {
-            Some(line) => format!("{line}\n{screen}"),
+            Some(line) => screen.below(&line),
             None => screen,
         };
         Ok(Some((Self(state), reply)))
@@ -202,34 +201,33 @@ const fn blocker_line(blocker: Blocker) -> &'static str {
 fn status(
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
-) -> Result<String, Error> {
+) -> Result<ScreenText, Error> {
     let currency = write.desk_currency()?;
     let spot = oracle.spot(write)?;
     let spot = spot.map_or_else(|| NO_SPOT.to_owned(), |spot| spot_line(spot, currency));
     let status = Status::of(&write.lots()?);
-    Ok(format!(
+    let above = format!(
         "{spot}\n\
          Saleable sats: {}\n\
          Open sales: {}\n\
          Reserved fiat: {}\n\
-         Purchase cost left: {}\n\
-         0. Go back",
+         Purchase cost left: {}",
         status.saleable_sats,
         status.open_sales,
         currency.show(status.reserved_fiat),
         currency.show(status.purchase_cost_left),
-    ))
+    );
+    Ok(ScreenText::new(above, GO_BACK))
 }
 
 /// Backups shows what P2 has set as of this write.
-fn backups(write: &Write<'_>) -> Result<String, Error> {
+fn backups(write: &Write<'_>) -> Result<ScreenText, Error> {
     let settings = backup::settings(write)?;
     let not_set = || "not set".to_owned();
     let key = settings.key.map_or_else(not_set, |key| key.to_string());
     let holder = settings
         .holder
         .map_or_else(not_set, |holder| holder.to_string());
-    Ok(format!(
-        "Backup key: {key}\nBackup holder: {holder}\n{BACKUPS_ROWS}"
-    ))
+    let above = format!("Backup key: {key}\nBackup holder: {holder}");
+    Ok(ScreenText::new(above, BACKUPS_ROWS))
 }

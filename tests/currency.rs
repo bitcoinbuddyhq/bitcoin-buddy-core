@@ -104,7 +104,7 @@ fn two_on_the_pick_sets_indian_rupees_above_the_p2_main_menu() {
     let (_folder, mut bb) = fresh();
     on_the_pick(&mut bb);
     let reply = send(&mut bb, "2");
-    let set = format!("Desk currency set to Indian rupees.\n{P2_MAIN_MENU}");
+    let set = format!("Desk currency set to Indian rupees.\n\n{P2_MAIN_MENU}");
     assert_eq!(reply, Some(set));
 }
 

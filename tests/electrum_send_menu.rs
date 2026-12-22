@@ -154,7 +154,7 @@ fn signs_while(desk: &mut OnDesk, texts: &str) -> (String, Vec<Told>) {
 }
 
 fn acknowledged(sats: &str) -> String {
-    format!("Payout batch of {sats} sats acknowledged.\n{PAYOUTS}")
+    format!("Payout batch of {sats} sats acknowledged.\n\n{PAYOUTS}")
 }
 
 /// The latest payout batch of lot 1.
@@ -264,7 +264,7 @@ fn after_pay_now_signed_nothing_payouts_lists_the_send_now_batch_only_when_it_fa
         (
             (
                 vec![sign(&[(AR0S, 50_000)])],
-                format!("There is no payout batch.\n{PAYOUTS}")
+                format!("There is no payout batch.\n\n{PAYOUTS}")
             ),
             vec![
                 sign(&[(AR0S, 50_000)]),
@@ -477,7 +477,7 @@ fn acknowledge_on_the_sent_custody_reserve_payout_omits_the_fee_without_asking_a
         (row.as_str(), reply, desk.lot().state()),
         (
             SENT_WITH_A_FEE,
-            format!("Custody-reserve payout of 350,000 sats acknowledged.\n{PAYOUTS}"),
+            format!("Custody-reserve payout of 350,000 sats acknowledged.\n\n{PAYOUTS}"),
             LotState::Locked
         )
     );
@@ -495,7 +495,7 @@ fn with_no_acquisition_fee_the_sent_row_stays_320000_sats_after_30000_is_entered
         (
             false,
             SENT_WITH_NO_FEE,
-            format!("Custody-reserve payout of 320,000 sats acknowledged.\n{PAYOUTS}"),
+            format!("Custody-reserve payout of 320,000 sats acknowledged.\n\n{PAYOUTS}"),
             LotState::Locked
         )
     );

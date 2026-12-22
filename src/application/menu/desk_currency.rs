@@ -1,12 +1,13 @@
-use super::{P2Screen, p2_main_menu};
+use super::{P2Screen, ScreenText, p2_main_menu};
 use crate::adapters::sqlite::{Error, Write};
 use crate::domain::currency::Currency;
 
 /// The name BB stores the pick by.
 pub(super) const STORED: &str = "Desk currency pick";
 
-const PICK: &str = "\
-Pick the desk currency. It cannot be changed later.
+const PICK: &str = "Pick the desk currency. It cannot be changed later.";
+
+const PICK_ROWS: &str = "\
 1. US dollars
 2. Indian rupees";
 
@@ -15,11 +16,14 @@ pub(super) fn answer(
     shown: bool,
     text: &str,
     write: &mut Write<'_>,
-) -> Result<(P2Screen, String), Error> {
+) -> Result<(P2Screen, ScreenText), Error> {
     let currency = match (shown, text) {
         (true, "1") => Currency::Dollars,
         (true, "2") => Currency::Rupees,
-        _ => return Ok((P2Screen::DeskCurrencyPick { shown: true }, PICK.to_owned())),
+        _ => {
+            let pick = ScreenText::new(PICK, PICK_ROWS);
+            return Ok((P2Screen::DeskCurrencyPick { shown: true }, pick));
+        }
     };
     let picked = write.pick_desk_currency(currency)?;
     assert!(picked, "BB shows the pick only before P2 picks");
@@ -28,8 +32,6 @@ pub(super) fn answer(
         Currency::Rupees => "Indian rupees",
     };
     let main = p2_main_menu(write)?;
-    Ok((
-        P2Screen::Main,
-        format!("Desk currency set to {name}.\n{main}"),
-    ))
+    let set = format!("Desk currency set to {name}.");
+    Ok((P2Screen::Main, main.below(&set)))
 }

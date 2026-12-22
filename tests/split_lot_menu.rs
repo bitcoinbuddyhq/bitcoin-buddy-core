@@ -31,7 +31,8 @@ const HOW_PAID_MENU: &str = "\
 4. Payment slots, an exact amount to each fiat account
 0. Go back";
 
-const BASE_PRICE_PROMPT: &str = "3/7 Enter the base price per bitcoin, like 95,00,000.\n\n0. Go back";
+const BASE_PRICE_PROMPT: &str =
+    "3/7 Enter the base price per bitcoin, like 95,00,000.\n\n0. Go back";
 const FIAT_ACCOUNT_PROMPT: &str = "4/7 Enter the fiat account that receives payment, such as a UPI ID or NEFT bank details.\n\n0. Go back";
 const CAP_PROMPT_80000_LEFT: &str = "4/7 Enter the most this fiat account takes, like 40,000. Rs. 80,000 left to place.\n\n0. Go back";
 const CAP_PROMPT_40000_LEFT: &str = "4/7 Enter the most this fiat account takes, like 40,000. Rs. 40,000 left to place.\n\n0. Go back";

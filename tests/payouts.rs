@@ -295,7 +295,7 @@ fn payouts_1_with_no_payout_batch_says_so_above_payouts_and_stays_on_it() {
     assert_eq!(
         replies,
         [
-            format!("There is no payout batch.\n{PAYOUTS}"),
+            format!("There is no payout batch.\n\n{PAYOUTS}"),
             PAYOUTS.to_owned()
         ]
     );
@@ -306,7 +306,10 @@ fn payouts_3_and_4_each_reply_to_be_implemented_above_payouts() {
     let mut desk = Desk::at("recorded");
     send_each(&mut desk.bb, "menu 2");
     let replies = ["3", "4"].map(|text| send(&mut desk.bb, text));
-    assert_eq!(replies, [(); 2].map(|()| to_be_implemented(PAYOUTS)));
+    assert_eq!(
+        replies,
+        [(); 2].map(|()| format!("To be implemented.\n\n{PAYOUTS}"))
+    );
 }
 
 #[test]
@@ -444,7 +447,7 @@ fn confirm_replies_acknowledged_above_payouts_and_the_p2_main_menu_then_counts_0
     assert_eq!(
         (reply, menu.lines().nth(1)),
         (
-            format!("Payout batch of 560,000 sats acknowledged.\n{PAYOUTS}"),
+            format!("Payout batch of 560,000 sats acknowledged.\n\n{PAYOUTS}"),
             Some("2. Payouts (0)")
         )
     );
@@ -516,7 +519,10 @@ fn when_the_batch_is_acknowledged_with_3000_sats_under_the_confirm_2_is_not_acce
     let reply = send(&mut desk.bb, "2");
     assert_eq!(
         (reply, onchain_fee(&desk, batch)),
-        (not_accepted(PAYOUTS), Some(3_000.into()))
+        (
+            format!("That was not accepted.\n\n{PAYOUTS}"),
+            Some(3_000.into())
+        )
     );
 }
 
@@ -526,7 +532,7 @@ fn when_the_batch_is_acknowledged_under_the_fee_prompt_2000_says_there_is_no_pay
     acknowledges_with_3000_sats(&mut desk, batch);
     assert_eq!(
         send(&mut desk.bb, "2000"),
-        format!("There is no payout batch.\n{PAYOUTS}")
+        format!("There is no payout batch.\n\n{PAYOUTS}")
     );
 }
 
@@ -539,7 +545,7 @@ fn a_restart_before_every_message_from_the_payout_batch_to_the_confirm_changes_n
         desk = desk.restart();
         replies.push(send(&mut desk.bb, text));
     }
-    let acknowledged = format!("Payout batch of 560,000 sats acknowledged.\n{PAYOUTS}");
+    let acknowledged = format!("Payout batch of 560,000 sats acknowledged.\n\n{PAYOUTS}");
     let expected = [FEE_PROMPT, CONFIRM, FEE_PROMPT, CONFIRM, &acknowledged];
     assert_eq!(replies, expected);
 }

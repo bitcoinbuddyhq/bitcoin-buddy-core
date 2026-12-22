@@ -3,7 +3,9 @@ mod fiat_accounts;
 
 use serde_json::{Map, Value, json};
 
-use super::{NOT_ACCEPTED, number, to_be_implemented};
+use super::{
+    CONFIRM_ROWS, ENTER_OR_SKIP_ROWS, GO_BACK, NOT_ACCEPTED, ScreenText, TO_BE_IMPLEMENTED, number,
+};
 use crate::adapters::sqlite::{Error, Write, decode_file, encode_file};
 use crate::application::currency::examples;
 use crate::application::payout::{self, PayNow};
@@ -36,26 +38,12 @@ const LOT_ROWS: &str = "\
 const FEE_ROW: &str = " with fee row";
 const PAY_NOW_ROW: &str = " with Pay now row";
 
-const ACQUISITION_FEE_PROMPT: &str = "\
-Enter the acquisition fee in sats.
-0. Go back";
-
-const OFFERED_MENU: &str = "\
-5/7 Offer this lot to your friends?
+const YES_OR_NO_ROWS: &str = "\
 1. Yes
 2. No
 0. Go back";
 
-const SCREENSHOT_PROMPT: &str = "5/7 Send a screenshot of the base price.";
-
-const COMMENT_MENU: &str = "\
-6/7 Add a comment? You can skip it.
-1. Enter
-2. Skip
-0. Go back";
-
-const NO_DEPOSIT_ADDRESS: &str = "\
-7/7 Electrum gave no deposit address.
+const NO_DEPOSIT_ADDRESS_ROWS: &str = "\
 1. Retry
 0. Go back";
 
@@ -109,40 +97,31 @@ enum Above {
 }
 
 impl Above {
-    /// `screen` with this line above it.
-    fn over(self, screen: &str, currency: Currency) -> String {
+    fn line(self, currency: Currency) -> String {
         match self {
-            Self::ToBeImplemented => to_be_implemented(screen),
-            Self::NoLotToOpen => format!("There is no lot to open.\n{screen}"),
-            Self::NoLockedLot => format!("There is no locked lot.\n{screen}"),
-            Self::NoSale => format!("There is no sale on this lot.\n{screen}"),
-            Self::Recorded(lot) => format!("Lot {} recorded.\n{screen}", lot.0),
-            Self::Rejected(Rejection::NotAccepted) => format!("{NOT_ACCEPTED}\n{screen}"),
-            Self::Rejected(Rejection::OutsidePriceRange) => {
-                format!("{}\n{screen}", price_range(currency))
-            }
-            Self::ExternalSaleRecorded => format!("External sale recorded.\n{screen}"),
-            Self::BelowLowestSendNow => {
-                format!("Send now takes {LOWEST_SEND_NOW} sats or more.\n{screen}")
-            }
+            Self::ToBeImplemented => TO_BE_IMPLEMENTED.to_owned(),
+            Self::NoLotToOpen => "There is no lot to open.".to_owned(),
+            Self::NoLockedLot => "There is no locked lot.".to_owned(),
+            Self::NoSale => "There is no sale on this lot.".to_owned(),
+            Self::Recorded(lot) => format!("Lot {} recorded.", lot.0),
+            Self::Rejected(Rejection::NotAccepted) => NOT_ACCEPTED.to_owned(),
+            Self::Rejected(Rejection::OutsidePriceRange) => price_range(currency),
+            Self::ExternalSaleRecorded => "External sale recorded.".to_owned(),
+            Self::BelowLowestSendNow => format!("Send now takes {LOWEST_SEND_NOW} sats or more."),
             Self::AcquisitionFeeRecorded(sats) => {
-                format!("Acquisition fee of {sats} sats recorded.\n{screen}")
+                format!("Acquisition fee of {sats} sats recorded.")
             }
             Self::PayoutBatchReturned(sats) => {
-                format!("Payout batch of {sats} sats returned. It is in Payouts.\n{screen}")
+                format!("Payout batch of {sats} sats returned. It is in Payouts.")
             }
             Self::PayoutBatchSent(sats) => {
-                format!("Payout batch of {sats} sats sent. It is in Payouts.\n{screen}")
+                format!("Payout batch of {sats} sats sent. It is in Payouts.")
             }
             Self::PayoutBatchNotSigned => {
-                format!("Electrum signed no payout batch. Use Pay now to try again.\n{screen}")
+                "Electrum signed no payout batch. Use Pay now to try again.".to_owned()
             }
-            Self::NothingToPay => {
-                format!("There is nothing to pay on this lot.\n{screen}")
-            }
-            Self::DoesNotFit(current) => {
-                format!("The fiat or the sats do not fit.\n{current}\n{screen}")
-            }
+            Self::NothingToPay => "There is nothing to pay on this lot.".to_owned(),
+            Self::DoesNotFit(current) => format!("The fiat or the sats do not fit.\n{current}"),
         }
     }
 }
@@ -210,21 +189,21 @@ enum Next {
     Record(Recorded),
 }
 
-pub(super) fn open(write: &Write<'_>) -> Result<(Screen, String), Error> {
+pub(super) fn open(write: &Write<'_>) -> Result<(Screen, ScreenText), Error> {
     let list = list(&write.lots()?, write.desk_currency()?);
     Ok((Screen(State::List), list))
 }
 
-fn list(lots: &[(LotId, Lot)], currency: Currency) -> String {
+fn list(lots: &[(LotId, Lot)], currency: Currency) -> ScreenText {
     let listed = lots.iter().filter(|(_, lot)| is_listed(lot));
-    let listed = listed.map(|(id, lot)| three_lines(*id, lot, currency) + "\n\n");
-    listed.chain([ROWS.to_owned()]).collect()
+    let listed = listed.map(|(id, lot)| three_lines(*id, lot, currency));
+    ScreenText::new(listed.collect::<Vec<_>>().join("\n\n"), ROWS)
 }
 
-fn archive(lots: &[(LotId, Lot)], currency: Currency) -> String {
+fn archive(lots: &[(LotId, Lot)], currency: Currency) -> ScreenText {
     let locked = lots.iter().filter(|(_, lot)| !is_listed(lot));
-    let locked = locked.map(|(id, lot)| three_lines(*id, lot, currency) + "\n\n");
-    locked.chain(["0. Go back".to_owned()]).collect()
+    let locked = locked.map(|(id, lot)| three_lines(*id, lot, currency));
+    ScreenText::new(locked.collect::<Vec<_>>().join("\n\n"), GO_BACK)
 }
 
 /// Whether Inventory lists the lot. A locked lot is on Archive instead.
@@ -270,34 +249,29 @@ fn current_with_payment_slots(lot: &Lot, currency: Currency) -> String {
     }
 }
 
-fn lot_screen(id: LotId, lot: &Lot, rows: RowsShown, currency: Currency) -> String {
+fn lot_screen(id: LotId, lot: &Lot, rows: RowsShown, currency: Currency) -> ScreenText {
     let recorded = lot.recorded();
     let comment = recorded.comment.as_ref();
     let fiat_accounts = fiat_accounts::on_the_lots_screen(lot, currency);
-    let comment = comment.map_or_else(String::new, |comment| format!("Comment: {comment}\n"));
+    let comment = comment.map_or_else(String::new, |comment| format!("\nComment: {comment}"));
     let rows = rows.text("6. Acquisition fee\n", "7. Pay now\n");
-    format!(
+    let above = format!(
         "{}\n\
          Base price: {}\n\
          Acquisition price: {}\n\
-         {fiat_accounts}\n\
-         {comment}\n\
-         {LOT_ROWS}{rows}0. Go back",
+         {fiat_accounts}{comment}",
         three_lines(id, lot, currency),
         currency.show(whole(recorded.base_price)),
         currency.show(whole(recorded.acquisition_price)),
-    )
+    );
+    ScreenText::new(above, format!("{LOT_ROWS}{rows}{GO_BACK}"))
 }
 
-fn lot_sales(id: LotId, lot: &Lot, p1s: &[(P1Id, P1)], currency: Currency) -> String {
-    let rows = lot
-        .lot_sales()
-        .map(|sale| sale_row(sale, p1s, currency) + "\n");
-    format!(
-        "Sales on lot {}:\n{}0. Go back",
-        id.0,
-        rows.collect::<String>()
-    )
+fn lot_sales(id: LotId, lot: &Lot, p1s: &[(P1Id, P1)], currency: Currency) -> ScreenText {
+    let sales = lot.lot_sales();
+    let sales = sales.map(|sale| format!("\n{}", sale_row(sale, p1s, currency)));
+    let above = format!("Sales on lot {}:{}", id.0, sales.collect::<String>());
+    ScreenText::new(above, GO_BACK)
 }
 
 fn sale_row(sale: LotSale<'_>, p1s: &[(P1Id, P1)], currency: Currency) -> String {
@@ -333,12 +307,12 @@ fn to_lot(lot: LotId) -> State {
     State::Lot(lot, RowsShown::default())
 }
 
-fn show(state: State, write: &Write<'_>, now: Time) -> Result<(State, String), Error> {
+fn show(state: State, write: &Write<'_>, now: Time) -> Result<(State, ScreenText), Error> {
     let currency = write.desk_currency()?;
     let screen = match &state {
         State::List => list(&write.lots()?, currency),
         State::Archive => archive(&write.lots()?, currency),
-        State::LotNumber => "Enter the lot number.".to_owned(),
+        State::LotNumber => ScreenText::new("Enter the lot number.", ""),
         State::Lot(id, _) => match write.lot(*id)? {
             Some(lot) => {
                 let rows = RowsShown {
@@ -359,14 +333,14 @@ fn show(state: State, write: &Write<'_>, now: Time) -> Result<(State, String), E
             Some(held) => step.show(*lot, &held, currency),
             None => return show(State::LotNumber, write, now),
         },
-        State::AcquisitionFee(_) => ACQUISITION_FEE_PROMPT.to_owned(),
-        State::AcquisitionFeeConfirm(lot, sats) => format!(
-            "Confirm this acquisition fee on lot {}.\n\
-             Sats: {sats}\n\
-             1. Confirm\n\
-             0. Go back",
-            lot.0,
-        ),
+        State::AcquisitionFee(_) => ScreenText::new("Enter the acquisition fee in sats.", GO_BACK),
+        State::AcquisitionFeeConfirm(lot, sats) => {
+            let above = format!(
+                "Confirm this acquisition fee on lot {}.\nSats: {sats}",
+                lot.0
+            );
+            ScreenText::new(above, CONFIRM_ROWS)
+        }
     };
     Ok((state, screen))
 }
@@ -379,7 +353,7 @@ impl Screen {
         write: &mut Write<'_>,
         now: Time,
         electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
-    ) -> Result<Option<(Self, String)>, Error> {
+    ) -> Result<Option<(Self, ScreenText)>, Error> {
         let (above, state) = match (self.0, text) {
             (State::List, "0") => return Ok(None),
             (State::List, "1") => (None, State::RecordALot(Box::new(Step::NetSats))),
@@ -468,7 +442,7 @@ impl Screen {
         let (state, screen) = show(state, write, now)?;
         let reply = match above {
             None => screen,
-            Some(above) => above.over(&screen, write.desk_currency()?),
+            Some(above) => screen.below(&above.line(write.desk_currency()?)),
         };
         Ok(Some((Self(state), reply)))
     }
@@ -701,7 +675,7 @@ impl Step {
         })
     }
 
-    fn show(&self, currency: Currency) -> String {
+    fn show(&self, currency: Currency) -> ScreenText {
         let prompt = match self {
             Self::NetSats => "1/7 Enter the sats to sell.",
             Self::AcquisitionPrice(_) => {
@@ -712,19 +686,27 @@ impl Step {
                 let like = examples(currency).base_price;
                 &format!("3/7 Enter the base price per bitcoin, like {like}.")
             }
-            Self::Screenshot(_) => SCREENSHOT_PROMPT,
+            Self::Screenshot(_) => "5/7 Send a screenshot of the base price.",
             Self::Comment(_) => "6/7 Enter the comment.",
             Self::FiatAccounts(acquired, _, step) => {
                 return step.show(acquired.purchase_cost, currency);
             }
-            Self::Offered(_) => return OFFERED_MENU.to_owned(),
-            Self::CommentMenu(_) => return COMMENT_MENU.to_owned(),
-            Self::NoDepositAddress(..) => return NO_DEPOSIT_ADDRESS.to_owned(),
+            Self::Offered(_) => {
+                return ScreenText::new("5/7 Offer this lot to your friends?", YES_OR_NO_ROWS);
+            }
+            Self::CommentMenu(_) => {
+                let ask = "6/7 Add a comment? You can skip it.";
+                return ScreenText::new(ask, ENTER_OR_SKIP_ROWS);
+            }
+            Self::NoDepositAddress(..) => {
+                let none = "7/7 Electrum gave no deposit address.";
+                return ScreenText::new(none, NO_DEPOSIT_ADDRESS_ROWS);
+            }
             Self::Confirm(draft, comment, address) => {
                 return confirm(draft, comment.as_deref(), address.as_ref(), currency);
             }
         };
-        format!("{prompt}\n0. Go back")
+        ScreenText::new(prompt, GO_BACK)
     }
 
     fn stored(&self) -> String {
@@ -867,7 +849,7 @@ fn confirm(
     comment: Option<&str>,
     deposit_address: Option<&MainnetAddress>,
     currency: Currency,
-) -> String {
+) -> ScreenText {
     let offered = draft.offered.as_ref().map_or_else(
         || "Not offered".to_owned(),
         |screenshot| format!("Offered\nScreenshot: {}", screenshot.file().name),
@@ -877,13 +859,13 @@ fn confirm(
         |text| format!("Comment: {text}"),
     );
     let deposit_address = deposit_address.map_or_else(String::new, |address| {
-        format!("Deposit address: {address}\n")
+        format!("\nDeposit address: {address}")
     });
     let terms = &draft.terms;
     let acquired = &terms.acquired;
     let fiat_accounts = terms.fiat_accounts.to_fiat_accounts();
     let fiat_accounts = fiat_accounts::on_the_confirm(&fiat_accounts, currency);
-    format!(
+    let above = format!(
         "7/7 Confirm this lot.\n\
          Net sats: {}\n\
          Acquisition price: {} per bitcoin\n\
@@ -891,12 +873,11 @@ fn confirm(
          Base price: {} per bitcoin\n\
          {fiat_accounts}\n\
          {offered}\n\
-         {comment}\n\
-         {deposit_address}1. Confirm\n\
-         0. Go back",
+         {comment}{deposit_address}",
         acquired.net_sats,
         currency.show(whole(acquired.acquisition_price)),
         currency.show(acquired.purchase_cost),
         currency.show(whole(terms.base_price)),
-    )
+    );
+    ScreenText::new(above, CONFIRM_ROWS)
 }

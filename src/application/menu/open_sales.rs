@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{NO_OPEN_SALE, P2Screen, p2_main_menu, row};
+use super::{CONFIRM_ROWS, GO_BACK, NO_OPEN_SALE, P2Screen, ScreenText, p2_main_menu, row};
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::sale::{self, EndedSale};
 use crate::domain::currency::Currency;
@@ -24,13 +24,10 @@ enum State {
     Cancel(SaleRef),
 }
 
-pub(super) fn open(write: &Write<'_>) -> Result<(P2Screen, String), Error> {
+pub(super) fn open(write: &Write<'_>) -> Result<(P2Screen, ScreenText), Error> {
     Ok(match list(write)? {
         Some(listed) => listed,
-        None => (
-            P2Screen::Main,
-            format!("{NO_OPEN_SALE}\n{}", p2_main_menu(write)?),
-        ),
+        None => (P2Screen::Main, p2_main_menu(write)?.below(NO_OPEN_SALE)),
     })
 }
 
@@ -40,7 +37,7 @@ impl Screen {
         text: &str,
         write: &mut Write<'_>,
         now: Time,
-    ) -> Result<(P2Screen, String), Error> {
+    ) -> Result<(P2Screen, ScreenText), Error> {
         let state = match (self.0, text) {
             (State::Shown(_), "0") => return Ok((P2Screen::Main, p2_main_menu(write)?)),
             (State::Shown(rows), _) => row(&rows, text).copied().map(State::Sale),
@@ -65,11 +62,12 @@ impl Screen {
             Some(State::Sale(sale)) => named(sale).map(|open| {
                 let heading = heading(open, &p1s, currency);
                 let fiat_account = open.fiat_account;
-                format!("{heading}\nFiat account: {fiat_account}\n{SALE_ROWS}")
+                let above = format!("{heading}\nFiat account: {fiat_account}");
+                ScreenText::new(above, SALE_ROWS)
             }),
             Some(State::Cancel(sale)) => named(sale).map(|open| {
                 let sale = sale_of(p1_of(open, &p1s), open.opened.fiat, currency);
-                format!("Cancel {sale}?\n1. Confirm\n0. Go back")
+                ScreenText::new(format!("Cancel {sale}?"), CONFIRM_ROWS)
             }),
             Some(State::Shown(_)) | None => None,
         };
@@ -122,17 +120,16 @@ fn after_ending(
     ended: &EndedSale,
     how: &str,
     write: &Write<'_>,
-) -> Result<(P2Screen, String), Error> {
-    let (screen, below) = match list(write)? {
+) -> Result<(P2Screen, ScreenText), Error> {
+    let (screen, shown) = match list(write)? {
         Some(listed) => listed,
         None => (P2Screen::Main, p2_main_menu(write)?),
     };
     let sale = sale_of(&ended.p1, ended.fiat, write.desk_currency()?);
-    let reply = format!("{sale} {how}.\n{below}");
-    Ok((screen, reply))
+    Ok((screen, shown.below(&format!("{sale} {how}."))))
 }
 
-fn list(write: &Write<'_>) -> Result<Option<(P2Screen, String)>, Error> {
+fn list(write: &Write<'_>) -> Result<Option<(P2Screen, ScreenText)>, Error> {
     let lots = write.lots()?;
     let p1s = write.p1s()?;
     let currency = write.desk_currency()?;
@@ -142,11 +139,9 @@ fn list(write: &Write<'_>) -> Result<Option<(P2Screen, String)>, Error> {
     }
     let lines = open.iter().zip(1..);
     let lines =
-        lines.map(|(open, number)| format!("\n{number}. {}", heading(*open, &p1s, currency)));
-    let list = format!(
-        "Choose the sale to open.{}\n0. Go back",
-        lines.collect::<String>()
-    );
+        lines.map(|(open, number)| format!("{number}. {}\n", heading(*open, &p1s, currency)));
+    let rows = lines.collect::<String>() + GO_BACK;
+    let list = ScreenText::new("Choose the sale to open.", rows);
     let shown = State::Shown(open.iter().map(|open| open.sale).collect());
     Ok(Some((P2Screen::OpenSales(Screen(shown)), list)))
 }

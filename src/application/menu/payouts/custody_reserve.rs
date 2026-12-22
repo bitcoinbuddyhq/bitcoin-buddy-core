@@ -1,8 +1,10 @@
 use serde_json::{Value, json};
 
-use super::{ONCHAIN_FEE_PROMPT, PAYOUTS, State as Payouts, onchain_fee, restored_line};
+use super::{
+    ACKNOWLEDGEMENT_ROWS, ONCHAIN_FEE_PROMPT, PAYOUTS, State as Payouts, onchain_fee, restored_line,
+};
 use crate::adapters::sqlite::{Error, Write};
-use crate::application::menu::{NOT_ACCEPTED, row};
+use crate::application::menu::{CONFIRM_ROWS, GO_BACK, NOT_ACCEPTED, ScreenText, row};
 use crate::application::payout;
 use crate::domain::MainnetAddress;
 use crate::domain::lot::{CustodyReservePayout, Lot, LotId, Payout, Time};
@@ -57,16 +59,16 @@ impl Owed<'_> {
         )
     }
 
-    fn open(&self) -> (Step, String) {
+    fn open(&self) -> (Step, ScreenText) {
         let (step, address, line, row) = match self.payout {
             CustodyReservePayout::NoAddress => return (Step::Address, self.address_prompt()),
             CustodyReservePayout::NotMade { address } => (
                 Step::NotMade,
                 address,
                 if self.lot.is_custody_reserve_payout_due() {
-                    "No payout is returned yet.\n"
+                    "\nNo payout is returned yet."
                 } else {
-                    "No payout is returned yet. Acknowledge each payout batch of this lot first.\n"
+                    "\nNo payout is returned yet. Acknowledge each payout batch of this lot first."
                 },
                 "1. Change the reserve address",
             ),
@@ -77,20 +79,18 @@ impl Owed<'_> {
                 "1. Acknowledge",
             ),
         };
-        let screen = format!(
-            "Lot {} — custody-reserve payout of {} sats\n\
-             {line}{}\n\
-             Reserve address: {address}\n\
-             {row}\n\
-             0. Go back",
+        let above = format!(
+            "Lot {} — custody-reserve payout of {} sats{line}\n\
+             {}\n\
+             Reserve address: {address}",
             self.id.0,
             self.sats(),
             self.sources()
         );
-        (step, screen)
+        (step, ScreenText::new(above, format!("{row}\n{GO_BACK}")))
     }
 
-    fn prompt_or_confirm(&self, step: &Step) -> Option<String> {
+    fn prompt_or_confirm(&self, step: &Step) -> Option<ScreenText> {
         let is_made = matches!(self.payout, CustodyReservePayout::Made { .. });
         match step {
             Step::Address if !is_made => Some(self.address_prompt()),
@@ -98,48 +98,46 @@ impl Owed<'_> {
                 address,
                 says_it_returns_payout,
             } if !is_made => Some(self.confirm_address(address, *says_it_returns_payout)),
-            Step::OnchainFee if is_made => Some(ONCHAIN_FEE_PROMPT.to_owned()),
+            Step::OnchainFee if is_made => Some(ScreenText::new(ONCHAIN_FEE_PROMPT, GO_BACK)),
             Step::ConfirmFee(onchain_fee) if is_made => Some(self.confirm_fee(*onchain_fee)),
             _ => None,
         }
     }
 
-    fn address_prompt(&self) -> String {
-        format!(
-            "Enter lot {}'s reserve address, a new address outside the inventory wallet.\n\
-             0. Go back",
+    fn address_prompt(&self) -> ScreenText {
+        let prompt = format!(
+            "Enter lot {}'s reserve address, a new address outside the inventory wallet.",
             self.id.0
-        )
+        );
+        ScreenText::new(prompt, GO_BACK)
     }
 
-    fn confirm_address(&self, address: &MainnetAddress, returns_payout: bool) -> String {
+    fn confirm_address(&self, address: &MainnetAddress, returns_payout: bool) -> ScreenText {
         let returns = if returns_payout {
-            "Confirm returns this payout. \
-             Its address and the acquisition fee cannot change after that.\n"
+            "\nConfirm returns this payout. \
+             Its address and the acquisition fee cannot change after that."
         } else {
             ""
         };
-        format!(
+        let above = format!(
             "Confirm this reserve address for lot {}.\n\
              {address}\n\
-             {}\n\
-             {returns}1. Confirm\n\
-             0. Go back",
+             {}{returns}",
             self.id.0,
             self.sources()
-        )
+        );
+        ScreenText::new(above, CONFIRM_ROWS)
     }
 
-    fn confirm_fee(&self, onchain_fee: Sats) -> String {
-        format!(
+    fn confirm_fee(&self, onchain_fee: Sats) -> ScreenText {
+        let above = format!(
             "Acknowledge this custody-reserve payout of lot {}.\n\
              Custody-reserve payout: {} sats\n\
-             On-chain fee: {onchain_fee} sats\n\
-             2. Confirm\n\
-             0. Go back",
+             On-chain fee: {onchain_fee} sats",
             self.id.0,
             self.sats()
-        )
+        );
+        ScreenText::new(above, ACKNOWLEDGEMENT_ROWS)
     }
 }
 
@@ -159,21 +157,19 @@ pub(super) fn count(lots: &[(LotId, Lot)]) -> usize {
     owed(lots).count()
 }
 
-fn list(lots: &[(LotId, Lot)]) -> Option<(Payouts, String)> {
+fn list(lots: &[(LotId, Lot)]) -> Option<(Payouts, ScreenText)> {
     let lines = owed(lots).zip(1..);
     let lines =
-        lines.map(|(owed, number)| format!("\n{number}. Lot {} — {} sats", owed.id.0, owed.sats()));
-    let screen = format!(
-        "Choose the custody-reserve payout to open.{}\n0. Go back",
-        lines.collect::<String>()
-    );
-    let rows: Vec<_> = owed(lots).map(|owed| owed.id).collect();
-    (!rows.is_empty()).then_some((Payouts::CustodyReserve(State::List(rows)), screen))
+        lines.map(|(owed, number)| format!("{number}. Lot {} — {} sats\n", owed.id.0, owed.sats()));
+    let rows = lines.collect::<String>() + GO_BACK;
+    let screen = ScreenText::new("Choose the custody-reserve payout to open.", rows);
+    let listed: Vec<_> = owed(lots).map(|owed| owed.id).collect();
+    (!listed.is_empty()).then_some((Payouts::CustodyReserve(State::List(listed)), screen))
 }
 
-pub(super) fn open(lots: &[(LotId, Lot)]) -> (Payouts, String) {
+pub(super) fn open(lots: &[(LotId, Lot)]) -> (Payouts, ScreenText) {
     list(lots).unwrap_or_else(|| {
-        let screen = format!("There is no custody-reserve payout.\n{PAYOUTS}");
+        let screen = ScreenText::new("There is no custody-reserve payout.", PAYOUTS);
         (Payouts::Payouts, screen)
     })
 }
@@ -182,7 +178,7 @@ const fn at(lot: LotId, step: Step) -> Payouts {
     Payouts::CustodyReserve(State::Payout(lot, step))
 }
 
-fn open_payout(lot: LotId, lots: &[(LotId, Lot)]) -> (Payouts, String) {
+fn open_payout(lot: LotId, lots: &[(LotId, Lot)]) -> (Payouts, ScreenText) {
     let Some(owed) = owed_by(lot, lots) else {
         return open(lots);
     };
@@ -190,7 +186,7 @@ fn open_payout(lot: LotId, lots: &[(LotId, Lot)]) -> (Payouts, String) {
     (at(lot, step), screen)
 }
 
-fn show(lot: LotId, step: Step, lots: &[(LotId, Lot)]) -> (Payouts, String) {
+fn show(lot: LotId, step: Step, lots: &[(LotId, Lot)]) -> (Payouts, ScreenText) {
     let screen = owed_by(lot, lots).and_then(|owed| owed.prompt_or_confirm(&step));
     match screen {
         Some(screen) => (at(lot, step), screen),
@@ -198,8 +194,8 @@ fn show(lot: LotId, step: Step, lots: &[(LotId, Lot)]) -> (Payouts, String) {
     }
 }
 
-fn not_accepted((state, screen): (Payouts, String)) -> (Payouts, String) {
-    (state, format!("{NOT_ACCEPTED}\n{screen}"))
+fn not_accepted((state, screen): (Payouts, ScreenText)) -> (Payouts, ScreenText) {
+    (state, screen.below(NOT_ACCEPTED))
 }
 
 /// Whether the reserve address makes the payout due, and BB then returns it: with the plugin off,
@@ -218,7 +214,7 @@ fn give_address(
     write: &mut Write<'_>,
     electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
     now: Time,
-) -> Result<(Payouts, String), Error> {
+) -> Result<(Payouts, ScreenText), Error> {
     let given = payout::give_reserve_address(write, lot, address, electrum, now)?;
     let reply = match given.map(|given| given.returned_custody_reserve_sats) {
         None => NOT_ACCEPTED.to_owned(),
@@ -226,7 +222,7 @@ fn give_address(
         Some(Some(sats)) => format!("Custody-reserve payout of {sats} sats returned."),
     };
     let (state, screen) = open_payout(lot, &write.lots()?);
-    Ok((state, format!("{reply}\n{screen}")))
+    Ok((state, screen.below(&reply)))
 }
 
 fn acknowledge(
@@ -236,7 +232,7 @@ fn acknowledge(
     write: &mut Write<'_>,
     electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
     now: Time,
-) -> Result<(Payouts, String), Error> {
+) -> Result<(Payouts, ScreenText), Error> {
     let mut reply = NOT_ACCEPTED.to_owned();
     if let Some(owed) = owed_by(lot, lots)
         && let CustodyReservePayout::Made { id, .. } = owed.payout
@@ -248,8 +244,8 @@ fn acknowledge(
         );
     }
     let left = list(&write.lots()?);
-    let (state, screen) = left.unwrap_or_else(|| (Payouts::Payouts, PAYOUTS.to_owned()));
-    Ok((state, format!("{reply}\n{screen}")))
+    let (state, screen) = left.unwrap_or_else(|| (Payouts::Payouts, ScreenText::new("", PAYOUTS)));
+    Ok((state, screen.below(&reply)))
 }
 
 impl State {
@@ -260,9 +256,9 @@ impl State {
         write: &mut Write<'_>,
         electrum: Option<&payout::InWrite<'_, impl ElectrumRpc>>,
         now: Time,
-    ) -> Result<(Payouts, String), Error> {
+    ) -> Result<(Payouts, ScreenText), Error> {
         let (lot, step) = match (self, text) {
-            (Self::List(_), "0") => return Ok((Payouts::Payouts, PAYOUTS.to_owned())),
+            (Self::List(_), "0") => return Ok((Payouts::Payouts, ScreenText::new("", PAYOUTS))),
             (Self::List(rows), _) => {
                 let opened = row(&rows, text).map(|lot| open_payout(*lot, lots));
                 return Ok(opened.unwrap_or_else(|| open(lots)));

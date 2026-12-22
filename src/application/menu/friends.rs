@@ -3,7 +3,8 @@ mod announce;
 use serde_json::{Map, Value, json};
 
 use super::{
-    NOT_ACCEPTED, TO_BE_IMPLEMENTED, above_maximum_buy, below_default_minimum_buy, number, row,
+    CONFIRM_ROWS, ENTER_OR_SKIP_ROWS, GO_BACK, NOT_ACCEPTED, ScreenText, TO_BE_IMPLEMENTED,
+    above_maximum_buy, below_default_minimum_buy, number, row,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::currency::examples;
@@ -29,14 +30,7 @@ const FRIEND_ROWS: &str = "\
 3. SIP
 4. Base premium";
 
-const INTRODUCTION_MENU: &str = "\
-5/8 Add the friend who introduced them? You can skip it.
-1. Enter
-2. Skip
-0. Go back";
-
-const CUSTODY_MODE_MENU: &str = "\
-7/8 Choose the custody mode.
+const CUSTODY_MODE_ROWS: &str = "\
 1. Custody (You hold sats on their behalf)
 2. Self-custody (You send to their wallet)
 0. Go back";
@@ -125,8 +119,8 @@ enum Next {
     Add(P1),
 }
 
-pub(super) fn open() -> (Screen, String) {
-    (Screen(State::Friends), ROWS.to_owned())
+pub(super) fn open() -> (Screen, ScreenText) {
+    (Screen(State::Friends), ScreenText::new("", ROWS))
 }
 
 impl Screen {
@@ -136,7 +130,7 @@ impl Screen {
         files: &[File],
         write: &mut Write<'_>,
         now: Time,
-    ) -> Result<Option<(Self, String)>, Error> {
+    ) -> Result<Option<(Self, ScreenText)>, Error> {
         let to_be_implemented = || Some(TO_BE_IMPLEMENTED.to_owned());
         let (above, state) = match (self.0, text) {
             (State::Friends, "0") => return Ok(None),
@@ -217,7 +211,7 @@ impl Screen {
         };
         let (state, screen) = show(state, write)?;
         let reply = match above {
-            Some(line) => format!("{line}\n{screen}"),
+            Some(line) => screen.below(&line),
             None => screen,
         };
         Ok(Some((Self(state), reply)))
@@ -255,20 +249,20 @@ impl Screen {
     }
 }
 
-fn show(state: State, write: &Write<'_>) -> Result<(State, String), Error> {
+fn show(state: State, write: &Write<'_>) -> Result<(State, ScreenText), Error> {
     let currency = write.desk_currency()?;
     let screen = match &state {
-        State::Friends => ROWS.to_owned(),
+        State::Friends => ScreenText::new("", ROWS),
         State::OpenAFriend => open_a_friend(&write.p1s()?),
         State::Friend(id) => match friend(write, *id)? {
             Some(p1) => friend_screen(&p1, currency),
             None => return show(State::OpenAFriend, write),
         },
         State::Deactivate(id) => match friend(write, *id)? {
-            Some(p1) => format!("Deactivate {}?\n1. Confirm\n0. Go back", p1.nickname),
+            Some(p1) => ScreenText::new(format!("Deactivate {}?", p1.nickname), CONFIRM_ROWS),
             None => return show(State::OpenAFriend, write),
         },
-        State::Prompt(_, prompt) => prompt.show(currency),
+        State::Prompt(_, prompt) => ScreenText::new(prompt.text(currency), GO_BACK),
         State::Add(step) => step.show(currency),
         State::Announce(step) => step.show(write)?,
     };
@@ -301,14 +295,14 @@ impl Prompt {
     }
 
     /// Add shows it after its step number.
-    fn show(self, currency: Currency) -> String {
+    fn text(self, currency: Currency) -> String {
         match self {
             Self::DefaultTradeAmount => {
                 let like = examples(currency).fiat_amount;
-                format!("Enter the default trade amount, like {like}.\n0. Go back")
+                format!("Enter the default trade amount, like {like}.")
             }
             Self::BasePremium => {
-                "Enter the base premium as a number from 1 to 5, like 3.\n0. Go back".to_owned()
+                "Enter the base premium as a number from 1 to 5, like 3.".to_owned()
             }
         }
     }
@@ -336,7 +330,7 @@ const fn is_a_p1c(p1: &P1) -> bool {
     p1.introduction.is_some()
 }
 
-fn open_a_friend(p1s: &[(P1Id, P1)]) -> String {
+fn open_a_friend(p1s: &[(P1Id, P1)]) -> ScreenText {
     let rows = p1s.iter().zip(1..).map(|((_, p1), row)| {
         let referral_share = p1
             .introduction
@@ -347,15 +341,15 @@ fn open_a_friend(p1s: &[(P1Id, P1)]) -> String {
         let base_premium = p1.base_premium.get();
         let deactivated = if p1.deactivated { ", deactivated" } else { "" };
         format!(
-            "\n{row}. {}, base premium {base_premium}{referral_share}{deactivated}",
+            "{row}. {}, base premium {base_premium}{referral_share}{deactivated}\n",
             p1.nickname
         )
     });
-    let rows: String = rows.collect();
-    format!("Choose the friend to open.{rows}\n0. Go back")
+    let rows = rows.collect::<String>() + GO_BACK;
+    ScreenText::new("Choose the friend to open.", rows)
 }
 
-fn friend_screen(p1: &P1, currency: Currency) -> String {
+fn friend_screen(p1: &P1, currency: Currency) -> ScreenText {
     let referral_share = if is_a_p1c(p1) {
         "\n5. Referral share"
     } else {
@@ -366,23 +360,21 @@ fn friend_screen(p1: &P1, currency: Currency) -> String {
     } else {
         ""
     };
-    format!(
+    let above = format!(
         "Nickname: {}\n\
          Display name: {}\n\
          Signal number: {}\n\
          Base premium: {}\n\
          Default trade amount: {}\n\
-         Custody mode: {}{status}\n\
-         \n\
-         {FRIEND_ROWS}{referral_share}\n\
-         0. Go back",
+         Custody mode: {}{status}",
         p1.nickname,
         p1.display_name,
         p1.signal_number,
         p1.base_premium.get(),
         currency.show(p1.default_trade_amount.get()),
         p1.custody_mode,
-    )
+    );
+    ScreenText::new(above, format!("{FRIEND_ROWS}{referral_share}\n{GO_BACK}"))
 }
 
 impl Step {
@@ -486,29 +478,32 @@ impl Step {
         }))
     }
 
-    fn show(&self, currency: Currency) -> String {
+    fn show(&self, currency: Currency) -> ScreenText {
         let prompt = match self {
             Self::SignalNumber => "1/8 Enter the Signal number, with the country code.",
             Self::DisplayName(_) => "2/8 Enter the display name. They see this name.",
             Self::Nickname(..) => "3/8 Enter the nickname. Only you see this name.",
-            Self::BasePremium(_) => {
-                return format!("4/8 {}", Prompt::BasePremium.show(currency));
-            }
+            Self::BasePremium(_) => &format!("4/8 {}", Prompt::BasePremium.text(currency)),
             Self::ReferralShare(..) => "5/8 Enter the referral share, from 0% to 100%, like 50%.",
             Self::DefaultTradeAmount(..) => {
-                return format!("6/8 {}", Prompt::DefaultTradeAmount.show(currency));
+                &format!("6/8 {}", Prompt::DefaultTradeAmount.text(currency))
             }
-            Self::IntroductionMenu(_) => return INTRODUCTION_MENU.to_owned(),
+            Self::IntroductionMenu(_) => {
+                let ask = "5/8 Add the friend who introduced them? You can skip it.";
+                return ScreenText::new(ask, ENTER_OR_SKIP_ROWS);
+            }
             Self::FriendList(_, friends) => {
                 let rows = friends.iter().zip(1..);
-                let rows = rows.map(|(friend, row)| format!("\n{row}. {}", friend.nickname));
-                let rows: String = rows.collect();
-                return format!("5/8 Choose the friend who introduced them.{rows}\n0. Go back");
+                let rows = rows.map(|(friend, row)| format!("{row}. {}\n", friend.nickname));
+                let rows = rows.collect::<String>() + GO_BACK;
+                return ScreenText::new("5/8 Choose the friend who introduced them.", rows);
             }
-            Self::CustodyMode(_) => return CUSTODY_MODE_MENU.to_owned(),
+            Self::CustodyMode(_) => {
+                return ScreenText::new("7/8 Choose the custody mode.", CUSTODY_MODE_ROWS);
+            }
             Self::Confirm(terms, custody_mode) => return confirm(terms, *custody_mode, currency),
         };
-        format!("{prompt}\n0. Go back")
+        ScreenText::new(prompt, GO_BACK)
     }
 
     fn stored(&self) -> String {
@@ -719,7 +714,7 @@ fn p1(terms: Terms, custody_mode: CustodyMode) -> P1 {
     }
 }
 
-fn confirm(terms: &Terms, custody_mode: CustodyMode, currency: Currency) -> String {
+fn confirm(terms: &Terms, custody_mode: CustodyMode, currency: Currency) -> ScreenText {
     let Profile {
         names,
         base_premium,
@@ -734,7 +729,7 @@ fn confirm(terms: &Terms, custody_mode: CustodyMode, currency: Currency) -> Stri
             )
         },
     );
-    format!(
+    let above = format!(
         "8/8 Confirm this friend.\n\
          Signal number: {}\n\
          Display name: {}\n\
@@ -742,13 +737,12 @@ fn confirm(terms: &Terms, custody_mode: CustodyMode, currency: Currency) -> Stri
          Base premium: {}\n\
          {introduction}\n\
          Default trade amount: {}\n\
-         Custody mode: {custody_mode}\n\
-         1. Confirm\n\
-         0. Go back",
+         Custody mode: {custody_mode}",
         names.signal_number,
         names.display_name,
         names.nickname,
         base_premium.get(),
         currency.show(terms.default_trade_amount.get()),
-    )
+    );
+    ScreenText::new(above, CONFIRM_ROWS)
 }
