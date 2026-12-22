@@ -30,6 +30,15 @@ pub enum SignAnswer {
     NoAnswer,
 }
 
+/// The daemon's answer to one add.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AddAnswer {
+    Adds,
+    Holds,
+    NoAnswer,
+    Error(String),
+}
+
 /// The daemon's answer to one broadcast.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BroadcastAnswer {
@@ -45,7 +54,7 @@ struct Fixture {
     signs: VecDeque<SignAnswer>,
     signing_fee: Option<Sats>,
     signed: u32,
-    holds_add: bool,
+    adds: VecDeque<AddAnswer>,
     broadcasts: VecDeque<BroadcastAnswer>,
     confirmations: BTreeMap<String, u32>,
     told: Vec<Told>,
@@ -61,7 +70,7 @@ impl FixtureDaemon {
             signs: VecDeque::new(),
             signing_fee: None,
             signed: 0,
-            holds_add: false,
+            adds: VecDeque::new(),
             broadcasts: VecDeque::new(),
             confirmations: BTreeMap::new(),
             told: vec![],
@@ -95,9 +104,9 @@ impl FixtureDaemon {
         self.fixture().signs.clear();
     }
 
-    /// The daemon holds its answer to the next add.
-    pub fn holds_next_add(&self) {
-        self.fixture().holds_add = true;
+    /// The answer to the next add that has none set. An add with none set succeeds.
+    pub fn answers_add(&self, answer: AddAnswer) {
+        self.fixture().adds.push_back(answer);
     }
 
     /// The answer to the next broadcast that has none set. A broadcast with none set is accepted.
@@ -164,13 +173,17 @@ impl ElectrumRpc for FixtureDaemon {
         }
     }
 
-    fn add_transaction(&self, transaction: &PayoutTransaction) {
-        let holds = {
+    fn add_transaction(&self, transaction: &PayoutTransaction) -> Option<()> {
+        let answer = {
             let mut fixture = self.fixture();
             fixture.told.push(Told::Add(transaction.txid.clone()));
-            std::mem::take(&mut fixture.holds_add)
+            fixture.adds.pop_front().unwrap_or(AddAnswer::Adds)
         };
-        assert!(!holds, "the fixture daemon holds its answer to an add");
+        match answer {
+            AddAnswer::Adds => Some(()),
+            AddAnswer::Holds => panic!("the fixture daemon holds its answer to an add"),
+            AddAnswer::NoAnswer | AddAnswer::Error(_) => None,
+        }
     }
 
     fn broadcast(&self, transaction: &PayoutTransaction) {

@@ -92,8 +92,8 @@ impl<E: ElectrumRpc> ElectrumRpc for InWrite<'_, E> {
         Some(transaction)
     }
 
-    fn add_transaction(&self, transaction: &PayoutTransaction) {
-        self.daemon.add_transaction(transaction);
+    fn add_transaction(&self, transaction: &PayoutTransaction) -> Option<()> {
+        self.daemon.add_transaction(transaction)
     }
 
     fn broadcast(&self, transaction: &PayoutTransaction) {
@@ -197,7 +197,9 @@ fn sign(
     outputs: &[PayoutOutput<'_>],
 ) -> Result<Option<PayoutTransaction>, Error> {
     for transaction in unconfirmed(&write.lots()?, daemon) {
-        daemon.add_transaction(transaction);
+        if daemon.add_transaction(transaction).is_none() {
+            return Ok(None);
+        }
     }
     Ok(daemon.sign(outputs))
 }
@@ -223,7 +225,7 @@ fn unconfirmed<'l>(
 }
 
 fn add_and_broadcast(daemon: &impl ElectrumRpc, transaction: &PayoutTransaction) {
-    daemon.add_transaction(transaction);
+    let _ = daemon.add_transaction(transaction);
     daemon.broadcast(transaction);
 }
 

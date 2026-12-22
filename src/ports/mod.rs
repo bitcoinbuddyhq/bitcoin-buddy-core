@@ -55,8 +55,9 @@ pub trait ElectrumRpc: Send + Sync {
     /// None when the daemon gives no answer or an error, or signs nothing.
     fn sign(&self, outputs: &[PayoutOutput<'_>]) -> Option<PayoutTransaction>;
 
-    /// Adds a recorded transaction to the inventory wallet's history.
-    fn add_transaction(&self, transaction: &PayoutTransaction);
+    /// Adds a recorded transaction to the inventory wallet's history. None when the daemon gives
+    /// no answer or an error.
+    fn add_transaction(&self, transaction: &PayoutTransaction) -> Option<()>;
 
     /// Broadcasts a recorded transaction. BB keeps nothing of the answer, because it broadcasts
     /// again until the daemon reports a confirmation.

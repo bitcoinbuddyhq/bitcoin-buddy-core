@@ -32,7 +32,7 @@ BB records one transaction per payout and never builds another. A transaction th
 
 The broadcast-again command repeats step 3, with the same transaction, for each recorded transaction the daemon does not report as confirmed. The clock sends it when BB starts, and every hour after that. An answer that the daemon already has the transaction counts as sent. P2's acknowledgement does not stop it. Broadcasting a transaction again does not send the payout again.
 
-Before BB tells the daemon to sign a payout, it tells the daemon to add every recorded transaction the daemon does not report as confirmed. So two payouts never spend the same coins. No stop sends a payout twice or loses one.
+Before BB tells the daemon to sign a payout, it tells the daemon to add every recorded transaction the daemon does not report as confirmed. BB tells the daemon to sign only after every add succeeds, so two payouts never spend the same coins. An error or no answer to one of these adds has the same result as the daemon signing nothing. No stop sends a payout twice or loses one.
 
 The fixture daemon stands in for the local Electrum daemon at the Electrum RPC port. It signs each payout as the next txid a case gives it, and records each sign, add, and broadcast in order. It can hold its answer to one of them, give none, or answer with an error. It reports 0 confirmations for a transaction unless a case gives another number.
 
@@ -73,6 +73,8 @@ Standing alone, the daemon answers the broadcast of `aaaaaaaaaaaaaaaaaaaaaaaaaaa
 Standing alone, the daemon gives no answer when that batch falls due. Nothing is recorded. A clock one hour later, when the daemon answers again, sends that batch.
 
 Standing alone, that batch is sent as `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`, and a second open lot's payout batch falls due. The daemon is told to add `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` before it is told to sign the second batch.
+
+Standing alone, that batch is sent as `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`, and a second open lot's payout batch of 50,000 sats to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` falls due. The daemon answers the add of `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` with the error `could not add transaction` and is not told to sign the second batch. One hour later the daemon adds `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa` and is told to sign the second batch. It signs as `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb` and is told to add and broadcast it.
 
 ### Command: reach the daemon — plugin enabled
 

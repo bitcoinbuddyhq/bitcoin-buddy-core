@@ -14,4 +14,4 @@ pub mod terminal;
 pub use fake_clock::FakeClock;
 pub use fake_signal_cli::{FakeSignalCli, Sent};
 pub use fixed_spot::FixedSpot;
-pub use fixture_daemon::{BroadcastAnswer, FixtureDaemon, SignAnswer, Told};
+pub use fixture_daemon::{AddAnswer, BroadcastAnswer, FixtureDaemon, SignAnswer, Told};

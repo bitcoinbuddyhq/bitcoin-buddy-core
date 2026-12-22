@@ -57,7 +57,7 @@ impl ElectrumRpc for PluginOff {
         match *self {}
     }
 
-    fn add_transaction(&self, _: &PayoutTransaction) {
+    fn add_transaction(&self, _: &PayoutTransaction) -> Option<()> {
         match *self {}
     }
 

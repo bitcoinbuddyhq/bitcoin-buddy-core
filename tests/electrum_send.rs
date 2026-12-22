@@ -18,7 +18,7 @@ use bitcoin_buddy::adapters::sqlite::Database;
 use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{
-    BroadcastAnswer, FakeClock, FakeSignalCli, FixtureDaemon, SignAnswer, Told,
+    AddAnswer, BroadcastAnswer, FakeClock, FakeSignalCli, FixtureDaemon, SignAnswer, Told,
 };
 use bitcoin_buddy::domain::fiat_account::FiatAccountId;
 use bitcoin_buddy::domain::lot::{
@@ -598,7 +598,7 @@ fn when_bb_stops_right_after_the_write_of_the_sent_batch_it_adds_and_broadcasts_
  {
     let mut desk = with_the_purchase();
     desk.daemon().answers_sign(signs(AAAA, 2_000));
-    desk.daemon().holds_next_add();
+    desk.daemon().answers_add(AddAnswer::Holds);
     desk.now = A_WEEK_LATER;
     stops_in(&mut desk, |desk| {
         desk.bb.payouts_due(desk.now).unwrap();
@@ -899,6 +899,38 @@ fn before_the_second_lot_s_batch_is_signed_the_daemon_is_told_to_add_the_unconfi
             add(BBBB),
             broadcast(BBBB)
         ]
+    );
+}
+
+#[test]
+fn a_second_lot_s_due_batch_waits_an_hour_after_the_daemon_rejects_the_add() {
+    let (mut desk, _) = with_the_purchase_sent_as(AAAA);
+    desk.runs(&["record_later_lot"]);
+    let sale = desk.bb.record_external_sale(LotId(2), send_now(), desk.now);
+    sale.unwrap().unwrap();
+    desk.daemon()
+        .answers_add(AddAnswer::Error("could not add transaction".to_owned()));
+    desk.daemon().answers_sign(signs(BBBB, 2_000));
+    let due = Time(2 * A_WEEK_LATER.0);
+
+    let when_due = told_during(&mut desk, |desk| {
+        desk.bb.payouts_due(due).unwrap();
+    });
+    let an_hour_later = told_during(&mut desk, |desk| {
+        desk.bb.payouts_due(Time(due.0 + HOUR)).unwrap();
+    });
+
+    assert_eq!(
+        (when_due, an_hour_later),
+        (
+            vec![add(AAAA)],
+            vec![
+                add(AAAA),
+                sign(&[(AR0S, 50_000)]),
+                add(BBBB),
+                broadcast(BBBB)
+            ]
+        )
     );
 }
 
