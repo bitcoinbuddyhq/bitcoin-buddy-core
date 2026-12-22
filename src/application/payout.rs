@@ -41,6 +41,8 @@ impl PayNow {
 /// [`InWrite::committed`] to add and broadcast.
 pub(super) struct InWrite<'e, E> {
     daemon: &'e E,
+    /// Whether the Electrum plugin was on when the write started.
+    is_on: bool,
     effects: Mutex<Effects>,
 }
 
@@ -51,11 +53,17 @@ struct Effects {
 }
 
 impl<'e, E: ElectrumRpc> InWrite<'e, E> {
-    pub(super) fn new(daemon: &'e E) -> Self {
+    pub(super) fn new(daemon: &'e E, is_on: bool) -> Self {
         Self {
             daemon,
+            is_on,
             effects: Mutex::default(),
         }
+    }
+
+    /// The daemon, or none while the Electrum plugin is off. Only Turn on asks the daemon then.
+    pub(super) fn while_on(&self) -> Option<&Self> {
+        self.is_on.then_some(self)
     }
 
     /// Step 3, once the write has committed. Returns the lot whose custody-reserve payout is due.
@@ -79,6 +87,10 @@ impl<'e, E: ElectrumRpc> InWrite<'e, E> {
 }
 
 impl<E: ElectrumRpc> ElectrumRpc for InWrite<'_, E> {
+    fn answers(&self) -> bool {
+        self.daemon.answers()
+    }
+
     fn deposit_address(&self) -> Option<MainnetAddress> {
         self.daemon.deposit_address()
     }

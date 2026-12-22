@@ -148,7 +148,8 @@ fn fixture_daemon(address: &str) -> Result<FixtureDaemon, String> {
     Ok(daemon)
 }
 
-/// `daemon` turns the Electrum plugin on.
+/// `daemon` turns the Electrum plugin on. Without one, the plugin stays as P2 set it, and no daemon
+/// answers.
 async fn dev(
     oracle: impl PriceOracle,
     daemon: Option<FixtureDaemon>,
@@ -165,7 +166,11 @@ async fn dev(
     println!("{}", fake.url());
     match daemon {
         None => serve(fake.url(), bb, oracle).await,
-        Some(daemon) => serve(fake.url(), bb.with_electrum_plugin(daemon), oracle).await,
+        Some(daemon) => {
+            let mut bb = bb.with_electrum(daemon);
+            bb.turn_on_electrum()?;
+            serve(fake.url(), bb, oracle).await
+        }
     }
 }
 

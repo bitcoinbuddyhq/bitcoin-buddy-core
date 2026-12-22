@@ -3,12 +3,14 @@
 //! It keeps each lot ledger, the referral commission sats of each locked lot, each P1, each
 //! sender's screen, the messages the bot read and BB has not answered, the outbound queue, each
 //! announcement whose result P2 has not had, the backup key and backup holder, the kept spot, the
-//! default minimum buy, the base premium range, and the desk currency.
+//! default minimum buy, the base premium range, the desk currency, and whether the Electrum plugin
+//! is on.
 
 mod announcement;
 mod backup;
 mod base_premium_range;
 mod currency;
+mod electrum_plugin;
 mod lot_event;
 mod minimum_buy;
 mod outbound;
@@ -133,6 +135,10 @@ CREATE TABLE IF NOT EXISTS base_premium_range (
 CREATE TABLE IF NOT EXISTS desk_currency (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     name TEXT NOT NULL CHECK (name IN ('rupees', 'dollars'))
+) STRICT;
+CREATE TABLE IF NOT EXISTS electrum_plugin (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    is_on INTEGER NOT NULL CHECK (is_on IN (0, 1))
 ) STRICT;
 ";
 

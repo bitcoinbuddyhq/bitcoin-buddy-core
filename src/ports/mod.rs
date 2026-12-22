@@ -47,6 +47,9 @@ pub trait PriceOracle: Send + Sync {
 /// The Electrum RPC port. BB asks the local Electrum daemon through it inside the write of the
 /// message or command that needs the answer (ADR-0080).
 pub trait ElectrumRpc: Send + Sync {
+    /// Whether the daemon answers when BB asks for its version.
+    fn answers(&self) -> bool;
+
     /// A deposit address, or none when the daemon gives no answer or an error.
     fn deposit_address(&self) -> Option<MainnetAddress>;
 

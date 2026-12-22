@@ -1,5 +1,6 @@
 #[expect(dead_code, reason = "these cases read no figures and play no P1")]
 mod case_desk;
+mod electrum_on;
 mod onboarded;
 mod sends;
 mod support;
@@ -17,6 +18,7 @@ use bitcoin_buddy::domain::money::FiatPerBitcoin;
 use bitcoin_buddy::domain::{Message, Sender};
 use bitcoin_buddy::ports::ElectrumRpc;
 use case_desk::{Desk, P2};
+use electrum_on::electrum_on;
 use rusqlite::Connection;
 use sends::answer_sends;
 
@@ -612,7 +614,7 @@ fn when_lot_1_s_payout_is_acknowledged_under_the_list_1_shows_the_list_as_it_is_
 fn with_the_electrum_plugin_on_confirm_does_not_say_it_returns_the_payout_and_returns_none() {
     let desk = with_wren_s_batch_acknowledged();
     let bb = Bb::open(&desk.path()).unwrap();
-    let mut bb = bb.with_electrum_plugin(FixtureDaemon::new(None));
+    let mut bb = electrum_on(bb, FixtureDaemon::new(None));
     let replies = ["menu", "2", "2", "1", RESERVE_ADDRESS, "1"].map(|text| sends(&mut bb, text));
     assert_eq!(
         (
@@ -628,10 +630,11 @@ fn with_the_electrum_plugin_on_confirm_does_not_say_it_returns_the_payout_and_re
 fn when_the_electrum_plugin_goes_off_under_the_confirm_1_first_says_that_it_returns_the_payout() {
     let desk = with_wren_s_batch_acknowledged();
     let bb = Bb::open(&desk.path()).unwrap();
-    let mut bb = bb.with_electrum_plugin(FixtureDaemon::new(None));
+    let mut bb = electrum_on(bb, FixtureDaemon::new(None));
     for text in ["menu", "2", "2", "1", RESERVE_ADDRESS] {
         sends(&mut bb, text);
     }
+    bb.turn_off_electrum().unwrap();
     drop(bb);
     let mut desk = desk.restart();
     let first = shown(&mut desk, "1");

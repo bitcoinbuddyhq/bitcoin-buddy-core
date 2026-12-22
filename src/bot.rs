@@ -20,7 +20,8 @@ const SALE_EXPIRY_WAIT_MILLIS: i64 = 60_000;
 /// Give BB each message signal-cli delivers, run the offer-expiry, sale-expiry, payout, and backup
 /// clock commands, and send what the clock driver finds due.
 ///
-/// With the Electrum plugin on, the broadcast-again command runs at start and every hour.
+/// The broadcast-again command runs at start and every hour, and tells the daemon nothing while the
+/// Electrum plugin is off.
 ///
 /// One send waits for signal-cli's answer at a time, and the bot reads on meanwhile. It runs
 /// until the connection or a write fails.
@@ -50,7 +51,7 @@ pub async fn serve(
     let sale_expiry_from = Time(clock.now().0 + SALE_EXPIRY_WAIT_MILLIS);
     bb.answer_read(clock.now(), &clock, &oracle)?;
     let mut in_flight = None;
-    let mut broadcast_again = Some(clock.now());
+    let mut broadcast_again = clock.now();
     let mut nothing_waits = false;
     loop {
         let now = clock.now();
@@ -129,18 +130,18 @@ fn clock_step(
     bb: &mut Bb<impl ElectrumRpc>,
     now: Time,
     sale_expiry_from: Option<Time>,
-    broadcast_again: &mut Option<Time>,
+    broadcast_again: &mut Time,
 ) -> Result<Option<Time>, sqlite::Error> {
     let offer_expiry = bb.offer_expiry_due(now)?;
     let sale_expiry = match sale_expiry_from {
         Some(from) if from <= now => bb.sale_expiry_due(now)?,
         wait => wait,
     };
-    if broadcast_again.is_some_and(|due| due <= now) {
+    if *broadcast_again <= now {
         *broadcast_again = bb.broadcast_again(now)?;
     }
     let payouts = bb.payouts_due(now)?;
-    let wakes = [offer_expiry, sale_expiry, *broadcast_again, payouts];
+    let wakes = [offer_expiry, sale_expiry, Some(*broadcast_again), payouts];
     Ok(wakes.into_iter().flatten().min())
 }
 

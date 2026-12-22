@@ -1,3 +1,4 @@
+mod electrum_on;
 mod sends;
 mod support;
 mod worked_lot;
@@ -9,6 +10,7 @@ use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::lot::{Lot, LotId, LotState, Time};
 use bitcoin_buddy::domain::money::{Fiat, Sats};
 use bitcoin_buddy::domain::{Message, Sender};
+use electrum_on::electrum_on;
 use sends::answer_sends;
 use support::Folder;
 use worked_lot::worked_lot;
@@ -81,7 +83,7 @@ fn database(folder: &Folder) -> Bb {
 }
 
 fn open_on(folder: &Folder, daemon: &FixtureDaemon) -> Bb<FixtureDaemon> {
-    database(folder).with_electrum_plugin(daemon.clone())
+    electrum_on(database(folder), daemon.clone())
 }
 
 fn send(bb: &mut Bb<FixtureDaemon>, text: &str) -> Option<String> {

@@ -11,6 +11,7 @@ mod purchases;
 mod setup;
 
 use super::SpotSource;
+use super::payout::InWrite;
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
 use crate::domain::currency::Currency;
 use crate::domain::fiat_account::FiatAccountId;
@@ -430,7 +431,7 @@ pub(super) fn answer(
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
     clock: &impl Clock,
-    electrum: Option<&super::payout::InWrite<'_, impl ElectrumRpc>>,
+    electrum: &InWrite<'_, impl ElectrumRpc>,
 ) -> Result<Answer, Error> {
     let text = message.text.as_deref().unwrap_or_default().trim();
     let stays = || Answer {
@@ -500,7 +501,7 @@ fn p2(
     own: &SignalNumber,
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
-    electrum: Option<&super::payout::InWrite<'_, impl ElectrumRpc>>,
+    electrum: &InWrite<'_, impl ElectrumRpc>,
 ) -> Result<(P2Screen, ScreenText), Error> {
     let now = oracle.now;
     let main = |write: &Write<'_>| Ok::<_, Error>((P2Screen::Main, p2_main_menu(write)?));
@@ -531,7 +532,7 @@ fn p2(
         ),
         (Some(P2Screen::Main) | None, _) => main(write)?,
         (Some(P2Screen::Inventory(screen)), _) => {
-            match screen.answer(text, files, write, now, electrum)? {
+            match screen.answer(text, files, write, now, electrum.while_on())? {
                 Some((screen, reply)) => (P2Screen::Inventory(screen), reply),
                 None => main(write)?,
             }
@@ -545,7 +546,9 @@ fn p2(
             None => main(write)?,
         },
         (Some(P2Screen::OpenSales(screen)), _) => screen.answer(text, write, now)?,
-        (Some(P2Screen::Payouts(screen)), _) => screen.answer(text, write, now, electrum)?,
+        (Some(P2Screen::Payouts(screen)), _) => {
+            screen.answer(text, write, now, electrum.while_on())?
+        }
     })
 }
 

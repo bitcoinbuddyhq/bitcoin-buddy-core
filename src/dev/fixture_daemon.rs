@@ -148,6 +148,10 @@ impl Fixture {
 }
 
 impl ElectrumRpc for FixtureDaemon {
+    fn answers(&self) -> bool {
+        true
+    }
+
     fn deposit_address(&self) -> Option<MainnetAddress> {
         let mut fixture = self.fixture();
         fixture.asks += 1;

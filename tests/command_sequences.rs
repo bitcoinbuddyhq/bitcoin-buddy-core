@@ -1,3 +1,4 @@
+mod electrum_on;
 mod onboarded;
 mod per_bitcoin;
 mod sends;
@@ -22,6 +23,7 @@ use bitcoin_buddy::domain::money::{Fiat, Sats};
 use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{File, NewP1, SignalNumber};
 use bitcoin_buddy::ports::ElectrumRpc;
+use electrum_on::electrum_on;
 use onboarded::add_onboarded;
 use per_bitcoin::per_bitcoin as spot;
 use support::Folder;
@@ -527,7 +529,7 @@ fn play(holds: impl Fn(Step, &Lots, &Lots, Plugin) -> bool) {
         );
         let daemon = FixtureDaemon::new(Some(ADDRESS.parse().unwrap()));
         daemon.signs_each_with(2_000.into());
-        let on = |path: &Path| Bb::open(path).unwrap().with_electrum_plugin(daemon.clone());
+        let on = |path: &Path| electrum_on(Bb::open(path).unwrap(), daemon.clone());
         play_seed(seed, Some(&daemon), on, &holds, &mut recorded);
     }
     for ((what, _), count) in EACH_MUST_BE_RECORDED.iter().zip(recorded) {

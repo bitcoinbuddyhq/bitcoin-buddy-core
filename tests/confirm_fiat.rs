@@ -1,5 +1,6 @@
 #[expect(dead_code, reason = "these cases run with the Electrum plugin off")]
 mod case_desk;
+mod electrum_on;
 mod onboarded;
 mod sends;
 mod support;
@@ -7,6 +8,7 @@ mod support;
 use bitcoin_buddy::dev::FixtureDaemon;
 use bitcoin_buddy::domain::lot::{LotEvent, LotState};
 use case_desk::{Desk, P2, WREN, last_to, sent};
+use electrum_on::electrum_on;
 use sends::answer_sends_with_recipients;
 
 const CID: &str = "+910000000012";
@@ -129,7 +131,7 @@ fn with_the_electrum_plugin_on_confirming_both_receipts_does_not_call_the_daemon
     let desk = Desk::at("both_open_with_fee");
     let sales = BOTH_SALES.map(|sale| desk.sale(sale));
     let daemon = FixtureDaemon::new(None);
-    let mut bb = desk.bb.with_electrum_plugin(daemon.clone());
+    let mut bb = electrum_on(desk.bb, daemon.clone());
     let confirmed = sales.map(|sale| bb.confirm_fiat(sale, desk.now).unwrap());
     assert_eq!((confirmed, daemon.asks()), (sales.map(Some), 0));
 }
