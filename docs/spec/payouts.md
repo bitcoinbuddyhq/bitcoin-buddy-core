@@ -115,14 +115,14 @@ Given the worked self-custody P1's completed purchase of fiat 46,480 on the work
 bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh
 
 30-day volume: Rs. 46,480
-Rs. 3,521 more in the next 30 days drops your premium to 3.5%.
+Rs. 3,521 more now drops your premium to 3.5%.
 
 “The more bitcoin we buy, the less politicians matter.”
 ```
 
 Acknowledging that batch again, and acknowledging it with the fee argument omitted, each acknowledge nothing and send nothing. Standing alone, BB stops right after the write that acknowledges the batch. After BB starts again, that P1 gets that message once. Standing alone, that P1 is on the P1 main menu, and signal-cli has not yet answered that message. `4` shows FAQ. Standing alone, a send-now external sale of 50,000 sats to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` is in that batch too. BB sends that one message and no other. Standing alone, P2 deactivates that P1 before the acknowledgement. BB sends nothing. Standing alone, P2 acknowledges the custody-reserve payout of the worked lot. BB sends no P1 anything.
 
-Given that P1's purchases of 2,500 fiat for 29,205 sats and of 10,000 fiat for 120,192 sats, confirmed in that order and both in one returned batch, acknowledging the batch sends that P1 two messages. The first says `29,205 sats sent to:` and ends with the first saying. The second says `120,192 sats sent to:` and ends with the second saying. Each shows `30-day volume: Rs. 12,500`, then `Rs. 12,500 more in the next 30 days drops your premium to 3.75%.` Standing alone, each purchase is in a batch of its own, and P2 acknowledges the second one's batch first. The message for 120,192 sats comes first and ends with the second saying, and the message for 29,205 sats ends with the first.
+Given that P1's purchases of 2,500 fiat for 29,205 sats and of 10,000 fiat for 120,192 sats, confirmed in that order and both in one returned batch, acknowledging the batch sends that P1 two messages. The first says `29,205 sats sent to:` and ends with the first saying. The second says `120,192 sats sent to:` and ends with the second saying. Each shows `30-day volume: Rs. 12,500`, then `Rs. 12,500 more now drops your premium to 3.75%.` Standing alone, each purchase is in a batch of its own, and P2 acknowledges the second one's batch first. The message for 120,192 sats comes first and ends with the second saying, and the message for 29,205 sats ends with the first.
 
 ### Command: acknowledge a payout — plugin enabled
 

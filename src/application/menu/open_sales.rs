@@ -1,6 +1,8 @@
 use serde_json::{Value, json};
 
-use super::{CONFIRM_ROWS, GO_BACK, NO_OPEN_SALE, P2Screen, ScreenText, p2_main_menu, row};
+use super::{
+    CONFIRM_ON_2_ROWS, CONFIRM_ROWS, GO_BACK, NO_OPEN_SALE, P2Screen, ScreenText, p2_main_menu, row,
+};
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::sale::{self, EndedSale};
 use crate::domain::currency::Currency;
@@ -21,6 +23,7 @@ pub(super) struct Screen(State);
 enum State {
     Shown(Vec<SaleRef>),
     Sale(SaleRef),
+    ConfirmFiat(SaleRef),
     Cancel(SaleRef),
 }
 
@@ -47,17 +50,18 @@ impl Screen {
             (State::Shown(_), "0") => return Ok((P2Screen::Main, p2_main_menu(write)?)),
             (State::Shown(rows), _) => row(&rows, text).copied().map(State::Sale),
             (State::Sale(_), "0") => None,
-            (State::Sale(sale), "1") => match sale::confirm_fiat(write, sale, now)? {
+            (State::Sale(sale), "1") => Some(State::ConfirmFiat(sale)),
+            (State::Sale(sale), "2") => Some(State::Cancel(sale)),
+            (State::ConfirmFiat(sale) | State::Cancel(sale), "0") => Some(State::Sale(sale)),
+            (State::ConfirmFiat(sale), "2") => match sale::confirm_fiat(write, sale, now)? {
                 Some(confirmed) => return after_ending(&confirmed, "confirmed", write),
                 None => None,
             },
-            (State::Sale(sale), "2") => Some(State::Cancel(sale)),
-            (State::Cancel(sale), "0") => Some(State::Sale(sale)),
             (State::Cancel(sale), "1") => match sale::cancel_sale(write, sale, now)? {
                 Some(cancelled) => return after_ending(&cancelled, "cancelled", write),
                 None => None,
             },
-            (state @ (State::Sale(_) | State::Cancel(_)), _) => Some(state),
+            (state @ (State::Sale(_) | State::ConfirmFiat(_) | State::Cancel(_)), _) => Some(state),
         };
         let lots = write.lots()?;
         let p1s = write.p1s()?;
@@ -69,6 +73,12 @@ impl Screen {
                 let fiat_account = open.fiat_account;
                 let above = format!("{heading}\nFiat account: {fiat_account}");
                 ScreenText::new(above, SALE_ROWS)
+            }),
+            Some(State::ConfirmFiat(sale)) => named(sale).map(|open| {
+                let nickname = &p1_of(open, &p1s).nickname;
+                let fiat = currency.show(open.opened.fiat);
+                let above = format!("Did {fiat} from {nickname} arrive?");
+                ScreenText::new(above, CONFIRM_ON_2_ROWS)
             }),
             Some(State::Cancel(sale)) => named(sale).map(|open| {
                 let sale = sale_of(p1_of(open, &p1s), open.opened.fiat, currency);
@@ -89,6 +99,7 @@ impl Screen {
                 json!({ "screen": "Open sales", "rows": rows.collect::<Vec<_>>() })
             }
             State::Sale(sale) => stored_on("Open sale", *sale),
+            State::ConfirmFiat(sale) => stored_on("Confirm fiat", *sale),
             State::Cancel(sale) => stored_on("Cancel a sale", *sale),
         };
         stored.to_string()
@@ -110,6 +121,7 @@ impl Screen {
                 State::Shown(rows.collect::<Option<_>>()?)
             }
             "Open sale" => State::Sale(sale(row.get("lot")?, row.get("sale")?)?),
+            "Confirm fiat" => State::ConfirmFiat(sale(row.get("lot")?, row.get("sale")?)?),
             "Cancel a sale" => State::Cancel(sale(row.get("lot")?, row.get("sale")?)?),
             _ => return None,
         };

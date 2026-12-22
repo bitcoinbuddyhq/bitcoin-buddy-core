@@ -378,6 +378,7 @@ fn after_a_restart_on_open_sales_with_wren_s_sale_on_row_1_expired_2_opens_cid_s
     let mut desk = restarted_on_open_sales_with_wren_s_on_row_1_expired();
     let opened = desk.p2("2");
     desk.p2("1");
+    desk.p2("2");
     let lot = desk.lot();
     assert_eq!(
         (

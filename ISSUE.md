@@ -91,9 +91,9 @@ BB skips a sender's messages until signal-cli answers the send that shows that s
 
 An offer opens its screen without that P1 asking, so one tap is enough there. A P1 types `1` for Buy on the P1 main menu, and an offer to that P1 goes out before the `1` reaches BB. Once signal-cli answers the offer's send, BB reads that `1` on the offer. In custody mode it accepts an offer that P1 has not seen, which opens a sale and reserves its fiat. In self-custody it shows the address prompt, and nothing is reserved.
 
-P2's alert that a P1 marked I've paid opens that sale the same way, when P2 is on the P2 main menu. P2 types `1` for Open sales there, and the alert goes out before that `1` reaches BB. Once signal-cli answers the alert, BB reads that `1` as Confirm fiat, and confirms fiat P2 has not checked. No command undoes it, and in self-custody the next payout batch pays that P1's sats.
+P2's alert that a P1 marked I've paid opens that sale the same way, when P2 is on the P2 main menu. P2 types `1` for Open sales there, and the alert goes out before that `1` reaches BB. Once signal-cli answers the alert, BB reads that `1` as Confirm fiat. A `1` that P2 repeats to open the first sale in Open sales is Confirm fiat too. Neither confirms fiat, because Confirm fiat first asks whether that fiat arrived, and only `2` answers yes ([menu](docs/spec/menu.md)). A `2` that P2 sends before that question reaches the phone, such as for the second sale in Open sales, still confirms fiat P2 has not checked. No command undoes it, and in self-custody the next payout batch pays that P1's sats.
 
-P2 can repeat a tap too. P2 taps `1` to open the first sale in Open sales, and taps it again before that sale's screen reaches the phone. The second `1` is Confirm fiat there, which has no confirm, so it confirms fiat for a sale P2 only meant to open and tells that P1 it arrived. BB has no command that undoes it. A repeated `2` cancels nothing, because Cancel shows a confirm ([menu](docs/spec/menu.md)). A `1` meant for Confirm fiat can still land on that confirm, if P2 sends it before the confirm reaches the phone.
+A repeated `2` on a sale cancels nothing, because Cancel shows a confirm ([menu](docs/spec/menu.md)). A `1` meant for Confirm fiat can still land on that confirm, if P2 sends it before the confirm reaches the phone.
 
 Acknowledge can record a fee P2 did not mean to record too. Its Confirm is `2`, so a repeated `1` records nothing ([menu](docs/spec/menu.md)). A late `2` meant for an earlier confirm can still land on a newer one, for another payout batch or another on-chain fee, before the phone has it. No command changes the fee that BB then records.
 
@@ -344,6 +344,7 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`payout.rs:165`](src/application/payout.rs): With the plugin on, a P1 is told that the sats are sent when the daemon signs the batch. When the daemon then rejects the broadcast, the network has no such transaction until an hourly broadcast succeeds. Codex.
 - [`sale.md:91`](docs/spec/sale.md): Oversized request says BB reports the sats that the maximum available buys. When that amount is the maximum buy, BB names the maximum buy and no sats, as [menu](docs/spec/menu.md) says. Codex.
 - [`check-price.md:7`](.agents/skills/verify-bb/features/check-price.md): `price-spot` says the reply has three lines. It has four. Grok.
+- [`purchase.rs:33`](src/application/purchase.rs): Sayings follow the times at which P2 confirmed. When the phone's clock goes back between two confirmations for one P1, both messages end with the first saying. Codex.
 
 ## PR 49
 

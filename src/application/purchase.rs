@@ -55,7 +55,7 @@ impl<'a> Purchases<'a> {
         let volume = self.currency.show(self.premium.purchased_in_the_30_days());
         let next_lower = self.premium.next_lower().map(|(fiat, premium)| {
             let fiat = self.currency.show(fiat);
-            format!("\n{fiat} more in the next 30 days drops your premium to {premium}.")
+            format!("\n{fiat} more now drops your premium to {premium}.")
         });
         let next_lower = next_lower.unwrap_or_default();
         format!(

@@ -60,7 +60,7 @@ When Signal is slow, BB can act on a digit typed on an earlier screen. signal-cl
 
 - **A repeated tap.** A custody P1 taps `1` twice, on Buy's Confirm or on an offer. The second arrives after signal-cli answers the pay screen, and counts as I've paid.
 - **An offer nobody asked for.** A P1 types a digit, and an offer goes out before it arrives. BB takes the digit as an answer to the offer, and `1` accepts an offer the P1 had not seen. In self-custody, `1` only shows the address prompt.
-- **P2's alert.** P2 types `1` for Open sales, and the alert that a P1 marked I've paid goes out before it arrives. BB takes that `1` as Confirm fiat. The model has no P2, so `lag` does not reach this one.
+- **P2's alert.** P2 types `1` for Open sales, and the alert that a P1 marked I've paid goes out before it arrives. BB takes that `1` as Confirm fiat, which asks whether the fiat arrived and records nothing. A `2` typed before that question arrives, such as for the second row of Open sales, confirms the fiat. The model has no P2, so `lag` does not reach this one.
 
 `lag` stops at the first break, so it says nothing about the other two, that a screen takes one digit and that no pay screen outlives its sale. If one of those is the one it stops at, `lag` fails. It also fails if the rules start to hold there. Then ISSUE.md 24 is settled: make `lag` a part that must pass, and update this section.
 

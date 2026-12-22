@@ -125,6 +125,11 @@ const CONFIRM_ROWS: &str = "\
 1. Confirm
 0. Go back";
 
+/// For a confirm that a repeated `1` must not answer.
+const CONFIRM_ON_2_ROWS: &str = "\
+2. Confirm
+0. Go back";
+
 const ENTER_OR_SKIP_ROWS: &str = "\
 1. Enter
 2. Skip

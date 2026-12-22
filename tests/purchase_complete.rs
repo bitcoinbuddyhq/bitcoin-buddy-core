@@ -54,7 +54,7 @@ const SENT_560000_SATS: &str = "\
 bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh
 
 30-day volume: Rs. 46,480
-Rs. 3,521 more in the next 30 days drops your premium to 3.5%.
+Rs. 3,521 more now drops your premium to 3.5%.
 
 “The more bitcoin we buy, the less politicians matter.”";
 
@@ -65,7 +65,7 @@ const SENT_29205_SATS: &str = "\
 bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh
 
 30-day volume: Rs. 12,500
-Rs. 12,500 more in the next 30 days drops your premium to 3.75%.
+Rs. 12,500 more now drops your premium to 3.75%.
 
 “The more bitcoin we buy, the less politicians matter.”";
 
@@ -76,7 +76,7 @@ const SENT_120192_SATS: &str = "\
 bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh
 
 30-day volume: Rs. 12,500
-Rs. 12,500 more in the next 30 days drops your premium to 3.75%.
+Rs. 12,500 more now drops your premium to 3.75%.
 
 “It’s inevitable that all governments will print their own fiat currency to shreds to buy Bitcoin.”";
 
@@ -147,10 +147,10 @@ fn a_purchase_complete_message_shows_the_30_day_volume_and_the_least_fiat_to_a_l
     assert_eq!(
         shown,
         [
-            "30-day volume: Rs. 2,500\nRs. 2,500 more in the next 30 days drops your premium to 6%.",
-            "30-day volume: Rs. 10,000\nRs. 15,000 more in the next 30 days drops your premium to 4.75%.",
-            "30-day volume: Rs. 50,000\nRs. 1 more in the next 30 days drops your premium to 4.5%.",
-            "30-day volume: Rs. 5,000\nRs. 5,000 more in the next 30 days drops your premium to 1%.",
+            "30-day volume: Rs. 2,500\nRs. 2,500 more now drops your premium to 6%.",
+            "30-day volume: Rs. 10,000\nRs. 15,000 more now drops your premium to 4.75%.",
+            "30-day volume: Rs. 50,000\nRs. 1 more now drops your premium to 4.5%.",
+            "30-day volume: Rs. 5,000\nRs. 5,000 more now drops your premium to 1%.",
         ]
     );
 }
@@ -189,7 +189,7 @@ fn a_purchase_confirmed_30_days_before_is_outside_the_30_day_volume_and_keeps_it
         (
             vec![
                 "30-day volume: Rs. 2,500",
-                "Rs. 2,500 more in the next 30 days drops your premium to 6%."
+                "Rs. 2,500 more now drops your premium to 6%."
             ],
             SAYINGS[1]
         )

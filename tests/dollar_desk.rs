@@ -438,7 +438,7 @@ fn a_purchase_complete_message_on_500_dollars_says_501_dollars_more_drops_the_pr
         [
             "Amount: $500",
             "30-day volume: $500",
-            "$501 more in the next 30 days drops your premium to 3.5%."
+            "$501 more now drops your premium to 3.5%."
         ]
     );
 }

@@ -3,7 +3,8 @@ mod custody_reserve;
 use serde_json::{Value, json};
 
 use super::{
-    GO_BACK, NOT_ACCEPTED, P2Screen, ScreenText, TO_BE_IMPLEMENTED, number, p2_main_menu, row,
+    CONFIRM_ON_2_ROWS, GO_BACK, NOT_ACCEPTED, P2Screen, ScreenText, TO_BE_IMPLEMENTED, number,
+    p2_main_menu, row,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::payout;
@@ -22,10 +23,6 @@ const BATCH_ROWS: &str = "\
 1. Acknowledge
 2. Mark one paid
 3. Payment failed
-0. Go back";
-
-const ACKNOWLEDGEMENT_ROWS: &str = "\
-2. Confirm
 0. Go back";
 
 const ONCHAIN_FEE_PROMPT: &str = "Enter the on-chain fee in sats.";
@@ -79,7 +76,7 @@ impl Batch<'_> {
             self.lot.0,
             self.sats()
         );
-        ScreenText::new(above, ACKNOWLEDGEMENT_ROWS)
+        ScreenText::new(above, CONFIRM_ON_2_ROWS)
     }
 }
 

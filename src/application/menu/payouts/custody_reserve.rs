@@ -1,10 +1,10 @@
 use serde_json::{Value, json};
 
-use super::{
-    ACKNOWLEDGEMENT_ROWS, ONCHAIN_FEE_PROMPT, PAYOUTS, State as Payouts, onchain_fee, restored_line,
-};
+use super::{ONCHAIN_FEE_PROMPT, PAYOUTS, State as Payouts, onchain_fee, restored_line};
 use crate::adapters::sqlite::{Error, Write};
-use crate::application::menu::{CONFIRM_ROWS, GO_BACK, NOT_ACCEPTED, ScreenText, row};
+use crate::application::menu::{
+    CONFIRM_ON_2_ROWS, CONFIRM_ROWS, GO_BACK, NOT_ACCEPTED, ScreenText, row,
+};
 use crate::application::payout;
 use crate::domain::MainnetAddress;
 use crate::domain::lot::{CustodyReservePayout, Lot, LotId, Payout, Time};
@@ -137,7 +137,7 @@ impl Owed<'_> {
             self.id.0,
             self.sats()
         );
-        ScreenText::new(above, ACKNOWLEDGEMENT_ROWS)
+        ScreenText::new(above, CONFIRM_ON_2_ROWS)
     }
 }
 
