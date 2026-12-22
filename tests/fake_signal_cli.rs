@@ -25,7 +25,7 @@ use bitcoin_buddy::domain::lot::{
 use bitcoin_buddy::domain::money::{FiatPerBitcoin, Sats};
 use bitcoin_buddy::domain::{Attachment, File, Message, NewP1, Sender, SignalNumber};
 use bitcoin_buddy::ports::{Clock, OffsetFromUtc, PriceOracle};
-use onboarded::add_onboarded;
+use onboarded::{add_onboarded, finish_onboarding};
 use sends::answer_sends;
 use support::Folder;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufReader, duplex};
@@ -113,10 +113,21 @@ That was not accepted.
 0. Go back";
 
 const WELCOME: &str = "\
-Ada
-trade or buy opens the menu
-Anything else stays a chat with me
-Type start to begin your bitcoin journey.";
+Hi Ada,
+
+You can now buy bitcoin from me, right here in Signal.
+
+Your base premium is 3%. It drops as you buy more over 30 days.
+
+Reply with the menu numbers, pay in fiat, and I hold your sats until you ask for them. Anything else you type stays a normal chat with me.
+
+Type 'trade' or 'buy' to begin your bitcoin journey.";
+
+const ADA_S_FIRST_STEP: &str = "\
+Ada, welcome to bitcoin.
+
+1/5 Buy the same amount every month (a SIP). Don't time the market: buying low to sell high usually ends the other way round.
+Reply: SIP";
 
 const MARKED_I_VE_PAID_46480: &str =
     "You marked I've paid Rs. 46,480 to p2-lot@fixture. I'll confirm once it arrives.";
@@ -260,7 +271,7 @@ fn wren_on_the_pay_screen_of_46480(
     p2_wrote_at(&mut bb, p2, WORKED_LOT_RECORDED, Time(0))?;
     let oracle = FixedSpot::new(Some(FiatPerBitcoin::per_bitcoin(8_000_000.into())?));
     let onboarding = [
-        "start",
+        "trade",
         "sip",
         "4 years",
         "Bitcoin only",
@@ -405,6 +416,35 @@ async fn p2_adds(
     note_to_self_after(fake, p2, messages).await.map(drop)
 }
 
+async fn finishes_onboarding(
+    fake: &FakeSignalCli,
+    p2: &SignalNumber,
+    number: &str,
+    fifth: &str,
+) -> Result<(), Box<dyn Error>> {
+    let mut p1 = SignalCli::connect_as(fake.url(), number.parse()?).await?;
+    for text in [
+        "trade",
+        "sip",
+        "4 years",
+        "Bitcoin only",
+        "Signal only",
+        fifth,
+    ] {
+        p1.send(p2, text).await?;
+        next_body(&mut p1).await?;
+    }
+    Ok(())
+}
+
+async fn p2_adds_ada_onboarded(
+    fake: &FakeSignalCli,
+    p2: &SignalNumber,
+) -> Result<(), Box<dyn Error>> {
+    p2_adds(fake, p2, ADD_ADA).await?;
+    finishes_onboarding(fake, p2, P1, "You hold it").await
+}
+
 async fn note_to_self_at_the_screenshot_prompt(
     fake: &FakeSignalCli,
     p2: &SignalNumber,
@@ -478,7 +518,7 @@ async fn trade_from_a_p1_terminal_shows_the_p1_menu() -> Result<(), Box<dyn Erro
     let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let _bot = start(&fake, &folder).await?;
-    p2_adds(&fake, &p2, ADD_ADA).await?;
+    p2_adds_ada_onboarded(&fake, &p2).await?;
     let p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     let (mut keyboard, stdin) = duplex(64);
     let (stdout, mut screen) = duplex(1024);
@@ -499,7 +539,7 @@ async fn trade_posted_in_a_signal_group_chat_gets_no_reply() -> Result<(), Box<d
     let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let _bot = start(&fake, &folder).await?;
-    p2_adds(&fake, &p2, ADD_ADA).await?;
+    p2_adds_ada_onboarded(&fake, &p2).await?;
     let p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     let (mut keyboard, stdin) = duplex(64);
     let (stdout, mut screen) = duplex(1024);
@@ -522,7 +562,7 @@ async fn messages_that_reach_p2_before_signal_cli_answers_the_send_that_showed_t
     let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let _bot = start(&fake, &folder).await?;
-    p2_adds(&fake, &p2, ADD_ADA).await?;
+    p2_adds_ada_onboarded(&fake, &p2).await?;
     let mut p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     fake.hold_answers_to_p2_sends();
     p1.send(&p2, "trade").await?;
@@ -548,6 +588,8 @@ async fn a_rejected_send_does_not_stop_the_bot() -> Result<(), Box<dyn Error>> {
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let _bot = start(&fake, &folder).await?;
     p2_adds(&fake, &p2, ADD_ADA_AND_BEA).await?;
+    finishes_onboarding(&fake, &p2, P1, "You hold it").await?;
+    finishes_onboarding(&fake, &p2, P1_WHO_LEAVES_SIGNAL, "I hold it").await?;
     let mut p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     let leaver: SignalNumber = P1_WHO_LEAVES_SIGNAL.parse()?;
     let mut p1_who_leaves = SignalCli::connect_as(fake.url(), leaver.clone()).await?;
@@ -678,7 +720,7 @@ async fn a_reply_signal_cli_had_not_answered_is_sent_again_after_a_restart()
     let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let bot = start(&fake, &folder).await?;
-    p2_adds(&fake, &p2, ADD_ADA).await?;
+    p2_adds_ada_onboarded(&fake, &p2).await?;
     let mut p1 = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     fake.hold_answers_to_p2_sends();
     p1.send(&p2, "trade").await?;
@@ -873,7 +915,7 @@ async fn two_images_signal_cli_gives_no_answer_for_repeat_the_screenshot_prompt_
     let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let _bot = start(&fake, &folder).await?;
-    p2_adds(&fake, &p2, ADD_ADA).await?;
+    p2_adds_ada_onboarded(&fake, &p2).await?;
     let mut note_to_self = note_to_self_at_the_screenshot_prompt(&fake, &p2).await?;
     let ada_number: SignalNumber = P1.parse()?;
     let mut ada = SignalCli::connect_as(fake.url(), ada_number.clone()).await?;
@@ -913,7 +955,7 @@ async fn a_file_from_910000000009_signal_cli_gives_no_answer_for_does_not_delay_
     let folder = Folder::fresh();
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let _bot = start(&fake, &folder).await?;
-    p2_adds(&fake, &p2, ADD_ADA).await?;
+    p2_adds_ada_onboarded(&fake, &p2).await?;
     let mut ada = SignalCli::connect_as(fake.url(), P1.parse()?).await?;
     fake.leave_get_attachment_unanswered();
 
@@ -1027,7 +1069,7 @@ async fn a_stop_right_after_the_write_that_adds_ada_sends_the_welcome_once_after
 }
 
 #[tokio::test]
-async fn a_welcome_failed_on_the_network_is_kept_and_goes_before_the_p1s_own_reply()
+async fn a_welcome_failed_on_the_network_is_kept_and_goes_before_the_first_onboarding_step_trade_shows()
 -> Result<(), Box<dyn Error>> {
     let p2: SignalNumber = P2.parse()?;
     let ada_number: SignalNumber = P1.parse()?;
@@ -1047,7 +1089,7 @@ async fn a_welcome_failed_on_the_network_is_kept_and_goes_before_the_p1s_own_rep
     let nothing_yet = nothing_within_quiet(&mut ada).await;
     clock.advance(Duration::from_secs(1));
 
-    let (welcome, p1_menu) = (next_body(&mut ada).await?, next_body(&mut ada).await?);
+    let (welcome, step) = (next_body(&mut ada).await?, next_body(&mut ada).await?);
     let welcomes = fake
         .sent()
         .into_iter()
@@ -1057,10 +1099,10 @@ async fn a_welcome_failed_on_the_network_is_kept_and_goes_before_the_p1s_own_rep
             menu.as_str(),
             nothing_yet,
             welcome.as_str(),
-            p1_menu.as_str(),
+            step.as_str(),
             welcomes.count()
         ),
-        (P2_MAIN_MENU, true, WELCOME, P1_MENU, 2)
+        (P2_MAIN_MENU, true, WELCOME, ADA_S_FIRST_STEP, 2)
     );
     Ok(())
 }
@@ -1071,12 +1113,11 @@ async fn the_bot_with_the_fixed_spot_fake_at_8000000_shows_that_spot_on_a_p1s_ch
     let p2: SignalNumber = P2.parse()?;
     let wren_number: SignalNumber = WREN.parse()?;
     let folder = Folder::fresh();
-    desk(&folder)?.add_p1(wren())?.ok_or("Wren is not added")?;
+    add_onboarded(&mut desk(&folder)?, wren());
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let mut wren = SignalCli::connect_as(fake.url(), wren_number).await?;
     let oracle = FixedSpot::new(Some(FiatPerBitcoin::per_bitcoin(8_000_000.into())?));
-    let _bot = start_on(&fake, &folder, SystemClock, oracle).await?;
-    next_body(&mut wren).await?;
+    let _bot = start_on(&fake, &folder, FakeClock::new(Time(0)), oracle).await?;
     wren.send(&p2, "trade").await?;
     next_body(&mut wren).await?;
 
@@ -1148,7 +1189,7 @@ async fn a_rejected_read_of_the_backup_holders_chat_timer_sends_p2_no_warning_an
     fake.set_message_timer(&holder, 86_400);
     fake.reject_list_contacts();
     let bot = start(&fake, &folder).await?;
-    p2_adds(&fake, &p2, ADD_ADA).await?;
+    p2_adds_ada_onboarded(&fake, &p2).await?;
     let secret = age::x25519::Identity::generate();
     let key = secret.to_public().to_string();
     let mut note_to_self = note_to_self_after(&fake, &p2, &format!("menu 6 5 1 {key}")).await?;
@@ -1179,7 +1220,7 @@ async fn a_trade_that_reaches_bb_during_the_timer_read_gets_the_p1_menu_after_th
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     fake.hold_list_contacts();
     let bot = start(&fake, &folder).await?;
-    p2_adds(&fake, &p2, ADD_ADA).await?;
+    p2_adds_ada_onboarded(&fake, &p2).await?;
     let key = age::x25519::Identity::generate().to_public().to_string();
     let mut note_to_self = note_to_self_after(&fake, &p2, &format!("menu 6 5 1 {key}")).await?;
     next_body(&mut note_to_self).await?;
@@ -1214,7 +1255,7 @@ async fn a_trade_that_reaches_bb_during_the_timer_read_gets_the_p1_menu_after_bb
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     fake.hold_list_contacts();
     let bot = start(&fake, &folder).await?;
-    p2_adds(&fake, &p2, ADD_ADA).await?;
+    p2_adds_ada_onboarded(&fake, &p2).await?;
     let key = age::x25519::Identity::generate().to_public().to_string();
     let mut note_to_self = note_to_self_after(&fake, &p2, &format!("menu 6 5 1 {key}")).await?;
     next_body(&mut note_to_self).await?;
@@ -1705,6 +1746,7 @@ async fn an_announcement_whose_file_signal_cli_no_longer_holds_bytes_for_is_drop
     let p2: SignalNumber = P2.parse()?;
     let folder = Folder::fresh();
     ada_bea_and_cid_with_bea_deactivated(&folder, &p2)?;
+    finish_onboarding(&mut desk(&folder)?, &P1.parse()?, CustodyMode::Custody);
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, p2.clone()).await?;
     let clock = FakeClock::new(Time(0));
     let _bot = start_on(&fake, &folder, clock.clone(), NoSpot).await?;

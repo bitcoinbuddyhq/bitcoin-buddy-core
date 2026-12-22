@@ -376,7 +376,7 @@ fn set_up(path: &Path) -> i64 {
         };
         bb.add_p1(p1).expect("it writes").expect("a new P1");
         for text in [
-            "start",
+            "trade",
             "sip",
             "4 years",
             "Bitcoin only",

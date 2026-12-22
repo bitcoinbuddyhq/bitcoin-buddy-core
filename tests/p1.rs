@@ -13,7 +13,7 @@ use bitcoin_buddy::domain::{
     File, Message, NewIntroduction, NewP1, P1, P1Id, SendFile, Sender, SignalNumber,
 };
 use bitcoin_buddy::ports::PriceOracle;
-use onboarded::add_onboarded;
+use onboarded::{add_onboarded, finish_onboarding};
 use rusqlite::Connection;
 use sends::{answer_sends, answer_sends_until};
 use support::Folder;
@@ -674,6 +674,8 @@ fn a_bitcoin_address_from_910000000002_deactivated_at_an_offer_s_address_prompt_
 #[test]
 fn with_910000000002_deactivated_trade_from_910000000001_gets_the_p1_menu() {
     let (_folder, mut bb) = after_910000000002_is_deactivated();
+    let ada = "+910000000001".parse().unwrap();
+    finish_onboarding(&mut bb, &ada, CustodyMode::Custody);
     let reply = send(&mut bb, other("+910000000001"), "trade");
     assert_eq!(reply.as_deref(), Some(P1_MENU));
 }

@@ -115,7 +115,7 @@ impl Chat {
             p1: Sender::Other(number(WREN)),
         };
         chat.walk(&[
-            "start",
+            "trade",
             "sip",
             "4 years",
             "Bitcoin only",

@@ -124,6 +124,6 @@ Left out:
 - A P1 `send_offers` skips because their default trade amount is above every account cap. That P1's rows stay as they were. The seam tests cover it.
 - Offer expiry. It sends, shows, and drops no screen, and `1` on that offer then opens no sale. The seam tests cover it.
 - Sale expiry, the other way a sale ends. No Code item on `main` builds it yet.
-- P2's `menu` and onboarding's `start`. They share `answer_read`, `open_screen`, and `answered` with a wake word, but the model and the replay have only P1s who finished onboarding.
+- P2's `menu`, and a wake word from a P1 who has not finished onboarding, which shows the onboarding step to answer. They share `answer_read`, `open_screen`, and `answered` with a finished P1's wake word, but the model and the replay have only P1s who finished onboarding.
 - A screen that changed under its sender with no new send, such as a list whose record changed. [Menu](../../../docs/spec/menu.md) has its own rule for that.
 - Restore, which empties all four tables in one write, two bots on one database, and disappearing messages.

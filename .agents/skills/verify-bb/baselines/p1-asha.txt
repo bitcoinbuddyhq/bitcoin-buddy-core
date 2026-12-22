@@ -20,8 +20,8 @@ say +910000000000 2
 expect 8/8 Confirm this friend.
 say +910000000000 1
 expect Asha added.
-expect Type start to begin your bitcoin journey.
-say +910000000001 start
+expect Type 'trade' or 'buy' to begin your bitcoin journey.
+say +910000000001 trade
 expect Reply: SIP
 say +910000000001 SIP
 say +910000000001 4 years

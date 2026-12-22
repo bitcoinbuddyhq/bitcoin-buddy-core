@@ -11,7 +11,7 @@ The other paths through Buy: another amount, Change amount, a refused address, a
 - `buy-during-sale`: `trade` shows the open sale's pay screen.
 - `buy-cancel`: the P1's Cancel on the pay screen ends the sale.
 - `buy-cancel-seen-by-p2`: P2's row on a sale the P1 has cancelled says there is no open sale.
-- `buy-not-onboarded`: Buy before `start` asks the P1 to type start.
+- `buy-not-onboarded`: a wake word before onboarding is finished shows the disclaimer to answer, not the P1 menu.
 - `no-sale-price`: no spot: `There is no price now.`.
 - `no-sale-lot`: no open lot: `The lot is not open.`.
 - `no-sale-minimum`: below 1,000: `That is below the default minimum buy of Rs. 1,000.`.
@@ -40,7 +40,7 @@ Preconditions:
 - **Cancel (`buy-cancel`).** `2` gets `You cancelled your sale of Rs. 10,000.` and `trade or buy opens the menu`. P2 receives nothing but the `2` itself. `1` then gets no reply, and `trade` gets the P1 menu. `$B db "select fields from lot_event where kind = 'cancellation';"` prints `{"by":"P1","sale":1}`.
 - **A sale cancelled under P2 (`buy-cancel-seen-by-p2`).** Open the sale again. As P2: `menu`, `1`, `1` gets `Asha — Rs. 10,000`. As Asha, `2` cancels it. P2's `2` gets `There is no open sale.` above the main menu, and records nothing. With P2 on Cancel's confirm instead, P2's `1` gets the same.
 - **Custody (`buy-custody`).** Add `+910000000003` Ravi as in [add-p1c.md](./add-p1c.md) (custody, base premium 3) and onboard him. As Ravi: `buy`, `1`, `2` gets `Rs. 5,000 — 53,418 sats at Rs. 93,60,000 per bitcoin` and `Your premium: 4%`. `1` gets `Pay Rs. 5,000 to p2@upi.` with no address prompt. `$B db "select fields from lot_event where kind = 'sale opened';"` shows his row with `"custody_mode":"custody"` and no `destination`.
-- **Not onboarded (`buy-not-onboarded`).** Add a P1 and, before `start`, send `trade`, then `1`. The P1 gets `Type start to begin your bitcoin journey.` above the P1 menu.
+- **Not onboarded (`buy-not-onboarded`).** Add a P1 and send `trade`. The P1 gets the first disclaimer, `1/5 ...`, ending `Reply: SIP`. `1` ends with no reply, and `buy` gets that disclaimer again.
 - **No open lot (`no-sale-lot`).** On a launch with only [baselines/p1-asha.txt](../baselines/p1-asha.txt) played, so no lot is recorded: as Asha, `trade`, `1`, `3`. She gets `The lot is not open.`, `2. Change amount`, `0. Go back`.
 - **Below minimum (`no-sale-minimum`).** `0` gets Buy's six rows. Then `5`, then `999` gets `That is below the default minimum buy of Rs. 1,000.`, `2. Change amount`, `0. Go back`.
 - **Above the maximum (`no-sale-maximum`).** Play [baselines/lot-1.txt](../baselines/lot-1.txt). As Asha, `0` gets Buy's six rows. Then `5`, then `50001` gets `That is above the maximum available of Rs. 50,000.`, `2. Change amount`, `0. Go back`.

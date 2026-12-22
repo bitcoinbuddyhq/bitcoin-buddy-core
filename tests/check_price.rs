@@ -1,3 +1,4 @@
+mod onboarded;
 mod per_bitcoin;
 mod sends;
 mod support;
@@ -11,6 +12,7 @@ use bitcoin_buddy::domain::lot::Time;
 use bitcoin_buddy::domain::money::Fiat;
 use bitcoin_buddy::domain::{Message, Sender};
 use bitcoin_buddy::ports::PriceOracle;
+use onboarded::add_onboarded;
 use per_bitcoin::per_bitcoin as spot;
 use sends::answer_sends;
 use support::Folder;
@@ -56,11 +58,10 @@ fn send(bb: &mut Bb, oracle: &impl PriceOracle, now: Time, text: &str) -> Option
     answer_sends(bb).pop()
 }
 
-/// Wren added, her welcome sent, and the P1 main menu her screen.
+/// Wren has finished onboarding, and the P1 main menu is her screen.
 fn wren_on_the_p1_main_menu(folder: &Folder, oracle: &impl PriceOracle) -> Bb {
     let mut bb = open(folder);
-    bb.add_p1(wren()).unwrap().unwrap();
-    answer_sends(&mut bb);
+    add_onboarded(&mut bb, wren());
     send(&mut bb, oracle, Time(0), "trade");
     bb
 }

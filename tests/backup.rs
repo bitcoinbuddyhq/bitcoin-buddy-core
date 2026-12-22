@@ -1,3 +1,4 @@
+mod onboarded;
 mod rupee_desk;
 mod sends;
 mod support;
@@ -16,6 +17,7 @@ use bitcoin_buddy::dev::{FakeClock, FakeSignalCli};
 use bitcoin_buddy::domain::lot::{CustodyMode, LotId, LotState, Time};
 use bitcoin_buddy::domain::money::{Fiat, Sats};
 use bitcoin_buddy::domain::{Attachment, Message, NewP1, SendFile, Sender, SignalNumber};
+use onboarded::add_onboarded;
 use rupee_desk::open;
 use rusqlite::Connection;
 use support::Folder;
@@ -55,10 +57,15 @@ const P2_MAIN_MENU: &str = "\
 6. Desk";
 
 const WELCOME: &str = "\
-Ada
-trade or buy opens the menu
-Anything else stays a chat with me
-Type start to begin your bitcoin journey.";
+Hi Ada,
+
+You can now buy bitcoin from me, right here in Signal.
+
+Your base premium is 3%. It drops as you buy more over 30 days.
+
+Reply with the menu numbers, pay in fiat, and I hold your sats until you ask for them. Anything else you type stays a normal chat with me.
+
+Type 'trade' or 'buy' to begin your bitcoin journey.";
 
 const P1_MENU: &str = "\
 1. Buy
@@ -462,11 +469,10 @@ fn a_backup_made_while_a_message_from_p2_is_read_and_not_answered(
     (files.remove(0), secret)
 }
 
-/// P2 has added Ada, and she is on More when the 15:20 backup is made.
+/// Ada has finished onboarding, and she is on More when the 15:20 backup is made.
 fn a_backup_made_while_ada_is_on_more() -> (Vec<u8>, Identity) {
     let (_folder, mut bb, secret) = bb_with_a_backup_sent();
-    bb.add_p1(ada()).unwrap().unwrap();
-    sends::answer_sends(&mut bb);
+    add_onboarded(&mut bb, ada());
     reply(&mut bb, &from_ada(), "trade");
     reply(&mut bb, &from_ada(), "5");
     bb.back_up_now().unwrap();
@@ -907,7 +913,7 @@ fn deactivating_910000000002_the_backup_holder_removes_the_welcome_queued_to_the
 fn a_p1_who_finishes_onboarding_makes_a_backup_fall_due_one_hour_later() {
     let (_folder, mut bb) = bb_with_ada_added_at_1300_and_a_backup_sent();
     for text in [
-        "start",
+        "trade",
         "sip",
         "4 years",
         "Bitcoin only",
@@ -1213,7 +1219,7 @@ async fn the_restored_database_holds_no_text_of_a_welcome_restore_drops() {
     let data = Folder::fresh();
     restore(data.path(), &backup, &secret).await;
     let installed = fs::read(data.path().join("bitcoin-buddy.db")).unwrap();
-    let welcome = "Type start to begin your bitcoin journey.";
+    let welcome = "Type 'trade' or 'buy' to begin your bitcoin journey.";
     assert_eq!(
         (
             holds(&age::decrypt(&secret, &backup).unwrap(), welcome),

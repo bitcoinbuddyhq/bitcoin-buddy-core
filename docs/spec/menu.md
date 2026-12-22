@@ -2,7 +2,7 @@
 
 Signal menus are the only UI ([ADR-0038](../adr/0038-numbered-signal-menus.md)). A screen is a menu, a prompt, or an onboarding step. `trade` and `buy` are wake words. The match is case-insensitive. BB ignores whitespace before and after the text of a message. From a P1, they open the P1 menu. From P2, they are like any other message. They are not a sale.
 
-While no screen is open, a P1 message other than `trade` or `buy` gets no reply. `start` before onboarding is the exception, as in the P1 section below. From a P1, either wake word opens the P1 menu. During an open sale, either word shows that sale. A deactivated P1 and a Signal number that is neither P2 nor a P1 get no reply, as in [P1](p1.md).
+While no screen is open, a P1 message other than `trade` or `buy` gets no reply. From a P1, either wake word opens the P1 menu, or the onboarding step to answer while that P1 has not finished onboarding, as in the P1 section below. During an open sale, either word shows that sale. A deactivated P1 and a Signal number that is neither P2 nor a P1 get no reply, as in [P1](p1.md).
 
 A menu lists numbered rows. When a message shows anything above its rows, a blank line comes before the first row. The rows are the digits the message takes, so `0. Go back` on its own is one, and so are the pay screen's two. The reply is a digit on that menu. `0` is Back. Every menu below a main menu ends with `0. Go back`, which returns to the screen before that menu. The open sale's pay screen is that sale's screen, not a menu below a main menu. On the P1 main menu, Back returns to chat, and the reply is:
 
@@ -115,9 +115,9 @@ When the accept-an-offer command would open a sale, `1` in self-custody prompts 
 
 When the offer has expired, `1` says the offer has expired, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. Nothing is reserved. When the lot has closed at a loss and the offer has not expired, `1` says the lot is closed at a loss, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. Nothing is reserved. When the 24 hours end on that lot, the offer has expired. When the offer has not expired, the lot is not closed at a loss, and the fiat does not fit in the purchase cost left after recovered fiat and reserved fiat or the sats do not fit in the saleable sats, `1` says the fiat or the sats do not fit, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. Nothing is reserved.
 
-The welcome sent when P2 adds a P1 is the display name, then: `trade` or `buy` opens the menu, and anything else stays a chat with P2.
+The welcome sent when P2 adds a P1 greets that P1 by display name, says what BB does, and shows the base premium P2 set. From that P1's custody mode, it says whether the sats go to that P1's wallet or P2 holds them. Its last line asks for a wake word. Its copy is in the seam below.
 
-From Code item `onboarding`, the welcome's last line is `Type start to begin your bitcoin journey.` Until the P1 finishes onboarding ([P1](p1.md)), `start` shows the first step that P1 has not answered, from any screen or none. Each step is its own message, and it shows the reply that answers it. That reply shows the next step. `start` and each reply match as the wake words do. On a step, any other text, `0` and an earlier step's reply included, gets no reply, and the step stays. `trade` or `buy` opens the P1 main menu, and there Buy `1` replies `Type start to begin your bitcoin journey.` and shows that menu. The fifth step's reply finishes onboarding. No screen is open after its reply. After onboarding, `start` is like any other text. The copy of each step is in the seam below.
+From Code item `onboarding`, until the P1 finishes onboarding ([P1](p1.md)), a wake word shows the first step that P1 has not answered, from any screen or none, and that P1 does not reach the P1 main menu. Each step is its own message, and it shows the reply that answers it. That reply shows the next step. Each reply matches as the wake words do. On a step, any other text, `0` and an earlier step's reply included, gets no reply, and the step stays. The fifth step's reply finishes onboarding. No screen is open after its reply, and a wake word then opens the P1 main menu. The copy of each step is in the seam below.
 
 ## P2
 
@@ -286,7 +286,7 @@ A digit means the row its sender was shown. When that row's record no longer all
 
 BB reads a stored screen it does not know, such as one a later BB wrote, as no screen, and tells no one.
 
-BB writes the screen in one write with what the message did, and then sends the reply. From Code item `outbound-queue`, BB skips a sender's messages until signal-cli answers, with a timestamp, the send that shows that sender the screen BB holds for that sender. That send may still wait for its answer, wait behind another send to that sender, or be kept after a network failure ([messaging](messaging.md)). Each skipped message gets no reply and leaves that screen as it was, because its sender may have typed it on an earlier screen. BB cannot tell a tap typed before the screen arrived from one typed after, until signal-cli answers. So a tap in the seconds between delivery and that answer is skipped too, so that a repeated `1` never counts as I've paid. A P1 cannot pay before the pay screen arrives, since it shows the fiat account, so a real I've paid comes after that answer. A skipped tap gets no reply, and its sender can tap again. When BB drops that send after any other rejection, its sender has not seen that screen, so BB goes on skipping that sender's messages. A wake word from a P1 is one exception. It sends that screen again, and BB reads that P1's messages once signal-cli answers it with a timestamp. `start` from a P1 who has not finished onboarding is another. It shows the first step that P1 has not answered, and BB reads that P1's messages once signal-cli answers it with a timestamp. `menu` from P2 is the third. It shows the P2 main menu, and BB reads P2's messages once signal-cli answers that send with a timestamp. A send that does not change the sender's screen, such as an announcement, skips nothing. An offer opens its screen in one write before BB sends it. When BB drops an offer after any other rejection, that offer is not kept. BB holds no screen for that P1 and reads that P1's messages again. When BB stops before signal-cli answers a reply, BB sends that reply again when it starts. A reply that signal-cli rejects for a network failure is sent again ([messaging](messaging.md)). BB sends no other reply again.
+BB writes the screen in one write with what the message did, and then sends the reply. From Code item `outbound-queue`, BB skips a sender's messages until signal-cli answers, with a timestamp, the send that shows that sender the screen BB holds for that sender. That send may still wait for its answer, wait behind another send to that sender, or be kept after a network failure ([messaging](messaging.md)). Each skipped message gets no reply and leaves that screen as it was, because its sender may have typed it on an earlier screen. BB cannot tell a tap typed before the screen arrived from one typed after, until signal-cli answers. So a tap in the seconds between delivery and that answer is skipped too, so that a repeated `1` never counts as I've paid. A P1 cannot pay before the pay screen arrives, since it shows the fiat account, so a real I've paid comes after that answer. A skipped tap gets no reply, and its sender can tap again. When BB drops that send after any other rejection, its sender has not seen that screen, so BB goes on skipping that sender's messages. A wake word from a P1 is one exception. It sends that screen again, or the first step that P1 has not answered while that P1 has not finished onboarding, and BB reads that P1's messages once signal-cli answers it with a timestamp. `menu` from P2 is the other. It shows the P2 main menu, and BB reads P2's messages once signal-cli answers that send with a timestamp. A send that does not change the sender's screen, such as an announcement, skips nothing. An offer opens its screen in one write before BB sends it. When BB drops an offer after any other rejection, that offer is not kept. BB holds no screen for that P1 and reads that P1's messages again. When BB stops before signal-cli answers a reply, BB sends that reply again when it starts. A reply that signal-cli rejects for a network failure is sent again ([messaging](messaging.md)). BB sends no other reply again.
 
 ## Seams
 
@@ -300,7 +300,7 @@ Each Code item lands the screens that call its functions ([ADR-0058](../adr/0058
 | Record a lot's Offered row and its screenshot | `offered-lot` |
 | Friends and Add, with the welcome | `add-p1` |
 | Add's introduction menu and referral share prompt, and a taken nickname | `add-p1c` |
-| The welcome's start line, `start`, the onboarding steps, and Buy before onboarding is finished | `onboarding` |
+| The onboarding steps, and a wake word before onboarding is finished | `onboarding` |
 | Desk, and Desk → Backups with its two prompts, Back up now, and How to make a backup key | `backup` |
 | Open a friend, its list, and a friend's screen | `list-p1s` |
 | A friend's screen → Deactivate | `deactivate-p1` |
@@ -361,28 +361,38 @@ Thanks for securing generational wealth.
 trade or buy opens the menu
 ```
 
-The welcome from adding Ada is exactly:
+The welcome from adding Ada, in custody mode, is exactly:
 
 ```
-Ada
-trade or buy opens the menu
-Anything else stays a chat with me
+Hi Ada,
+
+You can now buy bitcoin from me, right here in Signal.
+
+Your base premium is 3%. It drops as you buy more over 30 days.
+
+Reply with the menu numbers, pay in fiat, and I hold your sats until you ask for them. Anything else you type stays a normal chat with me.
+
+Type 'trade' or 'buy' to begin your bitcoin journey.
 ```
 
-With Code item `onboarding`, the welcome from adding Ada, in custody mode, is exactly:
+Standing alone, the welcome from adding Bea, in self-custody, is exactly:
 
 ```
-Ada
-trade or buy opens the menu
-Anything else stays a chat with me
-Type start to begin your bitcoin journey.
+Hi Bea,
+
+You can now buy bitcoin from me, right here in Signal.
+
+Your base premium is 5%. It drops as you buy more over 30 days.
+
+Reply with the menu numbers, pay in fiat, and your sats go to your wallet. Anything else you type stays a normal chat with me.
+
+Type 'trade' or 'buy' to begin your bitcoin journey.
 ```
 
-Ada's `START` shows:
+Ada's `start` gets no reply. Ada's `TRADE` shows:
 
 ```
 Ada, welcome to bitcoin.
-Governments would rather you didn't hold it. Five things before your first buy.
 
 1/5 Buy the same amount every month (a SIP). Don't time the market: buying low to sell high usually ends the other way round.
 Reply: SIP
@@ -395,7 +405,7 @@ Reply: SIP
 Reply: 4 years
 ```
 
-`SIP` gets no reply, and the second step stays. `trade` shows the P1 main menu, and `1` replies `Type start to begin your bitcoin journey.` and shows that menu. `start` shows the second step again. `4 years` shows:
+`SIP` gets no reply, and the second step stays. `start` gets no reply. `buy` shows the second step again. `4 years` shows:
 
 ```
 3/5 Bitcoin, not crypto. Other coins are gambling. Retiring early is a long-term hope, not a promise.
@@ -422,7 +432,7 @@ Reply: You hold it
 You're set. trade or buy opens the menu. Anything else stays a chat with me.
 ```
 
-Ada has finished onboarding. `start` then gets no reply. `trade` shows the P1 main menu, and with spot 8,000,000 per bitcoin, `1` shows Buy in place of `Type start to begin your bitcoin journey.`
+Ada has finished onboarding. `trade` shows the P1 main menu, and with spot 8,000,000 per bitcoin, `1` shows Buy.
 
 Standing alone, Bea, in self-custody, at the fourth step, sends `Signal only`, and the reply is:
 
@@ -433,7 +443,7 @@ Reply: I hold it
 
 `I hold it` finishes onboarding.
 
-Standing alone, signal-cli rejects the second step that Ada's `sip` shows, and BB drops it. Ada's `start` shows the second step.
+Standing alone, signal-cli rejects the second step that Ada's `sip` shows, and BB drops it. Ada's `trade` shows the second step.
 
 An offer to that worked P1 shows `1` Accept and `0` Back, with screenshot `rate.png`, and does not wait for a wake word:
 

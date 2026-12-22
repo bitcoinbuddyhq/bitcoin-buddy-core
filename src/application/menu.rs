@@ -10,7 +10,7 @@ mod open_sales;
 mod payouts;
 mod purchases;
 
-use super::{START_LINE, SpotSource};
+use super::SpotSource;
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
 use crate::domain::currency::Currency;
 use crate::domain::fiat_account::FiatAccountId;
@@ -413,14 +413,13 @@ pub(super) fn answer(
                 file: None,
             }
         }
-        ActiveSender::P1(onboarding) if !skipping || is_wake(text) || is_start(text) => {
+        ActiveSender::P1(onboarding) if !skipping || is_wake(text) => {
             let screen =
                 stored.and_then(|stored| P1Screen::from_stored(stored, onboarding.as_ref()));
-            let answer = match (skipping, onboarding.as_ref()) {
-                (false, onboarding) => p1(screen, text, onboarding, number, write, oracle, clock)?,
-                (true, _) if is_wake(text) => P1Answer::shows(screen.unwrap_or(P1Screen::Main)),
-                (true, Some(onboarding)) => P1Answer::shows(P1Screen::Step(onboarding)),
-                (true, None) => return Ok(stays()),
+            let answer = match &onboarding {
+                Some(onboarding) if is_wake(text) => P1Answer::shows(P1Screen::Step(onboarding)),
+                None if skipping => P1Answer::shows(screen.unwrap_or(P1Screen::Main)),
+                _ => p1(screen, text, number, write, oracle, clock)?,
             };
             if let (Some(step), Some(onboarding)) = (answer.answered, &onboarding) {
                 write.answered_step(onboarding.p1, step, now)?;
@@ -497,12 +496,9 @@ fn p2(
     })
 }
 
-/// `onboarding` is the sender's record while that P1 has not finished onboarding. A finished P1
-/// has none.
 fn p1<'a>(
     screen: Option<P1Screen<'a>>,
     text: &str,
-    onboarding: Option<&'a Onboarding>,
     number: &SignalNumber,
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
@@ -511,11 +507,6 @@ fn p1<'a>(
     if is_wake(text) {
         let pay = buy::open_sale_screen(number, write)?;
         return Ok(P1Answer::shows(pay.map_or(P1Screen::Main, P1Screen::Buy)));
-    }
-    if let Some(onboarding) = onboarding
-        && is_start(text)
-    {
-        return Ok(P1Answer::shows(P1Screen::Step(onboarding)));
     }
     Ok(match (screen.clone(), text) {
         (Some(P1Screen::Step(onboarding)), _) if onboarding::answers(onboarding, text) => {
@@ -528,9 +519,6 @@ fn p1<'a>(
                 reply: Some(Reply::Text(reply)),
                 answered: Some(onboarding.step),
             }
-        }
-        (Some(P1Screen::Main), "1") if onboarding.is_some() => {
-            P1Answer::replies(screen, ScreenText::new(START_LINE, P1_MAIN_MENU))
         }
         (Some(P1Screen::Main), "0") => P1Answer::replies(None, ScreenText::new(BACK_REPLY, "")),
         (Some(P1Screen::Main), "1") => buy::open(number, write, oracle)?,
@@ -600,10 +588,6 @@ fn spot_line(spot: FiatPerBitcoin, currency: Currency) -> String {
 
 fn is_wake(text: &str) -> bool {
     text.eq_ignore_ascii_case("trade") || text.eq_ignore_ascii_case("buy")
-}
-
-fn is_start(text: &str) -> bool {
-    text.eq_ignore_ascii_case("start")
 }
 
 fn is_menu(text: &str) -> bool {

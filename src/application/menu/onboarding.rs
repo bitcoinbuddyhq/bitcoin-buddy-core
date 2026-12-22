@@ -72,11 +72,7 @@ pub(super) fn step(onboarding: &Onboarding, step: OnboardingStep) -> ScreenText 
     let Disclaimer { text, reply } = disclaimer(step, onboarding.custody_mode);
     let body = format!("{}/5 {text}\nReply: {reply}", step.number());
     let message = match step {
-        First => format!(
-            "{}, welcome to bitcoin.\nGovernments would rather you didn't hold it. Five things \
-            before your first buy.\n\n{body}",
-            onboarding.display_name
-        ),
+        First => format!("{}, welcome to bitcoin.\n\n{body}", onboarding.display_name),
         Second | Third | Fourth | Fifth => body,
     };
     ScreenText::new(message, "")

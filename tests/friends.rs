@@ -15,6 +15,7 @@ use support::Folder;
 
 const P2: &str = "+910000000000";
 const ADA: &str = "+910000000001";
+const BEA: &str = "+910000000002";
 const CID: &str = "+910000000003";
 
 const P2_MAIN_MENU: &str = "\
@@ -90,16 +91,37 @@ Custody mode: custody
 0. Go back";
 
 const WELCOME: &str = "\
-Ada
-trade or buy opens the menu
-Anything else stays a chat with me
-Type start to begin your bitcoin journey.";
+Hi Ada,
+
+You can now buy bitcoin from me, right here in Signal.
+
+Your base premium is 3%. It drops as you buy more over 30 days.
+
+Reply with the menu numbers, pay in fiat, and I hold your sats until you ask for them. Anything else you type stays a normal chat with me.
+
+Type 'trade' or 'buy' to begin your bitcoin journey.";
+
+const BEA_S_WELCOME: &str = "\
+Hi Bea,
+
+You can now buy bitcoin from me, right here in Signal.
+
+Your base premium is 5%. It drops as you buy more over 30 days.
+
+Reply with the menu numbers, pay in fiat, and your sats go to your wallet. Anything else you type stays a normal chat with me.
+
+Type 'trade' or 'buy' to begin your bitcoin journey.";
 
 const CID_S_WELCOME: &str = "\
-Cid
-trade or buy opens the menu
-Anything else stays a chat with me
-Type start to begin your bitcoin journey.";
+Hi Cid,
+
+You can now buy bitcoin from me, right here in Signal.
+
+Your base premium is 3%. It drops as you buy more over 30 days.
+
+Reply with the menu numbers, pay in fiat, and I hold your sats until you ask for them. Anything else you type stays a normal chat with me.
+
+Type 'trade' or 'buy' to begin your bitcoin journey.";
 
 const TO_FRIENDS: &str = "menu 4";
 const TO_THE_SIGNAL_NUMBER_PROMPT: &str = "menu 4 1";
@@ -436,6 +458,15 @@ fn confirm_queues_the_welcome_to_ada_and_replies_north_added_then_friends() {
         answer_sends_with_recipients(&mut bb),
         [(ADA.to_owned(), WELCOME.to_owned()), (P2.to_owned(), added)]
     );
+}
+
+#[test]
+fn confirm_for_bea_in_self_custody_queues_a_welcome_with_her_base_premium_and_her_wallet() {
+    let (_folder, mut bb) = bb_at("menu 4 1 +910000000002 Bea East 5 2 5000 2");
+    bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
+    let welcome = answer_sends_with_recipients(&mut bb).swap_remove(0);
+    assert_eq!(welcome, (BEA.to_owned(), BEA_S_WELCOME.to_owned()));
 }
 
 #[test]

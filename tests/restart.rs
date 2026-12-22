@@ -294,7 +294,7 @@ fn ada_on_the_second_onboarding_step_sees_the_third_for_4_years_after_a_restart(
     let mut bb = open(&folder);
     bb.add_p1(ada()).unwrap().unwrap();
     answer_sends(&mut bb);
-    send(&mut bb, &p1, "start");
+    send(&mut bb, &p1, "trade");
     send(&mut bb, &p1, "sip");
 
     let mut bb = restart(bb, &folder);

@@ -18,7 +18,7 @@ use crate::adapters::sqlite::{self, ActiveSender, Database, SendId, Write};
 use crate::domain::currency::Currency;
 use crate::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use crate::domain::lot::{
-    ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, PayoutOutput,
+    CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, PayoutOutput,
     PayoutTransaction, Recorded, Screenshot, Time,
 };
 use crate::domain::minimum_buy::DefaultMinimumBuy;
@@ -183,7 +183,8 @@ impl<E: ElectrumRpc> Bb<E> {
     ///
     /// BB skips a sender's message while signal-cli has not answered, with a timestamp, the send
     /// that shows that sender the screen BB holds. A skipped message gets no reply and leaves that
-    /// screen, except a P1's wake word, which sends that screen again, and P2's `menu`.
+    /// screen, except P2's `menu` and a P1's wake word, which sends that screen again, or the
+    /// onboarding step to answer.
     ///
     /// A screen that needs spot reads the kept spot at `now`, or fetches spot from `oracle` in
     /// that message's write (ADR-0080). A date a screen shows is on the phone's calendar that
@@ -1080,7 +1081,7 @@ fn add_p1(write: &mut Write<'_>, p1: &P1, now: Time) -> Result<Option<P1Id>, sql
         return Ok(None);
     }
     let id = write.add_p1(p1, now)?;
-    write.queue(&p1.signal_number, &welcome(&p1.display_name), None)?;
+    write.queue(&p1.signal_number, &welcome(p1), None)?;
     Ok(Some(id))
 }
 
@@ -1152,12 +1153,23 @@ fn nickname_taken(write: &Write<'_>, nickname: &str) -> Result<bool, sqlite::Err
         .any(|(_, p1)| p1.nickname.to_lowercase() == nickname))
 }
 
-/// The welcome's last line, and the line Buy replies before the P1 finishes onboarding.
-const START_LINE: &str = "Type start to begin your bitcoin journey.";
-
-fn welcome(display_name: &str) -> String {
+fn welcome(p1: &P1) -> String {
+    let P1 {
+        display_name,
+        base_premium,
+        ..
+    } = p1;
+    let sats = match p1.custody_mode {
+        CustodyMode::Custody => "I hold your sats until you ask for them",
+        CustodyMode::SelfCustody => "your sats go to your wallet",
+    };
     format!(
-        "{display_name}\ntrade or buy opens the menu\nAnything else stays a chat with me\n\
-        {START_LINE}"
+        "Hi {display_name},\n\n\
+        You can now buy bitcoin from me, right here in Signal.\n\n\
+        Your base premium is {}. It drops as you buy more over 30 days.\n\n\
+        Reply with the menu numbers, pay in fiat, and {sats}. Anything else you type stays a \
+        normal chat with me.\n\n\
+        Type 'trade' or 'buy' to begin your bitcoin journey.",
+        base_premium.get(),
     )
 }

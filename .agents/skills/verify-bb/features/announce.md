@@ -16,7 +16,7 @@ P2 sends one message to every P1 who is not deactivated, from Friends, then Anno
 
 Preconditions:
 
-- [baselines/p1-asha.txt](../baselines/p1-asha.txt) played, plus a second P1 who is added and not yet onboarded, such as Ravi from [add-p1c.md](./add-p1c.md) before his `start`.
+- [baselines/p1-asha.txt](../baselines/p1-asha.txt) played, plus a second P1 who is added and not yet onboarded, such as Ravi from [add-p1c.md](./add-p1c.md) before his first `trade`.
 - Both P1 terminals are open (`listen`).
 
 - **Message.** As P2: `menu`, `4`, `3`. P2 gets `1/3 Enter the announcement.` and `0. Go back`. `Desk opens at 10.` gets `2/3 Add a file? You can skip it.`, `1. Enter`, `2. Skip`, `0. Go back`.

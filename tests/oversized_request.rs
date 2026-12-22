@@ -114,7 +114,7 @@ impl<O: PriceOracle> Chat<O> {
             p1: sender,
         };
         chat.walk(&[
-            "start",
+            "trade",
             "sip",
             "4 years",
             "Bitcoin only",
