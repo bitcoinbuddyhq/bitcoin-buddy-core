@@ -3,18 +3,22 @@ mod announce;
 use serde_json::{Map, Value, json};
 
 use super::{
-    NOT_ACCEPTED, TO_BE_IMPLEMENTED, above_maximum_buy, below_default_minimum_buy, number, row,
+    CONFIRM_ROWS, GO_BACK, NOT_ACCEPTED, ScreenText, TO_BE_IMPLEMENTED, YES_OR_NO_ROWS,
+    above_maximum_buy, below_default_minimum_buy, number, percent_without_a_sign, row,
+    typed_signal_number,
 };
 use crate::adapters::sqlite::{Error, Write};
 use crate::application::currency::examples;
-use crate::application::{Deactivation, add_p1, deactivate_p1, nickname_taken};
+use crate::application::{
+    Deactivation, add_p1, counted_friends, deactivate_p1, nickname_taken, recipients,
+};
 use crate::domain::currency::Currency;
 use crate::domain::lot::{CustodyMode, Time};
 use crate::domain::minimum_buy::DefaultMinimumBuy;
 use crate::domain::money::{Fiat, Percent};
 use crate::domain::{
-    BasePremium, DefaultTradeAmount, File, Introduction, NotADefaultTradeAmount, P1, P1Id,
-    P1Setting, ReferralShare, SignalNumber,
+    BasePremium, BasePremiumRange, DefaultTradeAmount, File, Introduction, NotADefaultTradeAmount,
+    P1, P1Id, P1Setting, ReferralShare, SignalNumber,
 };
 
 const ROWS: &str = "\
@@ -29,14 +33,7 @@ const FRIEND_ROWS: &str = "\
 3. SIP
 4. Base premium";
 
-const INTRODUCTION_MENU: &str = "\
-5/8 Add the friend who introduced them? You can skip it.
-1. Enter
-2. Skip
-0. Go back";
-
-const CUSTODY_MODE_MENU: &str = "\
-7/8 Choose the custody mode.
+const CUSTODY_MODE_ROWS: &str = "\
 1. Custody (You hold sats on their behalf)
 2. Self-custody (You send to their wallet)
 0. Go back";
@@ -125,8 +122,17 @@ enum Next {
     Add(P1),
 }
 
-pub(super) fn open() -> (Screen, String) {
-    (Screen(State::Friends), ROWS.to_owned())
+pub(super) fn open(write: &Write<'_>) -> Result<(Screen, ScreenText), Error> {
+    Ok((Screen(State::Friends), friends(write)?))
+}
+
+pub(super) fn count(write: &Write<'_>) -> Result<usize, Error> {
+    Ok(recipients(write)?.len())
+}
+
+fn friends(write: &Write<'_>) -> Result<ScreenText, Error> {
+    let total = format!("Total friends: {}", count(write)?);
+    Ok(ScreenText::new(total, ROWS))
 }
 
 impl Screen {
@@ -136,7 +142,7 @@ impl Screen {
         files: &[File],
         write: &mut Write<'_>,
         now: Time,
-    ) -> Result<Option<(Self, String)>, Error> {
+    ) -> Result<Option<(Self, ScreenText)>, Error> {
         let to_be_implemented = || Some(TO_BE_IMPLEMENTED.to_owned());
         let (above, state) = match (self.0, text) {
             (State::Friends, "0") => return Ok(None),
@@ -179,7 +185,8 @@ impl Screen {
                 None => (None, State::OpenAFriend),
             },
             (State::Prompt(id, prompt), _) => {
-                match prompt.parse(text, write.default_minimum_buy()?) {
+                let minimum = write.default_minimum_buy()?;
+                match prompt.parse(text, minimum, write.base_premium_range()?) {
                     Ok(setting) => {
                         write.set_p1(id, setting, now)?;
                         let set = format!("{} set.", prompt.name());
@@ -198,8 +205,19 @@ impl Screen {
                     (Some(NOT_ACCEPTED.to_owned()), State::Announce(step))
                 }
                 announce::Next::Announce(announcement, file) => {
-                    crate::application::announce(write, &announcement, file.as_ref(), now)?;
-                    (Some("Announced.".to_owned()), State::Friends)
+                    let line = match crate::application::announce(
+                        write,
+                        &announcement,
+                        file.as_ref(),
+                        now,
+                    )? {
+                        0 => "There is no friend to announce to.".to_owned(),
+                        count => format!(
+                            "Sending to {}. The result comes when the last one is done.",
+                            counted_friends(count)
+                        ),
+                    };
+                    (Some(line), State::Friends)
                 }
             },
             (State::Add(step), _) => match step.answer(text, write)? {
@@ -217,7 +235,7 @@ impl Screen {
         };
         let (state, screen) = show(state, write)?;
         let reply = match above {
-            Some(line) => format!("{line}\n{screen}"),
+            Some(line) => screen.below(&line),
             None => screen,
         };
         Ok(Some((Self(state), reply)))
@@ -255,21 +273,23 @@ impl Screen {
     }
 }
 
-fn show(state: State, write: &Write<'_>) -> Result<(State, String), Error> {
+fn show(state: State, write: &Write<'_>) -> Result<(State, ScreenText), Error> {
     let currency = write.desk_currency()?;
     let screen = match &state {
-        State::Friends => ROWS.to_owned(),
+        State::Friends => friends(write)?,
         State::OpenAFriend => open_a_friend(&write.p1s()?),
         State::Friend(id) => match friend(write, *id)? {
             Some(p1) => friend_screen(&p1, currency),
             None => return show(State::OpenAFriend, write),
         },
         State::Deactivate(id) => match friend(write, *id)? {
-            Some(p1) => format!("Deactivate {}?\n1. Confirm\n0. Go back", p1.nickname),
+            Some(p1) => ScreenText::new(format!("Deactivate {}?", p1.nickname), CONFIRM_ROWS),
             None => return show(State::OpenAFriend, write),
         },
-        State::Prompt(_, prompt) => prompt.show(currency),
-        State::Add(step) => step.show(currency),
+        State::Prompt(_, prompt) => {
+            ScreenText::new(prompt.text(currency, write.base_premium_range()?), GO_BACK)
+        }
+        State::Add(step) => step.show(currency, write.base_premium_range()?),
         State::Announce(step) => step.show(write)?,
     };
     Ok((state, screen))
@@ -301,26 +321,41 @@ impl Prompt {
     }
 
     /// Add shows it after its step number.
-    fn show(self, currency: Currency) -> String {
+    fn text(self, currency: Currency, range: BasePremiumRange) -> String {
         match self {
             Self::DefaultTradeAmount => {
                 let like = examples(currency).fiat_amount;
-                format!("Enter the default trade amount, like {like}.\n0. Go back")
+                format!("Enter the default trade amount, like {like}.")
             }
             Self::BasePremium => {
-                "Enter the base premium as a number from 1 to 5, like 3.\n0. Go back".to_owned()
+                let three = Percent::hundredths(300);
+                let like = if range.contains(three) {
+                    three
+                } else {
+                    range.lowest()
+                };
+                let [lowest, highest, like] =
+                    [range.lowest(), range.highest(), like].map(without_a_percent_sign);
+                format!(
+                    "Enter the base premium as a number from {lowest} to {highest}, like {like}."
+                )
             }
         }
     }
 
     /// The value `text` sets, or the line above the repeated prompt. Add's parsers, so both
     /// refuse alike.
-    fn parse(self, text: &str, minimum: DefaultMinimumBuy) -> Result<P1Setting, String> {
+    fn parse(
+        self,
+        text: &str,
+        minimum: DefaultMinimumBuy,
+        range: BasePremiumRange,
+    ) -> Result<P1Setting, String> {
         match self {
             Self::DefaultTradeAmount => {
                 default_trade_amount(text, minimum).map(P1Setting::DefaultTradeAmount)
             }
-            Self::BasePremium => base_premium(text)
+            Self::BasePremium => base_premium(text, range)
                 .map(P1Setting::BasePremium)
                 .ok_or_else(|| NOT_ACCEPTED.to_owned()),
         }
@@ -336,7 +371,7 @@ const fn is_a_p1c(p1: &P1) -> bool {
     p1.introduction.is_some()
 }
 
-fn open_a_friend(p1s: &[(P1Id, P1)]) -> String {
+fn open_a_friend(p1s: &[(P1Id, P1)]) -> ScreenText {
     let rows = p1s.iter().zip(1..).map(|((_, p1), row)| {
         let referral_share = p1
             .introduction
@@ -347,15 +382,15 @@ fn open_a_friend(p1s: &[(P1Id, P1)]) -> String {
         let base_premium = p1.base_premium.get();
         let deactivated = if p1.deactivated { ", deactivated" } else { "" };
         format!(
-            "\n{row}. {}, base premium {base_premium}{referral_share}{deactivated}",
+            "{row}. {}, base premium {base_premium}{referral_share}{deactivated}\n",
             p1.nickname
         )
     });
-    let rows: String = rows.collect();
-    format!("Choose the friend to open.{rows}\n0. Go back")
+    let rows = rows.collect::<String>() + GO_BACK;
+    ScreenText::new("Choose the friend to open.", rows)
 }
 
-fn friend_screen(p1: &P1, currency: Currency) -> String {
+fn friend_screen(p1: &P1, currency: Currency) -> ScreenText {
     let referral_share = if is_a_p1c(p1) {
         "\n5. Referral share"
     } else {
@@ -366,23 +401,21 @@ fn friend_screen(p1: &P1, currency: Currency) -> String {
     } else {
         ""
     };
-    format!(
+    let above = format!(
         "Nickname: {}\n\
          Display name: {}\n\
          Signal number: {}\n\
          Base premium: {}\n\
          Default trade amount: {}\n\
-         Custody mode: {}{status}\n\
-         \n\
-         {FRIEND_ROWS}{referral_share}\n\
-         0. Go back",
+         Custody mode: {}{status}",
         p1.nickname,
         p1.display_name,
         p1.signal_number,
         p1.base_premium.get(),
         currency.show(p1.default_trade_amount.get()),
         p1.custody_mode,
-    )
+    );
+    ScreenText::new(above, format!("{FRIEND_ROWS}{referral_share}\n{GO_BACK}"))
 }
 
 impl Step {
@@ -416,18 +449,20 @@ impl Step {
             (Self::BasePremium(names), "0") => {
                 Self::Nickname(names.signal_number, names.display_name)
             }
-            (Self::BasePremium(names), _) => match base_premium(text) {
-                Some(base_premium) => Self::IntroductionMenu(Profile {
-                    names,
-                    base_premium,
-                }),
-                None => {
-                    return Ok(Next::Rejected(
-                        Self::BasePremium(names),
-                        NOT_ACCEPTED.to_owned(),
-                    ));
+            (Self::BasePremium(names), _) => {
+                match base_premium(text, write.base_premium_range()?) {
+                    Some(base_premium) => Self::IntroductionMenu(Profile {
+                        names,
+                        base_premium,
+                    }),
+                    None => {
+                        return Ok(Next::Rejected(
+                            Self::BasePremium(names),
+                            NOT_ACCEPTED.to_owned(),
+                        ));
+                    }
                 }
-            },
+            }
             (Self::IntroductionMenu(profile), "0") => Self::BasePremium(profile.names),
             (Self::IntroductionMenu(profile), "1") | (Self::ReferralShare(profile, _), "0") => {
                 let friends = friend_list(write)?;
@@ -486,29 +521,36 @@ impl Step {
         }))
     }
 
-    fn show(&self, currency: Currency) -> String {
+    fn show(&self, currency: Currency, range: BasePremiumRange) -> ScreenText {
         let prompt = match self {
-            Self::SignalNumber => "1/8 Enter the Signal number, with the country code.",
+            Self::SignalNumber => {
+                let like = examples(currency).signal_number;
+                &format!("1/8 Enter the Signal number, with the country code, like {like}.")
+            }
             Self::DisplayName(_) => "2/8 Enter the display name. They see this name.",
             Self::Nickname(..) => "3/8 Enter the nickname. Only you see this name.",
-            Self::BasePremium(_) => {
-                return format!("4/8 {}", Prompt::BasePremium.show(currency));
-            }
+            Self::BasePremium(_) => &format!("4/8 {}", Prompt::BasePremium.text(currency, range)),
             Self::ReferralShare(..) => "5/8 Enter the referral share, from 0% to 100%, like 50%.",
             Self::DefaultTradeAmount(..) => {
-                return format!("6/8 {}", Prompt::DefaultTradeAmount.show(currency));
+                &format!("6/8 {}", Prompt::DefaultTradeAmount.text(currency, range))
             }
-            Self::IntroductionMenu(_) => return INTRODUCTION_MENU.to_owned(),
-            Self::FriendList(_, friends) => {
+            Self::IntroductionMenu(profile) => {
+                let ask = format!("5/8 Did anyone refer {}?", profile.names.nickname);
+                return ScreenText::new(ask, YES_OR_NO_ROWS);
+            }
+            Self::FriendList(profile, friends) => {
                 let rows = friends.iter().zip(1..);
-                let rows = rows.map(|(friend, row)| format!("\n{row}. {}", friend.nickname));
-                let rows: String = rows.collect();
-                return format!("5/8 Choose the friend who introduced them.{rows}\n0. Go back");
+                let rows = rows.map(|(friend, row)| format!("{row}. {}\n", friend.nickname));
+                let rows = rows.collect::<String>() + GO_BACK;
+                let ask = format!("5/8 Who referred {}?", profile.names.nickname);
+                return ScreenText::new(ask, rows);
             }
-            Self::CustodyMode(_) => return CUSTODY_MODE_MENU.to_owned(),
+            Self::CustodyMode(_) => {
+                return ScreenText::new("7/8 Choose the custody mode.", CUSTODY_MODE_ROWS);
+            }
             Self::Confirm(terms, custody_mode) => return confirm(terms, *custody_mode, currency),
         };
-        format!("{prompt}\n0. Go back")
+        ScreenText::new(prompt, GO_BACK)
     }
 
     fn stored(&self) -> String {
@@ -596,11 +638,11 @@ impl Step {
         let profile = || {
             Some(Profile {
                 names: names()?,
-                base_premium: text("base_premium")?
-                    .parse::<Percent>()
-                    .ok()?
-                    .try_into()
-                    .ok()?,
+                base_premium: BasePremium::new(
+                    text("base_premium")?.parse().ok()?,
+                    BasePremiumRange::widest(),
+                )
+                .ok()?,
             })
         };
         let friend = |friend: &Value| {
@@ -655,6 +697,7 @@ const ALREADY_A_FRIEND: &str = "That Signal number is already a friend.";
 const NICKNAME_TAKEN: &str = "That nickname is already taken.";
 
 fn signal_number(text: &str) -> Result<SignalNumber, String> {
+    let text = typed_signal_number(text);
     if let Some(rest) = text.strip_prefix("+91")
         && !(rest.len() == 10 && rest.bytes().all(|byte| byte.is_ascii_digit()))
     {
@@ -674,11 +717,12 @@ fn friend_list(write: &Write<'_>) -> Result<Vec<Friend>, Error> {
     Ok(friends)
 }
 
-fn base_premium(text: &str) -> Option<BasePremium> {
-    if text.contains('%') {
-        return None;
-    }
-    text.parse::<Percent>().ok()?.try_into().ok()
+fn base_premium(text: &str, range: BasePremiumRange) -> Option<BasePremium> {
+    BasePremium::new(percent_without_a_sign(text)?, range).ok()
+}
+
+fn without_a_percent_sign(percent: Percent) -> String {
+    percent.to_string().trim_end_matches('%').to_owned()
 }
 
 fn referral_share(text: &str) -> Option<ReferralShare> {
@@ -719,7 +763,7 @@ fn p1(terms: Terms, custody_mode: CustodyMode) -> P1 {
     }
 }
 
-fn confirm(terms: &Terms, custody_mode: CustodyMode, currency: Currency) -> String {
+fn confirm(terms: &Terms, custody_mode: CustodyMode, currency: Currency) -> ScreenText {
     let Profile {
         names,
         base_premium,
@@ -734,7 +778,7 @@ fn confirm(terms: &Terms, custody_mode: CustodyMode, currency: Currency) -> Stri
             )
         },
     );
-    format!(
+    let above = format!(
         "8/8 Confirm this friend.\n\
          Signal number: {}\n\
          Display name: {}\n\
@@ -742,13 +786,12 @@ fn confirm(terms: &Terms, custody_mode: CustodyMode, currency: Currency) -> Stri
          Base premium: {}\n\
          {introduction}\n\
          Default trade amount: {}\n\
-         Custody mode: {custody_mode}\n\
-         1. Confirm\n\
-         0. Go back",
+         Custody mode: {custody_mode}",
         names.signal_number,
         names.display_name,
         names.nickname,
         base_premium.get(),
         currency.show(terms.default_trade_amount.get()),
-    )
+    );
+    ScreenText::new(above, CONFIRM_ROWS)
 }

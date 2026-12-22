@@ -32,6 +32,7 @@ Saleable sats: 1,066,666
 Open sales: 0
 Reserved fiat: Rs. 0
 Purchase cost left: Rs. 80,000
+
 0. Go back";
 
 const DESK: &str = "\
@@ -40,6 +41,7 @@ const DESK: &str = "\
 3. Wallet
 4. Phone
 5. Backups
+6. Base premium range
 0. Go back";
 
 const AFTER_THE_30_DAYS: Time = Time(31 * 24 * 60 * 60 * 1_000);
@@ -177,7 +179,7 @@ fn status_at_8000000(
          Saleable sats: {saleable_sats}\n\
          Open sales: {open_sales}\n\
          Reserved fiat: {reserved_fiat}\n\
-         Purchase cost left: {purchase_cost_left}\n\
+         Purchase cost left: {purchase_cost_left}\n\n\
          0. Go back"
     )
 }

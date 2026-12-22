@@ -12,7 +12,6 @@ use bitcoin_buddy::domain::lot::{
     CustodyMode, ExternalSale, LotId, LotState, Offering, Recorded, Screenshot, Sending, Time,
 };
 use bitcoin_buddy::domain::money::Fiat;
-use bitcoin_buddy::domain::pricing::Priced;
 use bitcoin_buddy::domain::{File, Message, NewIntroduction, NewP1, Sender, SignalNumber};
 use bitcoin_buddy::ports::PriceOracle;
 use per_bitcoin::per_bitcoin as spot;
@@ -32,84 +31,111 @@ const AT_1500_ON_2_OCTOBER_2026: i64 = 1_790_933_400_000;
 const AT_1500_ON_1_NOVEMBER_2026: i64 = 1_793_525_400_000;
 
 const BUY_1: &str = "\
-Rs. 2,500 — 29,205 sats at Rs. 85,60,000 per bitcoin
+Amount: Rs. 2,500
+You receive: 29,205 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 85,60,000 per bitcoin
 Your premium: 7%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
 const ADDRESS_PROMPT: &str = "\
 Enter your bitcoin address.
+
 0. Go back";
 
 const NOT_ACCEPTED_AT_THE_ADDRESS_PROMPT: &str = "\
 That was not accepted.
 Enter your bitcoin address.
+
 0. Go back";
 
 const PAY_2500: &str = "\
 Pay Rs. 2,500 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel";
 
 const PAY_46480: &str = "\
 Pay Rs. 46,480 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel";
 
 const PAY_1000: &str = "\
 Pay Rs. 1,000 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel";
 
 const OTHER_AMOUNT_46480_AT_SPOT_10000000: &str = "\
-Rs. 46,480 — 448,000 sats at Rs. 1,03,75,000 per bitcoin
+Amount: Rs. 46,480
+You receive: 448,000 sats
+Spot: Rs. 1,00,00,000 per bitcoin
+Your price: Rs. 1,03,75,000 per bitcoin
 Your premium: 3.75%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
 const OTHER_AMOUNT_46480: &str = "\
-Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
+Amount: Rs. 46,480
+You receive: 560,000 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 83,00,000 per bitcoin
 Your premium: 3.75%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
 const OTHER_AMOUNT_46480_AFTER_A_PURCHASE_OF_10000: &str = "\
-Rs. 46,480 — 561,352 sats at Rs. 82,80,000 per bitcoin
+Amount: Rs. 46,480
+You receive: 561,352 sats
+Spot: Rs. 80,00,000 per bitcoin
+Your price: Rs. 82,80,000 per bitcoin
 Your premium: 3.5%
+
 1. Confirm
 2. Change amount
 0. Go back";
 
-const LOT_NOT_OPEN: &str = "\
-The lot is not open.
+const CANNOT_FILL: &str = "\
+I can't fill this right now. Try a smaller amount, or check back later.
+
 2. Change amount
 0. Go back";
 
 const SATS_NOT_AVAILABLE: &str = "\
 Sats are not available for sale now.
+
 0. Go back";
 
-const ADD_LIQUIDITY: &str =
-    "Sats are not available for sale now. Add liquidity by recording an open lot.";
+const WREN_WANTS_2500: &str =
+    "Wren wants to buy Rs. 2,500, and no lot is open. Record an open lot in Inventory.";
+
+const WREN_WANTS_10000: &str =
+    "Wren wants to buy Rs. 10,000, and no lot is open. Record an open lot in Inventory.";
 
 const NO_PRICE: &str = "\
 There is no price now.
+
 2. Change amount
 0. Go back";
 
 const P2_MAIN_MENU_WITH_ONE_OPEN_SALE: &str = "\
 1. Open sales (1)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (1)
+4. Friends (1)
 5. Reports
 6. Desk";
 
 const SIGNAL_NUMBER_PROMPT: &str =
-    "1/8 Enter the Signal number, with the country code.\n0. Go back";
+    "1/8 Enter the Signal number, with the country code, like +91 00000 00000.\n\n0. Go back";
 
 fn wren_in_custody() -> NewP1 {
     NewP1 {
@@ -208,7 +234,7 @@ impl<O: PriceOracle> Chat<O> {
             p1: sender,
         };
         chat.walk(&[
-            "start",
+            "trade",
             "sip",
             "4 years",
             "Bitcoin only",
@@ -233,6 +259,20 @@ impl<O: PriceOracle> Chat<O> {
             .receive(&message, &FakeClock::new(now), &self.oracle)
             .unwrap();
         answer_sends(&mut self.bb).pop()
+    }
+
+    fn sends(&mut self, text: &str) -> Vec<(String, String)> {
+        let message = Message {
+            sender: self.p1.clone(),
+            text: Some(text.to_owned()),
+            files: vec![],
+        };
+        self.bb
+            .receive(&message, &FakeClock::new(Time(0)), &self.oracle)
+            .unwrap();
+        let mut sends = answer_sends_with_recipients(&mut self.bb);
+        sends.sort();
+        sends
     }
 
     fn walk(&mut self, texts: &[&str]) {
@@ -340,9 +380,8 @@ fn premium_and_price(outcome: Option<&SaleOutcome>) -> (String, Option<u64>) {
     let Some(SaleOutcome::Opened { priced, .. }) = outcome else {
         panic!("no sale opened: {outcome:?}");
     };
-    let Priced { premium, price, .. } = priced;
-    let price = price.whole_per_bitcoin().map(Fiat::get);
-    (premium.to_string(), price)
+    let price = priced.price().whole_per_bitcoin().map(Fiat::get);
+    (priced.premium.to_string(), price)
 }
 
 fn states(chat: &Chat<FixedSpot>) -> Vec<LotState> {
@@ -773,8 +812,37 @@ fn the_pay_screen_is_the_open_sale_s_pay_screen_after_bb_stops_and_starts_again(
     assert_eq!(chat.send("0").as_deref(), Some(PAY_46480));
 }
 
+fn with_no_lot_and_p2_known(folder: &Folder) -> Chat<FixedSpot> {
+    let oracle = FixedSpot::new(Some(spot(8_000_000)));
+    let mut chat = Chat::on_the_p1_main_menu(folder, oracle, wren());
+    chat.p2_sends("menu");
+    chat.send("1");
+    chat
+}
+
 #[test]
-fn with_one_offered_lot_and_no_open_lot_other_amount_2500_says_the_lot_is_not_open() {
+fn with_no_lot_buy_3_says_bb_cannot_fill_it_and_tells_p2_that_wren_wants_10000() {
+    let folder = Folder::fresh();
+    let mut chat = with_no_lot_and_p2_known(&folder);
+    assert_eq!(
+        chat.sends("3"),
+        [
+            (P2.to_owned(), WREN_WANTS_10000.to_owned()),
+            (WREN.to_owned(), CANNOT_FILL.to_owned())
+        ]
+    );
+}
+
+#[test]
+fn a_digit_that_repeats_that_screen_sends_p2_nothing() {
+    let folder = Folder::fresh();
+    let mut chat = with_no_lot_and_p2_known(&folder);
+    chat.sends("3");
+    assert_eq!(chat.sends("1"), [(WREN.to_owned(), CANNOT_FILL.to_owned())]);
+}
+
+#[test]
+fn with_one_offered_lot_and_no_open_lot_other_amount_2500_says_bb_cannot_fill_it() {
     let folder = Folder::fresh();
     let oracle = FixedSpot::new(Some(spot(8_000_000)));
     let mut chat = Chat::on_the_p1_main_menu(&folder, oracle, wren());
@@ -784,7 +852,7 @@ fn with_one_offered_lot_and_no_open_lot_other_amount_2500_says_the_lot_is_not_op
     let reply = chat.send("2500");
     assert_eq!(
         (reply.as_deref(), chat.reserved_fiat()),
-        (Some(LOT_NOT_OPEN), vec![0])
+        (Some(CANNOT_FILL), vec![0])
     );
 }
 
@@ -800,30 +868,19 @@ fn two_offered_lots(folder: &Folder) -> Chat<FixedSpot> {
 }
 
 #[test]
-fn with_two_offered_lots_and_no_open_lot_other_amount_2500_says_sats_are_not_available_and_tells_p2_to_add_liquidity_leaving_p2_s_screen()
+fn with_two_offered_lots_and_no_open_lot_other_amount_2500_says_bb_cannot_fill_it_and_tells_p2_leaving_p2_s_screen()
  {
     let folder = Folder::fresh();
     let mut chat = two_offered_lots(&folder);
-    let message = Message {
-        sender: chat.p1.clone(),
-        text: Some("2500".to_owned()),
-        files: vec![],
-    };
-    chat.bb
-        .receive(&message, &FakeClock::new(Time(0)), &chat.oracle)
-        .unwrap();
-    let sends = answer_sends_with_recipients(&mut chat.bb);
-    let to = |number: &str| {
-        let sends = sends.iter().filter(|(to, _)| to == number);
-        sends.map(|(_, body)| body.clone()).collect::<Vec<_>>()
-    };
-    let (to_wren, to_p2) = (to(WREN), to(P2));
+    let sends = chat.sends("2500");
     let p2_screen = chat.p2_sends("1");
     assert_eq!(
-        (to_wren, to_p2, p2_screen.as_deref(), chat.reserved_fiat()),
+        (sends, p2_screen.as_deref(), chat.reserved_fiat()),
         (
-            vec![SATS_NOT_AVAILABLE.to_owned()],
-            vec![ADD_LIQUIDITY.to_owned()],
+            vec![
+                (P2.to_owned(), WREN_WANTS_2500.to_owned()),
+                (WREN.to_owned(), CANNOT_FILL.to_owned())
+            ],
             Some(SIGNAL_NUMBER_PROMPT),
             vec![0, 0]
         )

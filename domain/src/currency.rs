@@ -19,8 +19,6 @@ struct Figures {
     lowest_default_minimum_buy: u64,
     maximum_buy: u64,
     buy_amounts: [u64; 4],
-    /// Where the volume adjustments +1%, 0, and −0.25% start, and the last trailing buy volume
-    /// that is −0.25%.
     volume_adjustment_bounds: [u64; 4],
     lowest_price: FiatPerBitcoin,
     highest_price: FiatPerBitcoin,

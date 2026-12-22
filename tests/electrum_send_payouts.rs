@@ -215,7 +215,7 @@ fn a_batch_not_acknowledged_when_cid_s_sale_expires_is_still_on_payouts_and_ackn
         ),
         (
             LotState::Open,
-            Some("Choose the payout batch to open.\n1. Lot 1 — 560,000 sats\n0. Go back"),
+            Some("Choose the payout batch to open.\n\n1. Lot 1 — 560,000 sats\n0. Go back"),
             true,
             LotState::Open
         )

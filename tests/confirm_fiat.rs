@@ -12,12 +12,24 @@ use sends::answer_sends_with_recipients;
 const CID: &str = "+910000000012";
 
 const RECEIVED_FROM_WREN: &str = "\
-I received your Rs. 46,480. Your 560,000 sats go to your address in my next payout.
-trade or buy opens the menu";
+✅ I received your Rs. 46,480.
 
-const RECEIVED_FROM_CID: &str = "\
-I received your Rs. 33,520. I'm holding your 320,000 sats for you.
-trade or buy opens the menu";
+Your 560,000 sats go out in my next payout, to:
+bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh
+
+You'll get a message when they are sent.";
+
+const CID_S_PURCHASE_COMPLETE: &str = "\
+✅ Purchase complete.
+
+Amount: Rs. 33,520
+Bitcoin: 320,000 sats
+Held by: me, until you ask for it
+
+30-day volume: Rs. 33,520
+Rs. 16,481 more now drops your premium to 4.5%.
+
+“The more bitcoin we buy, the less politicians matter.”";
 
 const P1_MENU: &str = "\
 1. Buy
@@ -27,23 +39,40 @@ const P1_MENU: &str = "\
 5. More
 0. Back to chat";
 
+const DID_WREN_S_FIAT_ARRIVE: &str = "\
+Did Rs. 46,480 from Wren arrive?
+
+2. Confirm
+0. Go back";
+
+const WREN_S_SALE: &str = "\
+Wren — Rs. 46,480
+Fiat account: p2-lot@fixture
+
+1. Confirm fiat
+2. Cancel
+0. Go back";
+
 const WREN_S_SALE_CONFIRMED_ON_P2_MAIN: &str = "\
 Wren's sale of Rs. 46,480 confirmed.
+
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (1)
+4. Friends (1)
 5. Reports
 6. Desk";
 
 const WREN_S_SALE_CONFIRMED_ON_OPEN_SALES: &str = "\
 Wren's sale of Rs. 46,480 confirmed.
 Choose the sale to open.
+
 1. Cid — Rs. 33,520
 0. Go back";
 
 const OPEN_SALES_WITH_CID_S: &str = "\
 Choose the sale to open.
+
 1. Cid — Rs. 33,520
 0. Go back";
 
@@ -51,6 +80,12 @@ const BOTH_SALES: [&str; 2] = ["p1_opens_sale", "p1c_opens_sale"];
 const BOTH_ACCEPTED_OFFERS: [&str; 2] = ["accept_p1_offer", "accept_p1c_offer"];
 
 impl Desk {
+    fn with_p2_asked_whether_wren_s_fiat_arrived(given: &str) -> Self {
+        let mut desk = Self::with_p2_on_wren_s_sale_of(given);
+        desk.p2("1");
+        desk
+    }
+
     fn recovered_and_reserved_fiat(&self) -> (u64, u64) {
         let lot = self.lot();
         (lot.recovered_fiat().get(), lot.reserved_fiat().get())
@@ -129,9 +164,56 @@ fn a_second_confirm_fiat_of_a_sale_records_nothing_and_tells_no_one() {
 }
 
 #[test]
-fn p2_s_1_on_wren_s_sale_confirms_its_fiat_and_replies_that_above_the_p2_main_menu() {
+fn p2_s_1_on_wren_s_sale_asks_whether_the_fiat_arrived_confirms_nothing_and_sends_wren_nothing() {
     let mut desk = Desk::with_p2_on_wren_s_sale_of("p1_sale_open");
-    let reply = desk.p2("1");
+    let sends = desk.sends(P2, "1");
+    assert_eq!(
+        (sends, desk.recovered_and_reserved_fiat()),
+        (vec![sent(P2, DID_WREN_S_FIAT_ARRIVE)], (0, 46_480))
+    );
+}
+
+#[test]
+fn asked_whether_wren_s_fiat_arrived_1_9_and_abc_each_ask_again_and_confirm_nothing() {
+    let mut desk = Desk::with_p2_asked_whether_wren_s_fiat_arrived("p1_sale_open");
+    let replies = ["1", "9", "abc"].map(|text| desk.p2(text));
+    assert_eq!(
+        (
+            replies.each_ref().map(Option::as_deref),
+            desk.recovered_and_reserved_fiat()
+        ),
+        ([Some(DID_WREN_S_FIAT_ARRIVE); 3], (0, 46_480))
+    );
+}
+
+#[test]
+fn asked_whether_wren_s_fiat_arrived_0_shows_that_sale_and_confirms_nothing() {
+    let mut desk = Desk::with_p2_asked_whether_wren_s_fiat_arrived("p1_sale_open");
+    let reply = desk.p2("0");
+    assert_eq!(
+        (reply.as_deref(), desk.recovered_and_reserved_fiat()),
+        (Some(WREN_S_SALE), (0, 46_480))
+    );
+}
+
+#[test]
+fn p2_s_1_sent_twice_on_the_alert_asks_whether_the_fiat_arrived_and_confirms_nothing() {
+    let mut desk = Desk::with_wren_on_the_pay_screen_of("p1_sale_open");
+    desk.wren("1");
+    let replies = ["1", "1"].map(|text| desk.p2(text));
+    assert_eq!(
+        (
+            replies.each_ref().map(Option::as_deref),
+            desk.recovered_and_reserved_fiat()
+        ),
+        ([Some(DID_WREN_S_FIAT_ARRIVE); 2], (0, 46_480))
+    );
+}
+
+#[test]
+fn p2_s_2_on_the_confirm_confirms_wren_s_fiat_and_replies_that_above_the_p2_main_menu() {
+    let mut desk = Desk::with_p2_asked_whether_wren_s_fiat_arrived("p1_sale_open");
+    let reply = desk.p2("2");
     assert_eq!(
         (reply.as_deref(), desk.recovered_and_reserved_fiat()),
         (Some(WREN_S_SALE_CONFIRMED_ON_P2_MAIN), (46_480, 0))
@@ -139,28 +221,26 @@ fn p2_s_1_on_wren_s_sale_confirms_its_fiat_and_replies_that_above_the_p2_main_me
 }
 
 #[test]
-fn p2_s_1_on_wren_s_sale_tells_wren_the_fiat_arrived_and_where_the_sats_go() {
-    let mut desk = Desk::with_p2_on_wren_s_sale_of("p1_sale_open");
-    let sends = desk.sends(P2, "1");
+fn p2_s_2_on_the_confirm_tells_wren_the_fiat_arrived_and_where_the_sats_go() {
+    let mut desk = Desk::with_p2_asked_whether_wren_s_fiat_arrived("p1_sale_open");
+    let sends = desk.sends(P2, "2");
     assert_eq!(last_to(WREN, sends).as_deref(), Some(RECEIVED_FROM_WREN));
 }
 
 #[test]
 fn after_p2_confirms_wren_s_1_gets_no_reply_and_buy_shows_the_p1_menu() {
-    let mut desk = Desk::with_p2_on_wren_s_sale_of("p1_sale_open");
-    desk.p2("1");
+    let mut desk = Desk::with_p2_asked_whether_wren_s_fiat_arrived("p1_sale_open");
+    desk.p2("2");
     let sends = ["1", "buy"].map(|text| desk.sends(WREN, text));
     assert_eq!(sends, [vec![], vec![sent(WREN, P1_MENU)]]);
 }
 
 #[test]
-fn after_i_ve_paid_p2_s_1_on_wren_s_sale_does_the_same_and_tells_wren_the_same() {
+fn p2_s_1_then_2_on_the_alert_confirm_wren_s_fiat_and_tell_wren_the_same() {
     let mut desk = Desk::with_wren_on_the_pay_screen_of("p1_sale_open");
     desk.wren("1");
-    for text in ["1", "1"] {
-        desk.p2(text);
-    }
-    let sends = desk.sends(P2, "1");
+    desk.p2("1");
+    let sends = desk.sends(P2, "2");
     assert_eq!(
         (sends, desk.recovered_and_reserved_fiat()),
         (
@@ -174,11 +254,11 @@ fn after_i_ve_paid_p2_s_1_on_wren_s_sale_does_the_same_and_tells_wren_the_same()
 }
 
 #[test]
-fn with_cid_s_sale_open_too_p2_s_1_on_wren_s_sale_replies_above_open_sales_with_cid_s_and_sends_cid_nothing()
+fn with_cid_s_sale_open_too_p2_s_2_on_the_confirm_replies_above_open_sales_with_cid_s_and_sends_cid_nothing()
  {
-    let mut desk = Desk::with_p2_on_wren_s_sale_of("both_sales_open");
+    let mut desk = Desk::with_p2_asked_whether_wren_s_fiat_arrived("both_sales_open");
     assert_eq!(
-        desk.sends(P2, "1"),
+        desk.sends(P2, "2"),
         [
             sent(WREN, RECEIVED_FROM_WREN),
             sent(P2, WREN_S_SALE_CONFIRMED_ON_OPEN_SALES)
@@ -187,12 +267,16 @@ fn with_cid_s_sale_open_too_p2_s_1_on_wren_s_sale_replies_above_open_sales_with_
 }
 
 #[test]
-fn p2_s_1_on_cid_s_sale_then_tells_cid_in_custody_that_p2_holds_the_sats() {
-    let mut desk = Desk::with_p2_on_wren_s_sale_of("both_sales_open");
-    desk.p2("1");
-    desk.p2("1");
-    let sends = desk.sends(P2, "1");
-    assert_eq!(last_to(CID, sends).as_deref(), Some(RECEIVED_FROM_CID));
+fn p2_s_2_on_the_confirm_for_cid_s_sale_then_sends_cid_in_custody_the_purchase_complete_message() {
+    let mut desk = Desk::with_p2_asked_whether_wren_s_fiat_arrived("both_sales_open");
+    for text in ["2", "1", "1"] {
+        desk.p2(text);
+    }
+    let sends = desk.sends(P2, "2");
+    assert_eq!(
+        last_to(CID, sends).as_deref(),
+        Some(CID_S_PURCHASE_COMPLETE)
+    );
 }
 
 #[test]
@@ -208,11 +292,23 @@ fn once_wren_cancels_the_sale_p2_is_on_with_cid_s_open_1_confirms_nothing_and_sh
 }
 
 #[test]
-fn p2_s_1_on_wren_s_sale_drops_the_pay_screen_wren_s_buy_queued_again() {
-    let mut desk = Desk::with_p2_on_wren_s_sale_of("p1_sale_open");
+fn once_wren_cancels_the_sale_p2_is_asked_to_confirm_with_cid_s_open_2_confirms_nothing_and_shows_open_sales_with_cid_s()
+ {
+    let mut desk = Desk::with_p2_asked_whether_wren_s_fiat_arrived("both_sales_open");
+    desk.wren("2");
+    let reply = desk.p2("2");
+    assert_eq!(
+        (reply.as_deref(), desk.lot().recovered_fiat().get()),
+        (Some(OPEN_SALES_WITH_CID_S), 0)
+    );
+}
+
+#[test]
+fn p2_s_2_on_the_confirm_drops_the_pay_screen_wren_s_buy_queued_again() {
+    let mut desk = Desk::with_p2_asked_whether_wren_s_fiat_arrived("p1_sale_open");
     desk.receive(WREN, "buy");
     assert_eq!(
-        desk.sends(P2, "1"),
+        desk.sends(P2, "2"),
         [
             sent(WREN, RECEIVED_FROM_WREN),
             sent(P2, WREN_S_SALE_CONFIRMED_ON_P2_MAIN)
@@ -221,10 +317,10 @@ fn p2_s_1_on_wren_s_sale_drops_the_pay_screen_wren_s_buy_queued_again() {
 }
 
 #[test]
-fn after_a_restart_p2_s_1_on_wren_s_sale_confirms_its_fiat_with_the_same_replies() {
-    let desk = Desk::with_p2_on_wren_s_sale_of("p1_sale_open");
+fn after_a_restart_p2_s_2_on_the_confirm_confirms_wren_s_fiat_with_the_same_replies() {
+    let desk = Desk::with_p2_asked_whether_wren_s_fiat_arrived("p1_sale_open");
     let mut desk = desk.restart();
-    let sends = desk.sends(P2, "1");
+    let sends = desk.sends(P2, "2");
     assert_eq!(
         (sends, desk.recovered_and_reserved_fiat()),
         (
@@ -239,8 +335,8 @@ fn after_a_restart_p2_s_1_on_wren_s_sale_confirms_its_fiat_with_the_same_replies
 
 #[test]
 fn after_p2_confirms_wren_s_sale_and_a_restart_wren_s_1_gets_no_reply() {
-    let mut desk = Desk::with_p2_on_wren_s_sale_of("p1_sale_open");
-    desk.p2("1");
+    let mut desk = Desk::with_p2_asked_whether_wren_s_fiat_arrived("p1_sale_open");
+    desk.p2("2");
     let mut desk = desk.restart();
     assert_eq!(desk.wren("1"), None);
 }

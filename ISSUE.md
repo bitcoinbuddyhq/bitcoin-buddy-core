@@ -91,7 +91,9 @@ BB skips a sender's messages until signal-cli answers the send that shows that s
 
 An offer opens its screen without that P1 asking, so one tap is enough there. A P1 types `1` for Buy on the P1 main menu, and an offer to that P1 goes out before the `1` reaches BB. Once signal-cli answers the offer's send, BB reads that `1` on the offer. In custody mode it accepts an offer that P1 has not seen, which opens a sale and reserves its fiat. In self-custody it shows the address prompt, and nothing is reserved.
 
-P2 can repeat a tap too. P2 taps `1` to open the first sale in Open sales, and taps it again before that sale's screen reaches the phone. The second `1` is Confirm fiat there, which has no confirm, so it confirms fiat for a sale P2 only meant to open and tells that P1 it arrived. BB has no command that undoes it. A repeated `2` cancels nothing, because Cancel shows a confirm ([menu](docs/spec/menu.md)). A `1` meant for Confirm fiat can still land on that confirm, if P2 sends it before the confirm reaches the phone.
+P2's alert that a P1 marked I've paid opens that sale the same way, when P2 is on the P2 main menu. P2 types `1` for Open sales there, and the alert goes out before that `1` reaches BB. Once signal-cli answers the alert, BB reads that `1` as Confirm fiat. A `1` that P2 repeats to open the first sale in Open sales is Confirm fiat too. Neither confirms fiat, because Confirm fiat first asks whether that fiat arrived, and only `2` answers yes ([menu](docs/spec/menu.md)). A `2` that P2 sends before that question reaches the phone, such as for the second sale in Open sales, still confirms fiat P2 has not checked. No command undoes it, and in self-custody the next payout batch pays that P1's sats.
+
+A repeated `2` on a sale cancels nothing, because Cancel shows a confirm ([menu](docs/spec/menu.md)). A `1` meant for Confirm fiat can still land on that confirm, if P2 sends it before the confirm reaches the phone.
 
 Acknowledge can record a fee P2 did not mean to record too. Its Confirm is `2`, so a repeated `1` records nothing ([menu](docs/spec/menu.md)). A late `2` meant for an earlier confirm can still land on a newer one, for another payout batch or another on-chain fee, before the phone has it. No command changes the fee that BB then records.
 
@@ -139,7 +141,7 @@ Not settled:
 
 Settle this before Code item `publish-binary`.
 
-Bitcoin nodes do not relay an output that is too small, and Bitcoin Core's limit is at most 546 sats for the common address types. A send-now external sale takes 546 sats or more for that reason. No spec states a least for the custody-reserve payout ([payouts](docs/spec/payouts.md)). It is that small when an acquisition fee of 300 sats is the only thing in it, or a send-later final sale of 200 sats. With the plugin off, P2 cannot broadcast it. With the plugin on, Electrum 4.8.1 signs it, as a run on 200 sats showed. BB then records it as sent and broadcasts it every hour, and it never confirms. The lot can lock, because P2 can acknowledge a payout that was not broadcast.
+Bitcoin nodes do not relay an output that is too small. Bitcoin Core's limit depends on the address type, from 294 sats for a `bc1q` address with one key to 546 sats for an address that starts with `1`. A send-now external sale takes 546 sats or more for that reason. No spec states a least for the custody-reserve payout ([payouts](docs/spec/payouts.md)). It is that small when an acquisition fee of 200 sats is the only thing in it, or a send-later final sale of 200 sats. Below its address type's limit, P2 cannot broadcast it with the plugin off. With the plugin on, Electrum 4.8.1 signs it, as a run on 200 sats showed. BB then records it as sent and broadcasts it every hour, and it never confirms. The lot can lock, because P2 can acknowledge a payout that was not broadcast.
 
 Not settled:
 
@@ -193,8 +195,6 @@ BB removes some queued sends that a later change makes wrong, such as a pay scre
 
 - A P1 gets the offers on two offered lots, one after the other, and can accept only the second.
 - After P2 changes the backup holder, BB keeps trying to send the queued backup to the old one. The new one gets a backup only after the old send leaves the queue, or after BB restarts.
-
-The first PR 21 note below has the same cause.
 
 Proposal: each queued send records what it is for, and a change that makes it wrong removes it. An offer on a second lot does not make the first one wrong, because that P1 is owed both. 28 decides how a P1 can accept either.
 
@@ -251,7 +251,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 ## PR 21
 
-- [`outbound.rs:131`](src/adapters/sqlite/outbound.rs): A cancel or a fiat confirmation finds that P1's unsent pay screens by recipient and text, so it also drops an unsent announcement whose text is exactly that pay screen. A column on `outbound` that names the screen a send shows would tell them apart. Codex.
 - [`buy.rs:148`](src/application/menu/buy.rs): A `1` or `2` that a P1 sent on a cancelled sale's pay screen can arrive after the pay screen of that P1's next sale. It then marks I've paid on the next sale, or cancels it. BB reads a digit on the screen its sender has now, and `Message` carries no time. The delivery receipt that 24 proposes does not stop it. CodeRabbit.
 
 ## PR 31
@@ -345,15 +344,30 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 Code item `electrum-rpc` builds what these describe.
 
 - [`electrum-plugin.md:31`](docs/spec/electrum-plugin.md): The text on a start with no answer says each due payout stays due. A restored lot's payout is returned instead, as Payout send says. Codex.
-- [`electrum-plugin.md:143`](docs/spec/electrum-plugin.md): The case sends payouts in the order their lots were recorded, so it passes if BB adds transactions by lot and not in the order it recorded them. `payout.rs` goes by lot today. Codex.
+- [`electrum-plugin.md:145`](docs/spec/electrum-plugin.md): The case sends payouts in the order their lots were recorded, so it passes if BB adds transactions by lot and not in the order it recorded them. `payout.rs` goes by lot today. Codex.
 - [`payouts.md:17`](docs/spec/payouts.md): No case acknowledges a sent payout after P2 turns the plugin off, which omits the fee. Grok.
 - [`electrum-plugin.md:47`](docs/spec/electrum-plugin.md): When P2 replaces a payout with a transaction that spends only some of its coins, a later payout can spend the rest. If the replacement then disappears, only one of the two payouts can confirm. Electrum's own fee bump and cancel keep every coin. CodeRabbit.
 - [`electrum-plugin.md:3`](docs/spec/electrum-plugin.md): The opening line says P2 completes every payout by hand while the plugin is off, and leaves out a payout BB already sent. Grok.
-- [`electrum-plugin.md:151`](docs/spec/electrum-plugin.md): No case answers `get_tx_status` of a transaction that a payout spends from with an error other than `Transaction not in wallet.`, or with no answer. Gemini.
-- [`menu.md:1847`](docs/spec/menu.md): Turn off names a payout by its lot and sats, so it cannot tell two batches of the same sats on one lot apart. Codex and Grok.
-- [`menu.md:1853`](docs/spec/menu.md): The case sends its three payouts in lot order, so it passes if Turn off goes by lot and not in the order BB recorded them. Gemini.
-- [`menu.md:1839`](docs/spec/menu.md): No case turns the plugin off a second time while a sent payout is recorded. Gemini.
+- [`electrum-plugin.md:153`](docs/spec/electrum-plugin.md): No case answers `get_tx_status` of a transaction that a payout spends from with an error other than `Transaction not in wallet.`, or with no answer. Gemini.
+- [`menu.md:2038`](docs/spec/menu.md): Turn off names a payout by its lot and sats, so it cannot tell two batches of the same sats on one lot apart. Codex and Grok.
+- [`menu.md:2044`](docs/spec/menu.md): The case sends its three payouts in lot order, so it passes if Turn off goes by lot and not in the order BB recorded them. Gemini.
+- [`menu.md:2030`](docs/spec/menu.md): No case turns the plugin off a second time while a sent payout is recorded. Gemini.
 - [`messaging.md:39`](docs/spec/messaging.md): The spec does not say which wins at the next development start, the saved setting or `--deposit-address`. Grok.
+- [`electrum-plugin.md:19`](docs/spec/electrum-plugin.md): Turn off asks about each sent payout in turn, with 5 seconds for each answer and no limit on the whole. A daemon that answers slowly keeps BB from other messages. CodeRabbit.
+
+## PR 48
+
+- [`p1.md:71`](docs/spec/p1.md): The spec says P2 gets an announcement's result once. BB queues it once, and P2 can get it twice when BB stops before it reads signal-cli's answer, as [messaging](docs/spec/messaging.md) says of every send. Codex.
+- [`payout.rs:165`](src/application/payout.rs): With the plugin on, a P1 is told that the sats are sent when the daemon signs the batch. When the daemon then rejects the broadcast, the network has no such transaction until an hourly broadcast succeeds. Codex.
+- [`sale.md:91`](docs/spec/sale.md): Oversized request says BB reports the sats that the maximum available buys. When that amount is the maximum buy, BB names the maximum buy and no sats, as [menu](docs/spec/menu.md) says. Codex.
+- [`check-price.md:7`](.agents/skills/verify-bb/features/check-price.md): `price-spot` says the reply has three lines. It has four. Grok.
+- [`purchase.rs:33`](src/application/purchase.rs): Sayings follow the times at which P2 confirmed. When the phone's clock goes back between two confirmations for one P1, both messages end with the first saying. Codex.
+- [`bot.rs:89`](src/bot.rs): When P2 deactivates a P1 while signal-cli reads back the file of that P1's announcement copy, the copy still leaves. The bot does not ask BB again before it posts a send whose file is ready. The result counts that copy as neither sent nor failed. Codex.
+- [`purchase.rs:91`](src/application/purchase.rs): The receipt of a self-custody P1 says a message comes when the sats are sent. A P1 whom P2 deactivates before then gets none, as [payouts](docs/spec/payouts.md) says. Codex.
+- [`messaging.md:140`](docs/spec/messaging.md): The refused announcement file's exact reply leaves out the blank line before `0. Go back`. Codex.
+- [`currency.md:194`](docs/spec/currency.md): `1001` on a dollar desk has a blank line before its rows, and the case says the rows are on the lines below. Gemini.
+- [`SKILL.md:62`](.agents/skills/verify-bb/SKILL.md): The list of tables leaves out `announcement_copy`. Gemini.
+- [`dollar_desk.rs:415`](tests/dollar_desk.rs): The comment on `purchases_row_of_100_confirmed_at` is above another test. Gemini.
 
 ## PR 49
 

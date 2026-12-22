@@ -122,19 +122,29 @@ impl Write<'_> {
         Ok(())
     }
 
-    pub(crate) fn dequeue(&mut self, send: SendId) -> Result<(), Error> {
-        self.transaction
+    /// A send that already left the queue has no answer to record.
+    pub(crate) fn dequeue_answered(&mut self, send: SendId, accepted: bool) -> Result<(), Error> {
+        let dequeued = self
+            .transaction
             .execute("DELETE FROM outbound WHERE id = ?1", (send.0,))?;
+        if dequeued == 1 {
+            self.transaction.execute(
+                "UPDATE announcement_copy SET accepted = ?2 WHERE send = ?1",
+                (send.0, accepted),
+            )?;
+        }
         Ok(())
     }
 
-    pub(crate) fn dequeue_each(
+    pub(crate) fn dequeue_each_but_an_announcement(
         &mut self,
         recipient: &SignalNumber,
         body: &str,
     ) -> Result<(), Error> {
         self.transaction.execute(
-            "DELETE FROM outbound WHERE recipient = ?1 AND body = ?2",
+            "DELETE FROM outbound
+            WHERE recipient = ?1 AND body = ?2
+                AND id NOT IN (SELECT send FROM announcement_copy)",
             (recipient.as_str(), body),
         )?;
         Ok(())

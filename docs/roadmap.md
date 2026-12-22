@@ -16,7 +16,7 @@ One behavior per section. Name the seam.
 
 1. P2 records an inventory lot. Specified in [`inventory.md`](spec/inventory.md).
 2. P2 adds a P1. Specified in [`p1.md`](spec/p1.md).
-3. P2 sets one P1's default trade amount or base premium. Specified in [`p1.md`](spec/p1.md).
+3. P2 sets one P1's default trade amount or base premium, or the base premium range. Specified in [`p1.md`](spec/p1.md).
 4. P2 deactivates a P1 only when that P1 has no open sale. Specified in [`p1.md`](spec/p1.md).
 5. P2 lists P1s. Specified in [`p1.md`](spec/p1.md).
 6. P2 announces to every P1 who is not deactivated. Specified in [`p1.md`](spec/p1.md).
@@ -51,7 +51,7 @@ One behavior per section. Name the seam.
 35. A sale or an external sale on a split lot is on one of its fiat accounts, within that account's cap. Specified in [`fiat-account.md`](spec/fiat-account.md). See [ADR-0078](adr/0078-a-sale-names-the-fiat-account-it-pays.md).
 36. A sale or an external sale on a slot lot takes one free payment slot for its exact fiat. Specified in [`fiat-account.md`](spec/fiat-account.md).
 37. A new P1 finishes onboarding before BB offers Buy or sends an offer. Specified in [`p1.md`](spec/p1.md) and [`offer.md`](spec/offer.md).
-38. P2 picks the desk currency, rupees or US dollars, with the first message on a fresh desk. Specified in [`currency.md`](spec/currency.md). See [ADR-0083](adr/0083-one-currency-per-desk.md).
+38. P2 picks the desk currency, rupees or US dollars, with the first message on a fresh desk, and is then asked for the default minimum buy and the base premium range. Specified in [`currency.md`](spec/currency.md). See [ADR-0083](adr/0083-one-currency-per-desk.md).
 
 ### 3. Transport specs
 
@@ -83,7 +83,7 @@ The P1 menu is first. signal-cli on loopback and its fake follow it ([ADR-0063](
 7. `outbound-queue`: Put BB's replies on the outbound queue in the SQLite file, with the clock driver that releases it. The bot reads each message while a send waits, a send rejected for a network failure goes again, and BB skips a sender's messages until signal-cli answers the send that shows that sender's screen. Specified in [`messaging.md`](spec/messaging.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md). See [ADR-0070](adr/0070-one-clock-driver-reads-what-is-due-from-the-records.md).
 8. `add-p1`: Add a P1 with no introduction. Friends lands with it. Its welcome goes on the outbound queue. Specified in [`p1.md`](spec/p1.md), [`menu.md`](spec/menu.md), and [`messaging.md`](spec/messaging.md).
 9. `add-p1c`: Add a P1C, with Add's introduction menu and referral share. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
-10. `onboarding`: Before Buy, a new P1 replies to each onboarding disclaimer. The welcome asks for `start`, which begins it. Specified in [`p1.md`](spec/p1.md), [`menu.md`](spec/menu.md), and [`offer.md`](spec/offer.md).
+10. `onboarding`: Before Buy, a new P1 replies to each onboarding disclaimer. The welcome asks for a wake word, which begins it. Specified in [`p1.md`](spec/p1.md), [`menu.md`](spec/menu.md), and [`offer.md`](spec/offer.md).
 11. `backup`: P2 sets the backup key and the backup holder in Desk → Backups and asks for a backup. BB sends it to the backup holder, encrypted to the backup key, or sends a reminder when either is not set. Desk and its Backups row land with it. Specified in [`backup.md`](spec/backup.md), [`menu.md`](spec/menu.md), and [`messaging.md`](spec/messaging.md). See [ADR-0065](adr/0065-send-backups-to-a-backup-holder.md).
 12. `restore`: Restore a backup on a phone with `bitcoin-buddy restore`. Specified in [`backup.md`](spec/backup.md), [`lot.md`](spec/lot.md), and [`messaging.md`](spec/messaging.md). See [ADR-0065](adr/0065-send-backups-to-a-backup-holder.md) and [ADR-0067](adr/0067-a-restored-lot-pays-by-hand.md).
 13. `backup-schedule`: A backup falls due one hour after a change and seven days after the latest one, a rejected backup goes again in an hour, and a due backup goes at once after a restart. Specified in [`backup.md`](spec/backup.md), [`messaging.md`](spec/messaging.md), and [`clock.md`](spec/clock.md).
@@ -100,7 +100,7 @@ The P1 menu is first. signal-cli on loopback and its fake follow it ([ADR-0063](
 24. `lot-closing`: Move the lot to closing. Specified in [`lot.md`](spec/lot.md), [`sale.md`](spec/sale.md), and [`external-sale.md`](spec/external-sale.md).
 25. `settlement-pending`: Move the lot to settlement pending when the purchase cost is recovered. Specified in [`lot.md`](spec/lot.md) and [`external-sale.md`](spec/external-sale.md).
 26. `oversized-request`: Reject an oversized request. Specified in [`sale.md`](spec/sale.md) and [`menu.md`](spec/menu.md).
-27. `default-trade-amount`: Set one P1's default trade amount or base premium. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
+27. `default-trade-amount`: Set one P1's default trade amount or base premium, or the base premium range. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
 28. `announce`: Announce to every P1 who is not deactivated. Specified in [`p1.md`](spec/p1.md) and [`menu.md`](spec/menu.md).
 29. `send-offers`: Confirming an offered lot sends offers. Specified in [`offer.md`](spec/offer.md), [`menu.md`](spec/menu.md), and [`inventory.md`](spec/inventory.md).
 30. `price-oracle`: In production, fetch spot from an HTTP price oracle at the price oracle port, with a timeout. Specified in [`sale.md`](spec/sale.md) and [`messaging.md`](spec/messaging.md). See [ADR-0003](adr/0003-phone-stack.md) and [ADR-0080](adr/0080-fetch-spot-inside-the-messages-write.md).
@@ -118,7 +118,7 @@ The P1 menu is first. signal-cli on loopback and its fake follow it ([ADR-0063](
 42. `lock-lot`: Lock the lot once every required payout broadcast is acknowledged. Specified in [`lot.md`](spec/lot.md), [`payouts.md`](spec/payouts.md), [`external-sale.md`](spec/external-sale.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
 43. `referral-at-lock`: Leave referral commission sats in the inventory wallet at lock. Specified in [`referral.md`](spec/referral.md) and [`lot.md`](spec/lot.md).
 44. `loss-close`: Close the lot at a loss. Specified in [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`offer.md`](spec/offer.md), [`payouts.md`](spec/payouts.md), [`sale.md`](spec/sale.md), and [`menu.md`](spec/menu.md).
-45. `dollar-desk`: Pick the desk currency with P2's first message on a fresh desk, and run a dollar desk: its figures, its `$` amounts, and spot from Coinbase and Kraken. Dates follow the phone's calendar. Specified in [`currency.md`](spec/currency.md), [`menu.md`](spec/menu.md), [`sale.md`](spec/sale.md), and [`minimum-buy.md`](spec/minimum-buy.md). See [ADR-0083](adr/0083-one-currency-per-desk.md).
+45. `dollar-desk`: Pick the desk currency with P2's first message on a fresh desk, ask there for the default minimum buy and the base premium range, and run a dollar desk: its figures, its `$` amounts, and spot from Coinbase and Kraken. Dates follow the phone's calendar. Specified in [`currency.md`](spec/currency.md), [`menu.md`](spec/menu.md), [`sale.md`](spec/sale.md), and [`minimum-buy.md`](spec/minimum-buy.md). See [ADR-0083](adr/0083-one-currency-per-desk.md).
 46. `electrum-send`: With the Electrum plugin on, send the payout through the local Electrum daemon. Specified in [`electrum-plugin.md`](spec/electrum-plugin.md), [`payouts.md`](spec/payouts.md), [`lot.md`](spec/lot.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md). See [ADR-0039](adr/0039-an-external-wallet-builds-and-signs-every-transaction.md), [ADR-0066](adr/0066-record-the-signed-payout-transaction-before-it-is-broadcast.md), and [ADR-0067](adr/0067-a-restored-lot-pays-by-hand.md).
 47. `expire-offer`: Expire an offer that was not accepted. Specified in [`offer.md`](spec/offer.md), [`lot.md`](spec/lot.md), [`external-sale.md`](spec/external-sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), and [`clock.md`](spec/clock.md).
 48. `expire-sale`: Expire an open sale when the P1 has not marked I've paid. After that mark, the sale stays open until P2 confirms it or cancels it. Specified in [`lot.md`](spec/lot.md), [`sale.md`](spec/sale.md), [`payouts.md`](spec/payouts.md), [`menu.md`](spec/menu.md), [`offer.md`](spec/offer.md), and [`clock.md`](spec/clock.md).

@@ -41,83 +41,100 @@ const DESK: &str = "\
 3. Wallet
 4. Phone
 5. Backups
+6. Base premium range
 0. Go back";
 
 const PROMPT: &str = "\
 Enter the default minimum buy, like 2,500.
+
 0. Go back";
 
 const SET: &str = "\
 Default minimum buy set.
+
 1. Status
 2. Default minimum buy
 3. Wallet
 4. Phone
 5. Backups
+6. Base premium range
 0. Go back";
 
 const BELOW_THE_LOWEST: &str = "\
 That is below the lowest default minimum buy of Rs. 1,000.
 Enter the default minimum buy, like 2,500.
+
 0. Go back";
 
 const ABOVE_THE_MAXIMUM_BUY: &str = "\
 That is above the maximum buy of Rs. 50,000.
 Enter the default minimum buy, like 2,500.
+
 0. Go back";
 
 const NOT_ACCEPTED: &str = "\
 That was not accepted.
 Enter the default minimum buy, like 2,500.
+
 0. Go back";
 
 const AN_OPEN_SALE: &str = "\
 There is an open sale.
 Enter the default minimum buy, like 2,500.
+
 0. Go back";
 
 const AN_OFFER_AND_AN_OFFERED_LOT: &str = "\
 An offer has not been accepted and has not expired.
 A lot is offered.
 Enter the default minimum buy, like 2,500.
+
 0. Go back";
 
 const AN_OFFERED_LOT: &str = "\
 A lot is offered.
 Enter the default minimum buy, like 2,500.
+
 0. Go back";
 
 const AN_OPEN_LOT: &str = "\
 A lot is open.
 Enter the default minimum buy, like 2,500.
+
 0. Go back";
 
 const OFFER_TO_WREN: &str = "\
 Rs. 46,480 — 560,000 sats at Rs. 83,00,000 per bitcoin
 Base price: Rs. 80,00,000 per bitcoin
+
 1. Accept
 0. Back";
 
 const BUY_BELOW_2500: &str = "\
 That is below the default minimum buy of Rs. 2,500.
+
 2. Change amount
 0. Go back";
 
-const SATS_NOT_AVAILABLE: &str = "\
-Sats are not available for sale now.
+const CANNOT_FILL: &str = "\
+I can't fill this right now. Try a smaller amount, or check back later.
+
+2. Change amount
 0. Go back";
 
-const ADD_LIQUIDITY: &str =
-    "Sats are not available for sale now. Add liquidity by recording an open lot.";
+const WREN_WANTS_2499: &str =
+    "Wren wants to buy Rs. 2,499, and no lot is open. Record an open lot in Inventory.";
 
 const ADD_BELOW_2500: &str = "\
 That is below the default minimum buy of Rs. 2,500.
 6/8 Enter the default trade amount, like 10,000.
+
 0. Go back";
 
 const ADA_BELOW_2500: &str = "\
 That is below the default minimum buy of Rs. 2,500.
 Enter the default trade amount, like 10,000.
+
 0. Go back";
 
 fn ada() -> NewP1 {
@@ -585,7 +602,7 @@ fn at_the_default_minimum_buy_2500_other_amount_2499_says_below_it_and_shows_no_
 }
 
 #[test]
-fn at_the_default_minimum_buy_2500_with_two_offered_lots_other_amount_2499_says_sats_are_not_available_and_tells_p2_to_add_liquidity()
+fn at_the_default_minimum_buy_2500_with_two_offered_lots_other_amount_2499_says_bb_cannot_fill_it_and_tells_p2_that_wren_wants_2499()
  {
     let (_folder, mut bb) = with_default_minimum_buy_2500();
     add_onboarded(&mut bb, wren());
@@ -605,8 +622,8 @@ fn at_the_default_minimum_buy_2500_with_two_offered_lots_other_amount_2499_says_
     assert_eq!(
         sends,
         [
-            (P2.to_owned(), ADD_LIQUIDITY.to_owned()),
-            (WREN.to_owned(), SATS_NOT_AVAILABLE.to_owned())
+            (P2.to_owned(), WREN_WANTS_2499.to_owned()),
+            (WREN.to_owned(), CANNOT_FILL.to_owned())
         ]
     );
 }

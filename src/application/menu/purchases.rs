@@ -1,6 +1,8 @@
 use serde_json::{Value, json};
 
-use super::{P1_MAIN_MENU, P1Answer, P1Screen, TO_BE_IMPLEMENTED, is_digit, priced_line};
+use super::{
+    P1_MAIN_MENU, P1Answer, P1Screen, ScreenText, TO_BE_IMPLEMENTED, is_digit, priced_line,
+};
 use crate::adapters::sqlite::{Error, Write};
 use crate::domain::SignalNumber;
 use crate::domain::currency::Currency;
@@ -35,7 +37,10 @@ pub(super) fn open(
 ) -> Result<P1Answer<'static>, Error> {
     Ok(match Screen::at(0, number, write, clock)? {
         Some(first) => P1Answer::shows(P1Screen::Purchases(first)),
-        None => P1Answer::replies(Some(P1Screen::Main), format!("{NONE_YET}\n{P1_MAIN_MENU}")),
+        None => P1Answer::replies(
+            Some(P1Screen::Main),
+            ScreenText::new(NONE_YET, P1_MAIN_MENU),
+        ),
     })
 }
 
@@ -83,12 +88,12 @@ impl Screen {
     }
 
     fn repeats_below(self, line: &str) -> P1Answer<'static> {
-        let reply = format!("{line}\n{}", self.show());
+        let reply = self.show().below(line);
         P1Answer::replies(Some(P1Screen::Purchases(self)), reply)
     }
 
-    pub(super) fn show(&self) -> String {
-        format!("{}\n{MENU}", self.rows)
+    pub(super) fn show(&self) -> ScreenText {
+        ScreenText::new(self.rows.as_str(), MENU)
     }
 
     pub(super) fn stored(&self) -> String {

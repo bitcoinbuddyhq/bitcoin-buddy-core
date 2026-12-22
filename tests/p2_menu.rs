@@ -16,26 +16,28 @@ const P2: &str = "+910000000000";
 const P2_MAIN_MENU: &str = "\
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (0)
 5. Reports
 6. Desk";
 
 const TO_BE_IMPLEMENTED_ON_P2_MAIN: &str = "\
 To be implemented.
+
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (0)
 5. Reports
 6. Desk";
 
 const NO_OPEN_SALE_ON_P2_MAIN: &str = "\
 There is no open sale.
+
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (0)
 5. Reports
 6. Desk";
 

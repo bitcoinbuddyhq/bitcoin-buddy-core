@@ -1,6 +1,7 @@
 use serde_json::{Value, json};
 
-use super::super::number;
+use super::super::{GO_BACK, ScreenText, number};
+use super::YES_OR_NO_ROWS;
 use crate::application::currency::examples;
 use crate::domain::currency::Currency;
 use crate::domain::fiat_account::{
@@ -10,18 +11,11 @@ use crate::domain::lot::Lot;
 use crate::domain::minimum_buy::DefaultMinimumBuy;
 use crate::domain::money::Fiat;
 
-const HOW_PAID_MENU: &str = "\
-4/7 How is this lot paid?
+const HOW_PAID_ROWS: &str = "\
 1. One fiat account
 2. Split across fiat accounts
 3. Split, with a cap on each fiat account
 4. Payment slots, an exact amount to each fiat account
-0. Go back";
-
-const ANOTHER_MENU: &str = "\
-4/7 Add another fiat account?
-1. Yes
-2. No
 0. Go back";
 
 #[derive(Clone, Copy, Debug)]
@@ -185,16 +179,16 @@ impl Step {
         })
     }
 
-    pub(super) fn show(&self, purchase_cost: Fiat, currency: Currency) -> String {
+    pub(super) fn show(&self, purchase_cost: Fiat, currency: Currency) -> ScreenText {
         match self {
-            Self::HowPaid => HOW_PAID_MENU.to_owned(),
+            Self::HowPaid => ScreenText::new("4/7 How is this lot paid?", HOW_PAID_ROWS),
             Self::Account(_) => {
                 let such_as = examples(currency).fiat_account;
-                format!(
-                    "4/7 Enter the fiat account that receives payment, such as {such_as}.\n0. Go back"
-                )
+                let prompt =
+                    format!("4/7 Enter the fiat account that receives payment, such as {such_as}.");
+                ScreenText::new(prompt, GO_BACK)
             }
-            Self::Another(_) => ANOTHER_MENU.to_owned(),
+            Self::Another(_) => ScreenText::new("4/7 Add another fiat account?", YES_OR_NO_ROWS),
             Self::Placing { kind, before, .. } => {
                 let examples = examples(currency);
                 let enter = match kind {
@@ -210,7 +204,7 @@ impl Step {
                     }
                 };
                 let left = currency.show(left_to_place(purchase_cost, before));
-                format!("4/7 {enter} {left} left to place.\n0. Go back")
+                ScreenText::new(format!("4/7 {enter} {left} left to place."), GO_BACK)
             }
         }
     }

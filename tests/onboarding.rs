@@ -15,7 +15,6 @@ const BEA: &str = "+910000000002";
 
 const ADA_S_FIRST_STEP: &str = "\
 Ada, welcome to bitcoin.
-Governments would rather you didn't hold it. Five things before your first buy.
 
 1/5 Buy the same amount every month (a SIP). Don't time the market: buying low to sell high usually ends the other way round.
 Reply: SIP";
@@ -59,19 +58,10 @@ const BUY: &str = "\
 5. Other amount
 0. Go back";
 
-const BUY_BEFORE_ONBOARDING: &str = "\
-Type start to begin your bitcoin journey.
-1. Buy
-2. Check bitcoin price
-3. Purchases
-4. FAQ
-5. More
-0. Back to chat";
-
-const TO_ADA_S_SECOND_STEP: [&str; 2] = ["start", "sip"];
-const TO_THE_FOURTH_STEP: [&str; 4] = ["start", "sip", "4 years", "Bitcoin only"];
+const TO_ADA_S_SECOND_STEP: [&str; 2] = ["trade", "sip"];
+const TO_THE_FOURTH_STEP: [&str; 4] = ["trade", "sip", "4 years", "Bitcoin only"];
 const THROUGH_ADA_S_ONBOARDING: [&str; 6] = [
-    "start",
+    "trade",
     "sip",
     "4 years",
     "Bitcoin only",
@@ -159,10 +149,16 @@ fn replies(bb: &mut Bb, from: &str, texts: &[&str]) -> Vec<Option<String>> {
 }
 
 #[test]
-fn start_in_capitals_shows_ada_the_first_onboarding_step() {
+fn start_from_a_p1_with_no_screen_gets_no_reply() {
+    let (_folder, mut bb) = added(ada());
+    assert_eq!(send(&mut bb, ADA, "start"), None);
+}
+
+#[test]
+fn trade_in_capitals_shows_ada_the_first_onboarding_step() {
     let (_folder, mut bb) = added(ada());
     assert_eq!(
-        send(&mut bb, ADA, "START").as_deref(),
+        send(&mut bb, ADA, "TRADE").as_deref(),
         Some(ADA_S_FIRST_STEP)
     );
 }
@@ -170,7 +166,7 @@ fn start_in_capitals_shows_ada_the_first_onboarding_step() {
 #[test]
 fn ok_and_0_on_an_onboarding_step_get_no_reply_and_the_step_stays() {
     let (_folder, mut bb) = added(ada());
-    walk(&mut bb, ADA, &["START"]);
+    walk(&mut bb, ADA, &["TRADE"]);
     assert_eq!(
         replies(&mut bb, ADA, &["ok", "0", "sip"]),
         [None, None, Some(SECOND_STEP.to_owned())]
@@ -180,7 +176,7 @@ fn ok_and_0_on_an_onboarding_step_get_no_reply_and_the_step_stays() {
 #[test]
 fn sip_with_a_space_before_it_shows_the_second_onboarding_step() {
     let (_folder, mut bb) = added(ada());
-    walk(&mut bb, ADA, &["START"]);
+    walk(&mut bb, ADA, &["TRADE"]);
     assert_eq!(send(&mut bb, ADA, " sip").as_deref(), Some(SECOND_STEP));
 }
 
@@ -195,29 +191,13 @@ fn an_earlier_step_s_reply_gets_no_reply_and_the_second_step_stays() {
 }
 
 #[test]
-fn trade_on_an_onboarding_step_shows_the_p1_main_menu() {
+fn on_the_second_step_start_gets_no_reply_and_buy_shows_that_step_again() {
     let (_folder, mut bb) = added(ada());
     walk(&mut bb, ADA, &TO_ADA_S_SECOND_STEP);
-    assert_eq!(send(&mut bb, ADA, "trade").as_deref(), Some(MAIN_MENU));
-}
-
-#[test]
-fn buy_before_onboarding_is_finished_replies_type_start_and_shows_the_p1_main_menu() {
-    let (_folder, mut bb) = added(ada());
-    walk(&mut bb, ADA, &TO_ADA_S_SECOND_STEP);
-    walk(&mut bb, ADA, &["trade"]);
     assert_eq!(
-        send(&mut bb, ADA, "1").as_deref(),
-        Some(BUY_BEFORE_ONBOARDING)
+        replies(&mut bb, ADA, &["start", "buy"]),
+        [None, Some(SECOND_STEP.to_owned())]
     );
-}
-
-#[test]
-fn start_on_the_p1_main_menu_shows_the_second_step_again() {
-    let (_folder, mut bb) = added(ada());
-    walk(&mut bb, ADA, &TO_ADA_S_SECOND_STEP);
-    walk(&mut bb, ADA, &["trade", "1"]);
-    assert_eq!(send(&mut bb, ADA, "start").as_deref(), Some(SECOND_STEP));
 }
 
 #[test]
@@ -242,13 +222,6 @@ fn on_the_custody_fifth_step_i_hold_it_gets_no_reply_and_you_hold_it_finishes_on
         replies(&mut bb, ADA, &["I hold it", "You hold it"]),
         [None, Some(FINISHED.to_owned())]
     );
-}
-
-#[test]
-fn after_onboarding_start_gets_no_reply() {
-    let (_folder, mut bb) = added(ada());
-    walk(&mut bb, ADA, &THROUGH_ADA_S_ONBOARDING);
-    assert_eq!(send(&mut bb, ADA, "start"), None);
 }
 
 #[test]
@@ -280,10 +253,10 @@ fn i_hold_it_on_the_self_custody_fifth_step_finishes_onboarding() {
 }
 
 #[test]
-fn start_shows_the_second_step_again_after_signal_cli_rejects_it() {
+fn trade_shows_the_second_step_again_after_signal_cli_rejects_it() {
     let (_folder, mut bb) = added(ada());
-    walk(&mut bb, ADA, &["start"]);
+    walk(&mut bb, ADA, &["trade"]);
     receive(&mut bb, ADA, "sip");
     reject_the_next_send(&mut bb);
-    assert_eq!(send(&mut bb, ADA, "start").as_deref(), Some(SECOND_STEP));
+    assert_eq!(send(&mut bb, ADA, "trade").as_deref(), Some(SECOND_STEP));
 }

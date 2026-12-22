@@ -6,6 +6,7 @@ mod menu;
 mod minimum_buy;
 mod outbound;
 mod payout;
+mod purchase;
 mod restore;
 mod sale;
 
@@ -15,11 +16,11 @@ use std::slice;
 
 use crate::adapters::clock;
 use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
-use crate::adapters::sqlite::{self, ActiveSender, Database, SendId, Write};
+use crate::adapters::sqlite::{self, ActiveSender, AnnouncementResult, Database, SendId, Write};
 use crate::domain::currency::Currency;
 use crate::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use crate::domain::lot::{
-    ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, PayoutOutput,
+    CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, PayoutOutput,
     PayoutTransaction, Recorded, Screenshot, Time,
 };
 use crate::domain::minimum_buy::DefaultMinimumBuy;
@@ -27,8 +28,8 @@ use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedSats};
 use crate::domain::pricing::{self, KeptSpot, P1Premium, SpotNeed};
 use crate::domain::sale::{SaleRef, open_sale_of, open_sales};
 use crate::domain::{
-    Attachment, BasePremium, DefaultTradeAmount, File, MainnetAddress, Message, NewP1, P1, P1Id,
-    P1Setting, Sender, SignalNumber,
+    Attachment, BasePremium, BasePremiumRange, DefaultTradeAmount, File, MainnetAddress, Message,
+    NewP1, P1, P1Id, P1Setting, Sender, SignalNumber,
 };
 use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
@@ -184,7 +185,8 @@ impl<E: ElectrumRpc> Bb<E> {
     ///
     /// BB skips a sender's message while signal-cli has not answered, with a timestamp, the send
     /// that shows that sender the screen BB holds. A skipped message gets no reply and leaves that
-    /// screen, except a P1's wake word, which sends that screen again, and P2's `menu`.
+    /// screen, except P2's `menu` and a P1's wake word, which sends that screen again, or the
+    /// onboarding step to answer.
     ///
     /// A screen that needs spot reads the kept spot at `now`, or fetches spot from `oracle` in
     /// that message's write (ADR-0080). A date a screen shows is on the phone's calendar that
@@ -290,8 +292,9 @@ impl<E: ElectrumRpc> Bb<E> {
     }
 
     /// P2's Pay now command. It returns one manual payout batch of every unpaid sale allocation of
-    /// `lot`, or with the Electrum plugin on has the daemon send it, except a restored lot's. None,
-    /// and nothing recorded, when that lot has none, or the daemon signs nothing.
+    /// `lot`, or with the Electrum plugin on has the daemon send it, except a restored lot's. The
+    /// write that records a sent one queues each P1's purchase-complete message. None, and nothing
+    /// recorded, when that lot has none, or the daemon signs nothing.
     ///
     /// # Errors
     ///
@@ -327,8 +330,9 @@ impl<E: ElectrumRpc> Bb<E> {
 
     /// P2's acknowledge-a-payout command. When the custody-reserve payout is then due, it returns
     /// that manual payout in the same write. With the Electrum plugin on, the daemon sends it in a
-    /// write of its own once that one commits, except a restored lot's. None, and nothing
-    /// recorded, when that lot's lot ledger does not take it.
+    /// write of its own once that one commits, except a restored lot's. The acknowledgement of a
+    /// returned payout batch queues each P1's purchase-complete message in the same write. None,
+    /// and nothing recorded, when that lot's lot ledger does not take it.
     ///
     /// # Errors
     ///
@@ -396,7 +400,8 @@ impl<E: ElectrumRpc> Bb<E> {
     /// last clock step, or that fall due at start. Then take batches that fell due while BB was
     /// stopped, retry unsigned allocations, and make due custody-reserve payouts. Each payout has
     /// its own write. With the Electrum plugin on, the daemon sends it instead, except a restored
-    /// lot's. Returns when the next batch or hourly retry falls due.
+    /// lot's, and the write that records a sent batch queues each P1's purchase-complete message.
+    /// Returns when the next batch or hourly retry falls due.
     ///
     /// # Errors
     ///
@@ -579,7 +584,7 @@ impl<E: ElectrumRpc> Bb<E> {
     /// The write does not complete. No P1 is then added, and no welcome is queued.
     pub fn add_p1(&mut self, p1: NewP1) -> Result<Option<P1Id>, sqlite::Error> {
         let mut write = self.database.write()?;
-        let Some(p1) = p1.checked(write.default_minimum_buy()?) else {
+        let Some(p1) = p1.checked(write.default_minimum_buy()?, write.base_premium_range()?) else {
             return Ok(None);
         };
         let added = add_p1(&mut write, &p1, clock::now())?;
@@ -589,7 +594,8 @@ impl<E: ElectrumRpc> Bb<E> {
 
     /// P2's deactivate-a-P1 command. The P1 stays recorded, introduction included. BB drops their
     /// screen, an offer included, and each send still queued to them, except a backup. For P2's own
-    /// number, it drops neither. None for a Signal number that is no P1's, and for a P1 with an
+    /// number, it drops neither. When the last copy of an announcement goes this way, P2 gets its
+    /// result in the same write. None for a Signal number that is no P1's, and for a P1 with an
     /// open sale, who stays active.
     ///
     /// # Errors
@@ -654,9 +660,10 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(outcome)
     }
 
-    /// A P1's I've-paid command on that P1's open sale. The sale stays open. The I've-paid notice
-    /// to P2 goes on the outbound queue in the same write. None, with nothing recorded and nothing
-    /// queued, for a Signal number with no open sale, or one already marked paid.
+    /// A P1's I've-paid command on that P1's open sale. The sale stays open. P2's alert goes
+    /// on the outbound queue in the same write, and opens that sale when P2 has no screen or is on
+    /// the P2 main menu. None, with nothing recorded and nothing queued, for a Signal number with
+    /// no open sale, or one already marked paid.
     ///
     /// # Errors
     ///
@@ -711,8 +718,9 @@ impl<E: ElectrumRpc> Bb<E> {
 
     /// P2's confirm-fiat command on any open sale, before or after I've paid. The sale becomes a
     /// completed purchase. Its P1's pay screens and screen go as [`Bb::cancel_own_sale`] leaves
-    /// them, and the message that tells that P1 the fiat arrived goes on the outbound queue in the
-    /// same write. None, with nothing recorded and nothing queued, for a sale that is not open.
+    /// them, and the message that tells that P1 the fiat arrived, or in custody mode that the
+    /// purchase is complete, goes on the outbound queue in the same write. None, with nothing
+    /// recorded and nothing queued, for a sale that is not open.
     ///
     /// # Errors
     ///
@@ -796,8 +804,33 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(set)
     }
 
-    /// P2's set-a-base-premium command. None, and nothing recorded, for a percent outside 1%
-    /// through 5%, a Signal number that is no P1's, or a deactivated P1.
+    /// P2's set-the-base-premium-range command. Each recorded base premium stays as it was, also
+    /// one outside `range`.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The base premium range then stays as it was.
+    pub fn set_base_premium_range(
+        &mut self,
+        range: BasePremiumRange,
+        now: Time,
+    ) -> Result<(), sqlite::Error> {
+        let mut write = self.database.write()?;
+        write.replace_base_premium_range(range, now)?;
+        write.commit()
+    }
+
+    /// The base premium range in force.
+    ///
+    /// # Errors
+    ///
+    /// The database cannot be read.
+    pub fn base_premium_range(&self) -> Result<BasePremiumRange, sqlite::Error> {
+        self.database.base_premium_range()
+    }
+
+    /// P2's set-a-base-premium command. None, and nothing recorded, for a percent outside the
+    /// base premium range, a Signal number that is no P1's, or a deactivated P1.
     ///
     /// # Errors
     ///
@@ -807,17 +840,18 @@ impl<E: ElectrumRpc> Bb<E> {
         number: &SignalNumber,
         premium: Percent,
     ) -> Result<Option<P1Id>, sqlite::Error> {
-        let Ok(premium) = BasePremium::try_from(premium) else {
+        let mut write = self.database.write()?;
+        let Ok(premium) = BasePremium::new(premium, write.base_premium_range()?) else {
             return Ok(None);
         };
-        let mut write = self.database.write()?;
         let set = set_p1(&mut write, number, P1Setting::BasePremium(premium))?;
         write.commit()?;
         Ok(set)
     }
 
     /// P2's announce command (ADR-0064). Queues `body`, with `file` when P2 gave one, to every P1
-    /// who is not deactivated, in one write, and returns how many.
+    /// who is not deactivated, in one write, and returns how many. P2 gets its result once the last
+    /// copy leaves the outbound queue ([`Bb::answered`], [`Bb::deactivate_p1`]).
     ///
     /// # Errors
     ///
@@ -857,7 +891,8 @@ impl<E: ElectrumRpc> Bb<E> {
     /// signal-cli answered `send`. A timestamp removes it. A network failure keeps it for 60
     /// seconds from `now`, and any other rejection drops it, with the offer it shows. An offer
     /// whose address prompt was rejected stays. A rejected backup or reminder falls due again an
-    /// hour after BB made it, and a rejected backup gets P2 a note.
+    /// hour after BB made it, and a rejected backup gets P2 a note. When `send` is the last copy of
+    /// an announcement and leaves the queue, P2 gets its result in the same write.
     ///
     /// # Errors
     ///
@@ -874,7 +909,7 @@ impl<E: ElectrumRpc> Bb<E> {
         let mut write = self.database.write()?;
         match answer {
             Answer::Accepted => {
-                write.dequeue(id)?;
+                write.dequeue_answered(id, true)?;
                 write.stop_awaiting(id)?;
                 backup::accepted(&mut write, id)?;
             }
@@ -886,13 +921,14 @@ impl<E: ElectrumRpc> Bb<E> {
                 reason: Reason::Other,
                 ..
             } => {
-                write.dequeue(id)?;
+                write.dequeue_answered(id, false)?;
                 if write.awaits(id)? {
                     menu::drop_shown_offer(&mut write, &to)?;
                 }
                 backup::rejected(&mut write, id)?;
             }
         }
+        tell_finished_announcements(&mut write)?;
         write.commit()
     }
 
@@ -1106,7 +1142,7 @@ fn add_p1(write: &mut Write<'_>, p1: &P1, now: Time) -> Result<Option<P1Id>, sql
         return Ok(None);
     }
     let id = write.add_p1(p1, now)?;
-    write.queue(&p1.signal_number, &welcome(&p1.display_name), None)?;
+    write.queue(&p1.signal_number, &welcome(p1), None)?;
     Ok(Some(id))
 }
 
@@ -1140,15 +1176,16 @@ fn deactivate_p1(
     if write.p2()?.as_ref() != Some(number) {
         write.close_screen(number)?;
         write.dequeue_all_but_a_backup(number)?;
+        tell_finished_announcements(write)?;
     }
     Ok(Deactivation::Deactivated)
 }
 
 /// Every P1 who is not deactivated, in the order P2 added them: who an announcement goes to.
-fn recipients(write: &Write<'_>) -> Result<Vec<SignalNumber>, sqlite::Error> {
+fn recipients(write: &Write<'_>) -> Result<Vec<(P1Id, SignalNumber)>, sqlite::Error> {
     let p1s = write.p1s()?.into_iter();
     let active = p1s.filter(|(_, p1)| !p1.deactivated);
-    Ok(active.map(|(_, p1)| p1.signal_number).collect())
+    Ok(active.map(|(id, p1)| (id, p1.signal_number)).collect())
 }
 
 /// One P1 at a time, 15 seconds apart. No announcement awaits a screen, so it skips no P1's
@@ -1159,14 +1196,37 @@ fn announce(
     file: Option<&File>,
     now: Time,
 ) -> Result<usize, sqlite::Error> {
-    let recipients = recipients(write)?;
+    let mut copies = vec![];
     let mut at = now;
-    for to in &recipients {
-        let send = write.queue(to, body, file)?;
+    for (p1, to) in recipients(write)? {
+        let send = write.queue(&to, body, file)?;
         write.hold_until(send, at)?;
+        copies.push((send, p1));
         at = Time(at.0 + ONE_P1_AT_A_TIME_MILLIS);
     }
-    Ok(recipients.len())
+    write.record_announcement(&copies)?;
+    Ok(copies.len())
+}
+
+fn tell_finished_announcements(write: &mut Write<'_>) -> Result<(), sqlite::Error> {
+    for AnnouncementResult { sent, failed } in write.take_finished_announcements()? {
+        let mut lines = vec![format!("Announcement sent to {}.", counted_friends(sent))];
+        if !failed.is_empty() {
+            lines.push(format!("{} failed:", failed.len()));
+            lines.extend(failed);
+        }
+        if let Some(p2) = write.p2()? {
+            write.queue(&p2, &lines.join("\n"), None)?;
+        }
+    }
+    Ok(())
+}
+
+fn counted_friends(count: usize) -> String {
+    match count {
+        1 => "1 friend".to_owned(),
+        _ => format!("{count} friends"),
+    }
 }
 
 /// Whether a recorded P1 has `nickname`, ignoring case.
@@ -1178,12 +1238,23 @@ fn nickname_taken(write: &Write<'_>, nickname: &str) -> Result<bool, sqlite::Err
         .any(|(_, p1)| p1.nickname.to_lowercase() == nickname))
 }
 
-/// The welcome's last line, and the line Buy replies before the P1 finishes onboarding.
-const START_LINE: &str = "Type start to begin your bitcoin journey.";
-
-fn welcome(display_name: &str) -> String {
+fn welcome(p1: &P1) -> String {
+    let P1 {
+        display_name,
+        base_premium,
+        ..
+    } = p1;
+    let sats = match p1.custody_mode {
+        CustodyMode::Custody => "I hold your sats until you ask for them",
+        CustodyMode::SelfCustody => "your sats go to your wallet",
+    };
     format!(
-        "{display_name}\ntrade or buy opens the menu\nAnything else stays a chat with me\n\
-        {START_LINE}"
+        "Hi {display_name},\n\n\
+        You can now buy bitcoin from me, right here in Signal.\n\n\
+        Your base premium is {}. Your premium drops as you buy more over 30 days.\n\n\
+        Reply with the menu numbers, pay in fiat, and {sats}. Anything else you type stays a \
+        normal chat with me.\n\n\
+        Type 'trade' or 'buy' to begin your bitcoin journey.",
+        base_premium.get(),
     )
 }

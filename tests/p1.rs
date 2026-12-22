@@ -13,7 +13,7 @@ use bitcoin_buddy::domain::{
     File, Message, NewIntroduction, NewP1, P1, P1Id, SendFile, Sender, SignalNumber,
 };
 use bitcoin_buddy::ports::PriceOracle;
-use onboarded::add_onboarded;
+use onboarded::{add_onboarded, finish_onboarding};
 use rusqlite::Connection;
 use sends::{answer_sends, answer_sends_until};
 use support::Folder;
@@ -40,13 +40,14 @@ const P1_MENU: &str = "\
 const P2_MAIN_MENU: &str = "\
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (2)
 5. Reports
 6. Desk";
 
 const ADDRESS_PROMPT: &str = "\
 Enter your bitcoin address.
+
 0. Go back";
 
 /// A fresh desk where P2 picked rupees.
@@ -399,8 +400,8 @@ fn taken_after_ada(values: [&str; 5], insert: fn(&str) -> String) -> Vec<&str> {
 }
 
 #[test]
-fn after_ada_the_database_file_takes_base_premium_100_and_500_and_refuses_99_501_and_abc() {
-    let taken = taken_after_ada(["99", "100", "500", "501", "'abc'"], |base_premium| {
+fn after_ada_the_database_file_takes_base_premium_100_and_2000_and_refuses_99_2001_and_abc() {
+    let taken = taken_after_ada(["99", "100", "2000", "2001", "'abc'"], |base_premium| {
         format!(
             "INSERT INTO p1
             (signal_number, display_name, nickname, base_premium, default_trade_amount,
@@ -408,7 +409,7 @@ fn after_ada_the_database_file_takes_base_premium_100_and_500_and_refuses_99_501
             VALUES ('+910000000002', 'Bea', 'East', {base_premium}, 5000, 'self-custody')"
         )
     });
-    assert_eq!(taken, ["100", "500"]);
+    assert_eq!(taken, ["100", "2000"]);
 }
 
 #[test]
@@ -627,7 +628,7 @@ fn given_an_open_sale_for_910000000001_deactivating_it_leaves_desk_note_queued_t
 }
 
 #[test]
-fn deactivating_p2_s_own_number_910000000000_leaves_the_i_ve_paid_notice_queued_to_p2() {
+fn deactivating_p2_s_own_number_910000000000_leaves_the_i_ve_paid_alert_queued_to_p2() {
     let (_folder, mut bb) = after_ada_bea_and_cid();
     let p2: SignalNumber = "+910000000000".parse().unwrap();
     send(&mut bb, Sender::P2(p2.clone()), "menu");
@@ -646,10 +647,11 @@ fn deactivating_p2_s_own_number_910000000000_leaves_the_i_ve_paid_notice_queued_
         .unwrap();
     bb.mark_paid(&ada, Time(0)).unwrap().unwrap();
     bb.deactivate_p1(&p2).unwrap().unwrap();
-    let notice = "North marked I've paid on a sale of Rs. 46,480. Check p2-lot@fixture, then confirm the fiat in Open sales.";
+    let alert = "North marked Rs. 46,480 as paid.\nCheck p2-lot@fixture.\n\n\
+        1. Confirm fiat\n2. Cancel\n0. Go back";
     assert_eq!(
         sends(&mut bb, Time(0)),
-        [(Time(0), "+910000000000".to_owned(), notice.to_owned())]
+        [(Time(0), "+910000000000".to_owned(), alert.to_owned())]
     );
 }
 
@@ -673,6 +675,8 @@ fn a_bitcoin_address_from_910000000002_deactivated_at_an_offer_s_address_prompt_
 #[test]
 fn with_910000000002_deactivated_trade_from_910000000001_gets_the_p1_menu() {
     let (_folder, mut bb) = after_910000000002_is_deactivated();
+    let ada = "+910000000001".parse().unwrap();
+    finish_onboarding(&mut bb, &ada, CustodyMode::Custody);
     let reply = send(&mut bb, other("+910000000001"), "trade");
     assert_eq!(reply.as_deref(), Some(P1_MENU));
 }

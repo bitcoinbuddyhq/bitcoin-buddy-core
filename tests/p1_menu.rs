@@ -36,6 +36,7 @@ const BUY: &str = "\
 
 const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
 To be implemented.
+
 1. Refer a friend
 0. Go back";
 

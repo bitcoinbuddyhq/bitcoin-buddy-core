@@ -1,3 +1,4 @@
+mod onboarded;
 mod rupee_desk;
 mod sends;
 mod support;
@@ -16,6 +17,7 @@ use bitcoin_buddy::dev::{FakeClock, FakeSignalCli};
 use bitcoin_buddy::domain::lot::{CustodyMode, LotId, LotState, Time};
 use bitcoin_buddy::domain::money::{Fiat, Sats};
 use bitcoin_buddy::domain::{Attachment, Message, NewP1, SendFile, Sender, SignalNumber};
+use onboarded::add_onboarded;
 use rupee_desk::open;
 use rusqlite::Connection;
 use support::Folder;
@@ -26,6 +28,7 @@ use tokio::time::{sleep, timeout};
 const P2: &str = "+910000000000";
 const P1: &str = "+910000000001";
 const BEA: &str = "+910000000002";
+const CID: &str = "+910000000003";
 const HOLDER: &str = "+910000000005";
 const NEW_HOLDER: &str = "+910000000006";
 const WORKED_LOT_RECORDED: &str = "menu 3 1 1066666 7500000 8000000 1 p2-lot@fixture 2 2 1";
@@ -38,6 +41,7 @@ const ADA_S_BASE_PREMIUM_SET_TO_4: &str = "2 1 4 4";
 /// From Friends, once Ada is added.
 const ADA_DEACTIVATED: &str = "2 1 2 1";
 const DEFAULT_MINIMUM_BUY_SET_TO_2500: &str = "menu 6 2 2500";
+const BASE_PREMIUM_RANGE_SET_TO_2_TO_8: &str = "menu 6 6 2-8";
 const WAIT: Duration = Duration::from_secs(4);
 const MAY_BE_DELETED: &str = "Backup sent, but Signal may delete it. Turn off disappearing messages in the backup holder's chat, then back up again in Desk → Backups.";
 const NOT_REACHED: &str = "The backup did not reach the backup holder. BB tries again in an hour.";
@@ -49,16 +53,21 @@ const SET_THE_KEY: &str = "No backup sent. Set the backup key in Desk → Backup
 const P2_MAIN_MENU: &str = "\
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (0)
 5. Reports
 6. Desk";
 
 const WELCOME: &str = "\
-Ada
-trade or buy opens the menu
-Anything else stays a chat with me
-Type start to begin your bitcoin journey.";
+Hi Ada,
+
+You can now buy bitcoin from me, right here in Signal.
+
+Your base premium is 3%. Your premium drops as you buy more over 30 days.
+
+Reply with the menu numbers, pay in fiat, and I hold your sats until you ask for them. Anything else you type stays a normal chat with me.
+
+Type 'trade' or 'buy' to begin your bitcoin journey.";
 
 const P1_MENU: &str = "\
 1. Buy
@@ -70,6 +79,7 @@ const P1_MENU: &str = "\
 
 const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
 To be implemented.
+
 1. Refer a friend
 0. Go back";
 
@@ -432,6 +442,32 @@ fn a_backup_made_while_adas_welcome_waits_behind_another_send() -> (Vec<u8>, Ide
     (files.remove(0), secret)
 }
 
+fn a_backup_made_while_the_last_copy_of_desk_note_waits() -> (Vec<u8>, Identity) {
+    let (_folder, mut bb, secret) = bb_with_a_backup_sent();
+    let cid = NewP1 {
+        signal_number: CID.parse().unwrap(),
+        display_name: "Cid".to_owned(),
+        nickname: "West".to_owned(),
+        ..ada()
+    };
+    for p1 in [ada(), cid] {
+        bb.add_p1(p1).unwrap().unwrap();
+    }
+    answer_sends(&mut bb, None);
+    bb.announce("Desk note", None, Time(0)).unwrap();
+    let (copies, _files) = answer_sends(&mut bb, None);
+    bb.back_up_now().unwrap();
+    bb.backup_due(at(15, 20)).unwrap();
+    let (shown, mut files) = answer_sends(&mut bb, None);
+    let ada_s = (P1.to_owned(), "Desk note".to_owned(), None);
+    assert_eq!(
+        (copies, shown),
+        (vec![ada_s], vec![backup_to(HOLDER)]),
+        "Cid's copy waited when the backup was made"
+    );
+    (files.remove(0), secret)
+}
+
 fn a_backup_made_while_a_menu_from_p2_is_read_and_not_answered() -> (Vec<u8>, Identity) {
     a_backup_made_while_a_message_from_p2_is_read_and_not_answered("menu")
 }
@@ -461,11 +497,9 @@ fn a_backup_made_while_a_message_from_p2_is_read_and_not_answered(
     (files.remove(0), secret)
 }
 
-/// P2 has added Ada, and she is on More when the 15:20 backup is made.
 fn a_backup_made_while_ada_is_on_more() -> (Vec<u8>, Identity) {
     let (_folder, mut bb, secret) = bb_with_a_backup_sent();
-    bb.add_p1(ada()).unwrap().unwrap();
-    sends::answer_sends(&mut bb);
+    add_onboarded(&mut bb, ada());
     reply(&mut bb, &from_ada(), "trade");
     reply(&mut bb, &from_ada(), "5");
     bb.back_up_now().unwrap();
@@ -885,6 +919,28 @@ async fn the_backup_an_hour_after_p2_set_the_default_minimum_buy_gives_2500_when
 }
 
 #[test]
+fn setting_the_base_premium_range_from_desk_makes_a_backup_fall_due_one_hour_later() {
+    let (_folder, mut bb, _secret) = bb_with_a_backup_sent();
+    from_p2_at(&mut bb, at(15, 0), BASE_PREMIUM_RANGE_SET_TO_2_TO_8);
+    let at_1559 = queued_at(&mut bb, at(15, 59));
+    let at_1600 = queued_at(&mut bb, at(16, 0));
+    assert_eq!((at_1559, at_1600), (vec![], vec![backup_to(HOLDER)]));
+}
+
+#[tokio::test]
+async fn the_backup_an_hour_after_p2_set_the_base_premium_range_gives_2_to_8_when_restored() {
+    let (_folder, mut bb, secret) = bb_with_a_backup_sent();
+    from_p2_at(&mut bb, at(15, 0), BASE_PREMIUM_RANGE_SET_TO_2_TO_8);
+    bb.backup_due(at(16, 0)).unwrap();
+    let (_shown, files) = answer_sends(&mut bb, None);
+    let data = Folder::fresh();
+    restore(data.path(), &files[0], &secret).await;
+    let range = started_next(data.path()).base_premium_range().unwrap();
+    let (lowest, highest) = (range.lowest().to_string(), range.highest().to_string());
+    assert_eq!((lowest.as_str(), highest.as_str()), ("2%", "8%"));
+}
+
+#[test]
 fn deactivating_910000000002_the_backup_holder_removes_the_welcome_queued_to_them_and_the_backup_is_sent()
  {
     let (_folder, mut bb) = bb_p2_wrote_menu();
@@ -906,7 +962,7 @@ fn deactivating_910000000002_the_backup_holder_removes_the_welcome_queued_to_the
 fn a_p1_who_finishes_onboarding_makes_a_backup_fall_due_one_hour_later() {
     let (_folder, mut bb) = bb_with_ada_added_at_1300_and_a_backup_sent();
     for text in [
-        "start",
+        "trade",
         "sip",
         "4 years",
         "Bitcoin only",
@@ -1145,6 +1201,23 @@ async fn a_welcome_that_waited_on_the_outbound_queue_when_the_backup_was_made_is
 }
 
 #[tokio::test]
+async fn an_announcement_whose_last_copy_waited_when_the_backup_was_made_sends_neither_that_copy_nor_a_result_after_a_restore()
+ {
+    let (backup, secret) = a_backup_made_while_the_last_copy_of_desk_note_waits();
+    let data = Folder::fresh();
+    restore(data.path(), &backup, &secret).await;
+    let mut bb = started_next(data.path());
+    bb.receive(&message(&p2(), "menu"), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
+    let sent = sends::answer_sends_until(&mut bb, None, Time(15_000)).into_iter();
+    let with_ada_and_cid = P2_MAIN_MENU.replace("Friends (0)", "Friends (2)");
+    assert_eq!(
+        sent.map(|(_, to, body, _)| (to, body)).collect::<Vec<_>>(),
+        [(P2.to_owned(), with_ada_and_cid)]
+    );
+}
+
+#[tokio::test]
 async fn a_menu_bb_had_read_and_not_answered_when_the_backup_was_made_gets_no_reply_after_a_restore()
  {
     let (backup, secret) = a_backup_made_while_a_menu_from_p2_is_read_and_not_answered();
@@ -1164,10 +1237,8 @@ async fn a_message_from_p2_whose_reply_waited_when_the_backup_was_made_shows_the
     let data = Folder::fresh();
     restore(data.path(), &backup, &secret).await;
     let mut bb = started_next(data.path());
-    assert_eq!(
-        reply(&mut bb, &p2(), "hello").as_deref(),
-        Some(P2_MAIN_MENU)
-    );
+    let with_ada = P2_MAIN_MENU.replace("Friends (0)", "Friends (1)");
+    assert_eq!(reply(&mut bb, &p2(), "hello"), Some(with_ada));
 }
 
 #[tokio::test]
@@ -1212,7 +1283,7 @@ async fn the_restored_database_holds_no_text_of_a_welcome_restore_drops() {
     let data = Folder::fresh();
     restore(data.path(), &backup, &secret).await;
     let installed = fs::read(data.path().join("bitcoin-buddy.db")).unwrap();
-    let welcome = "Type start to begin your bitcoin journey.";
+    let welcome = "Type 'trade' or 'buy' to begin your bitcoin journey.";
     assert_eq!(
         (
             holds(&age::decrypt(&secret, &backup).unwrap(), welcome),

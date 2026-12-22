@@ -130,9 +130,9 @@ cmd_launch() {
     sleep 0.1
   done
 
-  # Ready means usable: P2's `menu` must answer with the P2 main menu, or with the desk currency
-  # pick on a fresh desk, which it leaves for the run to answer. The URL line comes before the
-  # bot subscribes, so an early probe can go unanswered: try up to 5 times.
+  # Ready means usable: P2's `menu` must answer with the P2 main menu, or with the welcome and the
+  # desk currency pick on a fresh desk, which it leaves for the run to answer. The URL line comes
+  # before the bot subscribes, so an early probe can go unanswered: try up to 5 times.
   local probe="" try
   : >"$dir/evidence/launch-probe.txt"
   for try in 1 2 3 4 5; do

@@ -46,6 +46,7 @@ const HOUR: Duration = Duration::from_hours(1);
 
 const YOUR_SALE_EXPIRED: &str = "\
 Your sale of Rs. 46,480 expired. You did not mark I've paid within 24 hours.
+
 1. Buy
 2. Check bitcoin price
 3. Purchases
@@ -56,14 +57,17 @@ Your sale of Rs. 46,480 expired. You did not mark I've paid within 24 hours.
 const WREN_S_SALE_EXPIRED: &str =
     "Wren's sale of Rs. 46,480 expired. I've paid was not marked within 24 hours.";
 
-const I_VE_PAID: &str =
-    "You marked I've paid Rs. 46,480 to p2-lot@fixture. I'll confirm once it arrives.";
+const I_VE_PAID: &str = "\
+⏳ Waiting for me to confirm your Rs. 46,480 to p2-lot@fixture.
+
+This may take a few minutes to a few hours. You'll get a message when I confirm it.";
 
 const NO_BACKUP_SENT: &str =
     "No backup sent. Set the backup key and the backup holder in Desk → Backups.";
 
 const PAY_SCREEN: &str = "\
 Pay Rs. 46,480 to p2-lot@fixture.
+
 1. I've paid
 2. Cancel";
 
@@ -85,23 +89,27 @@ const BUY: &str = "\
 
 const ACQUISITION_PRICE_PROMPT: &str = "\
 2/7 Enter the acquisition price per bitcoin, like 92,00,000.
+
 0. Go back";
 
 const CID_S_SALE: &str = "\
 Cid — Rs. 33,520
 Fiat account: p2-lot@fixture
+
 1. Confirm fiat
 2. Cancel
 0. Go back";
 
 const OPEN_SALES_WITH_CID_S: &str = "\
 Choose the sale to open.
+
 1. Cid — Rs. 33,520
 0. Go back";
 
 const LOT_SALES_WITHOUT_WREN_S: &str = "\
 Sales on lot 1:
 External sale — Rs. 4,000, 50,000 sats, send now
+
 0. Go back";
 
 const OPEN: SaleState = SaleState::Open { marked_paid: false };
@@ -370,6 +378,7 @@ fn after_a_restart_on_open_sales_with_wren_s_sale_on_row_1_expired_2_opens_cid_s
     let mut desk = restarted_on_open_sales_with_wren_s_on_row_1_expired();
     let opened = desk.p2("2");
     desk.p2("1");
+    desk.p2("2");
     let lot = desk.lot();
     assert_eq!(
         (

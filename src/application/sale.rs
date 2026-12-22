@@ -1,4 +1,4 @@
-use super::{SpotSource, menu, open_screen};
+use super::{SpotSource, menu, open_screen, purchase};
 use crate::adapters::sqlite::{Error, Write};
 use crate::domain::fiat_account::FiatAccountId;
 use crate::domain::lot::{
@@ -34,7 +34,7 @@ impl Request {
         };
         asked.fiat == priced.fiat
             && asked.premium == priced.premium
-            && asked.price.is_same_rate(priced.price)
+            && asked.rate.is_same_rate(priced.rate)
     }
 }
 
@@ -113,7 +113,7 @@ pub(super) fn open_sale(
         fiat_account: opening.fiat_account,
         fiat: priced.fiat,
         sats: priced.sats(),
-        price: priced.price,
+        price: priced.price(),
     };
     let sale = append_sale_and_drop_offer(write, number, opening.lot, opened, now)?;
     Ok(Some(SaleOutcome::Opened { sale, priced }))
@@ -152,7 +152,7 @@ pub(super) fn accept_offer(
         fiat_account,
         fiat,
         sats,
-        price: priced.price,
+        price: priced.price(),
     };
     let sale = append_sale_and_drop_offer(write, number, lot, opened, now)?;
     Ok(Some(AcceptanceOutcome::Opened(sale)))
@@ -192,16 +192,19 @@ pub(super) fn mark_paid(
     let Some(open) = sale::open_sale_of(id, &lots).filter(|open| !open.marked_paid) else {
         return Ok(None);
     };
-    let notice = format!(
-        "{} marked I've paid on a sale of {}. Check {}, then confirm the fiat in Open sales.",
-        p1.nickname,
-        write.desk_currency()?.show(open.opened.fiat),
-        open.fiat_account,
-    );
     let sale = open.sale;
     write.append(sale.lot, now, LotEvent::IvePaid { sale: sale.sale })?;
     if let Some(p2) = write.p2()? {
-        write.queue(&p2, &notice, None)?;
+        let fiat = write.desk_currency()?.show(open.opened.fiat);
+        let marked = format!("{} marked {fiat} as paid.", p1.nickname);
+        let check = format!("Check {}", open.fiat_account);
+        let alert = menu::paid_alert(write, &p2, sale, &format!("{marked}\n{check}."))?;
+        if let Some(alert) = alert {
+            open_screen(write, &p2, &alert)?;
+        } else {
+            let notice = format!("{marked} {check}, then confirm the fiat in Open sales.");
+            write.queue(&p2, &notice, None)?;
+        }
     }
     Ok(Some(sale))
 }
@@ -243,7 +246,8 @@ pub(super) fn cancel_sale(
         "I cancelled your sale of {}. Do not pay it. If you already paid, message me.",
         write.desk_currency()?.show(cancelled.fiat)
     );
-    tell(write, &cancelled.p1, &told)?;
+    let told = format!("{told}\ntrade or buy opens the menu");
+    tell(write, &cancelled.p1, told)?;
     Ok(Some(cancelled))
 }
 
@@ -258,16 +262,9 @@ pub(super) fn confirm_fiat(
     };
     let confirmation = LotEvent::FiatConfirmation { sale: sale.sale };
     let confirmed = end(write, open, confirmation, now)?;
-    let sats = open.opened.sats;
-    let sats = match open.opened.custody {
-        SaleCustody::Custody => format!("I'm holding your {sats} sats for you."),
-        SaleCustody::SelfCustody { .. } => {
-            format!("Your {sats} sats go to your address in my next payout.")
-        }
-    };
-    let fiat = write.desk_currency()?.show(confirmed.fiat);
-    let told = format!("I received your {fiat}. {sats}");
-    tell(write, &confirmed.p1, &told)?;
+    let p1 = (open.opened.p1, &confirmed.p1);
+    let told = purchase::confirmed(write, p1, sale.sale, now)?;
+    tell(write, &confirmed.p1, told)?;
     Ok(Some(confirmed))
 }
 
@@ -289,10 +286,10 @@ pub(super) fn expire(write: &mut Write<'_>, open: OpenSale<'_>, now: Time) -> Re
     Ok(())
 }
 
-fn tell(write: &mut Write<'_>, p1: &P1, told: &str) -> Result<(), Error> {
+fn tell(write: &mut Write<'_>, p1: &P1, told: String) -> Result<(), Error> {
     let answer = menu::Answer {
         screen: None,
-        reply: Some(format!("{told}\ntrade or buy opens the menu")),
+        reply: Some(told),
         file: None,
     };
     open_screen(write, &p1.signal_number, &answer)?;
@@ -311,7 +308,7 @@ fn end(
     let (_, p1) = p1.expect("an open sale's P1 is recorded");
     write.append(sale.lot, now, ending)?;
     let pay_screen = menu::pay_screen_text(open, write.desk_currency()?);
-    write.dequeue_each(&p1.signal_number, &pay_screen)?;
+    write.dequeue_each_but_an_announcement(&p1.signal_number, &pay_screen)?;
     write.screen(&p1.signal_number, None)?;
     Ok(EndedSale {
         sale,

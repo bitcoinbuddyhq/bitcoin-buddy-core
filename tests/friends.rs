@@ -15,46 +15,59 @@ use support::Folder;
 
 const P2: &str = "+910000000000";
 const ADA: &str = "+910000000001";
+const BEA: &str = "+910000000002";
 const CID: &str = "+910000000003";
 
 const P2_MAIN_MENU: &str = "\
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (0)
 5. Reports
 6. Desk";
 
 const FRIENDS: &str = "\
+Total friends: 0
+
 1. Add
 2. Open a friend
 3. Announce
 0. Go back";
 
 const SIGNAL_NUMBER_PROMPT: &str =
-    "1/8 Enter the Signal number, with the country code.\n0. Go back";
-const DISPLAY_NAME_PROMPT: &str = "2/8 Enter the display name. They see this name.\n0. Go back";
-const NICKNAME_PROMPT: &str = "3/8 Enter the nickname. Only you see this name.\n0. Go back";
+    "1/8 Enter the Signal number, with the country code, like +91 00000 00000.\n\n0. Go back";
+const DISPLAY_NAME_PROMPT: &str = "2/8 Enter the display name. They see this name.\n\n0. Go back";
+const NICKNAME_PROMPT: &str = "3/8 Enter the nickname. Only you see this name.\n\n0. Go back";
 const BASE_PREMIUM_PROMPT: &str =
-    "4/8 Enter the base premium as a number from 1 to 5, like 3.\n0. Go back";
+    "4/8 Enter the base premium as a number from 1 to 5, like 3.\n\n0. Go back";
 const REFERRAL_SHARE_PROMPT: &str =
-    "5/8 Enter the referral share, from 0% to 100%, like 50%.\n0. Go back";
+    "5/8 Enter the referral share, from 0% to 100%, like 50%.\n\n0. Go back";
 const DEFAULT_TRADE_AMOUNT_PROMPT: &str =
-    "6/8 Enter the default trade amount, like 10,000.\n0. Go back";
+    "6/8 Enter the default trade amount, like 10,000.\n\n0. Go back";
 
 const INTRODUCTION_MENU: &str = "\
-5/8 Add the friend who introduced them? You can skip it.
-1. Enter
-2. Skip
+5/8 Did anyone refer North?
+
+1. Yes
+2. No
+0. Go back";
+
+const INTRODUCTION_MENU_FOR_WEST: &str = "\
+5/8 Did anyone refer West?
+
+1. Yes
+2. No
 0. Go back";
 
 const FRIEND_LIST: &str = "\
-5/8 Choose the friend who introduced them.
+5/8 Who referred West?
+
 1. North
 0. Go back";
 
 const CUSTODY_MODE_MENU: &str = "\
 7/8 Choose the custody mode.
+
 1. Custody (You hold sats on their behalf)
 2. Self-custody (You send to their wallet)
 0. Go back";
@@ -68,6 +81,7 @@ Base premium: 3%
 No introduction
 Default trade amount: Rs. 10,000
 Custody mode: custody
+
 1. Confirm
 0. Go back";
 
@@ -81,20 +95,42 @@ Introduced by: North
 Referral share: 50%
 Default trade amount: Rs. 10,000
 Custody mode: custody
+
 1. Confirm
 0. Go back";
 
 const WELCOME: &str = "\
-Ada
-trade or buy opens the menu
-Anything else stays a chat with me
-Type start to begin your bitcoin journey.";
+Hi Ada,
+
+You can now buy bitcoin from me, right here in Signal.
+
+Your base premium is 3%. Your premium drops as you buy more over 30 days.
+
+Reply with the menu numbers, pay in fiat, and I hold your sats until you ask for them. Anything else you type stays a normal chat with me.
+
+Type 'trade' or 'buy' to begin your bitcoin journey.";
+
+const BEA_S_WELCOME: &str = "\
+Hi Bea,
+
+You can now buy bitcoin from me, right here in Signal.
+
+Your base premium is 5%. Your premium drops as you buy more over 30 days.
+
+Reply with the menu numbers, pay in fiat, and your sats go to your wallet. Anything else you type stays a normal chat with me.
+
+Type 'trade' or 'buy' to begin your bitcoin journey.";
 
 const CID_S_WELCOME: &str = "\
-Cid
-trade or buy opens the menu
-Anything else stays a chat with me
-Type start to begin your bitcoin journey.";
+Hi Cid,
+
+You can now buy bitcoin from me, right here in Signal.
+
+Your base premium is 3%. Your premium drops as you buy more over 30 days.
+
+Reply with the menu numbers, pay in fiat, and I hold your sats until you ask for them. Anything else you type stays a normal chat with me.
+
+Type 'trade' or 'buy' to begin your bitcoin journey.";
 
 const TO_FRIENDS: &str = "menu 4";
 const TO_THE_SIGNAL_NUMBER_PROMPT: &str = "menu 4 1";
@@ -111,6 +147,7 @@ const ADA_BEA_AND_CID_ADDED: &str = "menu 4 1 +910000000001 Ada North 3 2 10000 
 
 const OPEN_A_FRIEND: &str = "\
 Choose the friend to open.
+
 1. North, base premium 3%
 2. East, base premium 5%
 3. West, base premium 3%, referral share 50%
@@ -118,6 +155,7 @@ Choose the friend to open.
 
 const OPEN_A_FRIEND_WITH_EAST_DEACTIVATED: &str = "\
 Choose the friend to open.
+
 1. North, base premium 3%
 2. East, base premium 5%, deactivated
 3. West, base premium 3%, referral share 50%
@@ -125,6 +163,7 @@ Choose the friend to open.
 
 const OPEN_A_FRIEND_WITH_WEST_DEACTIVATED: &str = "\
 Choose the friend to open.
+
 1. North, base premium 3%
 2. East, base premium 5%
 3. West, base premium 3%, referral share 50%, deactivated
@@ -132,6 +171,7 @@ Choose the friend to open.
 
 const OPEN_A_FRIEND_WITH_ONLY_ADA: &str = "\
 Choose the friend to open.
+
 1. North, base premium 3%
 0. Go back";
 
@@ -180,6 +220,7 @@ Custody mode: custody
 
 const DEACTIVATE_EAST: &str = "\
 Deactivate East?
+
 1. Confirm
 0. Go back";
 
@@ -215,9 +256,9 @@ Status: deactivated
 0. Go back";
 
 const NEW_DEFAULT_TRADE_AMOUNT_PROMPT: &str =
-    "Enter the default trade amount, like 10,000.\n0. Go back";
+    "Enter the default trade amount, like 10,000.\n\n0. Go back";
 const NEW_BASE_PREMIUM_PROMPT: &str =
-    "Enter the base premium as a number from 1 to 5, like 3.\n0. Go back";
+    "Enter the base premium as a number from 1 to 5, like 3.\n\n0. Go back";
 
 const DEFAULT_TRADE_AMOUNT_SET: &str = "\
 Default trade amount set.
@@ -234,21 +275,27 @@ Custody mode: custody
 4. Base premium
 0. Go back";
 
-const ANNOUNCEMENT_PROMPT: &str = "1/3 Enter the announcement.\n0. Go back";
+const SENDING_TO_2: &str = "Sending to 2 friends. The result comes when the last one is done.";
+const SENDING_TO_1: &str = "Sending to 1 friend. The result comes when the last one is done.";
+const SENT_TO_2: &str = "Announcement sent to 2 friends.";
+
+const ANNOUNCEMENT_PROMPT: &str = "1/3 Enter the announcement.\n\n0. Go back";
 
 const FILE_MENU: &str = "\
 2/3 Add a file? You can skip it.
+
 1. Enter
 2. Skip
 0. Go back";
 
-const FILE_PROMPT: &str = "2/3 Send the file.\n0. Go back";
+const FILE_PROMPT: &str = "2/3 Send the file.\n\n0. Go back";
 
 const ANNOUNCE_CONFIRM: &str = "\
 3/3 Confirm this announcement.
 Announcement: Desk note
 No file
 Recipients: 2
+
 1. Confirm
 0. Go back";
 
@@ -312,6 +359,14 @@ fn walk(bb: &mut Bb, steps: &[(&str, &str)]) {
 
 fn above(line: &str, screen: &str) -> String {
     format!("{line}\n{screen}")
+}
+
+fn friends(total: u32) -> String {
+    FRIENDS.replace("Total friends: 0", &format!("Total friends: {total}"))
+}
+
+fn main_menu_with_friends(count: u32) -> String {
+    P2_MAIN_MENU.replace("Friends (0)", &format!("Friends ({count})"))
 }
 
 fn not_accepted(prompt: &str) -> String {
@@ -397,6 +452,32 @@ fn with_no_p1_friends_2_says_there_is_no_friend_to_open() {
 }
 
 #[test]
+fn with_ada_added_the_p2_main_menu_shows_friends_1() {
+    let (_folder, mut bb) = bb_at(ADA_ADDED);
+    assert_eq!(send(&mut bb, "menu"), Some(main_menu_with_friends(1)));
+}
+
+#[test]
+fn with_ada_bea_and_cid_added_the_p2_main_menu_shows_friends_3_and_with_bea_deactivated_2() {
+    let (_folder, mut bb) = bb_at(ADA_BEA_AND_CID_ADDED);
+    let with_all_three = send(&mut bb, "menu");
+    send_all(&mut bb, "4 2 2 2 1");
+    assert_eq!(
+        (with_all_three, send(&mut bb, "menu")),
+        (
+            Some(main_menu_with_friends(3)),
+            Some(main_menu_with_friends(2))
+        )
+    );
+}
+
+#[test]
+fn with_bea_deactivated_friends_shows_total_friends_2() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 2 2 1 0");
+    assert_eq!(send(&mut bb, "0"), Some(friends(2)));
+}
+
+#[test]
 fn add_shows_its_eight_steps_in_order() {
     let (_folder, mut bb) = bb_at(TO_FRIENDS);
     walk(
@@ -419,11 +500,20 @@ fn confirm_queues_the_welcome_to_ada_and_replies_north_added_then_friends() {
     let (_folder, mut bb) = bb_at(TO_THE_CONFIRM);
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
-    let added = above("North added.", FRIENDS);
+    let added = above("North added.", &friends(1));
     assert_eq!(
         answer_sends_with_recipients(&mut bb),
         [(ADA.to_owned(), WELCOME.to_owned()), (P2.to_owned(), added)]
     );
+}
+
+#[test]
+fn confirm_for_bea_in_self_custody_queues_a_welcome_with_her_base_premium_and_her_wallet() {
+    let (_folder, mut bb) = bb_at("menu 4 1 +910000000002 Bea East 5 2 5000 2");
+    bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
+    let welcome = answer_sends_with_recipients(&mut bb).swap_remove(0);
+    assert_eq!(welcome, (BEA.to_owned(), BEA_S_WELCOME.to_owned()));
 }
 
 #[test]
@@ -473,12 +563,36 @@ fn default_trade_amounts_1000_and_2499_record() {
 #[test]
 fn a_91_number_without_10_more_digits_repeats_the_signal_number_prompt_and_says_so() {
     let (_folder, mut bb) = bb_at(TO_THE_SIGNAL_NUMBER_PROMPT);
-    let replies = repeats(&mut bb, &["+9100000000011", "+91000000"]);
+    let replies = repeats(&mut bb, &["+9100000000011", "+91000000", "+91 00000 0000"]);
     let why = above(
         "A +91 number has 10 digits after +91.",
         SIGNAL_NUMBER_PROMPT,
     );
-    assert_eq!(replies, vec![Some(why); 2]);
+    assert_eq!(replies, vec![Some(why); 3]);
+}
+
+#[test]
+fn the_signal_number_prompt_ignores_spaces_hyphens_and_parentheses_and_the_confirm_shows_none() {
+    let shown = [
+        "+91 00000 00001",
+        "+91\u{a0}00000\u{a0}00001",
+        "+1 (202) 555-0123",
+    ]
+    .map(|typed| {
+        let (_folder, mut bb) = bb_at(TO_THE_SIGNAL_NUMBER_PROMPT);
+        let next = send(&mut bb, typed);
+        (next, send_all(&mut bb, "Ada North 3 2 10000 1"))
+    });
+    let display_name = Some(DISPLAY_NAME_PROMPT.to_owned());
+    let in_the_us = CONFIRM.replace("+910000000001", "+12025550123");
+    assert_eq!(
+        shown,
+        [
+            (display_name.clone(), Some(CONFIRM.to_owned())),
+            (display_name.clone(), Some(CONFIRM.to_owned())),
+            (display_name, Some(in_the_us))
+        ]
+    );
 }
 
 #[test]
@@ -504,7 +618,11 @@ fn after_ada_is_added_that_signal_number_repeats_the_prompt_and_says_so() {
         "That Signal number is already a friend.",
         SIGNAL_NUMBER_PROMPT,
     );
-    assert_eq!(send_all(&mut bb, "1 1 +910000000001"), Some(why));
+    send_all(&mut bb, "1 1");
+    assert_eq!(
+        repeats(&mut bb, &["+910000000001", "+91 00000 00001"]),
+        vec![Some(why); 2]
+    );
 }
 
 #[test]
@@ -603,7 +721,7 @@ fn back_keeps_the_values_entered_before_the_screen_it_returns_to() {
 
 #[test]
 fn a_restart_before_every_message_of_add_changes_no_reply_and_adds_one_p1_in_that_custody_mode() {
-    let added = above("North added.", FRIENDS);
+    let added = above("North added.", &friends(1));
     let self_custody = CONFIRM.replace("Custody mode: custody", "Custody mode: self-custody");
     let recorded = [("1", CONFIRM), ("2", &self_custody)].map(|(digit, confirm)| {
         let folder = Folder::fresh();
@@ -641,7 +759,7 @@ fn adding_cid_shows_the_introduction_menu_the_friend_list_and_prompts_then_cid_s
             (CID, DISPLAY_NAME_PROMPT),
             ("Cid", NICKNAME_PROMPT),
             ("West", BASE_PREMIUM_PROMPT),
-            ("3", INTRODUCTION_MENU),
+            ("3", INTRODUCTION_MENU_FOR_WEST),
             ("1", FRIEND_LIST),
             ("1", REFERRAL_SHARE_PROMPT),
             ("50%", DEFAULT_TRADE_AMOUNT_PROMPT),
@@ -656,7 +774,7 @@ fn confirm_queues_the_welcome_to_cid_and_replies_west_added_then_friends() {
     let (_folder, mut bb) = after_ada(TO_CID_S_CONFIRM);
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
-    let added = above("West added.", FRIENDS);
+    let added = above("West added.", &friends(2));
     assert_eq!(
         answer_sends_with_recipients(&mut bb),
         [
@@ -700,7 +818,8 @@ fn text_that_is_no_row_s_number_on_the_friend_list_repeats_it() {
 fn with_bea_added_after_ada_as_east_the_friend_list_shows_east_then_north() {
     let (_folder, mut bb) = after_ada(BEA_ADDED_AS_EAST);
     let friend_list = "\
-5/8 Choose the friend who introduced them.
+5/8 Who referred West?
+
 1. east
 2. North
 0. Go back";
@@ -743,7 +862,7 @@ fn zero_goes_back_one_screen_from_each_screen_of_adding_cid() {
             ("0", DEFAULT_TRADE_AMOUNT_PROMPT),
             ("0", REFERRAL_SHARE_PROMPT),
             ("0", FRIEND_LIST),
-            ("0", INTRODUCTION_MENU),
+            ("0", INTRODUCTION_MENU_FOR_WEST),
             ("0", BASE_PREMIUM_PROMPT),
         ],
     );
@@ -790,14 +909,15 @@ fn a_restart_before_every_message_of_adding_cid_changes_no_reply_and_adds_cid_as
     let folder = Folder::fresh();
     send_all(&mut open(&folder), &format!("{ADA_ADDED} 0"));
     let confirm = CID_S_CONFIRM.replace("Referral share: 50%", "Referral share: 2.5%");
-    let added = above("West added.", FRIENDS);
+    let added = above("West added.", &friends(2));
+    let friends = friends(1);
     let steps = [
-        ("4", FRIENDS),
+        ("4", &*friends),
         ("1", SIGNAL_NUMBER_PROMPT),
         (CID, DISPLAY_NAME_PROMPT),
         ("Cid", NICKNAME_PROMPT),
         ("West", BASE_PREMIUM_PROMPT),
-        ("3", INTRODUCTION_MENU),
+        ("3", INTRODUCTION_MENU_FOR_WEST),
         ("1", FRIEND_LIST),
         ("1", REFERRAL_SHARE_PROMPT),
         ("2.5%", DEFAULT_TRADE_AMOUNT_PROMPT),
@@ -828,7 +948,7 @@ fn text_that_is_no_row_s_number_on_open_a_friend_s_list_repeats_it() {
 #[test]
 fn zero_on_open_a_friend_s_list_shows_friends() {
     let (_folder, mut bb) = after_ada_bea_and_cid("2");
-    assert_eq!(send(&mut bb, "0").as_deref(), Some(FRIENDS));
+    assert_eq!(send(&mut bb, "0"), Some(friends(3)));
 }
 
 #[test]
@@ -860,7 +980,8 @@ fn zero_on_a_friend_s_screen_shows_open_a_friend_s_list() {
 #[test]
 fn menu_on_a_friend_s_screen_shows_the_p2_main_menu() {
     let (_folder, mut bb) = after_ada_bea_and_cid("2");
-    walk(&mut bb, &[("1", ADA_S_SCREEN), ("Menu", P2_MAIN_MENU)]);
+    let main_menu = main_menu_with_friends(3);
+    walk(&mut bb, &[("1", ADA_S_SCREEN), ("Menu", &main_menu)]);
 }
 
 #[test]
@@ -1276,20 +1397,37 @@ fn friends_3_prompts_for_the_announcement_desk_note_shows_the_file_menu_and_2_sh
 }
 
 #[test]
-fn confirm_queues_desk_note_to_910000000001_at_once_and_to_910000000003_15_seconds_later_and_replies_announced_then_friends()
+fn confirm_queues_desk_note_to_910000000001_at_once_and_to_910000000003_15_seconds_later_and_replies_sending_to_2_friends_then_friends()
  {
     let (_folder, mut bb) = on_the_file_menu();
     send(&mut bb, "2");
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
-    let announced = above("Announced.", FRIENDS);
+    let announced = above(SENDING_TO_2, &friends(2));
     assert_eq!(
         answer_sends_until(&mut bb, None, Time(15_000)),
         [
             (Time(0), ADA.to_owned(), "Desk note".to_owned(), None),
             (Time(0), P2.to_owned(), announced, None),
             (Time(15_000), CID.to_owned(), "Desk note".to_owned(), None),
+            (Time(15_000), P2.to_owned(), SENT_TO_2.to_owned(), None),
         ]
+    );
+}
+
+#[test]
+fn with_cid_deactivated_as_well_the_confirm_shows_recipients_1_and_1_replies_sending_to_1_friend() {
+    let (_folder, mut bb) = after_ada_bea_and_cid("2 2 2 1 0 3 2 1 0 0 3");
+    send(&mut bb, "Desk note");
+    let recipients_1 = ANNOUNCE_CONFIRM.replace("Recipients: 2", "Recipients: 1");
+    let confirm = send(&mut bb, "2");
+    bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
+        .unwrap();
+    let sent = answer_sends_with_recipients(&mut bb);
+    let sending = above(SENDING_TO_1, &friends(1));
+    assert_eq!(
+        (confirm, sent.contains(&(P2.to_owned(), sending))),
+        (Some(recipients_1), true)
     );
 }
 
@@ -1317,7 +1455,7 @@ fn confirm_with_note_png_queues_desk_note_with_that_file_to_910000000001_and_910
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
     let note_png = Some(SendFile::Held(note_png()));
-    let announced = above("Announced.", FRIENDS);
+    let announced = above(SENDING_TO_2, &friends(2));
     assert_eq!(
         answer_sends_until(&mut bb, None, Time(15_000)),
         [
@@ -1334,6 +1472,7 @@ fn confirm_with_note_png_queues_desk_note_with_that_file_to_910000000001_and_910
                 "Desk note".to_owned(),
                 note_png
             ),
+            (Time(15_000), P2.to_owned(), SENT_TO_2.to_owned(), None),
         ]
     );
 }
@@ -1356,13 +1495,13 @@ fn with_ada_and_cid_deactivated_as_well_the_confirm_shows_recipients_0() {
 }
 
 #[test]
-fn with_ada_and_cid_deactivated_as_well_confirm_queues_nothing_and_replies_announced_then_friends()
-{
+fn with_ada_and_cid_deactivated_as_well_confirm_queues_nothing_and_says_there_is_no_friend_to_announce_to()
+ {
     let (_folder, mut bb) = on_the_file_menu_with_ada_and_cid_deactivated_as_well();
     send(&mut bb, "2");
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
-    let announced = above("Announced.", FRIENDS);
+    let announced = above("There is no friend to announce to.", &friends(0));
     assert_eq!(
         answer_sends_with_recipients(&mut bb),
         [(P2.to_owned(), announced)]
@@ -1409,7 +1548,7 @@ fn zero_goes_back_one_screen_from_each_screen_of_announce() {
             ("1", FILE_PROMPT),
             ("0", FILE_MENU),
             ("0", ANNOUNCEMENT_PROMPT),
-            ("0", FRIENDS),
+            ("0", &friends(2)),
         ],
     );
 }
@@ -1442,7 +1581,7 @@ fn a_restart_before_every_message_of_announce_with_note_png_changes_no_reply_and
     bb.receive(&message("1"), &FakeClock::new(Time(0)), &NoSpot)
         .unwrap();
     let note_png = Some(SendFile::Held(note_png()));
-    let announced = above("Announced.", FRIENDS);
+    let announced = above(SENDING_TO_2, &friends(2));
     let sent = answer_sends_until(&mut bb, None, Time(15_000)).into_iter();
     assert_eq!(
         (
@@ -1456,6 +1595,7 @@ fn a_restart_before_every_message_of_announce_with_note_png_changes_no_reply_and
                 (ADA.to_owned(), "Desk note".to_owned(), note_png.clone()),
                 (P2.to_owned(), announced, None),
                 (CID.to_owned(), "Desk note".to_owned(), note_png),
+                (P2.to_owned(), SENT_TO_2.to_owned(), None),
             ]
         )
     );

@@ -1,6 +1,5 @@
 mod buy;
 mod desk;
-mod desk_currency;
 mod faq;
 mod friends;
 mod inventory;
@@ -9,15 +8,16 @@ mod onboarding;
 mod open_sales;
 mod payouts;
 mod purchases;
+mod setup;
 
-use super::{START_LINE, SpotSource};
+use super::SpotSource;
 use crate::adapters::sqlite::{ActiveSender, Error, Onboarding, Write};
 use crate::domain::currency::Currency;
 use crate::domain::fiat_account::FiatAccountId;
 use crate::domain::lot::{Lot, LotId, Screenshot, Time};
-use crate::domain::money::{Fiat, FiatPerBitcoin, Sats};
+use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats};
 use crate::domain::pricing::{P1Premium, Priced};
-use crate::domain::sale::OpenSale;
+use crate::domain::sale::{OpenSale, SaleRef};
 use crate::domain::{File, Message, OnboardingStep, SignalNumber, sale};
 use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
@@ -41,12 +41,48 @@ enum P2Screen {
     DeskCurrencyPick {
         shown: bool,
     },
+    Setup(setup::Prompt),
     Main,
     Inventory(inventory::Screen),
     Friends(friends::Screen),
     Desk(desk::Screen),
     OpenSales(open_sales::Screen),
     Payouts(payouts::Screen),
+}
+
+#[derive(Debug)]
+struct ScreenText {
+    above: String,
+    rows: String,
+}
+
+impl ScreenText {
+    fn new(above: impl Into<String>, rows: impl Into<String>) -> Self {
+        Self {
+            above: above.into(),
+            rows: rows.into(),
+        }
+    }
+
+    fn below(self, line: &str) -> Self {
+        let above = if self.above.is_empty() {
+            line.to_owned()
+        } else {
+            format!("{line}\n{}", self.above)
+        };
+        Self { above, ..self }
+    }
+
+    fn into_message(self) -> String {
+        let Self { above, rows } = self;
+        if above.is_empty() {
+            rows
+        } else if rows.is_empty() {
+            above
+        } else {
+            format!("{above}\n\n{rows}")
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -68,7 +104,7 @@ struct P1Answer<'a> {
 enum Reply {
     /// The screen after the message, shown in the desk currency.
     Screen,
-    Text(String),
+    Text(ScreenText),
 }
 
 const P1_MAIN_MENU: &str = "\
@@ -83,9 +119,25 @@ const MORE_MENU: &str = "\
 1. Refer a friend
 0. Go back";
 
-const TO_BE_IMPLEMENTED_ON_MORE: &str = "\
-To be implemented.
-1. Refer a friend
+const GO_BACK: &str = "0. Go back";
+
+const CONFIRM_ROWS: &str = "\
+1. Confirm
+0. Go back";
+
+/// For a confirm that a repeated `1` must not answer.
+const CONFIRM_ON_2_ROWS: &str = "\
+2. Confirm
+0. Go back";
+
+const ENTER_OR_SKIP_ROWS: &str = "\
+1. Enter
+2. Skip
+0. Go back";
+
+const YES_OR_NO_ROWS: &str = "\
+1. Yes
+2. No
 0. Go back";
 
 const NO_PRICE: &str = "There is no price now.";
@@ -94,19 +146,9 @@ const BACK_REPLY: &str = "\
 Thanks for securing generational wealth.
 trade or buy opens the menu";
 
-const P2_MAIN_MENU_BELOW_PAYOUTS: &str = "\
-3. Inventory
-4. Friends
-5. Reports
-6. Desk";
-
 const TO_BE_IMPLEMENTED: &str = "To be implemented.";
 
 const NO_OPEN_SALE: &str = "There is no open sale.";
-
-fn to_be_implemented(menu: &str) -> String {
-    format!("{TO_BE_IMPLEMENTED}\n{menu}")
-}
 
 /// The line above a prompt that repeats on a value it rejects and gives no reason of its own. A
 /// menu repeats with no such line.
@@ -118,6 +160,17 @@ fn number(text: &str) -> Option<u64> {
     // `u64` also takes a leading `+`, which this number does not.
     let unsigned = digits.bytes().all(|byte| byte.is_ascii_digit());
     unsigned.then(|| digits.parse().ok()).flatten()
+}
+
+fn percent_without_a_sign(text: &str) -> Option<Percent> {
+    text.parse().ok().filter(|_| !text.contains('%'))
+}
+
+fn typed_signal_number(text: &str) -> String {
+    text.replace(
+        |typed: char| typed.is_whitespace() || "-()".contains(typed),
+        "",
+    )
 }
 
 fn row<'a, T>(rows: &'a [T], text: &str) -> Option<&'a T> {
@@ -175,15 +228,15 @@ impl<'a> P1Screen<'a> {
     }
 
     /// The screen's message: a menu, or the step's copy.
-    fn show(&self, currency: Currency) -> String {
+    fn show(&self, currency: Currency) -> ScreenText {
         match self {
-            Self::Main => P1_MAIN_MENU.to_owned(),
-            Self::More => MORE_MENU.to_owned(),
+            Self::Main => ScreenText::new("", P1_MAIN_MENU),
+            Self::More => ScreenText::new("", MORE_MENU),
             Self::Step(onboarding) => onboarding::step(onboarding, onboarding.step),
             Self::Buy(screen) => screen.show(currency),
             Self::Offer(screen) => screen.show(currency),
             Self::Purchases(screen) => screen.show(),
-            Self::Faq => faq::MENU.to_owned(),
+            Self::Faq => ScreenText::new("", faq::MENU),
         }
     }
 
@@ -211,10 +264,10 @@ impl<'a> P1Answer<'a> {
     }
 
     /// Replies `reply`, with `screen` open after it.
-    fn replies(screen: Option<P1Screen<'a>>, reply: impl Into<String>) -> Self {
+    fn replies(screen: Option<P1Screen<'a>>, reply: ScreenText) -> Self {
         Self {
             screen,
-            reply: Some(Reply::Text(reply.into())),
+            reply: Some(Reply::Text(reply)),
             answered: None,
         }
     }
@@ -245,7 +298,7 @@ impl P1Answer<'_> {
         Answer {
             screen: self.screen.as_ref().map(P1Screen::stored),
             file: shown.and_then(P1Screen::file).cloned(),
-            reply,
+            reply: reply.map(ScreenText::into_message),
         }
     }
 }
@@ -307,19 +360,45 @@ pub(super) fn an_offer_waits(write: &Write<'_>, now: Time) -> Result<bool, Error
 pub(super) fn p1_main_menu_below(line: &str) -> Answer {
     Answer {
         screen: Some(P1Screen::Main.stored()),
-        reply: Some(format!("{line}\n{P1_MAIN_MENU}")),
+        reply: Some(ScreenText::new(line, P1_MAIN_MENU).into_message()),
         file: None,
     }
 }
 
 pub(super) fn pay_screen_text(open: OpenSale<'_>, currency: Currency) -> String {
-    buy::Screen::Pay(open.into()).show(currency)
+    let screen = buy::Screen::Pay(open.into());
+    screen.show(currency).into_message()
+}
+
+/// None while P2 is on a screen other than the P2 main menu, because P2's next digit answers that
+/// screen.
+pub(super) fn paid_alert(
+    write: &Write<'_>,
+    p2: &SignalNumber,
+    sale: SaleRef,
+    above: &str,
+) -> Result<Option<Answer>, Error> {
+    let stored = write.stored_screen(p2)?;
+    let currency = write.desk_currency()?;
+    let screen = stored.and_then(|stored| P2Screen::from_stored(&stored, currency));
+    Ok(match screen {
+        None | Some(P2Screen::Main) => {
+            let (screen, alert) = open_sales::open_on(sale, above);
+            Some(Answer {
+                screen: Some(screen.stored()),
+                reply: Some(alert.into_message()),
+                file: None,
+            })
+        }
+        Some(_) => None,
+    })
 }
 
 impl P2Screen {
     fn stored(&self) -> String {
         match self {
-            Self::DeskCurrencyPick { .. } => desk_currency::STORED.to_owned(),
+            Self::DeskCurrencyPick { .. } => setup::STORED_PICK.to_owned(),
+            Self::Setup(prompt) => prompt.stored(),
             Self::Main => "P2 main".to_owned(),
             Self::Inventory(screen) => screen.stored(),
             Self::Friends(screen) => screen.stored(),
@@ -333,8 +412,9 @@ impl P2Screen {
     fn from_stored(stored: &str, currency: Currency) -> Option<Self> {
         match stored {
             "P2 main" => Some(Self::Main),
-            _ => inventory::Screen::from_stored(stored)
-                .map(Self::Inventory)
+            _ => setup::Prompt::from_stored(stored)
+                .map(Self::Setup)
+                .or_else(|| inventory::Screen::from_stored(stored).map(Self::Inventory))
                 .or_else(|| friends::Screen::from_stored(stored, currency).map(Self::Friends))
                 .or_else(|| desk::Screen::from_stored(stored).map(Self::Desk))
                 .or_else(|| open_sales::Screen::from_stored(stored).map(Self::OpenSales))
@@ -367,7 +447,7 @@ pub(super) fn answer(
         ActiveSender::P2 if !skipping || is_menu(text) => {
             let screen = match write.picked_desk_currency()? {
                 None => Some(P2Screen::DeskCurrencyPick {
-                    shown: stored == Some(desk_currency::STORED),
+                    shown: stored == Some(setup::STORED_PICK),
                 }),
                 Some(currency) => stored.and_then(|stored| P2Screen::from_stored(stored, currency)),
             };
@@ -375,18 +455,17 @@ pub(super) fn answer(
             let (screen, reply) = p2(screen, text, files, number, write, oracle, electrum)?;
             Answer {
                 screen: Some(screen.stored()),
-                reply: Some(reply),
+                reply: Some(reply.into_message()),
                 file: None,
             }
         }
-        ActiveSender::P1(onboarding) if !skipping || is_wake(text) || is_start(text) => {
+        ActiveSender::P1(onboarding) if !skipping || is_wake(text) => {
             let screen =
                 stored.and_then(|stored| P1Screen::from_stored(stored, onboarding.as_ref()));
-            let answer = match (skipping, onboarding.as_ref()) {
-                (false, onboarding) => p1(screen, text, onboarding, number, write, oracle, clock)?,
-                (true, _) if is_wake(text) => P1Answer::shows(screen.unwrap_or(P1Screen::Main)),
-                (true, Some(onboarding)) => P1Answer::shows(P1Screen::Step(onboarding)),
-                (true, None) => return Ok(stays()),
+            let answer = match &onboarding {
+                Some(onboarding) if is_wake(text) => P1Answer::shows(P1Screen::Step(onboarding)),
+                None if skipping => P1Answer::shows(screen.unwrap_or(P1Screen::Main)),
+                _ => p1(screen, text, number, write, oracle, clock)?,
             };
             if let (Some(step), Some(onboarding)) = (answer.answered, &onboarding) {
                 write.answered_step(onboarding.p1, step, now)?;
@@ -397,13 +476,21 @@ pub(super) fn answer(
     })
 }
 
-fn p2_main_menu(write: &Write<'_>) -> Result<String, Error> {
+fn p2_main_menu(write: &Write<'_>) -> Result<ScreenText, Error> {
     let lots = write.lots()?;
     let open = sale::open_sales(&lots).count();
     let payouts = payouts::count(&lots);
-    Ok(format!(
-        "1. Open sales ({open})\n2. Payouts ({payouts})\n{P2_MAIN_MENU_BELOW_PAYOUTS}"
-    ))
+    let inventory = inventory::count(&lots);
+    let friends = friends::count(write)?;
+    let rows = format!(
+        "1. Open sales ({open})\n\
+         2. Payouts ({payouts})\n\
+         3. Inventory ({inventory})\n\
+         4. Friends ({friends})\n\
+         5. Reports\n\
+         6. Desk"
+    );
+    Ok(ScreenText::new("", rows))
 }
 
 fn p2(
@@ -414,14 +501,13 @@ fn p2(
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
     electrum: Option<&super::payout::InWrite<'_, impl ElectrumRpc>>,
-) -> Result<(P2Screen, String), Error> {
+) -> Result<(P2Screen, ScreenText), Error> {
     let now = oracle.now;
     let main = |write: &Write<'_>| Ok::<_, Error>((P2Screen::Main, p2_main_menu(write)?));
     Ok(match (screen, text) {
-        (Some(P2Screen::DeskCurrencyPick { shown }), _) => {
-            desk_currency::answer(shown, text, write)?
-        }
+        (Some(P2Screen::DeskCurrencyPick { shown }), _) => setup::pick(shown, text, write)?,
         _ if is_menu(text) => main(write)?,
+        (Some(P2Screen::Setup(prompt)), _) => prompt.answer(text, write, now)?,
         (Some(P2Screen::Main), "1") => open_sales::open(write)?,
         (Some(P2Screen::Main), "2") => {
             let (screen, reply) = payouts::open();
@@ -432,14 +518,17 @@ fn p2(
             (P2Screen::Inventory(screen), reply)
         }
         (Some(P2Screen::Main), "4") => {
-            let (screen, reply) = friends::open();
+            let (screen, reply) = friends::open(write)?;
             (P2Screen::Friends(screen), reply)
         }
         (Some(P2Screen::Main), "6") => {
             let (screen, reply) = desk::open();
             (P2Screen::Desk(screen), reply)
         }
-        (Some(P2Screen::Main), "5") => (P2Screen::Main, to_be_implemented(&p2_main_menu(write)?)),
+        (Some(P2Screen::Main), "5") => (
+            P2Screen::Main,
+            p2_main_menu(write)?.below(TO_BE_IMPLEMENTED),
+        ),
         (Some(P2Screen::Main) | None, _) => main(write)?,
         (Some(P2Screen::Inventory(screen)), _) => {
             match screen.answer(text, files, write, now, electrum)? {
@@ -460,12 +549,9 @@ fn p2(
     })
 }
 
-/// `onboarding` is the sender's record while that P1 has not finished onboarding. A finished P1
-/// has none.
 fn p1<'a>(
     screen: Option<P1Screen<'a>>,
     text: &str,
-    onboarding: Option<&'a Onboarding>,
     number: &SignalNumber,
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
@@ -475,16 +561,11 @@ fn p1<'a>(
         let pay = buy::open_sale_screen(number, write)?;
         return Ok(P1Answer::shows(pay.map_or(P1Screen::Main, P1Screen::Buy)));
     }
-    if let Some(onboarding) = onboarding
-        && is_start(text)
-    {
-        return Ok(P1Answer::shows(P1Screen::Step(onboarding)));
-    }
     Ok(match (screen.clone(), text) {
         (Some(P1Screen::Step(onboarding)), _) if onboarding::answers(onboarding, text) => {
             let (screen, reply) = match onboarding.step.next() {
                 Some(next) => (screen, onboarding::step(onboarding, next)),
-                None => (None, onboarding::FINISHED.to_owned()),
+                None => (None, ScreenText::new(onboarding::FINISHED, "")),
             };
             P1Answer {
                 screen,
@@ -492,10 +573,7 @@ fn p1<'a>(
                 answered: Some(onboarding.step),
             }
         }
-        (Some(P1Screen::Main), "1") if onboarding.is_some() => {
-            P1Answer::replies(screen, format!("{START_LINE}\n{P1_MAIN_MENU}"))
-        }
-        (Some(P1Screen::Main), "0") => P1Answer::replies(None, BACK_REPLY),
+        (Some(P1Screen::Main), "0") => P1Answer::replies(None, ScreenText::new(BACK_REPLY, "")),
         (Some(P1Screen::Main), "1") => buy::open(number, write, oracle)?,
         (Some(P1Screen::Main), "2") => {
             P1Answer::replies(screen, check_price(number, write, oracle)?)
@@ -503,15 +581,18 @@ fn p1<'a>(
         (Some(P1Screen::Main), "3") => purchases::open(number, write, clock)?,
         (Some(P1Screen::Main), "4") => P1Answer::shows(P1Screen::Faq),
         (Some(P1Screen::Main), "5") => P1Answer::shows(P1Screen::More),
-        (Some(P1Screen::Main), "6" | "7" | "8" | "9") => P1Answer::replies(screen, P1_MAIN_MENU),
-        (Some(P1Screen::More), "0") => P1Answer::shows(P1Screen::Main),
-        (Some(P1Screen::More), "1") => P1Answer::replies(screen, TO_BE_IMPLEMENTED_ON_MORE),
-        (Some(P1Screen::More), _) if is_digit(text) => P1Answer::replies(screen, MORE_MENU),
+        (Some(P1Screen::Main), "6" | "7" | "8" | "9") | (Some(P1Screen::More), "0") => {
+            P1Answer::shows(P1Screen::Main)
+        }
+        (Some(P1Screen::More), "1") => {
+            P1Answer::replies(screen, ScreenText::new(TO_BE_IMPLEMENTED, MORE_MENU))
+        }
+        (Some(P1Screen::More), _) if is_digit(text) => P1Answer::shows(P1Screen::More),
         (Some(P1Screen::Buy(buy)), _) => buy.answer(text, number, write, oracle)?,
         (Some(P1Screen::Purchases(purchases)), _) => {
             purchases.answer(text, number, write, clock)?
         }
-        (Some(P1Screen::Faq), _) => faq::answer(text),
+        (Some(P1Screen::Faq), _) => faq::answer(text, number, write, oracle.now)?,
         (Some(P1Screen::Offer(offer)), _) => offer.answer(text, number, write, oracle.now)?,
         (Some(P1Screen::Main | P1Screen::More | P1Screen::Step(_)) | None, _) => {
             P1Answer::stays(screen)
@@ -519,22 +600,26 @@ fn p1<'a>(
     })
 }
 
-/// Check bitcoin price: spot, this P1's price, and this P1's premium, then the P1 main menu.
 fn check_price(
     number: &SignalNumber,
     write: &mut Write<'_>,
     oracle: SpotSource<'_, impl PriceOracle>,
-) -> Result<String, Error> {
-    let premium = p1_premium(number, write, &write.lots()?, oracle.now)?.on(Fiat::default());
+) -> Result<ScreenText, Error> {
+    let premium = p1_premium(number, write, &write.lots()?, oracle.now)?;
     let Some(spot) = oracle.spot(write)? else {
-        return Ok(format!("{NO_PRICE}\n{P1_MAIN_MENU}"));
+        return Ok(ScreenText::new(NO_PRICE, P1_MAIN_MENU));
     };
     let currency = write.desk_currency()?;
-    Ok(format!(
-        "{}\nYour price: {} per bitcoin\nYour premium: {premium}\n{P1_MAIN_MENU}",
+    let base_premium = premium.base_premium();
+    let above = format!(
+        "{}\nYour price: {} per bitcoin, at your base premium\nBase premium: {base_premium}\n\
+        Premium now: {}, on a 30-day volume of {}",
         spot_line(spot, currency),
-        currency.show(spot.marked_up(premium).nearest_per_bitcoin()),
-    ))
+        currency.show(spot.marked_up(base_premium).nearest_per_bitcoin()),
+        premium.current(),
+        currency.show(premium.purchased_in_the_30_days()),
+    );
+    Ok(ScreenText::new(above, P1_MAIN_MENU))
 }
 
 fn p1_premium(
@@ -559,10 +644,6 @@ fn spot_line(spot: FiatPerBitcoin, currency: Currency) -> String {
 
 fn is_wake(text: &str) -> bool {
     text.eq_ignore_ascii_case("trade") || text.eq_ignore_ascii_case("buy")
-}
-
-fn is_start(text: &str) -> bool {
-    text.eq_ignore_ascii_case("start")
 }
 
 fn is_menu(text: &str) -> bool {

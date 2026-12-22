@@ -20,7 +20,7 @@ use bitcoin_buddy::domain::{Message, Sender};
 use onboarded::add_onboarded;
 use per_bitcoin::per_bitcoin;
 use rupee_desk::open;
-use sends::answer_sends;
+use sends::{answer_sends, answer_sends_with_recipients};
 use support::Folder;
 use worked_lot::worked_lot;
 use wren::{WREN, wren};
@@ -36,20 +36,26 @@ const NO_SALE: SaleOutcome = SaleOutcome::NoSale(NoSale::NoMaximumAvailable);
 
 const OTHER_AMOUNT: &str = "\
 Enter the amount, like 10,000.
+
 0. Go back";
 
-const NO_MAXIMUM_AVAILABLE: &str = "\
-There is no maximum available.
+const CANNOT_FILL: &str = "\
+I can't fill this right now. Try a smaller amount, or check back later.
+
 2. Change amount
 0. Go back";
 
+const WREN_WANTS_1000: &str = "Wren wants to buy Rs. 1,000, and no open lot has room for it. Record an open lot in Inventory.";
+
 const SATS_NOT_AVAILABLE: &str = "\
 Sats are not available for sale now.
+
 0. Go back";
 
 const RECIPIENT_PROMPT_NOT_ACCEPTED: &str = "\
 That was not accepted.
 Enter the recipient's bitcoin address.
+
 0. Go back";
 
 fn send_later(sats: u64, fiat: u64) -> ExternalSale {
@@ -331,29 +337,53 @@ fn a_p1_naming_1000_with_428_left_opens_no_sale_and_there_is_no_maximum_availabl
 }
 
 #[test]
-fn other_amount_1000_with_428_left_says_there_is_no_maximum_available_and_opens_no_sale() {
+fn other_amount_1000_with_428_left_says_bb_cannot_fill_it_and_opens_no_sale() {
     let (screen, figures) = other_amount_with_428_left("1000");
     assert_eq!(
         (screen.as_deref(), figures),
-        (Some(NO_MAXIMUM_AVAILABLE), (79_572, 0, LotState::Open))
+        (Some(CANNOT_FILL), (79_572, 0, LotState::Open))
     );
 }
 
 #[test]
-fn other_amount_428_with_428_left_says_there_is_no_maximum_available_and_opens_no_sale() {
+fn other_amount_1000_with_428_left_tells_p2_that_no_open_lot_has_room_for_it() {
+    let folder = Folder::fresh();
+    let mut bb = worked_lot_with_428_left_to_recover(&folder);
+    onboard_wren_to_other_amount(&mut bb, &at_8000000());
+    p2_sends(&mut bb, "menu");
+    let message = Message {
+        sender: Sender::Other(WREN.parse().unwrap()),
+        text: Some("1000".to_owned()),
+        files: vec![],
+    };
+    bb.receive(&message, &FakeClock::new(Time(0)), &at_8000000())
+        .unwrap();
+    let mut sends = answer_sends_with_recipients(&mut bb);
+    sends.sort();
+    assert_eq!(
+        sends,
+        [
+            (P2.to_owned(), WREN_WANTS_1000.to_owned()),
+            (WREN.to_owned(), CANNOT_FILL.to_owned())
+        ]
+    );
+}
+
+#[test]
+fn other_amount_428_with_428_left_says_bb_cannot_fill_it_and_opens_no_sale() {
     let (screen, figures) = other_amount_with_428_left("428");
     assert_eq!(
         (screen.as_deref(), figures),
-        (Some(NO_MAXIMUM_AVAILABLE), (79_572, 0, LotState::Open))
+        (Some(CANNOT_FILL), (79_572, 0, LotState::Open))
     );
 }
 
 #[test]
-fn other_amount_400_with_428_left_says_there_is_no_maximum_available_and_opens_no_sale() {
+fn other_amount_400_with_428_left_says_bb_cannot_fill_it_and_opens_no_sale() {
     let (screen, figures) = other_amount_with_428_left("400");
     assert_eq!(
         (screen.as_deref(), figures),
-        (Some(NO_MAXIMUM_AVAILABLE), (79_572, 0, LotState::Open))
+        (Some(CANNOT_FILL), (79_572, 0, LotState::Open))
     );
 }
 

@@ -19,8 +19,8 @@ const HOLDER: &str = "+910000000005";
 const P2_MAIN_MENU: &str = "\
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (0)
+4. Friends (0)
 5. Reports
 6. Desk";
 
@@ -30,11 +30,13 @@ const DESK: &str = "\
 3. Wallet
 4. Phone
 5. Backups
+6. Base premium range
 0. Go back";
 
 const BACKUPS_WITH_NOTHING_SET: &str = "\
 Backup key: not set
 Backup holder: not set
+
 1. Backup key
 2. Backup holder
 3. Back up now
@@ -45,14 +47,17 @@ const HOW_TO_MAKE_A_BACKUP_KEY: &str = "\
 Make the backup key on a computer, not this phone. Install age 1.3 or later from age-encryption.org, then run:
 age-keygen -pq=false -o backup-key.txt
 It prints the public key, which starts with age1. Enter that at Backups 1. Keep backup-key.txt off this phone. It holds the secret key that opens each backup.
+
 0. Go back";
 
 const KEY_PROMPT: &str = "\
 Enter the backup key, the age public key that starts with age1.
+
 0. Go back";
 
 const HOLDER_PROMPT: &str = "\
 Enter the backup holder's Signal number, with the country code.
+
 0. Go back";
 
 const KEY_SET: &str = "Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.";
@@ -98,7 +103,7 @@ fn above(line: &str, screen: &str) -> String {
 fn backups(key: &str, holder: &str) -> String {
     let rows =
         "1. Backup key\n2. Backup holder\n3. Back up now\n4. How to make a backup key\n0. Go back";
-    format!("Backup key: {key}\nBackup holder: {holder}\n{rows}")
+    format!("Backup key: {key}\nBackup holder: {holder}\n\n{rows}")
 }
 
 fn a_public_key() -> String {
@@ -134,7 +139,7 @@ fn zero_or_menu_on_desk_shows_the_p2_main_menu() {
 #[test]
 fn desk_wallet_and_phone_answer_to_be_implemented() {
     let (_folder, mut bb) = bb_at(TO_DESK);
-    let to_be_implemented = above("To be implemented.", DESK);
+    let to_be_implemented = format!("To be implemented.\n\n{DESK}");
     walk(
         &mut bb,
         &[("3", &to_be_implemented), ("4", &to_be_implemented)],
@@ -223,6 +228,7 @@ fn backups_2_prompts_for_the_holder_and_p2s_own_number_repeats_it_and_records_no
         &[
             ("2", HOLDER_PROMPT),
             (P2, &own_number),
+            ("+91 00000 00000", &own_number),
             ("0", BACKUPS_WITH_NOTHING_SET),
         ],
     );
@@ -234,6 +240,13 @@ fn another_number_sets_the_backup_holder_and_backups_shows_the_key_and_the_holde
     let (_folder, mut bb) = bb_at(&format!("{TO_THE_KEY_PROMPT} {key} 2"));
     let set = above(HOLDER_SET, &backups(&key, HOLDER));
     walk(&mut bb, &[(HOLDER, &set)]);
+}
+
+#[test]
+fn the_holder_prompt_ignores_spaces_hyphens_and_parentheses_and_backups_shows_none() {
+    let (_folder, mut bb) = bb_at(&format!("{TO_BACKUPS} 2"));
+    let set = above(HOLDER_SET, &backups("not set", HOLDER));
+    walk(&mut bb, &[("+91 (00000) 00-005", &set)]);
 }
 
 #[test]

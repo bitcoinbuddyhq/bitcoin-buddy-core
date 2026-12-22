@@ -1,6 +1,6 @@
 use serde_json::{Map, Value, json};
 
-use super::super::{number, row};
+use super::super::{CONFIRM_ROWS, ENTER_OR_SKIP_ROWS, GO_BACK, ScreenText, number, row};
 use super::fiat_accounts;
 use crate::application::currency::examples;
 use crate::domain::currency::Currency;
@@ -8,14 +8,7 @@ use crate::domain::fiat_account::{FiatAccountId, FiatAccounts, Takes};
 use crate::domain::lot::{ExternalSale, LOWEST_SEND_NOW, Lot, LotId, Sending};
 use crate::domain::money::{Fiat, Sats};
 
-const NOTE_MENU: &str = "\
-Add a note? You can skip it.
-1. Enter
-2. Skip
-0. Go back";
-
-const SEND_MENU: &str = "\
-Send the sats now or later?
+const SEND_ROWS: &str = "\
 1. Send now (To a recipient address, in the next payout batch)
 2. Send later (With the custody-reserve payout)
 0. Go back";
@@ -170,7 +163,7 @@ impl Step {
     }
 
     /// `lot` names the lot on the confirm.
-    pub(super) fn show(&self, lot: LotId, held: &Lot, currency: Currency) -> String {
+    pub(super) fn show(&self, lot: LotId, held: &Lot, currency: Currency) -> ScreenText {
         let prompt = match self {
             Self::Sats => "Enter the sats sold.",
             Self::Fiat(_) => {
@@ -179,12 +172,16 @@ impl Step {
             }
             Self::Note(_) => "Enter the note.",
             Self::Recipient(_) => "Enter the recipient's bitcoin address.",
-            Self::NoteMenu(_) => return NOTE_MENU.to_owned(),
-            Self::SendMenu(_) => return SEND_MENU.to_owned(),
+            Self::NoteMenu(_) => {
+                return ScreenText::new("Add a note? You can skip it.", ENTER_OR_SKIP_ROWS);
+            }
+            Self::SendMenu(_) => {
+                return ScreenText::new("Send the sats now or later?", SEND_ROWS);
+            }
             Self::FiatAccount(..) => return fiat_account_menu(held, currency),
             Self::Confirm(sale) => return confirm(lot, held, sale, currency),
         };
-        format!("{prompt}\n0. Go back")
+        ScreenText::new(prompt, GO_BACK)
     }
 
     pub(super) fn stored(&self, lot: LotId) -> String {
@@ -278,7 +275,7 @@ fn takes_on_any(lot: &Lot, fiat: Fiat, sats: Sats) -> bool {
     accounts.any(|account| lot.takes_external_sale(account.id, fiat, sats))
 }
 
-fn fiat_account_menu(lot: &Lot, currency: Currency) -> String {
+fn fiat_account_menu(lot: &Lot, currency: Currency) -> ScreenText {
     let accounts = &lot.recorded().fiat_accounts;
     let which = match accounts {
         FiatAccounts::PaymentSlots(_) => "Which payment slot?",
@@ -293,10 +290,10 @@ fn fiat_account_menu(lot: &Lot, currency: Currency) -> String {
         let line = line.replace("\r\n", " ").replace(LINE_BREAKS, " ");
         format!("{row}. {line}\n")
     });
-    format!("{which}\n{}0. Go back", rows.collect::<String>())
+    ScreenText::new(which, rows.collect::<String>() + GO_BACK)
 }
 
-fn confirm(lot: LotId, held: &Lot, sale: &ExternalSale, currency: Currency) -> String {
+fn confirm(lot: LotId, held: &Lot, sale: &ExternalSale, currency: Currency) -> ScreenText {
     let price = sale.price().expect("the wizard takes only fiat above 0");
     let note = sale
         .note
@@ -315,23 +312,22 @@ fn confirm(lot: LotId, held: &Lot, sale: &ExternalSale, currency: Currency) -> S
         match account.takes {
             Takes::Exactly(fiat) => {
                 let slot = fiat_accounts::payment_slot(account.name, fiat, currency);
-                format!("Payment slot: {slot}\n")
+                format!("\nPayment slot: {slot}")
             }
-            Takes::AnyFiat | Takes::UpTo(_) => format!("Fiat account: {}\n", account.name),
+            Takes::AnyFiat | Takes::UpTo(_) => format!("\nFiat account: {}", account.name),
         }
     };
-    format!(
+    let above = format!(
         "Confirm this external sale on lot {}.\n\
          Sats: {}\n\
          Fiat: {}\n\
          Price: {} per bitcoin\n\
          {note}\n\
-         {send}\n\
-         {fiat_account}1. Confirm\n\
-         0. Go back",
+         {send}{fiat_account}",
         lot.0,
         sale.sats,
         currency.show(sale.fiat),
         currency.show(price.nearest_per_bitcoin()),
-    )
+    );
+    ScreenText::new(above, CONFIRM_ROWS)
 }

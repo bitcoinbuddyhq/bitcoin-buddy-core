@@ -20,8 +20,10 @@ const I_CANCELLED: &str = "\
 I cancelled your sale of Rs. 46,480. Do not pay it. If you already paid, message me.
 trade or buy opens the menu";
 
-const I_VE_PAID: &str =
-    "You marked I've paid Rs. 46,480 to p2-lot@fixture. I'll confirm once it arrives.";
+const I_VE_PAID: &str = "\
+⏳ Waiting for me to confirm your Rs. 46,480 to p2-lot@fixture.
+
+This may take a few minutes to a few hours. You'll get a message when I confirm it.";
 
 const P1_MENU: &str = "\
 1. Buy
@@ -33,53 +35,61 @@ const P1_MENU: &str = "\
 
 const WREN_S_SALE_CANCELLED_ON_P2_MAIN: &str = "\
 Wren's sale of Rs. 46,480 cancelled.
+
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (1)
+4. Friends (1)
 5. Reports
 6. Desk";
 
 const NO_OPEN_SALE_ON_P2_MAIN: &str = "\
 There is no open sale.
+
 1. Open sales (0)
 2. Payouts (0)
-3. Inventory
-4. Friends
+3. Inventory (1)
+4. Friends (1)
 5. Reports
 6. Desk";
 
 const WREN_S_SALE_CANCELLED_ON_OPEN_SALES: &str = "\
 Wren's sale of Rs. 46,480 cancelled.
 Choose the sale to open.
+
 1. Cid — Rs. 33,520
 0. Go back";
 
 const OPEN_SALES_WITH_CID_S: &str = "\
 Choose the sale to open.
+
 1. Cid — Rs. 33,520
 0. Go back";
 
 const WREN_S_SALE: &str = "\
 Wren — Rs. 46,480
 Fiat account: p2-lot@fixture
+
 1. Confirm fiat
 2. Cancel
 0. Go back";
 
 const CANCEL_WREN_S_SALE: &str = "\
 Cancel Wren's sale of Rs. 46,480?
+
 1. Confirm
 0. Go back";
 
 const CANCEL_CID_S_SALE: &str = "\
 Cancel Cid's sale of Rs. 33,520?
+
 1. Confirm
 0. Go back";
 
 const CID_S_SALE: &str = "\
 Cid — Rs. 33,520
 Fiat account: p2-lot@fixture
+
 1. Confirm fiat
 2. Cancel
 0. Go back";
@@ -87,6 +97,7 @@ Fiat account: p2-lot@fixture
 const LOT_SALES_WITHOUT_WREN_S: &str = "\
 Sales on lot 1:
 External sale — Rs. 4,000, 50,000 sats, send now
+
 0. Go back";
 impl Desk {
     fn with_p2_on_the_confirm_for_wren_s_sale_of(given: &str) -> Self {
@@ -338,12 +349,17 @@ fn after_p2_cancels_wren_s_1_gets_no_reply_and_tells_p2_nothing_and_buy_shows_th
 }
 
 #[test]
+fn p2_s_2_on_the_i_ve_paid_alert_shows_that_confirm() {
+    let mut desk = Desk::with_wren_on_the_pay_screen_of("p1_sale_open");
+    desk.wren("1");
+    assert_eq!(desk.p2("2").as_deref(), Some(CANCEL_WREN_S_SALE));
+}
+
+#[test]
 fn after_i_ve_paid_p2_s_1_on_that_confirm_cancels_wren_s_sale_and_tells_wren_the_same() {
     let mut desk = Desk::with_wren_on_the_pay_screen_of("p1_sale_open");
     desk.wren("1");
-    for text in ["1", "1", "2"] {
-        desk.p2(text);
-    }
+    desk.p2("2");
     let sends = desk.sends(P2, "1");
     assert_eq!(
         (sends, desk.lot().reserved_fiat().get()),

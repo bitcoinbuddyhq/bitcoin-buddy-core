@@ -23,7 +23,7 @@ This is proof for a pull request. It is not the project check. [`tests/README.md
 .agents/skills/verify-bb/bb.sh launch --spot 9000000
 ```
 
-It builds `target/debug/bitcoin-buddy` and makes `var/verify-bb/<run>/`. Then it starts `bitcoin-buddy dev` with `HOME=<run>/home`, so `~/.bitcoin-buddy-dev` starts empty and the user's own dev database is never touched. It waits for the URL line. Then it sends `menu` as P2 and requires `1. Open sales` back, or the desk currency pick on a fresh desk. It does not pick, so the run picks the desk currency next. Ready is the line `ready: tcp://127.0.0.1:8765, pid <pid>, run <dir>`.
+It builds `target/debug/bitcoin-buddy` and makes `var/verify-bb/<run>/`. Then it starts `bitcoin-buddy dev` with `HOME=<run>/home`, so `~/.bitcoin-buddy-dev` starts empty and the user's own dev database is never touched. It waits for the URL line. Then it sends `menu` as P2 and requires `1. Open sales` back, or the desk currency pick on a fresh desk. That probe is the first message, so it gets the welcome above the pick, and `evidence/launch-probe.txt` keeps it. It does not pick, so the run picks the desk currency next. Ready is the line `ready: tcp://127.0.0.1:8765, pid <pid>, run <dir>`.
 
 - Flags: none (no spot, so there is no price), `--spot <fiat-per-bitcoin>`, `--deposit-address <mainnet-address>` (Electrum plugin on), or `--spot` followed by `--deposit-address`. `dev` takes no other order. To change a flag, run `cleanup`, then `launch` again.
 - One run at a time: the port is fixed. If 8765 is taken, launch stops and names the pid. That may be the user's own `bitcoin-buddy dev`. Ask the user. Don't kill it.
@@ -59,7 +59,7 @@ $B restart                       # stop the bot and start it again on the same d
 - Send replies exactly as the screen asks: a digit on a menu, `0` for Back, `menu` to return P2 to the main menu. The P1 wake words are `trade` and `buy`.
 - `play` runs a script, one step per line: `say <number> <text>`, `listen <number>`, `note <text>`, or `expect <text>`. `expect` stops the script unless the last `say` printed that text. Lines starting with `#` are skipped. [`baselines/`](baselines/) holds scripts for the common starting states.
 - `restart` stops this run's bot, starts it again with the same flags and database, and reopens each terminal that was open. It proves what survives a restart ([system.md](features/system.md)).
-- Tables: `p1`, `onboarding`, `lot_event`, `screen`, `outbound`, `inbox`, `backup`, `kept_spot`, `default_minimum_buy`, `desk_currency`, `p2`, `awaiting_screen`.
+- Tables: `p1`, `onboarding`, `lot_event`, `screen`, `outbound`, `inbox`, `backup`, `kept_spot`, `default_minimum_buy`, `base_premium_range`, `desk_currency`, `p2`, `awaiting_screen`.
 
 The recipes are in the [feature map](features/README.md).
 
