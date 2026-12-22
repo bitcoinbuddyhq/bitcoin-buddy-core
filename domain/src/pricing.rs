@@ -122,6 +122,14 @@ impl Volumes {
             Self::Above(last) => volume > last,
         }
     }
+
+    fn least(self) -> Fiat {
+        match self {
+            Self::Under(_) => Fiat::default(),
+            Self::FromUnder(start, _) | Self::Through(start, _) => start,
+            Self::Above(last) => last.saturating_add(1.into()),
+        }
+    }
 }
 
 /// A volume adjustment, and the trailing buy volumes that have it.
@@ -210,6 +218,19 @@ impl P1Premium {
     #[must_use]
     pub fn tiers(self) -> [(VolumeTier, Percent); 5] {
         volume_tiers(self.currency).map(|tier| (tier, self.adjusted(tier.adjustment)))
+    }
+
+    /// The least further fiat that brings the 30 days to a volume tier with a premium below
+    /// [`P1Premium::current`], and that premium. None when no volume tier has one.
+    #[must_use]
+    pub fn next_lower(self) -> Option<(Fiat, Percent)> {
+        let current = self.current();
+        let mut tiers = self.tiers().into_iter();
+        let (tier, premium) = tiers.find(|(_, premium)| *premium < current)?;
+        Some((
+            tier.volumes.least() - self.purchased_in_the_30_days,
+            premium,
+        ))
     }
 
     fn adjusted(self, adjustment: SignedPercent) -> Percent {

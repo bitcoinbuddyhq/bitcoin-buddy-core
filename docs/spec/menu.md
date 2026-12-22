@@ -119,6 +119,10 @@ When the accept-an-offer command would open a sale, `1` in self-custody prompts 
 
 When the offer has expired, `1` says the offer has expired, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. Nothing is reserved. When the lot has closed at a loss and the offer has not expired, `1` says the lot is closed at a loss, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. Nothing is reserved. When the 24 hours end on that lot, the offer has expired. When the offer has not expired, the lot is not closed at a loss, and the fiat does not fit in the purchase cost left after recovered fiat and reserved fiat or the sats do not fit in the saleable sats, `1` says the fiat or the sats do not fit, does not ask for an address, and does not show the pay screen. No sale opens. The offer stays. Nothing is reserved.
 
+When P2 confirms the fiat of a sale, BB tells its P1. A self-custody P1 is told that the fiat arrived, and that the sats go out in P2's next payout, with their destination. The purchase-complete message comes once they are sent ([payouts](payouts.md#the-p1-is-told)). A custody P1 gets the purchase-complete message at once, because nothing is left to send.
+
+Below its figures, a purchase-complete message shows that P1's 30-day volume, the fiat of that P1's completed purchases in the 30 days before BB queues the message. The next line says how much more fiat in the next 30 days drops that P1's premium, and to what. It is the least that brings the 30-day volume to a volume tier ([sale](sale.md#premium)) in which that P1's premium is lower than it is now. The line is left out when no volume tier gives that P1 a lower premium. Last comes a saying. The first purchase that P2 confirmed for that P1 has the first saying, the next one has the second, and after the sixth they start again. So a purchase keeps its saying whenever its message goes out.
+
 The welcome sent when P2 adds a P1 greets that P1 by display name, says what BB does, and shows the base premium P2 set. From that P1's custody mode, it says whether the sats go to that P1's wallet or P2 holds them. Its last line asks for a wake word. Its copy is in the seam below.
 
 From Code item `onboarding`, until the P1 finishes onboarding ([P1](p1.md)), a wake word shows the first step that P1 has not answered, from any screen or none, and that P1 does not reach the P1 main menu. Each step is its own message, and it shows the reply that answers it. That reply shows the next step. Each reply matches as the wake words do. On a step, any other text, `0` and an earlier step's reply included, gets no reply, and the step stays. The fifth step's reply finishes onboarding. No screen is open after its reply, and a wake word then opens the P1 main menu. The copy of each step is in the seam below.
@@ -2091,18 +2095,58 @@ This runs with Code item `confirm-fiat` ([roadmap](../roadmap.md)). The sales ar
 `1` confirms that sale's fiat and replies `Wren's sale of Rs. 46,480 confirmed.`, then the P2 main menu, whose first row is `1. Open sales (0)`. Recovered fiat is 46,480 and reserved fiat is 0. BB sends Wren:
 
 ```
-I received your Rs. 46,480. Your 560,000 sats go to your address in my next payout.
-trade or buy opens the menu
+✅ I received your Rs. 46,480.
+
+Your 560,000 sats go out in my next payout, to:
+bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh
+
+You'll get a message when they are sent.
 ```
 
 Wren then has no screen, so `1` gets no reply, and `buy` shows the P1 menu. Standing alone, Wren has marked I've paid, and `1` does the same and sends Wren that same message. Standing alone, Cid's sale of fiat 33,520 and 320,000 sats, in custody mode, is open too. `1` replies that line, then Open sales with `1. Cid — Rs. 33,520` as its one row, and sends Cid nothing. P2's `1` on Cid's sale then sends Cid:
 
 ```
-I received your Rs. 33,520. I'm holding your 320,000 sats for you.
-trade or buy opens the menu
+✅ Purchase complete.
+
+Amount: Rs. 33,520
+Bitcoin: 320,000 sats
+Held by: me, until you ask for it
+
+30-day volume: Rs. 33,520
+Rs. 16,481 more in the next 30 days drops your premium to 4.5%.
+
+“The more bitcoin we buy, the less politicians matter.”
 ```
 
 Standing alone, Cid's sale is open too, and Wren cancels Wren's sale while P2 is on it. `1` confirms nothing and shows Open sales with Cid's sale as its one row. Recovered fiat stays 0. Standing alone, Wren's `buy` has queued the pay screen again when P2 sends `1`. BB drops that pay screen, and Wren gets only the message above.
+
+### Command: confirm fiat — the purchase-complete message
+
+P2 confirms the fiat of a custody P1's sale, and BB sends that P1 the purchase-complete message.
+
+This runs with Code item `confirm-fiat` ([roadmap](../roadmap.md)). In each case P2 confirms, one after another, the fiat of sales of a P1 with no earlier completed purchase. The case gives what the last message shows between its `Held by` line and its saying.
+
+| Base premium | Fiat of each sale | Shown |
+|---|---|---|
+| 5% | 2,500 | `30-day volume: Rs. 2,500`, then `Rs. 2,500 more in the next 30 days drops your premium to 6%.` |
+| 5% | 10,000 | `30-day volume: Rs. 10,000`, then `Rs. 15,000 more in the next 30 days drops your premium to 4.75%.` |
+| 5% | 50,000 | `30-day volume: Rs. 50,000`, then `Rs. 1 more in the next 30 days drops your premium to 4.5%.` |
+| 5% | 40,000, then 10,001 | `30-day volume: Rs. 50,001`, and no line below it |
+| 1% | 5,000 | `30-day volume: Rs. 5,000`, then `Rs. 5,000 more in the next 30 days drops your premium to 1%.` |
+| 1% | 10,000 | `30-day volume: Rs. 10,000`, and no line below it |
+
+Given seven sales of 2,500, the messages end with these sayings, in this order, and the seventh ends with the first again:
+
+```
+“The more bitcoin we buy, the less politicians matter.”
+“It’s inevitable that all governments will print their own fiat currency to shreds to buy Bitcoin.”
+“The only way to know that the #Bitcoin you bought really exists is to withdraw from the exchange or service to your own wallet.”
+“Do you realize how stupid we are going to look to future generations when they find out most of us believed the only way for money to work is to have a banking cartel that can create it out of thin air?”
+“Bitcoin is not a scam. The real scam is going to a 9-5 for 40 years.”
+“Separation of money and state is a moral imperative.”
+```
+
+Standing alone, base premium is 5%, and P2 confirms a sale of 33,520 and, 30 days later, a sale of 2,500. The second message shows `30-day volume: Rs. 2,500`, then `Rs. 2,500 more in the next 30 days drops your premium to 6%.`, and ends with the second saying.
 
 ### Command: sale expiry — the P1 and P2 are told
 

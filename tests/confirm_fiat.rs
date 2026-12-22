@@ -12,12 +12,24 @@ use sends::answer_sends_with_recipients;
 const CID: &str = "+910000000012";
 
 const RECEIVED_FROM_WREN: &str = "\
-I received your Rs. 46,480. Your 560,000 sats go to your address in my next payout.
-trade or buy opens the menu";
+✅ I received your Rs. 46,480.
 
-const RECEIVED_FROM_CID: &str = "\
-I received your Rs. 33,520. I'm holding your 320,000 sats for you.
-trade or buy opens the menu";
+Your 560,000 sats go out in my next payout, to:
+bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh
+
+You'll get a message when they are sent.";
+
+const CID_S_PURCHASE_COMPLETE: &str = "\
+✅ Purchase complete.
+
+Amount: Rs. 33,520
+Bitcoin: 320,000 sats
+Held by: me, until you ask for it
+
+30-day volume: Rs. 33,520
+Rs. 16,481 more in the next 30 days drops your premium to 4.5%.
+
+“The more bitcoin we buy, the less politicians matter.”";
 
 const P1_MENU: &str = "\
 1. Buy
@@ -187,12 +199,15 @@ fn with_cid_s_sale_open_too_p2_s_1_on_wren_s_sale_replies_above_open_sales_with_
 }
 
 #[test]
-fn p2_s_1_on_cid_s_sale_then_tells_cid_in_custody_that_p2_holds_the_sats() {
+fn p2_s_1_on_cid_s_sale_then_sends_cid_in_custody_the_purchase_complete_message() {
     let mut desk = Desk::with_p2_on_wren_s_sale_of("both_sales_open");
     desk.p2("1");
     desk.p2("1");
     let sends = desk.sends(P2, "1");
-    assert_eq!(last_to(CID, sends).as_deref(), Some(RECEIVED_FROM_CID));
+    assert_eq!(
+        last_to(CID, sends).as_deref(),
+        Some(CID_S_PURCHASE_COMPLETE)
+    );
 }
 
 #[test]

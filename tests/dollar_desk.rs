@@ -414,6 +414,35 @@ fn other_amount_1001_is_above_the_maximum_buy_of_1000_dollars() {
 
 /// Wren's purchase of $100 at $84,000 per bitcoin, its fiat confirmed at `confirmed`, then her
 /// Purchases row with the phone's clock 5 hours behind UTC.
+#[test]
+fn a_purchase_complete_message_on_500_dollars_says_501_dollars_more_drops_the_premium_to_3_5_percent()
+ {
+    let (_folder, mut bb) = dollar_desk();
+    bb.record_lot(the_dollar_lot(), Time(0)).unwrap().unwrap();
+    let in_custody = NewP1 {
+        custody_mode: CustodyMode::Custody,
+        ..wren()
+    };
+    add_onboarded(&mut bb, in_custody);
+    let oracle = FixedSpot::new(Some(per_bitcoin(80_000)));
+    let (wren, request) = (WREN.parse().unwrap(), Request::Fiat(500.into()));
+    let opened = bb.open_sale(&wren, request, None, Time(0), &oracle);
+    let Some(SaleOutcome::Opened { sale, .. }) = opened.unwrap() else {
+        panic!("no sale of $500 opened");
+    };
+    bb.confirm_fiat(sale, Time(0)).unwrap();
+    let told = answer_sends(&mut bb).pop().unwrap();
+    let dollars: Vec<_> = told.lines().filter(|line| line.contains('$')).collect();
+    assert_eq!(
+        dollars,
+        [
+            "Amount: $500",
+            "30-day volume: $500",
+            "$501 more in the next 30 days drops your premium to 3.5%."
+        ]
+    );
+}
+
 fn purchases_row_of_100_confirmed_at(confirmed: i64) -> Option<String> {
     let (_folder, mut bb, oracle) = wren_on_the_p1_main_menu();
     let wren = WREN.parse().unwrap();

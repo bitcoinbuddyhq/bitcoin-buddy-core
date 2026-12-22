@@ -185,6 +185,10 @@ A P1's acquisition of one sale's sats under that P1's custody mode.
 **Completed purchase**:
 A purchase whose fiat P2 has confirmed.
 
+**Saying**:
+One of six fixed lines about bitcoin that BB ends a purchase-complete message with.
+_Avoid_: quote, quotation
+
 **Cancellation**:
 The end of an open sale by P2, or by the P1 before that P1 has marked the fiat paid.
 _Avoid_: refund, reversal, expiry

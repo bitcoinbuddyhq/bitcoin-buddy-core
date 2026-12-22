@@ -195,6 +195,8 @@ Buy `1` shows `Amount: $50`, `You receive: 58,411 sats`, `Spot: $80,000 per bitc
 
 For that P1, FAQ `1` shows the volume adjustments as `Under $100: +3%, so 7%`, `$100 to under $200: +1%, so 5%`, `$200 to under $500: no change, so 4%`, `$500 to $1,000: −0.25%, so 3.75%`, and `Above $1,000: −0.5%, so 3.5%`, and `Your 30-day volume: $0`.
 
+Given that P1 in custody mode, and P2's confirmation of the fiat of that P1's sale of 500, the message to that P1 shows `Amount: $500`, `30-day volume: $500`, and `$501 more in the next 30 days drops your premium to 3.5%.`
+
 Given the phone's clock 5 hours behind UTC, and a P1's completed purchase of fiat 100 and 119,047 sats at price 84,000 per bitcoin whose fiat P2 confirmed at 04:59:59 UTC on 1 January 2027, P1 main `3` shows the row `$100 — 119,047 sats at $84,000 per bitcoin, 31 Dec 2026`. Standing alone, P2 confirmed it one second later, and the row ends in `1 Jan 2027`.
 
 ### Message: spot from Coinbase and Kraken

@@ -347,7 +347,8 @@ impl Payout {
     }
 
     fn pays(&self, allocation: LotEventId) -> bool {
-        matches!(&self.moves, Moves::Allocations(paid) if paid.contains(&allocation))
+        self.allocations()
+            .is_some_and(|paid| paid.contains(&allocation))
     }
 
     /// The on-chain fee, once P2 entered it or the daemon reported it.
@@ -360,6 +361,15 @@ impl Payout {
     #[must_use]
     pub const fn transaction(&self) -> Option<&PayoutTransaction> {
         self.transaction.as_ref()
+    }
+
+    /// The sale allocations a payout batch pays. None for a custody-reserve payout.
+    #[must_use]
+    pub const fn allocations(&self) -> Option<&BTreeSet<LotEventId>> {
+        match &self.moves {
+            Moves::Allocations(paid) => Some(paid),
+            Moves::CustodyReserve => None,
+        }
     }
 
     /// Whether the lot ledger takes an acknowledgement of this payout. P2 enters the on-chain fee

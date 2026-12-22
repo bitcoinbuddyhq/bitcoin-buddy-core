@@ -1,4 +1,4 @@
-use super::{SpotSource, menu, open_screen};
+use super::{SpotSource, menu, open_screen, purchase};
 use crate::adapters::sqlite::{Error, Write};
 use crate::domain::fiat_account::FiatAccountId;
 use crate::domain::lot::{
@@ -246,7 +246,8 @@ pub(super) fn cancel_sale(
         "I cancelled your sale of {}. Do not pay it. If you already paid, message me.",
         write.desk_currency()?.show(cancelled.fiat)
     );
-    tell(write, &cancelled.p1, &told)?;
+    let told = format!("{told}\ntrade or buy opens the menu");
+    tell(write, &cancelled.p1, told)?;
     Ok(Some(cancelled))
 }
 
@@ -261,23 +262,16 @@ pub(super) fn confirm_fiat(
     };
     let confirmation = LotEvent::FiatConfirmation { sale: sale.sale };
     let confirmed = end(write, open, confirmation, now)?;
-    let sats = open.opened.sats;
-    let sats = match open.opened.custody {
-        SaleCustody::Custody => format!("I'm holding your {sats} sats for you."),
-        SaleCustody::SelfCustody { .. } => {
-            format!("Your {sats} sats go to your address in my next payout.")
-        }
-    };
-    let fiat = write.desk_currency()?.show(confirmed.fiat);
-    let told = format!("I received your {fiat}. {sats}");
-    tell(write, &confirmed.p1, &told)?;
+    let p1 = (open.opened.p1, &confirmed.p1);
+    let told = purchase::confirmed(write, p1, sale.sale, now)?;
+    tell(write, &confirmed.p1, told)?;
     Ok(Some(confirmed))
 }
 
-fn tell(write: &mut Write<'_>, p1: &P1, told: &str) -> Result<(), Error> {
+fn tell(write: &mut Write<'_>, p1: &P1, told: String) -> Result<(), Error> {
     let answer = menu::Answer {
         screen: None,
-        reply: Some(format!("{told}\ntrade or buy opens the menu")),
+        reply: Some(told),
         file: None,
     };
     open_screen(write, &p1.signal_number, &answer)?;

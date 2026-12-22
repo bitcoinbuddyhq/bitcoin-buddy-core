@@ -20,6 +20,12 @@ Acknowledging a payout batch does not lock an open lot. An offered lot stays off
 
 Seeded example, plugin off: the lot is open, and P2 enters an on-chain fee of 2,000 sats for its self-custody payout. The lot stays open.
 
+## The P1 is told
+
+BB sends a P1 the purchase-complete message once for each self-custody purchase, when its sats are sent. For a returned payout batch, P2's acknowledgement is what tells BB, so the message goes on the outbound queue in the write that acknowledges the batch. For a batch the daemon sends, it goes there in the write that records the sent batch, and acknowledging that batch sends the P1 nothing more ([electrum plugin](electrum-plugin.md#restart)). Each write happens once, so a stop, a retry, or a second acknowledgement never sends the message again. Two purchases of one P1 in one batch get two messages.
+
+An external sale has no P1, and a custody-reserve payout pays no purchase, so neither sends one. A P1 deactivated by then gets none. The message shows no screen and leaves the one that P1 is on, so BB still reads that P1's next digit. What it shows below the destination is in [menu](menu.md#p1).
+
 ## Custody-reserve payout
 
 Once every payout batch the lot owes is acknowledged, one custody-reserve payout is due for a settlement-pending lot, and for a lot closed at a loss, when the lot has custodial sats, a send-later allocation, or an entered acquisition fee ([ADR-0011](../adr/0011-one-lot-per-payout-batch.md)). An entered acquisition fee is in that payout, including when none of it is withheld from the lot. That part comes from other inventory-wallet sats. The payout is the custodial sats, the send-later allocations, and the entered acquisition fee, one sum, to one fresh external reserve address P2 gives. P2 gives it only for a lot that owes this payout, so a lot that owes none never carries an address. P2 can replace it until the payout is returned or sent, because a checksum does not catch a valid address that is the wrong one, and the payout goes to the address given last. Giving the address can make the payout due at once, so BB shows it on a confirm before it records ([menu](menu.md), [ADR-0082](../adr/0082-replace-a-reserve-address-until-its-payout-is-made.md)). An inventory-wallet address would put the reserve on the wallet whose seed BB does not hold, and the reserve would not be external. A send-now allocation is not in it. A self-custody sale allocation is not in it. When the lot has sats left, the on-chain fee comes out of that lot before gross profit sats.
@@ -66,7 +72,7 @@ With the plugin on, standing alone, the 30,000 was entered before the daemon sen
 
 ## Restored lot
 
-A restored lot is one a backup held when P2 restored it ([backup](backup.md#restore)). The backup can be older than a payout P2 already made, and then that payout is due again. With the plugin on, BB returns a restored lot's payouts and does not tell the daemon to send them, so they follow the plugin-off rules in this file ([ADR-0067](../adr/0067-a-restored-lot-pays-by-hand.md)). With either setting, P2 checks the inventory wallet, pays only what was not paid, and acknowledges with the on-chain fee. A payout sent before the backup was made stays sent, and its transaction is broadcast again as before ([electrum plugin](electrum-plugin.md#restart)). A lot recorded after the restore is not a restored lot.
+A restored lot is one a backup held when P2 restored it ([backup](backup.md#restore)). The backup can be older than a payout P2 already made, and then that payout is due again. With the plugin on, BB returns a restored lot's payouts and does not tell the daemon to send them, so they follow the plugin-off rules in this file ([ADR-0067](../adr/0067-a-restored-lot-pays-by-hand.md)). With either setting, P2 checks the inventory wallet, pays only what was not paid, and acknowledges with the on-chain fee. When P2 had acknowledged that payout before the restore, each P1 in it is told a second time that the sats are sent, because the backup does not hold the first acknowledgement. A payout sent before the backup was made stays sent, and its transaction is broadcast again as before ([electrum plugin](electrum-plugin.md#restart)). A lot recorded after the restore is not a restored lot.
 
 ## Restart
 
@@ -93,6 +99,30 @@ This runs with Code item `acknowledge-payout`. The cases that return a custody-r
 This is the same command as the plugin-on seam. The command includes the on-chain fee P2 entered. When this command is the moment a custody-reserve payout becomes due, because the reserve address is already recorded, the command returns that manual payout to the recorded address.
 
 Given the Electrum plugin is off, a recording Electrum adapter, an open inventory lot, and a returned manual payout batch for a completed self-custody purchase of 50,000 sats, when P2 enters an on-chain fee of 2,000 sats, the command includes 2,000 sats, the fee is recorded, the lot stays open, and the adapter was not called. Given that batch still unacknowledged, and a second returned batch for a send-now external sale of 50,000 sats to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq`, acknowledging the send-now batch with an on-chain fee of 2,000 sats records that fee and leaves the self-custody batch unacknowledged. The lot stays open. When that still-unacknowledged self-custody batch of 50,000 sats is acknowledged with the fee argument omitted, it stays unacknowledged, no fee is recorded, zero is not recorded, and the lot stays open. Given the offered lot in [external sale](external-sale.md), before any acceptance, a send-now external sale of 50,000 sats for 4,000 fiat to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` has recorded. Recovered fiat is 4,000. The lot is offered. P2 asks for that payout batch before the 168 hours, while the lot is offered. BB returns it. The clock 168 hours after the lot was recorded is after the 24 hours, and the lot is no longer offered, so that clock is not this return. The lot was recorded at the time it was offered. When that returned batch is acknowledged with an on-chain fee of 2,000 sats, the command includes 2,000 sats, the fee is recorded, the lot stays offered, recovered fiat stays 4,000, and the offers are not expired. The adapter was not called. A clock 24 hours after the lot was offered expires those offers. Recovered fiat stays 4,000. The lot is open. Given the worked lot settlement pending, custodial sats 320,000, no acquisition fee entered, and `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4` already recorded, when its payout batch of 560,000 sats is acknowledged with an on-chain fee of 2,000 sats, that 2,000 is the batch's fee. The command returns one custody-reserve payout of 320,000 sats to that address. The 560,000 is not in it. The lot stays settlement pending. The adapter was not called. The acknowledgement and that payout are in one write ([ADR-0075](../adr/0075-a-messages-screen-reply-and-lot-events-share-one-write.md)). Standing alone, a fault at the persistence port stops BB right after that write. After BB starts again, the lot has that one custody-reserve payout of 320,000 sats, and the retry-due-payouts command returns no other. Standing alone, the Electrum plugin is on, and the daemon returns no signed transaction when P2 acknowledges that batch. No custody-reserve payout is returned. BB stops and starts again with the plugin off. The retry-due-payouts command returns one custody-reserve payout of 320,000 sats to that address, and a second retry returns no other.
+
+### Command: acknowledge a payout — the P1 is told
+
+P2 acknowledges a payout batch that BB returned.
+
+This runs with Code item `acknowledge-payout` ([roadmap](../roadmap.md)). The Electrum plugin is off.
+
+Given the worked self-custody P1's completed purchase of fiat 46,480 on the worked lot, in a returned batch, returning that batch sends that P1 nothing. Acknowledging it with an on-chain fee of 2,000 sats sends that P1 this message, and P2 none:
+
+```
+✅ Purchase complete.
+
+560,000 sats sent to:
+bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh
+
+30-day volume: Rs. 46,480
+Rs. 3,521 more in the next 30 days drops your premium to 3.5%.
+
+“The more bitcoin we buy, the less politicians matter.”
+```
+
+Acknowledging that batch again, and acknowledging it with the fee argument omitted, each acknowledge nothing and send nothing. Standing alone, BB stops right after the write that acknowledges the batch. After BB starts again, that P1 gets that message once. Standing alone, that P1 is on the P1 main menu, and signal-cli has not yet answered that message. `4` shows FAQ. Standing alone, a send-now external sale of 50,000 sats to `bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq` is in that batch too. BB sends that one message and no other. Standing alone, P2 deactivates that P1 before the acknowledgement. BB sends nothing. Standing alone, P2 acknowledges the custody-reserve payout of the worked lot. BB sends no P1 anything.
+
+Given that P1's purchases of 2,500 fiat for 29,205 sats and of 10,000 fiat for 120,192 sats, confirmed in that order and both in one returned batch, acknowledging the batch sends that P1 two messages. The first says `29,205 sats sent to:` and ends with the first saying. The second says `120,192 sats sent to:` and ends with the second saying. Each shows `30-day volume: Rs. 12,500`, then `Rs. 12,500 more in the next 30 days drops your premium to 3.75%.` Standing alone, each purchase is in a batch of its own, and P2 acknowledges the second one's batch first. The message for 120,192 sats comes first and ends with the second saying, and the message for 29,205 sats ends with the first.
 
 ### Command: acknowledge a payout — plugin enabled
 

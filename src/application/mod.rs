@@ -6,6 +6,7 @@ mod menu;
 mod minimum_buy;
 mod outbound;
 mod payout;
+mod purchase;
 mod restore;
 mod sale;
 
@@ -290,8 +291,9 @@ impl<E: ElectrumRpc> Bb<E> {
     }
 
     /// P2's Pay now command. It returns one manual payout batch of every unpaid sale allocation of
-    /// `lot`, or with the Electrum plugin on has the daemon send it, except a restored lot's. None,
-    /// and nothing recorded, when that lot has none, or the daemon signs nothing.
+    /// `lot`, or with the Electrum plugin on has the daemon send it, except a restored lot's. The
+    /// write that records a sent one queues each P1's purchase-complete message. None, and nothing
+    /// recorded, when that lot has none, or the daemon signs nothing.
     ///
     /// # Errors
     ///
@@ -327,8 +329,9 @@ impl<E: ElectrumRpc> Bb<E> {
 
     /// P2's acknowledge-a-payout command. When the custody-reserve payout is then due, it returns
     /// that manual payout in the same write. With the Electrum plugin on, the daemon sends it in a
-    /// write of its own once that one commits, except a restored lot's. None, and nothing
-    /// recorded, when that lot's lot ledger does not take it.
+    /// write of its own once that one commits, except a restored lot's. The acknowledgement of a
+    /// returned payout batch queues each P1's purchase-complete message in the same write. None,
+    /// and nothing recorded, when that lot's lot ledger does not take it.
     ///
     /// # Errors
     ///
@@ -371,7 +374,8 @@ impl<E: ElectrumRpc> Bb<E> {
     /// last clock step, or that fall due at start. Then take batches that fell due while BB was
     /// stopped, retry unsigned allocations, and make due custody-reserve payouts. Each payout has
     /// its own write. With the Electrum plugin on, the daemon sends it instead, except a restored
-    /// lot's. Returns when the next batch or hourly retry falls due.
+    /// lot's, and the write that records a sent batch queues each P1's purchase-complete message.
+    /// Returns when the next batch or hourly retry falls due.
     ///
     /// # Errors
     ///
@@ -687,8 +691,8 @@ impl<E: ElectrumRpc> Bb<E> {
 
     /// P2's confirm-fiat command on any open sale, before or after I've paid. The sale becomes a
     /// completed purchase. Its P1's pay screens and screen go as [`Bb::cancel_own_sale`] leaves
-    /// them, and the message that tells that P1 the fiat arrived goes on the outbound queue in the
-    /// same write. None, with nothing recorded and nothing queued, for a sale that is not open.
+    /// them, and the message that tells that P1 the fiat arrived, or in custody mode that the
+    /// purchase is complete, goes on the outbound queue in the same write. None, with nothing recorded and nothing queued, for a sale that is not open.
     ///
     /// # Errors
     ///
