@@ -10,7 +10,7 @@ A settled item is removed. The others keep their numbers.
 
 Settle this before Code item `on-device-check`.
 
-The documented phone setup exposes Signal RPC on unauthenticated loopback TCP. Another app on P2's phone that can reach the port can receive messages from P2's personal account and send as P2. The phone setup needs an RPC channel that other apps cannot access. [Messaging](docs/spec/messaging.md) · [ADR 0072](docs/adr/0072-the-bot-runs-as-p2s-own-signal-account.md) · [Android security guidance](https://developer.android.com/privacy-and-security/security-tips#ip-networking)
+The documented phone setup exposes Signal RPC on unauthenticated loopback TCP. Another app on P2's phone that can reach the port can receive messages from P2's personal account and send as P2. The phone setup needs an RPC channel that other apps cannot access. With the Electrum plugin on, such an app can also make BB pay from the inventory wallet, with an external sale to its own address and Pay now. [Messaging](docs/spec/messaging.md) · [ADR 0072](docs/adr/0072-the-bot-runs-as-p2s-own-signal-account.md) · [Android security guidance](https://developer.android.com/privacy-and-security/security-tips#ip-networking)
 
 ## 14. Does signal-cli keep message bodies out of stdout on P2's phone?
 
@@ -123,17 +123,6 @@ Every P1 who holds an offer on one offered lot gets one on the next, so once P2 
 
 Proposal: BB keeps each offer until it expires, and a wake word shows the latest one, as it shows an open sale's pay screen. `0` there shows the P1 main menu.
 
-## 34. How does P2 point BB at the Electrum daemon?
-
-Settle this before Code item `electrum-rpc`.
-
-[Electrum plugin](docs/spec/electrum-plugin.md#rpc) says `electrum_rpc_url` turns the plugin on, and names the Unix socket and the loopback TCP URL. It does not say:
-
-- Where P2 sets `electrum_rpc_url`: a config file, a flag, or a P2 menu.
-- How BB authenticates to the daemon's RPC.
-- What BB does when the daemon cannot be reached at start, and when the URL is not loopback.
-- Which Electrum 4.8.1 RPC methods sign without broadcasting, add a transaction to the wallet's history, broadcast, and report confirmations.
-
 ## 35. Does sale expiry wait when BB was offline and did not restart?
 
 **Review severity** Medium
@@ -145,6 +134,18 @@ A sale expiry waits one minute after signal-cli answers `subscribeReceive`, so t
 Not settled:
 
 - How BB learns that signal-cli was offline.
+
+## 36. What does BB do with a custody-reserve payout below 546 sats?
+
+**Review severity** Medium
+
+Settle this before Code item `publish-binary`.
+
+Bitcoin nodes do not relay an output that is too small. Bitcoin Core's limit depends on the address type, from 294 sats for a `bc1q` address with one key to 546 sats for an address that starts with `1`. A send-now external sale takes 546 sats or more for that reason. No spec states a least for the custody-reserve payout ([payouts](docs/spec/payouts.md)). It is that small when an acquisition fee of 200 sats is the only thing in it, or a send-later final sale of 200 sats. Below its address type's limit, P2 cannot broadcast it with the plugin off. With the plugin on, Electrum 4.8.1 signs it, as a run on 200 sats showed. BB then records it as sent and broadcasts it every hour, and it never confirms. The lot can lock, because P2 can acknowledge a payout that was not broadcast.
+
+Not settled:
+
+- Whether BB refuses the entry that would make the payout that small, or the lot owes no custody-reserve payout below 546 sats.
 
 # After the phone check
 
@@ -337,6 +338,22 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`expire_offer.rs:449`](tests/expire_offer.rs): Wren's `1` is sent after BB's signal-cli connection subscribes. No case covers a message that Signal holds while BB is not connected, because the fake signal-cli keeps no backlog. Codex.
 - [`expire_offer.rs:471`](tests/expire_offer.rs): No case shows that BB records the offer expiry before it makes a backup that is due at the same time. Codex.
 - [`expire_offer.rs:187`](tests/expire_offer.rs): No case stops BB after it expires the offers of the first of two due lots and before it expires those of the second. Codex.
+
+## PR 47
+
+Code item `electrum-rpc` builds what these describe.
+
+- [`electrum-plugin.md:31`](docs/spec/electrum-plugin.md): The text on a start with no answer says each due payout stays due. A restored lot's payout is returned instead, as Payout send says. Codex.
+- [`electrum-plugin.md:145`](docs/spec/electrum-plugin.md): The case sends payouts in the order their lots were recorded, so it passes if BB adds transactions by lot and not in the order it recorded them. `payout.rs` goes by lot today. Codex.
+- [`payouts.md:17`](docs/spec/payouts.md): No case acknowledges a sent payout after P2 turns the plugin off, which omits the fee. Grok.
+- [`electrum-plugin.md:47`](docs/spec/electrum-plugin.md): When P2 replaces a payout with a transaction that spends only some of its coins, a later payout can spend the rest. If the replacement then disappears, only one of the two payouts can confirm. Electrum's own fee bump and cancel keep every coin. CodeRabbit.
+- [`electrum-plugin.md:3`](docs/spec/electrum-plugin.md): The opening line says P2 completes every payout by hand while the plugin is off, and leaves out a payout BB already sent. Grok.
+- [`electrum-plugin.md:153`](docs/spec/electrum-plugin.md): No case answers `get_tx_status` of a transaction that a payout spends from with an error other than `Transaction not in wallet.`, or with no answer. Gemini.
+- [`menu.md:2038`](docs/spec/menu.md): Turn off names a payout by its lot and sats, so it cannot tell two batches of the same sats on one lot apart. Codex and Grok.
+- [`menu.md:2044`](docs/spec/menu.md): The case sends its three payouts in lot order, so it passes if Turn off goes by lot and not in the order BB recorded them. Gemini.
+- [`menu.md:2030`](docs/spec/menu.md): No case turns the plugin off a second time while a sent payout is recorded. Gemini.
+- [`messaging.md:39`](docs/spec/messaging.md): The spec does not say which wins at the next development start, the saved setting or `--deposit-address`. Grok.
+- [`electrum-plugin.md:19`](docs/spec/electrum-plugin.md): Turn off asks about each sent payout in turn, with 5 seconds for each answer and no limit on the whole. A daemon that answers slowly keeps BB from other messages. CodeRabbit.
 
 ## PR 48
 
