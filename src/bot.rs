@@ -13,8 +13,13 @@ use crate::domain::Sender;
 use crate::domain::lot::Time;
 use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
-/// Give BB each message signal-cli delivers, run the offer-expiry, payout, and backup clock
-/// commands, and send what the clock driver finds due.
+const SALE_EXPIRY_WAIT_MILLIS: i64 = 60_000;
+
+/// Give BB each message signal-cli delivers, run the offer-expiry, sale-expiry, payout, and backup
+/// clock commands, and send what the clock driver finds due.
+///
+/// No sale expires until one minute after the start, or while a message the bot read is not
+/// answered, so an I've paid that waited at Signal or in the bot is recorded first.
 ///
 /// With the Electrum plugin on, the broadcast-again command runs at start and every hour.
 ///
@@ -43,12 +48,14 @@ pub async fn serve(
     clock: impl Clock,
     oracle: impl PriceOracle,
 ) -> Result<Infallible, Error> {
+    let sale_expiry_from = Time(clock.now().0 + SALE_EXPIRY_WAIT_MILLIS);
     bb.answer_read(clock.now(), &clock, &oracle)?;
     let mut in_flight = None;
     let mut broadcast_again = Some(clock.now());
     loop {
         let now = clock.now();
-        let mut wake = clock_step(&mut bb, now, &mut broadcast_again)?;
+        let sale_expiry_from = (!signal.holds_an_event()).then_some(sale_expiry_from);
+        let mut wake = clock_step(&mut bb, now, sale_expiry_from, &mut broadcast_again)?;
         if in_flight.is_none() {
             match bb.due(now)? {
                 Due::Send(send) => {
@@ -67,7 +74,7 @@ pub async fn serve(
                     }
                     bb.read(&message)?;
                     let now = clock.now();
-                    clock_step(&mut bb, now, &mut broadcast_again)?;
+                    clock_step(&mut bb, now, None, &mut broadcast_again)?;
                     bb.answer_read(now, &clock, &oracle)?;
                 }
                 Event::SendReady => signal.post_ready_send().await?,
@@ -105,22 +112,26 @@ pub async fn serve(
 }
 
 /// Run each clock command but the outbound queue's, in the order `docs/spec/clock.md` gives, and
-/// return their next wake time.
+/// return their next wake time. Sale expiry runs only from `sale_expiry_from`, and with None not at
+/// all.
 fn clock_step(
     bb: &mut Bb<impl ElectrumRpc>,
     now: Time,
+    sale_expiry_from: Option<Time>,
     broadcast_again: &mut Option<Time>,
 ) -> Result<Option<Time>, sqlite::Error> {
     let offer_expiry = bb.offer_expiry_due(now)?;
+    let sale_expiry = match sale_expiry_from {
+        Some(from) if from <= now => bb.sale_expiry_due(now)?,
+        wait => wait,
+    };
     if broadcast_again.is_some_and(|due| due <= now) {
         *broadcast_again = bb.broadcast_again(now)?;
     }
     let payouts = bb.payouts_due(now)?;
     let backup = bb.backup_due(now)?;
-    Ok([offer_expiry, *broadcast_again, payouts, backup]
-        .into_iter()
-        .flatten()
-        .min())
+    let wakes = [offer_expiry, sale_expiry, *broadcast_again, payouts, backup];
+    Ok(wakes.into_iter().flatten().min())
 }
 
 /// What waits for signal-cli's answer.

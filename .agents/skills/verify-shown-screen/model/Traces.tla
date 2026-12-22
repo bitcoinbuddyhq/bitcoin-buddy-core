@@ -37,6 +37,12 @@ TraceNext ==
     \/ \E p \in P1s : typed > 12 /\ typed % 12 = 5 /\ OpensSale(p) /\ Log("sale " \o p)
     \/ \E p \in P1s, how \in {"p2-cancel ", "confirm-fiat "} :
             typed > 12 /\ typed % 12 = 9 /\ P2EndsSale(p) /\ Log(how \o p)
+    \* The replay's clock passes the 24 hours of every open sale, so the other P1 has none it would end.
+    \/ \E p \in P1s :
+            /\ typed > 12 /\ typed % 12 \in {1, 3, 11}
+            /\ \A other \in P1s \ {p} : openSale[other] # "unpaid"
+            /\ ExpiresSale(p)
+            /\ Log("expire " \o p)
     \/ \E p \in P1s : typed > 12 /\ typed % 12 = 7 /\ Deactivates(p) /\ Log("deactivate " \o p)
     \/ \E p \in P1s, text \in Texts :
             /\ Len(wire) < 2

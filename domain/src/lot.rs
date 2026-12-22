@@ -30,10 +30,6 @@ impl Time {
     fn in_24_hours(self) -> Option<Self> {
         self.0.checked_add(24 * 60 * 60 * 1000).map(Self)
     }
-
-    fn is_24_hours_after(self, start: Self) -> bool {
-        start.in_24_hours().is_some_and(|due| due <= self)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -308,8 +304,13 @@ impl Sale {
         Ok(())
     }
 
+    fn expiry_due(&self) -> Option<Time> {
+        let waits = self.state == SaleState::Open { marked_paid: false };
+        waits.then_some(self.opened_at)?.in_24_hours()
+    }
+
     fn expire(&mut self, at: Time) -> Result<(), Refused> {
-        accept_if(!self.is_marked_paid() && at.is_24_hours_after(self.opened_at))?;
+        accept_if(self.expiry_due().is_some_and(|due| due <= at))?;
         self.state = SaleState::Expired;
         Ok(())
     }
@@ -635,6 +636,13 @@ impl Lot {
     #[must_use]
     pub fn sale_state(&self, id: LotEventId) -> Option<SaleState> {
         Some(self.sales.get(&id)?.state)
+    }
+
+    /// When the sale expiry of sale `id` falls due, 24 hours after the sale opened. None when the
+    /// sale is marked I've paid or not open.
+    #[must_use]
+    pub fn sale_expiry_due(&self, id: LotEventId) -> Option<Time> {
+        self.sales.get(&id)?.expiry_due()
     }
 
     /// The cap left on `account`. None when it has no account cap.

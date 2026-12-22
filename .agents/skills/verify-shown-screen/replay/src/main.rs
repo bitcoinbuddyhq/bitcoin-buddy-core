@@ -12,7 +12,9 @@ use bitcoin_buddy::adapters::signal_cli::{Answer, Reason};
 use bitcoin_buddy::application::{Bb, Due, Outbound, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot};
 use bitcoin_buddy::domain::fiat_account::FiatAccounts;
-use bitcoin_buddy::domain::lot::{CustodyMode, LotId, Offering, Recorded, Screenshot, Time};
+use bitcoin_buddy::domain::lot::{
+    CustodyMode, LotId, Offering, Recorded, SaleState, Screenshot, Time,
+};
 use bitcoin_buddy::domain::money::{Fiat, FiatPerBitcoin};
 use bitcoin_buddy::domain::sale::{SaleRef, open_sale_of};
 use bitcoin_buddy::domain::{File, Message, NewP1, Sender};
@@ -23,6 +25,7 @@ const BEA: &str = "+910000000002";
 const BEAS_ADDRESS: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 /// Past every wait in the queue: 15 seconds for each P1, and 60 after a network failure.
 const TEN_MINUTES: i64 = 10 * 60 * 1000;
+const TWENTY_FOUR_HOURS: i64 = 24 * 60 * 60 * 1000;
 
 fn main() -> ExitCode {
     let folder = env::temp_dir().join(format!("shown-screen-replay-{}", process::id()));
@@ -73,8 +76,8 @@ fn replay_all(folder: &Path) -> Result<BTreeMap<String, u32>, String> {
             compare(runs, &done, expected, &found)?;
             let name = match label.split_once(' ') {
                 Some((
-                    name @ ("release" | "sale" | "p2-cancel" | "confirm-fiat" | "deactivate"
-                    | "ignore"),
+                    name @ ("release" | "sale" | "p2-cancel" | "confirm-fiat" | "expire"
+                    | "deactivate" | "ignore"),
                     _,
                 )) => name,
                 _ => label,
@@ -206,6 +209,16 @@ impl Replay {
                 let confirmed = self.running().confirm_fiat(sale, now).expect("it writes");
                 assert!(confirmed.is_some(), "P2 confirms the fiat of an open sale");
             }
+            ["expire", p1] => {
+                let sale = self.open_sale_of(number(p1));
+                // Only this command's time moves, so that no held send falls due.
+                let due = Time(self.now.0 + TWENTY_FOUR_HOURS);
+                let next = self.running().sale_expiry_due(due).expect("it writes");
+                assert_eq!(next, None, "the clock passed every sale expiry");
+                let lots = self.running().lots().expect("the lots read");
+                let (_, lot) = lots.iter().find(|(lot, _)| *lot == sale.lot).expect("its lot");
+                assert_eq!(lot.sale_state(sale.sale), Some(SaleState::Expired));
+            }
             ["deactivate", p1] => {
                 let p1 = number(p1).parse().expect("a fixture number");
                 let deactivated = self.running().deactivate_p1(&p1).expect("it writes");
@@ -243,7 +256,7 @@ impl Replay {
         let (id, _) = p1.expect("a P1 of this run");
         let lots = bb.lots().expect("the lots read");
         let open = open_sale_of(*id, &lots);
-        open.expect("in the model, P2 ends only an open sale").sale
+        open.expect("in the model, only an open sale ends").sale
     }
 
     fn answered(&mut self, answer: &Answer) {

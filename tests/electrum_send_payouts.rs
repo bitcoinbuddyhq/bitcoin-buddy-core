@@ -1,7 +1,7 @@
 //! Runs the plugin-enabled payout seams of Code item `electrum-send`, and the lot case that names
 //! it: the acknowledgement, the reserve address, and the uncovered custody-reserve payout fee.
 
-#[expect(dead_code, reason = "these cases send no message")]
+#[expect(dead_code, reason = "no P1 sends a message in these cases")]
 mod case_desk;
 mod onboarded;
 mod per_bitcoin;
@@ -171,6 +171,54 @@ fn acknowledging_the_closing_lot_s_batch_of_560000_sats_sent_by_pay_now_omits_th
             Some(2_000),
             33_520,
             LotState::Closing
+        )
+    );
+}
+
+/// The closing worked lot with Wren's batch of 560,000 sats sent by Pay now, and Cid's sale open.
+fn with_the_batch_sent_by_pay_now_and_cid_s_sale_open() -> (OnDesk, LotEventId) {
+    let mut desk = Desk::on("on_both_sales_open");
+    desk.runs(&["confirm_p1"]);
+    desk.daemon().signs_each_with(2_000.into());
+    let batch = desk.bb.pay_now(LotId(1), desk.now).unwrap().unwrap();
+    (desk, batch)
+}
+
+#[test]
+fn after_that_acknowledgement_cid_s_sale_expires_24_hours_after_it_opened_and_the_lot_is_open_with_recovered_fiat_46480()
+ {
+    let (mut desk, batch) = with_the_batch_sent_by_pay_now_and_cid_s_sale_open();
+    assert!(acknowledges(&mut desk, batch, None));
+    let before = desk.lot().reserved_fiat().get();
+    desk.bb.sale_expiry_due(Time(25 * HOUR)).unwrap();
+    let lot = desk.lot();
+    let (reserved, recovered) = (lot.reserved_fiat().get(), lot.recovered_fiat().get());
+    assert_eq!(
+        (before, reserved, recovered, lot.state()),
+        (33_520, 0, 46_480, LotState::Open)
+    );
+}
+
+#[test]
+fn a_batch_not_acknowledged_when_cid_s_sale_expires_is_still_on_payouts_and_acknowledging_it_leaves_the_lot_open()
+ {
+    let (mut desk, batch) = with_the_batch_sent_by_pay_now_and_cid_s_sale_open();
+    desk.bb.sale_expiry_due(Time(25 * HOUR)).unwrap();
+    let after_the_expiry = desk.lot().state();
+    let payouts = ["menu", "2", "1"].map(|text| desk.p2(text));
+    let acknowledged = acknowledges(&mut desk, batch, None);
+    assert_eq!(
+        (
+            after_the_expiry,
+            payouts[2].as_deref(),
+            acknowledged,
+            desk.lot().state()
+        ),
+        (
+            LotState::Open,
+            Some("Choose the payout batch to open.\n1. Lot 1 — 560,000 sats\n0. Go back"),
+            true,
+            LotState::Open
         )
     );
 }
