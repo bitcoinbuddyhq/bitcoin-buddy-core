@@ -321,15 +321,9 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 Code item `electrum-rpc` builds what these describe.
 
-- [`electrum-plugin.md:23`](docs/spec/electrum-plugin.md): The setup says P2 gives BB the URL once Electrum's `rpcport` is set. Electrum's `rpcsock` setting can keep the socket on with `rpcport` set, and then only `auto` works. Codex.
-- [`electrum-plugin.md:23`](docs/spec/electrum-plugin.md): The setup does not say that P2 saves `rpcport` in `~/.electrum/config`. With `--rpcport` on Electrum's command line alone, BB does not connect to the right URL, and each payout stays due. Codex.
 - [`electrum-plugin.md:27`](docs/spec/electrum-plugin.md): An Electrum daemon started with `-w` and another wallet's name answers BB with `wallet not loaded`, though the inventory wallet is its only loaded wallet. Codex.
 - [`electrum-plugin.md:31`](docs/spec/electrum-plugin.md): The text on a start with no answer says each due payout stays due. A restored lot's payout is returned instead, as Payout send says. Codex.
 - [`electrum-plugin.md:37`](docs/spec/electrum-plugin.md): Electrum also skips an address that has an unpaid payment request, so the deposit address can change before sats arrive at it. Codex.
 - [`electrum-plugin.md:139`](docs/spec/electrum-plugin.md): The case sends payouts in the order their lots were recorded, so it passes if BB adds transactions by lot and not in the order it recorded them. `payout.rs` goes by lot today. Codex.
 - [`payouts.md:17`](docs/spec/payouts.md): No case acknowledges a sent payout after P2 turns the plugin off, which omits the fee. Grok.
-- [`menu.md:16`](docs/spec/menu.md): The list of what a prompt asks for leaves out Electrum's URL. Grok.
-- [`menu.md:1850`](docs/spec/menu.md): No case gives the reply to an accepted URL when no daemon answers on it. Grok.
-- [`menu.md:1852`](docs/spec/menu.md): No case turns the plugin off and on again and checks that BB broadcasts an unconfirmed payout again. The clock drops its hourly wake while the plugin is off. Codex.
-- [`backup.md:111`](docs/spec/backup.md): No case restores a backup and checks that it keeps `electrum_rpc_url`. Grok.
 - [`electrum-plugin.md:47`](docs/spec/electrum-plugin.md): When P2 replaces a payout with a transaction that spends only some of its coins, a later payout can spend the rest. If the replacement then disappears, only one of the two payouts can confirm. Electrum's own fee bump and cancel keep every coin. CodeRabbit.

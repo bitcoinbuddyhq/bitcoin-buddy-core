@@ -239,10 +239,9 @@ On a fresh desk, each message from P2 shows the desk currency pick until P2 pick
       1. Analytics export (later)
       2. Update signal-cli (later)
       3. Info (later)
-      4. Electrum on or off — whether the Electrum plugin is on, and how BB reaches the daemon
-         1. Use Electrum's socket
-         2. Use a URL — prompts for a loopback URL
-         3. Turn off
+      4. Electrum on or off — whether the Electrum plugin is on
+         1. Turn on
+         2. Turn off — warns of each sent payout that is not confirmed
          0. Go back
       0. Go back
    5. Backups — the backup key and the backup holder, or that either is not set
@@ -276,7 +275,7 @@ Reports and Wallet answer `To be implemented.`. So does Phone, until Code item `
 
 Desk `5` is Backups. It shows the backup key and the backup holder, or says that either is not set ([backup](backup.md)). Backups `1` prompts for an age public key. A value that is not one, or that BB cannot encrypt to, repeats the prompt. A value that holds `AGE-SECRET-KEY-` is a secret key. It repeats the prompt with the reply in the seams, and BB records no key. An age public key sends the set-the-backup-key command. The reply is `Backup key set. Keep its secret key off this phone, and check it by opening a backup with age on another device.`, then Backups. Backups `2` prompts for a Signal number. P2's own number repeats the prompt with the reply in the seams. Another Signal number sends the set-the-backup-holder command. The reply is `Backup holder set. Turn off disappearing messages in that chat.`, then Backups. Backups `3` sends the back-up-now command, and the reply is `Backing up now.`, then Backups. When the backup key or the backup holder is not set, the reply is the reminder that names it ([backup](backup.md)), then Backups, and no backup falls due. Backups `4` shows how to make a backup key with `age-keygen` on another device.
 
-Phone `4` is Electrum on or off. Its first line says whether the Electrum plugin is on, and with which `electrum_rpc_url` ([electrum plugin](electrum-plugin.md#turn-it-on)). `1` sets it to `auto`. `2` prompts for a URL. A value that is not `http://`, a loopback IP, and a port repeats the prompt, and the setting stays as it was. After `1` or an accepted URL, BB asks the daemon for its `version`, and the reply says whether it answered. The plugin is on in both cases. `3` turns the plugin off and clears `electrum_rpc_url`. None of these has a confirm, because P2 can change the setting back.
+Phone `4` is Electrum on or off. Its first line says whether the Electrum plugin is on ([electrum plugin](electrum-plugin.md#turn-it-on)). `1` turns it on. BB then asks the daemon for its `version`, and the reply says whether it answered. The plugin is on in both cases. `2` turns it off. The reply names each sent payout that is not confirmed, or says that Electrum did not answer. Neither has a confirm, because P2 can change the setting back.
 
 ## Restart
 
@@ -1814,7 +1813,7 @@ Given backup holder `+910000000005` and no backup key, `age1qqqqqqqqqqqqqqqqqqqq
 
 ### Message: Phone and Electrum on or off
 
-P2 sends a digit or a value on Phone, on Electrum on or off, or on its URL prompt.
+P2 sends a digit on Phone or on Electrum on or off.
 
 This runs with Code item `electrum-rpc` ([roadmap](../roadmap.md)). What BB then asks the daemon is the reach-the-daemon seam in [electrum plugin](electrum-plugin.md).
 
@@ -1828,28 +1827,47 @@ Desk `4` shows Phone:
 0. Go back
 ```
 
-`1`, `2`, and `3` each reply `To be implemented.`, then Phone. `9` repeats it. `0` shows Desk. Given P2 has not set `electrum_rpc_url`, `4` shows:
+`1`, `2`, and `3` each reply `To be implemented.`, then Phone. `9` repeats it. `0` shows Desk. Given P2 has not turned Electrum on, `4` shows:
 
 ```
 Electrum: off
-1. Use Electrum's socket
-2. Use a URL
-3. Turn off
+1. Turn on
+2. Turn off
 0. Go back
 ```
 
-`9` repeats it, and `0` shows Phone. Given a fake Electrum daemon that answers `version`, `1` replies `Electrum is on.`, then that screen with `Electrum: on, auto` as its first line. Given no daemon there, `1` replies `Electrum is on, but it did not answer. Start it, then load and unlock the wallet.`, then that same screen. `3` replies `Electrum is off.`, then that screen with `Electrum: off`.
+`9` repeats it, and `0` shows Phone. `2` replies `Electrum is off.`, then that same screen. Given a fake Electrum daemon that answers `version`, `1` replies `Electrum is on.`, then that screen with `Electrum: on` as its first line. Given no daemon there, `1` replies `Electrum is on, but it did not answer. Start it, then load and unlock the wallet.`, then that same screen. A restart keeps `Electrum: on`.
 
-`2` prompts:
+Given Electrum on and an open lot with one completed self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` not yet in a payout batch, `2` replies `Electrum is off.`, then that screen with `Electrum: off`. The daemon is not asked for a confirmation. Pay now on that lot then returns a manual payout batch, and the daemon is not asked to sign. Standing alone, BB stops and starts again after that `2`. Electrum on or off shows `Electrum: off`, and Pay now returns a manual payout batch.
+
+Standing alone, BB has told the daemon to send that batch of 50,000 sats, and the daemon reports 0 confirmations for it. `2` replies as follows, then that screen with `Electrum: off`:
 
 ```
-Enter Electrum's URL, like http://127.0.0.1:7777.
-0. Go back
+Electrum is off. These payouts are not confirmed:
+Lot 1 — payout batch of 50,000 sats
+Until each one confirms, or you have replaced it in Electrum, spend nothing from the inventory wallet by hand. BB broadcasts them again only while Electrum is on.
 ```
 
-`0` shows Electrum on or off. `http://192.168.1.5:7777`, `http://localhost:7777`, `http://127.0.0.1`, `http://user:fixture@127.0.0.1:7777`, and `127.0.0.1:7777` each repeat the prompt with `Electrum must be on this phone. Use http://, a loopback IP, and a port.` on the line above it, and the setting stays as it was. Given a fake Electrum daemon at `http://127.0.0.1:7777`, and `rpcport` 7777 in Electrum's config, that URL replies `Electrum is on.`, then Electrum on or off with `Electrum: on, http://127.0.0.1:7777` as its first line. A restart shows that line again.
+A clock one hour later asks the daemon for nothing. Then `1` turns Electrum on, and a clock one hour after that asks the daemon to add and broadcast that payout again. Each of these, standing alone, gives the same reply to `2`: the daemon answers with the error `Transaction not in wallet.`, or P2 has acknowledged that batch. Standing alone, the daemon reports 1 confirmation, and the reply is `Electrum is off.`
 
-Given Electrum on with `auto` and an open lot with one completed self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh` not yet in a payout batch, `3` turns Electrum off, and then Pay now on that lot returns a manual payout batch. The daemon is not asked to sign. Standing alone, BB stops and starts again after that `3`. Electrum on or off shows `Electrum: off`, and Pay now returns a manual payout batch.
+Standing alone, BB has also told the daemon to send lot 2's payout batch of 20,000 sats, and then lot 3's custody-reserve payout of 320,000 sats. The daemon reports 0 confirmations for each, and `2` names all three in that order:
+
+```
+Electrum is off. These payouts are not confirmed:
+Lot 1 — payout batch of 50,000 sats
+Lot 2 — payout batch of 20,000 sats
+Lot 3 — custody-reserve payout of 320,000 sats
+Until each one confirms, or you have replaced it in Electrum, spend nothing from the inventory wallet by hand. BB broadcasts them again only while Electrum is on.
+```
+
+When the daemon reports 1 confirmation for lot 2's, the reply leaves that line out. Standing alone, the daemon reports 0 confirmations for lot 1's and gives no answer for lot 2's. It is not asked about lot 3's, and `2` replies as follows, then that screen with `Electrum: off`:
+
+```
+Electrum is off. It did not answer, so BB cannot tell which payouts are confirmed.
+Before you spend from the inventory wallet by hand, check in Electrum that each payout BB sent is confirmed. One that Electrum does not show is not confirmed. BB broadcasts a payout again only while Electrum is on.
+```
+
+The reply is the same when nothing listens on the daemon's socket, and when the daemon answers with the error `wallet not loaded`.
 
 ### Message: Default minimum buy
 

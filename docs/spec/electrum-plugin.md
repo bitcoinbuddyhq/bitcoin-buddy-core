@@ -6,27 +6,27 @@ Payout batches, custody-reserve payouts, acknowledgements, fees, and lock behavi
 
 ## Plugin on
 
-With the plugin on, seeded `electrum_rpc_url = "auto"`, and a fixture daemon that returns confirmed `0.001` BTC, BB reports that confirmed balance and does not read a seed.
+With the plugin on and a fixture daemon that returns confirmed `0.001` BTC, BB reports that confirmed balance and does not read a seed.
 
 This behavior is [not scheduled](../roadmap.md#not-scheduled). It is not a seam until the roadmap schedules it. Do not test it until then.
 
 ## Turn it on
 
-`electrum_rpc_url` turns the plugin on. P2 sets it in Signal, at Desk → Phone → Electrum on or off ([menu](menu.md)), which sends the set-the-Electrum-URL command. It is `auto`, or `http://`, a loopback IP, and a port, with nothing after the port, such as `http://127.0.0.1:7777`. The command records no other value. Turning the plugin off clears it. BB keeps the setting in its database ([backup](backup.md)). Until P2 sets it, and after P2 turns the plugin off, the plugin is off.
+P2 turns the plugin on and off in Signal, at Desk → Phone → Electrum on or off ([menu](menu.md)), which sends the turn-on-Electrum or the turn-off-Electrum command. BB keeps whether it is on in its database ([backup](backup.md)). Until P2 turns it on, it is off.
 
 A change applies from BB's next call, with no restart. With the plugin off, BB calls no daemon. A payout already sent stays sent, and BB broadcasts it again only once the plugin is on.
 
-When BB starts and the stored `electrum_rpc_url` is neither of those two forms, BB starts with the plugin off, leaves the stored value as it is, and writes a line on stderr that names it. On P2's phone, `bb log` shows stderr.
+A sent payout can still be missing from the inventory wallet, when Electrum stopped before it added it. If P2 then spends the same coins by hand, that payout never confirms. So Turn off warns P2. Before BB turns the plugin off, it asks the daemon for the confirmations of each sent payout, in the order it recorded them. The reply names each payout with none, acknowledged or not. At the first one with no answer, or with an error other than that the transaction is not in the wallet, BB asks no more. The reply then says that BB cannot tell, and names none, because BB keeps no record of confirmations. The plugin is off in every case. A payout whose transaction P2 replaced outside BB never confirms, so each Turn off names it.
 
 ## RPC
 
-BB reaches the local Electrum daemon over its JSON-RPC, and over nothing else. It reads only Electrum's default data directory, `~/.electrum`. With `auto`, BB uses the Unix socket `~/.electrum/daemon_rpc_socket`. Electrum opens that socket only while its own `rpcport` setting is unset. With `rpcport` set, P2 gives BB the loopback URL with that port.
+BB reaches the local Electrum daemon over its JSON-RPC, and over nothing else. It reads only Electrum's default data directory, `~/.electrum`, and calls the daemon only on the Unix socket there, `~/.electrum/daemon_rpc_socket`. P2 leaves Electrum's own `rpcport`, `rpcsock`, and `rpcsockpath` settings unset, or that socket may not open. BB takes no TCP port. Another app on the phone could take the port while the daemon is stopped, and then give BB a deposit address of its own, or get the login. Only Termux can open the socket.
 
-The daemon takes no call without a login, on the socket too ([`daemon.py`](https://github.com/spesmilo/electrum/blob/4.8.1/electrum/daemon.py), `authenticate`). It keeps the login as `rpcuser` and `rpcpassword` in `~/.electrum/config`. For each call, BB reads both there and sends them as HTTP Basic authentication, with `auto` and with a URL. BB keeps no copy of them and writes them in no log. With a URL, BB connects only when the URL's port is the `rpcport` in that file, so a mistyped port never gets the login. Another app on the phone can take that port while the daemon is stopped, and only Termux can open the socket, so `auto` is the safer form.
+The daemon takes no call without a login ([`daemon.py`](https://github.com/spesmilo/electrum/blob/4.8.1/electrum/daemon.py), `authenticate`). It keeps the login as `rpcuser` and `rpcpassword` in `~/.electrum/config`. For each call, BB reads both there and sends them as HTTP Basic authentication. BB keeps no copy of them and writes them in no log.
 
 BB names no wallet and sends no wallet password in a call. So P2 loads the inventory wallet in the daemon, as its only wallet, and unlocks it, each time the daemon starts. Until then the daemon answers a sign with an error.
 
-A call has no answer when the daemon cannot be reached, when `~/.electrum/config` has no login, when the URL's port is not the `rpcport` there, when the whole answer has not arrived within 5 seconds, or when the answer is not a JSON-RPC result or error.
+A call has no answer when the daemon cannot be reached, when `~/.electrum/config` has no login, when the whole answer has not arrived within 5 seconds, or when the answer is not a JSON-RPC result or error.
 
 When BB starts with the plugin on, it asks for the daemon's `version`. With no answer, or an error, BB writes one line on stderr and starts with the plugin on. Each due payout then stays due, as when the daemon signs nothing ([Payout send](#payout-send)).
 
@@ -112,11 +112,11 @@ Standing alone, that batch is sent as `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 ### Command: reach the daemon — plugin enabled
 
-A payout falls due with `electrum_rpc_url` set, or P2 or the clock sends another command that calls the daemon. The effect under test is what a fake Electrum daemon at the wire is asked, and what BB records from its answers.
+A payout falls due with the plugin on, or P2 or the clock sends another command that calls the daemon. The effect under test is what a fake Electrum daemon at the wire is asked, and what BB records from its answers.
 
 This runs with Code item `electrum-rpc` ([roadmap](../roadmap.md)).
 
-Given `electrum_rpc_url` `auto`, a seeded home folder whose `.electrum/config` holds `rpcuser` `user` and `rpcpassword` `fixture`, a fake Electrum daemon on the Unix socket `.electrum/daemon_rpc_socket` there that takes only that login, and an open lot with one completed self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, that batch falls due 168 hours after the lot was recorded. The fake is asked, in this order:
+Given the plugin on, a seeded home folder whose `.electrum/config` holds `rpcuser` `user` and `rpcpassword` `fixture`, a fake Electrum daemon on the Unix socket `.electrum/daemon_rpc_socket` there that takes only that login, and an open lot with one completed self-custody purchase of 50,000 sats to `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, that batch falls due 168 hours after the lot was recorded. The fake is asked, in this order:
 
 1. `paytomany`, with outputs `[["bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh", "0.0005"]]`, `unsigned` true, and no fee, no wallet, and no password. It answers `cHNidP8fixture`.
 2. `deserialize` of `cHNidP8fixture`. It answers one input of 100,000 sats and outputs of 48,000 and 50,000 sats.
@@ -128,7 +128,7 @@ Given `electrum_rpc_url` `auto`, a seeded home folder whose `.electrum/config` h
 0200000000010111111111111111111111111111111111111111111111111111111111111111110000000000fdffffff0280bb000000000000160014751e76e8199196d454941c45d1b3a323f1433bd650c3000000000000160014311564348890e005880a9bc834aaa5884f1b593201010100000000
 ```
 
-The fake answers `get_tx_status` with `confirmations` 1 for `1111111111111111111111111111111111111111111111111111111111111111`, which that transaction spends from, unless a case says otherwise. The recorded txid is `50c3a3f0ae043385c5b0e9514d4dbab67cdd01305fb489f7d48a4c28316144e4`, and the recorded fee is 2,000 sats. No seed is read. Standing alone, given `electrum_rpc_url` `http://127.0.0.1:7777`, `rpcport` 7777 in `.electrum/config`, and the fake daemon on that port, the same calls reach that port with that login. Standing alone, `electrum_rpc_url` is `http://127.0.0.1:7778` instead, and a listener on that port gets no connection. Nothing is recorded, and the batch stays due.
+The fake answers `get_tx_status` with `confirmations` 1 for `1111111111111111111111111111111111111111111111111111111111111111`, which that transaction spends from, unless a case says otherwise. The recorded txid is `50c3a3f0ae043385c5b0e9514d4dbab67cdd01305fb489f7d48a4c28316144e4`, and the recorded fee is 2,000 sats. No seed is read. Standing alone, `rpcport` is 7777 in `.electrum/config`, and a listener on that port gets no connection.
 
 Standing alone, the fake answers each `get_tx_status` for that txid with the error `Transaction not in wallet.` A clock one hour later asks it to add and broadcast that transaction again. It then answers with `confirmations` 1, and a clock one hour after that asks for neither.
 
@@ -150,10 +150,8 @@ Standing alone, P2 brings Record a lot to its confirm. The fake is asked for `ge
 
 ### Command: start with the Electrum plugin
 
-BB starts with an `electrum_rpc_url` in its database.
+BB starts with the plugin on in its database.
 
 This runs with Code item `electrum-rpc` ([roadmap](../roadmap.md)).
 
-Given `electrum_rpc_url` `auto` and nothing on the Unix socket, `bitcoin-buddy` starts, writes `The Electrum daemon did not answer. The Electrum plugin stays on.` on stderr, and answers a `trade` from a P1 with the P1 menu. When the fake daemon in the seam above is there, it is asked for `version`, and BB writes no such line.
-
-Given a statement on the database file that sets `electrum_rpc_url` to `http://192.168.1.5:7777`, `bitcoin-buddy` starts, writes `The Electrum plugin is off. electrum_rpc_url is http://192.168.1.5:7777, which is not auto or a loopback URL.` on stderr, and answers a `trade` from a P1 with the P1 menu. A payout batch that falls due is returned as a manual payout batch.
+Given nothing on the Unix socket, `bitcoin-buddy` starts, writes `The Electrum daemon did not answer. The Electrum plugin stays on.` on stderr, and answers a `trade` from a P1 with the P1 menu. When the fake daemon in the seam above is there, it is asked for `version`, and BB writes no such line.
