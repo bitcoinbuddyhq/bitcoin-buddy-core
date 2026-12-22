@@ -169,7 +169,10 @@ fn percent_without_a_sign(text: &str) -> Option<Percent> {
 
 /// The Signal number typed, without the spaces, hyphens, and parentheses a phone shows one with.
 fn typed_signal_number(text: &str) -> String {
-    text.replace([' ', '-', '(', ')'], "")
+    text.replace(
+        |typed: char| typed.is_whitespace() || "-()".contains(typed),
+        "",
+    )
 }
 
 fn row<'a, T>(rows: &'a [T], text: &str) -> Option<&'a T> {

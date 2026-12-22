@@ -48,7 +48,7 @@ Available now: 312,175 sats, for Rs. 24,999
 const WREN_WANTS_25000: &str = "Wren wants to buy Rs. 25,000, and no open lot has room for it. Record an open lot in Inventory.";
 
 const SIGNAL_NUMBER_PROMPT: &str =
-    "1/8 Enter the Signal number, with the country code.\n\n0. Go back";
+    "1/8 Enter the Signal number, with the country code, like +91 00000 00000.\n\n0. Go back";
 
 fn ada() -> NewP1 {
     NewP1 {

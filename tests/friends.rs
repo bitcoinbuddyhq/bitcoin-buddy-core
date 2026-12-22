@@ -569,7 +569,12 @@ fn a_91_number_without_10_more_digits_repeats_the_signal_number_prompt_and_says_
 
 #[test]
 fn the_signal_number_prompt_ignores_spaces_hyphens_and_parentheses_and_the_confirm_shows_none() {
-    let shown = ["+91 00000 00001", "+1 (202) 555-0123"].map(|typed| {
+    let shown = [
+        "+91 00000 00001",
+        "+91\u{a0}00000\u{a0}00001",
+        "+1 (202) 555-0123",
+    ]
+    .map(|typed| {
         let (_folder, mut bb) = bb_at(TO_THE_SIGNAL_NUMBER_PROMPT);
         let next = send(&mut bb, typed);
         (next, send_all(&mut bb, "Ada North 3 2 10000 1"))
@@ -579,6 +584,7 @@ fn the_signal_number_prompt_ignores_spaces_hyphens_and_parentheses_and_the_confi
     assert_eq!(
         shown,
         [
+            (display_name.clone(), Some(CONFIRM.to_owned())),
             (display_name.clone(), Some(CONFIRM.to_owned())),
             (display_name, Some(in_the_us))
         ]
