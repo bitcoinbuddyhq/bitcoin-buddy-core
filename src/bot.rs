@@ -58,9 +58,11 @@ pub async fn serve(
         let mut wake = None;
         if !poll_first {
             wake = clock_step(&mut bb, now, Some(sale_expiry_from), &mut broadcast_again)?;
-            wake = wake.into_iter().chain(bb.backup_due(now)?).min();
-            let another_is_due = wake.is_some_and(|due| due <= clock.now());
-            if !another_is_due && in_flight.is_none() {
+            let caught_up = |wake: Option<Time>| wake.is_none_or(|due| clock.now() < due);
+            if caught_up(wake) {
+                wake = wake.into_iter().chain(bb.backup_due(now)?).min();
+            }
+            if caught_up(wake) && in_flight.is_none() {
                 match bb.due(now)? {
                     Due::Send(send) => {
                         signal.post(send.to(), send.body(), send.file()).await?;

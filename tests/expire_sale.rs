@@ -904,6 +904,31 @@ async fn a_pay_screen_due_a_second_before_the_24_hours_end_does_not_go_when_that
 }
 
 #[tokio::test]
+async fn a_backup_due_a_second_before_the_24_hours_end_is_made_after_the_sale_expiry_when_that_clock_step_takes_2_seconds()
+-> Result<(), Box<dyn Error>> {
+    let mut desk = Desk::with_wren_on_the_pay_screen_of("p1_sale_open");
+    desk.bb.backup_due(before_24_hours(2 * HOUR))?;
+    answer_sends_with_recipients(&mut desk.bb);
+    desk.records_an_external_sale_of_4_000_fiat(before_24_hours(HOUR + SECOND));
+    let mut phones = Phones::on_signal().await?;
+    let clock = FakeClock::new(before_24_hours(2 * MINUTE));
+    let slow = SlowAt {
+        at: before_24_hours(SECOND),
+        clock: clock.clone(),
+    };
+    let _bot = phones.start_bb(&desk, &slow).await?;
+    until_bb_is_idle().await;
+
+    clock.advance(MINUTE + 59 * SECOND);
+
+    let told = phones
+        .next_to_p2_of(&[WREN_S_SALE_EXPIRED, NO_BACKUP_SENT])
+        .await?;
+    assert_eq!(told, [WREN_S_SALE_EXPIRED, NO_BACKUP_SENT]);
+    Ok(())
+}
+
+#[tokio::test]
 async fn after_a_stop_right_after_the_expiry_s_write_there_is_one_expiry_and_one_message_to_wren_and_one_to_p2()
 -> Result<(), Box<dyn Error>> {
     let mut desk = Desk::with_wren_on_the_pay_screen_of("p1_sale_open");
