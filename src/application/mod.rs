@@ -1228,7 +1228,7 @@ fn welcome(p1: &P1) -> String {
     format!(
         "Hi {display_name},\n\n\
         You can now buy bitcoin from me, right here in Signal.\n\n\
-        Your base premium is {}. It drops as you buy more over 30 days.\n\n\
+        Your base premium is {}. Your premium drops as you buy more over 30 days.\n\n\
         Reply with the menu numbers, pay in fiat, and {sats}. Anything else you type stays a \
         normal chat with me.\n\n\
         Type 'trade' or 'buy' to begin your bitcoin journey.",

@@ -104,7 +104,7 @@ Hi Ada,
 
 You can now buy bitcoin from me, right here in Signal.
 
-Your base premium is 3%. It drops as you buy more over 30 days.
+Your base premium is 3%. Your premium drops as you buy more over 30 days.
 
 Reply with the menu numbers, pay in fiat, and I hold your sats until you ask for them. Anything else you type stays a normal chat with me.
 
@@ -115,7 +115,7 @@ Hi Bea,
 
 You can now buy bitcoin from me, right here in Signal.
 
-Your base premium is 5%. It drops as you buy more over 30 days.
+Your base premium is 5%. Your premium drops as you buy more over 30 days.
 
 Reply with the menu numbers, pay in fiat, and your sats go to your wallet. Anything else you type stays a normal chat with me.
 
@@ -126,7 +126,7 @@ Hi Cid,
 
 You can now buy bitcoin from me, right here in Signal.
 
-Your base premium is 3%. It drops as you buy more over 30 days.
+Your base premium is 3%. Your premium drops as you buy more over 30 days.
 
 Reply with the menu numbers, pay in fiat, and I hold your sats until you ask for them. Anything else you type stays a normal chat with me.
 
