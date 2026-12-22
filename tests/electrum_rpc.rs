@@ -566,12 +566,12 @@ async fn starts_and_answers_trade(home: &Path) -> (Option<String>, String) {
     bot.env("HOME", home).kill_on_drop(true);
     bot.stdin(Stdio::null()).stdout(Stdio::null());
     let mut bot = bot.stderr(Stdio::piped()).spawn().unwrap();
-    let connected = async {
-        while fake.connections() < 1 {
+    let subscribed = async {
+        while !fake.p2_is_subscribed() {
             sleep(PORT_RETRY).await;
         }
     };
-    timeout(WAIT, connected).await.unwrap();
+    timeout(WAIT, subscribed).await.unwrap();
     let friend = SignalCli::connect_as(fake.url(), WREN.parse().unwrap());
     let mut friend = friend.await.unwrap();
     friend.send(&p2, "trade").await.unwrap();

@@ -553,12 +553,12 @@ async fn a_desk_where_bb_was_killed_right_after_p2_recorded_the_second_lot() -> 
         .stdout(Stdio::null())
         .spawn()
         .unwrap();
-    let connected = async {
-        while fake.connections() < 1 {
+    let subscribed = async {
+        while !fake.p2_is_subscribed() {
             sleep(Duration::from_millis(20)).await;
         }
     };
-    timeout(WAIT, connected).await.unwrap();
+    timeout(WAIT, subscribed).await.unwrap();
     let mut note_to_self = SignalCli::connect_as(fake.url(), p2.clone()).await.unwrap();
     let mut last = None;
     let rupees_picked = ["menu", "2"].into_iter();
