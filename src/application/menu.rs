@@ -304,7 +304,6 @@ pub(super) fn an_offer_waits(write: &Write<'_>, now: Time) -> Result<bool, Error
     Ok(false)
 }
 
-/// `line` above the P1 main menu, with that menu open after it.
 pub(super) fn p1_main_menu_below(line: &str) -> Answer {
     Answer {
         screen: Some(P1Screen::Main.stored()),

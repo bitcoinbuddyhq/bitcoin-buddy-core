@@ -20,10 +20,6 @@ const SALE_EXPIRY_WAIT_MILLIS: i64 = 60_000;
 /// Give BB each message signal-cli delivers, run the offer-expiry, sale-expiry, payout, and backup
 /// clock commands, and send what the clock driver finds due.
 ///
-/// No sale expires until one minute after the start, or while a message waits for the bot, so an
-/// I've paid that waited at Signal or on the connection is recorded first. After that minute no send
-/// goes while one waits either, so a kept pay screen does not go right before its sale expires.
-///
 /// With the Electrum plugin on, the broadcast-again command runs at start and every hour.
 ///
 /// One send waits for signal-cli's answer at a time, and the bot reads on meanwhile. It runs
@@ -59,8 +55,8 @@ pub async fn serve(
     loop {
         let now = clock.now();
         let poll_first = !nothing_waits && sale_expiry_from <= now;
-        let sale_expiry_from = (!poll_first).then_some(sale_expiry_from);
-        let mut wake = clock_step(&mut bb, now, sale_expiry_from, &mut broadcast_again)?;
+        let expire_from = (!poll_first).then_some(sale_expiry_from);
+        let mut wake = clock_step(&mut bb, now, expire_from, &mut broadcast_again)?;
         if !poll_first && in_flight.is_none() {
             match bb.due(now)? {
                 Due::Send(send) => {
@@ -121,8 +117,7 @@ pub async fn serve(
 }
 
 /// Run each clock command but the outbound queue's, in the order `docs/spec/clock.md` gives, and
-/// return their next wake time. Sale expiry runs only from `sale_expiry_from`, and with None not at
-/// all.
+/// return their next wake time.
 fn clock_step(
     bb: &mut Bb<impl ElectrumRpc>,
     now: Time,

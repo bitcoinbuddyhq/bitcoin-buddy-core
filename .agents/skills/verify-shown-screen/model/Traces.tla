@@ -33,14 +33,15 @@ Rarely == typed % 4 = 0
 \* BB takes a digit from this P1. Fewer digits that it skips are typed, so that more digits act.
 Shown(p) == screen[p] # "none" /\ awaiting[p] = 0
 
+NoOtherSaleWouldExpire(p) == \A other \in P1s \ {p} : openSale[other] # "unpaid"
+
 TraceNext ==
     \/ \E p \in P1s : typed > 12 /\ typed % 12 = 5 /\ OpensSale(p) /\ Log("sale " \o p)
     \/ \E p \in P1s, how \in {"p2-cancel ", "confirm-fiat "} :
             typed > 12 /\ typed % 12 = 9 /\ P2EndsSale(p) /\ Log(how \o p)
-    \* The replay's clock passes the 24 hours of every open sale, so the other P1 has none it would end.
     \/ \E p \in P1s :
             /\ typed > 12 /\ typed % 12 \in {1, 3, 11}
-            /\ \A other \in P1s \ {p} : openSale[other] # "unpaid"
+            /\ NoOtherSaleWouldExpire(p)
             /\ ExpiresSale(p)
             /\ Log("expire " \o p)
     \/ \E p \in P1s : typed > 12 /\ typed % 12 = 7 /\ Deactivates(p) /\ Log("deactivate " \o p)

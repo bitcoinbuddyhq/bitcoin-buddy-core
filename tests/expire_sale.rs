@@ -31,6 +31,7 @@ use sends::answer_sends_with_recipients;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tokio::task::{JoinHandle, spawn_blocking};
+use tokio::time::error::Elapsed;
 use tokio::time::{sleep, timeout};
 
 const CID: &str = "+910000000012";
@@ -116,8 +117,7 @@ fn spot() -> FixedSpot {
 }
 
 impl Desk {
-    /// Wren's sale and the lot's reserved fiat.
-    fn sale_and_reserved_fiat(&self) -> (SaleState, u64) {
+    fn wren_s_sale_and_reserved_fiat(&self) -> (SaleState, u64) {
         let events = self.lot_events().into_iter();
         let mut opened = events.filter(|(.., event)| matches!(event, LotEvent::SaleOpened(_)));
         let (sale, ..) = opened.next().unwrap();
@@ -315,7 +315,7 @@ fn after_wren_s_i_ve_paid_the_clock_tells_neither_wren_nor_p2_and_the_sale_stays
         (
             expired,
             answer_sends_with_recipients(&mut desk.bb),
-            desk.sale_and_reserved_fiat()
+            desk.wren_s_sale_and_reserved_fiat()
         ),
         (false, vec![], (MARKED, 46_480))
     );
@@ -422,8 +422,6 @@ fn a_fault_as_bb_tells_p2_leaves_the_sale_open_and_the_next_clock_expires_it_and
 
 type Bot = JoinHandle<Result<Infallible, bot::Error>>;
 
-/// After its last reply the bot still handles signal-cli's answer. Before that, the bot sees a moved
-/// clock without a wake, and a stopped bot sends that reply again.
 async fn until_bb_is_idle() {
     sleep(SECOND).await;
 }
@@ -434,7 +432,6 @@ async fn stop(bot: Bot) {
     let _ = bot.await;
 }
 
-/// The fake signal-cli, with a terminal subscribed as P2 and one as Wren.
 struct Phones {
     fake: FakeSignalCli,
     p2: SignalNumber,
@@ -455,7 +452,6 @@ impl Phones {
         })
     }
 
-    /// The bot on `desk`'s database file, once it has answered P2's `menu` at `clock`'s time.
     async fn start_bb(&mut self, desk: &Desk, clock: &FakeClock) -> Result<Bot, Box<dyn Error>> {
         let signal = SignalCli::connect(self.fake.url()).await?;
         self.serve(signal, desk, clock).await
@@ -473,8 +469,6 @@ impl Phones {
         Ok(bot)
     }
 
-    /// P2's `menu`, from P2's phone, and its reply. The bot runs its clock step between the two, so
-    /// what is due at the clock's time is done once this returns.
     async fn p2_opens_the_menu(&mut self) -> Result<(), Box<dyn Error>> {
         self.fake.send_from_p2s_phone(&self.p2, "menu");
         let menu = async {
@@ -488,8 +482,6 @@ impl Phones {
         timeout(WAIT, menu).await?
     }
 
-    /// Waits for Wren's `text` on P2's terminal. The fake hands each message to P2's terminal and to
-    /// the bot's connection together, so the bot's connection has it too once this returns.
     async fn p2_s_terminal_gets_wren_s(&mut self, text: &str) -> Result<(), Box<dyn Error>> {
         let wren = Sender::Other(WREN.parse()?);
         let gets = async {
@@ -514,7 +506,6 @@ impl Phones {
     }
 }
 
-/// A price oracle that says when BB asks for spot, and gives it when the test does.
 struct SlowOracle {
     asked: UnboundedSender<()>,
     answer: Mutex<mpsc::Receiver<FiatPerBitcoin>>,
@@ -527,14 +518,13 @@ impl PriceOracle for SlowOracle {
     }
 }
 
-/// Waits for Wren's sale to be in `state`, which it is not when the 4 seconds end first.
-async fn wait_for(desk: &Desk, state: SaleState) {
+async fn wait_for(desk: &Desk, state: SaleState) -> Result<(), Elapsed> {
     let reached = async {
-        while desk.sale_and_reserved_fiat().0 != state {
+        while desk.wren_s_sale_and_reserved_fiat().0 != state {
             sleep(Duration::from_millis(20)).await;
         }
     };
-    let _ = timeout(WAIT, reached).await;
+    timeout(WAIT, reached).await
 }
 
 #[tokio::test]
@@ -546,7 +536,7 @@ async fn with_no_message_the_sale_expires_when_the_clock_moves_from_23_hours_59_
     let _bot = phones.start_bb(&desk, &clock).await?;
     clock.advance(MINUTE);
     phones.p2_opens_the_menu().await?;
-    let a_minute_before = desk.sale_and_reserved_fiat();
+    let a_minute_before = desk.wren_s_sale_and_reserved_fiat();
     until_bb_is_idle().await;
 
     clock.advance(MINUTE);
@@ -556,7 +546,7 @@ async fn with_no_message_the_sale_expires_when_the_clock_moves_from_23_hours_59_
         (
             a_minute_before,
             told.as_deref(),
-            desk.sale_and_reserved_fiat()
+            desk.wren_s_sale_and_reserved_fiat()
         ),
         (
             (OPEN, 46_480),
@@ -577,7 +567,7 @@ async fn bb_stopped_from_23_to_25_hours_keeps_the_sale_open_for_59_seconds_and_e
     let _bot = phones.start_bb(&desk, &clock).await?;
     clock.advance(59 * SECOND);
     phones.p2_opens_the_menu().await?;
-    let at_59_seconds = desk.sale_and_reserved_fiat();
+    let at_59_seconds = desk.wren_s_sale_and_reserved_fiat();
     until_bb_is_idle().await;
 
     clock.advance(SECOND);
@@ -587,7 +577,7 @@ async fn bb_stopped_from_23_to_25_hours_keeps_the_sale_open_for_59_seconds_and_e
         (
             at_59_seconds,
             told.as_deref(),
-            desk.sale_and_reserved_fiat().0,
+            desk.wren_s_sale_and_reserved_fiat().0,
             desk.reserved_and_recovered_fiat_and_saleable_sats()
         ),
         (
@@ -614,7 +604,7 @@ async fn an_i_ve_paid_that_waited_at_signal_past_the_24_hours_keeps_the_sale_ope
     clock.advance(MINUTE);
     phones.p2_opens_the_menu().await?;
 
-    assert_eq!(desk.sale_and_reserved_fiat(), (MARKED, 46_480));
+    assert_eq!(desk.wren_s_sale_and_reserved_fiat(), (MARKED, 46_480));
     Ok(())
 }
 
@@ -629,18 +619,18 @@ async fn an_i_ve_paid_sent_at_23_hours_59_minutes_while_p2_s_menu_waits_for_its_
     phones.fake.hold_answers_to_p2_sends_to(&phones.p2);
     phones.p2_opens_the_menu().await?;
     phones.wren.send(&phones.p2, "1").await?;
-    wait_for(&desk, MARKED).await;
+    wait_for(&desk, MARKED).await?;
     stop(bot).await;
     phones.fake.answer_held_sends();
     let clock = FakeClock::new(hours(25));
     let _bot = phones.start_bb(&desk, &clock).await?;
-    let at_start = desk.sale_and_reserved_fiat();
+    let at_start = desk.wren_s_sale_and_reserved_fiat();
 
     clock.advance(MINUTE);
     phones.p2_opens_the_menu().await?;
 
     assert_eq!(
-        (at_start, desk.sale_and_reserved_fiat()),
+        (at_start, desk.wren_s_sale_and_reserved_fiat()),
         ((MARKED, 46_480), (MARKED, 46_480))
     );
     Ok(())
@@ -657,12 +647,12 @@ async fn an_i_ve_paid_sent_5_seconds_before_the_24_hours_end_while_p2_s_menu_wai
     phones.p2_opens_the_menu().await?;
     clock.advance(115 * SECOND);
     phones.wren.send(&phones.p2, "1").await?;
-    wait_for(&desk, MARKED).await;
+    wait_for(&desk, MARKED).await?;
 
     clock.advance(5 * SECOND);
     sleep(QUIET).await;
 
-    assert_eq!(desk.sale_and_reserved_fiat(), (MARKED, 46_480));
+    assert_eq!(desk.wren_s_sale_and_reserved_fiat(), (MARKED, 46_480));
     Ok(())
 }
 
@@ -689,14 +679,12 @@ async fn an_i_ve_paid_read_while_bb_checks_p2_s_file_as_the_24_hours_end_keeps_t
 
     let reply = phones.next_to_wren().await?;
     assert_eq!(
-        (reply.as_deref(), desk.sale_and_reserved_fiat()),
+        (reply.as_deref(), desk.wren_s_sale_and_reserved_fiat()),
         (Some(I_VE_PAID), (MARKED, 46_480))
     );
     Ok(())
 }
 
-/// The oracle blocks the thread the bot runs on. As in `main`, that is not a runtime worker, so the
-/// worker still runs the fake.
 #[tokio::test(flavor = "multi_thread", worker_threads = 1)]
 async fn an_i_ve_paid_that_waits_for_bb_while_cid_s_spot_is_fetched_as_the_24_hours_end_keeps_the_sale_open()
 -> Result<(), Box<dyn Error>> {
@@ -712,7 +700,7 @@ async fn an_i_ve_paid_that_waits_for_bb_while_cid_s_spot_is_fetched_as_the_24_ho
     let oracle = SlowOracle { asked, answer };
     let bot = bot::serve(signal, Bb::open(&desk.path())?, clock.clone(), oracle);
     let runtime = Handle::current();
-    let _bot = spawn_blocking(move || runtime.block_on(bot));
+    let _bot_off_the_runtime_s_worker = spawn_blocking(move || runtime.block_on(bot));
     cid.send(&phones.p2, "buy").await?;
     phones.p2_opens_the_menu().await?;
     clock.advance(118 * SECOND);
@@ -726,7 +714,7 @@ async fn an_i_ve_paid_that_waits_for_bb_while_cid_s_spot_is_fetched_as_the_24_ho
 
     let reply = phones.next_to_wren().await?;
     assert_eq!(
-        (reply.as_deref(), desk.sale_and_reserved_fiat()),
+        (reply.as_deref(), desk.wren_s_sale_and_reserved_fiat()),
         (Some(I_VE_PAID), (MARKED, 46_480))
     );
     Ok(())
@@ -747,7 +735,7 @@ async fn an_i_ve_paid_whose_reply_fails_on_the_network_a_minute_before_the_24_ho
     clock.advance(MINUTE);
     phones.p2_opens_the_menu().await?;
 
-    assert_eq!(desk.sale_and_reserved_fiat(), (MARKED, 46_480));
+    assert_eq!(desk.wren_s_sale_and_reserved_fiat(), (MARKED, 46_480));
     Ok(())
 }
 
@@ -766,11 +754,11 @@ async fn a_sale_whose_pay_screen_failed_on_the_network_expires_and_wren_gets_the
     phones.fake.fail_p2_sends_on_the_network(&WREN.parse()?);
     phones.wren.send(&phones.p2, ADDRESS).await?;
     phones.p2_opens_the_menu().await?;
-    let opened = desk.sale_and_reserved_fiat();
+    let opened = desk.wren_s_sale_and_reserved_fiat();
     let pay_screens = phones.how_many_sent(WREN, PAY_SCREEN);
 
     clock.advance(24 * HOUR);
-    wait_for(&desk, SaleState::Expired).await;
+    wait_for(&desk, SaleState::Expired).await?;
     phones.fake.stop_failing_p2_sends();
     clock.advance(MINUTE);
 
@@ -779,7 +767,7 @@ async fn a_sale_whose_pay_screen_failed_on_the_network_expires_and_wren_gets_the
         (
             opened,
             pay_screens,
-            desk.sale_and_reserved_fiat(),
+            desk.wren_s_sale_and_reserved_fiat(),
             told.as_deref(),
             phones.how_many_sent(WREN, PAY_SCREEN)
         ),

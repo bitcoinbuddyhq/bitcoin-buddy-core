@@ -587,25 +587,23 @@ fn play_seed<E: ElectrumRpc>(
     }
 }
 
-/// Sale expiry has half the weight of offer expiry. It ends every unmarked sale that is due, so with
-/// more of it few lots settle.
 const fn step(bits: u64) -> Step {
-    match bits / 2 {
-        0 => Step::StopAndStart,
-        1..=3 => Step::OpenASale,
-        4 => Step::MarkPaid,
-        5..=6 => Step::RecordALot,
-        7..=8 => Step::RecordAnExternalSale,
-        9..=10 => Step::EnterTheAcquisitionFee,
-        11 => Step::CancelOwnSale,
-        12 => Step::CancelASale,
-        13 => Step::ConfirmFiat,
-        14..=15 => Step::PayNow,
-        16..=17 => Step::PayoutsDue,
-        18..=19 => Step::AcknowledgeAPayout,
-        20..=22 => Step::GiveTheReserveAddress,
-        24 => Step::OfferExpiryDue,
-        25 => Step::SaleExpiryDue,
+    match bits {
+        0..=1 => Step::StopAndStart,
+        2..=7 => Step::OpenASale,
+        8..=9 => Step::MarkPaid,
+        10..=13 => Step::RecordALot,
+        14..=17 => Step::RecordAnExternalSale,
+        18..=21 => Step::EnterTheAcquisitionFee,
+        22..=23 => Step::CancelOwnSale,
+        24..=25 => Step::CancelASale,
+        26..=27 => Step::ConfirmFiat,
+        28..=31 => Step::PayNow,
+        32..=35 => Step::PayoutsDue,
+        36..=39 => Step::AcknowledgeAPayout,
+        40..=45 => Step::GiveTheReserveAddress,
+        48..=49 => Step::OfferExpiryDue,
+        50 => Step::SaleExpiryDue,
         _ => Step::AcceptAnOffer,
     }
 }

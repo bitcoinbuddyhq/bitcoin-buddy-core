@@ -122,6 +122,7 @@ Left out:
 - What a digit does on its screen, other than `1` on an offer, and I've paid and Cancel on the pay screen: prices, lots, and the wording. The seam tests cover those.
 - The bitcoin address that opens a self-custody sale from an offer. It is one write, as `1` is for a custody P1. The seam tests cover it.
 - A slot lot's offer, with a row for each payment slot. Each row does what `1` does on another offer. The seam tests cover it.
+- A sale expiry that ends a sale of each P1 in one write. The model ends one sale in a run.
 - A P1 `send_offers` skips because their default trade amount is above every account cap. That P1's rows stay as they were. The seam tests cover it.
 - Offer expiry. It sends, shows, and drops no screen, and `1` on that offer then opens no sale. The seam tests cover it.
 - P2's `menu` and onboarding's `start`. They share `answer_read`, `open_screen`, and `answered` with a wake word, but the model and the replay have only P1s who finished onboarding.

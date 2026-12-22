@@ -257,7 +257,6 @@ impl<E: ElectrumRpc> Desk<E> {
         true
     }
 
-    /// Whether the sale-expiry command appends the expiry of each sale `act` names, and no more.
     fn expires_sales(&mut self, act: &Value) -> bool {
         let before = self.lot_events().len();
         self.bb.sale_expiry_due(self.now).unwrap();

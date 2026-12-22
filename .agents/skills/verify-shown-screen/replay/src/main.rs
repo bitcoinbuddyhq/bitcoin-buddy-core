@@ -211,7 +211,6 @@ impl Replay {
             }
             ["expire", p1] => {
                 let sale = self.open_sale_of(number(p1));
-                // Only this command's time moves, so that no held send falls due.
                 let due = Time(self.now.0 + TWENTY_FOUR_HOURS);
                 let next = self.running().sale_expiry_due(due).expect("it writes");
                 assert_eq!(next, None, "the clock passed every sale expiry");

@@ -175,7 +175,6 @@ fn acknowledging_the_closing_lot_s_batch_of_560000_sats_sent_by_pay_now_omits_th
     );
 }
 
-/// The closing worked lot with Wren's batch of 560,000 sats sent by Pay now, and Cid's sale open.
 fn with_the_batch_sent_by_pay_now_and_cid_s_sale_open() -> (OnDesk, LotEventId) {
     let mut desk = Desk::on("on_both_sales_open");
     desk.runs(&["confirm_p1"]);

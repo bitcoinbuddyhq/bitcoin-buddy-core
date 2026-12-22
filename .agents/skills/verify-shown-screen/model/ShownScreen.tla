@@ -395,10 +395,7 @@ P2EndsSale(p) ==
     /\ UNCHANGED <<inbox, running, inFlight, posted, wire, toPhone, toP2, phone, active, typed,
                    stops>>
 
-\* src/application/sale.rs, `expire`, for each sale `Bb::sale_expiry_due` finds due: a sale not marked
-\* I've paid ends, its pay screens still queued go, and that P1 gets a message above the P1 main menu.
-\* bot.rs runs it only with no message read and not answered. One write can end a sale of each P1, as
-\* two of these steps do with no step between them.
+\* src/application/sale.rs, `expire`, for each sale `Bb::sale_expiry_due` finds due.
 ExpiresSale(p) ==
     /\ running
     /\ inbox = <<>>
