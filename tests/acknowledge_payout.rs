@@ -26,6 +26,7 @@ const LOT_2: LotId = LotId(2);
 const THE_PURCHASE: (&str, u128) = (DESTINATION, 50_000);
 
 const WHILE_THE_OFFER_LASTS: Time = Time(60 * 60 * 1000);
+const TWENTY_FOUR_HOURS: Time = Time(24 * 60 * 60 * 1000);
 
 fn per_bitcoin(fiat: u64) -> FiatPerBitcoin {
     FiatPerBitcoin::per_bitcoin(fiat.into()).unwrap()
@@ -185,6 +186,21 @@ fn acknowledging_an_offered_lots_batch_keeps_it_offered_with_recovered_fiat_4000
             lot.has_expired_offers(WHILE_THE_OFFER_LASTS)
         ),
         (Some(2_000.into()), LotState::Offered, 4_000, false)
+    );
+}
+
+#[test]
+fn after_that_acknowledgement_the_offers_expire_24_hours_after_the_lot_was_offered_and_it_is_open_with_recovered_fiat_4000()
+ {
+    let folder = Folder::fresh();
+    let mut bb = the_worked_lot(&folder, Offering::Offered(screenshot()));
+    let batch = the_returned_batch_of_the_send_now_sale(&mut bb);
+    acknowledges(&mut bb, LOT_1, batch, Some(2_000));
+    bb.offer_expiry_due(TWENTY_FOUR_HOURS).unwrap();
+    let lot = lot_1(&bb);
+    assert_eq!(
+        (lot.state(), lot.recovered_fiat().get()),
+        (LotState::Open, 4_000)
     );
 }
 

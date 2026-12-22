@@ -601,16 +601,21 @@ fn after_an_external_sale_of_1000000_sats_for_40000_an_address_at_the_offer_s_ad
 }
 
 #[test]
-fn one_on_the_offer_24_hours_after_the_lot_was_offered_answers_to_be_implemented_above_the_offer_and_opens_no_sale()
+fn one_on_the_offer_24_hours_after_the_lot_was_offered_says_it_has_expired_above_the_offer_and_the_offer_stays()
  {
     let folder = Folder::fresh();
     let mut bb = on_their_offers(&folder, [wren()]);
     assert_eq!(
         (
             reply_at(&mut bb, WREN, "1", TWENTY_FOUR_HOURS),
+            reply_at(&mut bb, WREN, "9", TWENTY_FOUR_HOURS),
             open_sales(&bb)
         ),
-        (Some(above_wren_s_offer("To be implemented.")), vec![vec![]])
+        (
+            Some(above_wren_s_offer("The offer has expired.")),
+            Some(with_rate_png(OFFER_TO_WREN)),
+            vec![vec![]]
+        )
     );
 }
 

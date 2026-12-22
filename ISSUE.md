@@ -113,7 +113,7 @@ Proposal: Add's Signal-number prompt refuses P2's own number and repeats, as Bac
 
 ## 28. Can a P1 go back to an offer they left?
 
-Settle this before Code item `expire-offer`, which ends each offer that was not accepted.
+Settle this before Code item `expire-sale`.
 
 BB holds an offer only as that P1's screen ([menu](docs/spec/menu.md)). Anything that shows that P1 another screen drops the offer, with hours of its 24 left: `0` on the offer, `trade` or `buy`, and an offer on a second offered lot. That P1 can no longer accept it, and no message says so. The offer's own message is still in their chat, and a `1` they send after reading it answers the screen they are on now.
 
@@ -142,7 +142,7 @@ Suggested order: 29, 30, 31, then [Small fixes](#small-fixes). P2 decides 32 and
 
 **Review severity** Medium
 
-Settle this before Code item `expire-offer`, the first item after the phone check.
+Settle this before Code item `expire-sale`, the first item after the phone check.
 
 Each of these was reproduced against a fake signal-cli:
 
@@ -174,7 +174,7 @@ Not settled:
 
 **Review severity** Low
 
-Settle this with 28, before Code item `expire-offer`.
+Settle this with 28, before Code item `expire-sale`.
 
 BB removes some queued sends that a later change makes wrong, such as a pay screen after a cancel, or an announcement to a P1 whom P2 deactivates. It does not remove these two, which were reproduced after a network failure:
 

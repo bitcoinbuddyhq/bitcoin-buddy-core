@@ -346,6 +346,26 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(acknowledged.map(|acknowledged| acknowledged.id))
     }
 
+    /// The offer-expiry clock command. The offers of each lot offered 24 hours before `now` or
+    /// earlier expire, in that lot's own write. Returns when the next offer expiry falls due, or
+    /// None when no other is left.
+    ///
+    /// # Errors
+    ///
+    /// A write does not complete. That lot's offer expiry then stays due.
+    pub fn offer_expiry_due(&mut self, now: Time) -> Result<Option<Time>, sqlite::Error> {
+        let mut next = None;
+        for (id, lot) in self.database.lots()? {
+            match lot.offer_expiry_due() {
+                Some(due) if due <= now => {
+                    self.database.append(id, now, LotEvent::OfferExpiry)?;
+                }
+                due => next = next.into_iter().chain(due).min(),
+            }
+        }
+        Ok(next)
+    }
+
     /// Run payout-batch-due before retry-due-payouts. First take batches that fell due since the
     /// last clock step, or that fall due at start. Then take batches that fell due while BB was
     /// stopped, retry unsigned allocations, and make due custody-reserve payouts. Each payout has

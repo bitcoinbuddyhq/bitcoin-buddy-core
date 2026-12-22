@@ -98,14 +98,19 @@ fn send_now() -> ExternalSale {
     }
 }
 
-#[test]
-fn acknowledging_the_offered_lot_s_send_now_batch_sent_by_pay_now_omits_the_fee_and_keeps_it_offered_with_recovered_fiat_4000()
- {
+fn the_offered_lot_with_the_send_now_sale() -> OnDesk {
     let mut desk = Desk::on("desk_plugin_on");
     desk.runs(&["add_p1", "add_p1c", "record_offered_lot"]);
     let recorded = desk.bb.record_external_sale(LotId(1), send_now(), desk.now);
     recorded.unwrap().unwrap();
     desk.daemon().signs_each_with(2_000.into());
+    desk
+}
+
+#[test]
+fn acknowledging_the_offered_lot_s_send_now_batch_sent_by_pay_now_omits_the_fee_and_keeps_it_offered_with_recovered_fiat_4000()
+ {
+    let mut desk = the_offered_lot_with_the_send_now_sale();
     let (batch, told) = told_during(&mut desk, |desk| desk.bb.pay_now(LotId(1), desk.now));
     let batch = batch.unwrap().unwrap();
     let acknowledged = acknowledges(&mut desk, batch, None);
@@ -127,6 +132,20 @@ fn acknowledging_the_offered_lot_s_send_now_batch_sent_by_pay_now_omits_the_fee_
             4_000,
             false
         )
+    );
+}
+
+#[test]
+fn after_that_acknowledgement_the_offers_expire_24_hours_after_the_lot_was_offered_and_it_is_open_with_recovered_fiat_4000()
+ {
+    let mut desk = the_offered_lot_with_the_send_now_sale();
+    let batch = desk.bb.pay_now(LotId(1), desk.now).unwrap().unwrap();
+    assert!(acknowledges(&mut desk, batch, None));
+    let expired = desk.records("offer_expiry");
+    let lot = desk.lot();
+    assert_eq!(
+        (expired, lot.state(), lot.recovered_fiat().get()),
+        (true, LotState::Open, 4_000)
     );
 }
 
