@@ -28,13 +28,6 @@ jobs:
       # `docker build` ignores the builder that `docker buildx use` selects.
       BUILDX_BUILDER: bb
     steps:
-      - name: Temporary, the same command on the runner's own Docker
-        continue-on-error: true
-        env:
-          BUILDX_BUILDER: default
-        run: |
-          docker version
-          docker build --progress plain --output out-default "https://github.com/bitcoinbuddyhq/bitcoin-buddy-core.git#$COMMIT"
       # The runner's Docker 28.0 cannot read a repository whose hashes are SHA-256.
       - name: BuildKit
         run: >-
@@ -45,16 +38,3 @@ jobs:
       - name: SHA-256
         shell: bash
         run: sha256sum out/bitcoin-buddy | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Temporary, read the binary with the NDK's llvm-readelf
-        run: |
-          url="https://github.com/bitcoinbuddyhq/bitcoin-buddy-core.git#$COMMIT"
-          ls -l out
-          curl -fsSL "https://raw.githubusercontent.com/bitcoinbuddyhq/bitcoin-buddy-core/$COMMIT/Dockerfile" >scratch.Dockerfile
-          cat >>scratch.Dockerfile <<'END'
-          FROM build AS inspect
-          RUN rustup show; rustc -vV; $NDK_BIN/clang --version; nproc
-          RUN $NDK_BIN/llvm-readelf --file-header --program-headers --dynamic --notes target/aarch64-linux-android/release/bitcoin-buddy
-          RUN strings target/aarch64-linux-android/release/bitcoin-buddy | grep -oE '^/(bb|usr/local/cargo|opt|rustc)/[^ ]*' | cut -d/ -f1-4 | sort | uniq -c | sort -rn | head -20
-          RUN grep -rh 'aws-lc\|warning=' target/aarch64-linux-android/release/build/aws-lc-sys-*/output | head -20
-          END
-          docker build --progress plain --file - "$url" <scratch.Dockerfile
