@@ -7,8 +7,6 @@ on:
       - Dockerfile
       - rust-toolchain.toml
       - .github/workflows/termux.yml
-  push:
-    branches: [claude/bitcoin-buddy-verifiable-build-b85cfd]
   workflow_dispatch:
 
 permissions:
