@@ -2060,6 +2060,8 @@ Before you spend from the inventory wallet by hand, check in Electrum that each 
 
 The reply is the same when nothing listens on the daemon's socket, and when the daemon answers with the error `wallet not loaded`.
 
+Standing alone, a lot owes a custody-reserve payout of 320,000 sats, and P2 gives the reserve address `bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4`. The daemon signs nothing. P2 turns Electrum off and gives the reserve address `bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh`, and BB returns that payout as a manual payout. One hour later, BB still replies to P2's `menu`.
+
 ### Message: Default minimum buy
 
 P2 sends `2` on Desk, then a value on its prompt.

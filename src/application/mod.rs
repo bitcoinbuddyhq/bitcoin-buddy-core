@@ -396,12 +396,17 @@ impl<E: ElectrumRpc> Bb<E> {
         for (id, lot) in &lots {
             let due = lot.due_allocations(now);
             let earlier = lot.due_allocations(retry_through);
-            if let Some(PayoutRetry::Batch(unsigned)) = self.unsigned.get_mut(id) {
-                let unpaid = lot.unpaid_allocations();
-                unsigned.retain(|allocation, _| unpaid.contains_key(allocation));
-                if unsigned.is_empty() {
-                    self.unsigned.remove(id);
+            let still_unsigned = match self.unsigned.get_mut(id) {
+                Some(PayoutRetry::Batch(unsigned)) => {
+                    let unpaid = lot.unpaid_allocations();
+                    unsigned.retain(|allocation, _| unpaid.contains_key(allocation));
+                    !unsigned.is_empty()
                 }
+                Some(PayoutRetry::CustodyReserve(_)) => lot.is_custody_reserve_payout_due(),
+                None => true,
+            };
+            if !still_unsigned {
+                self.unsigned.remove(id);
             }
             let retry = self.unsigned.get(id);
             let falling_due = due.keys().any(|allocation| {

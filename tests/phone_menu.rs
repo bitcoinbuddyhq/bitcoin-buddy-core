@@ -17,7 +17,9 @@ use bitcoin_buddy::application::Bb;
 use bitcoin_buddy::bot;
 use bitcoin_buddy::dev::{FakeClock, FakeSignalCli};
 use bitcoin_buddy::domain::fiat_account::FiatAccountId;
-use bitcoin_buddy::domain::lot::{ExternalSale, LotEventId, LotId, Payout, Sending, Time};
+use bitcoin_buddy::domain::lot::{
+    CustodyReservePayout, ExternalSale, LotEventId, LotId, Payout, Sending, Time,
+};
 use bitcoin_buddy::domain::money::Sats;
 use case_desk::{Desk, P2};
 use fake_electrum::{
@@ -489,6 +491,41 @@ async fn an_hour_after_turn_on_the_bot_adds_and_broadcasts_the_sent_batch_again(
             ]
         )
     );
+}
+
+/// The daemon signs nothing for a custody-reserve payout. P2 turns Electrum off, and gives another
+/// reserve address, which returns that payout to P2.
+#[tokio::test]
+async fn an_hour_after_bb_returned_a_payout_that_electrum_had_not_signed_the_bot_answers_menu() {
+    let (fake, mut desk) = with_electrum_off();
+    records_lot(&mut desk, LotId(1), 80_000, 320_000, Sending::Later);
+    desk.bb.turn_on_electrum().unwrap();
+    fake.answers("paytomany", Answer::Error(NOT_LOADED));
+    for address in [RESERVE_ADDRESS, XY2K] {
+        let address = address.parse().unwrap();
+        let given = desk.bb.give_reserve_address(LotId(1), address, desk.now);
+        given.unwrap().unwrap();
+        shown(&mut desk, "menu 6 4 4 2");
+    }
+    let returned = desk
+        .lot()
+        .custody_reserve_payout()
+        .is_some_and(|payout| matches!(payout, CustodyReservePayout::Made { .. }));
+    let clock = FakeClock::new(Time(desk.now.0 + HOUR));
+    let signal = FakeSignalCli::bind("tcp://127.0.0.1:0".parse().unwrap(), P2.parse().unwrap());
+    let signal = signal.await.unwrap();
+    let bot = SignalCli::connect(signal.url()).await.unwrap();
+    tokio::spawn(bot::serve(bot, desk.bb, clock, NoSpot));
+
+    signal.send_from_p2s_phone(&P2.parse().unwrap(), "menu");
+    let answered = async {
+        let is_main_menu = |body: &str| body.starts_with("1. Open sales");
+        while !signal.sent().iter().any(|sent| is_main_menu(&sent.body)) {
+            sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let answered = timeout(Duration::from_secs(5), answered).await.is_ok();
+    assert_eq!((returned, answered), (true, true));
 }
 
 async fn once_asked(fake: &FakeElectrum, before: usize, method: &str) -> Vec<Call> {
