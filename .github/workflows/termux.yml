@@ -1,0 +1,37 @@
+name: Termux build
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - rust-toolchain.toml
+      - .github/workflows/termux.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: termux-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      # `docker build` ignores the builder that `docker buildx use` selects.
+      BUILDX_BUILDER: bb
+    steps:
+      # The runner's Docker 28.0 cannot read a repository whose hashes are SHA-256.
+      - name: BuildKit
+        run: >-
+          docker buildx create --name bb --driver docker-container
+          --driver-opt image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+      - name: Build
+        run: docker build --progress plain --output out "https://github.com/bitcoinbuddyhq/bitcoin-buddy-core.git#$COMMIT"
+      - name: SHA-256
+        shell: bash
+        run: sha256sum out/bitcoin-buddy | tee -a "$GITHUB_STEP_SUMMARY"

@@ -24,6 +24,17 @@ curl -fsSL https://raw.githubusercontent.com/bitcoinbuddyhq/bitcoin-buddy-core/m
 
 [`scripts/install.sh`](scripts/install.sh) asks for your Signal number and your name, installs signal-cli, builds BB, links Signal, and starts both. You need a second screen to scan the link code. Run the command again to upgrade. Until BB is published as a binary, an upgrade may need a fresh `~/.bitcoin-buddy`, which starts the desk again. `bb start`, `bb stop`, and `bb log` control BB after that.
 
+## Rebuild the Termux binary
+
+Two builds of one commit give the same SHA-256, on any machine ([ADR-0079](docs/adr/0079-publish-a-termux-binary-anyone-can-rebuild.md)). With Docker Engine 28.5 or later, and the full hash of a commit in place of `<commit>`, run:
+
+```sh
+docker build --output out "https://github.com/bitcoinbuddyhq/bitcoin-buddy-core.git#<commit>"
+sha256sum out/bitcoin-buddy
+```
+
+The [`Dockerfile`](Dockerfile) pins the compiler and the Android NDK. No binary is published yet, so compare your SHA-256 with another build of that commit.
+
 ## Development & checks
 
 Requires the Rust toolchain pinned in [`rust-toolchain.toml`](rust-toolchain.toml). Run the full project check from the repo root:
