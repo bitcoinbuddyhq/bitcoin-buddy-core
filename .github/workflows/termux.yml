@@ -1,0 +1,60 @@
+name: Termux build
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - rust-toolchain.toml
+      - .github/workflows/termux.yml
+  push:
+    branches: [claude/bitcoin-buddy-verifiable-build-b85cfd]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: termux-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # The head of the pull request, not the merge commit.
+      COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      # `docker build` ignores the builder that `docker buildx use` selects.
+      BUILDX_BUILDER: bb
+    steps:
+      - name: Temporary, the same command on the runner's own Docker
+        continue-on-error: true
+        env:
+          BUILDX_BUILDER: default
+        run: |
+          docker version
+          docker build --progress plain --output out-default "https://github.com/bitcoinbuddyhq/bitcoin-buddy-core.git#$COMMIT"
+      # The runner's Docker 28.0 cannot read a repository whose hashes are SHA-256.
+      - name: BuildKit
+        run: >-
+          docker buildx create --name bb --driver docker-container
+          --driver-opt image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+      - name: Build
+        run: docker build --progress plain --output out "https://github.com/bitcoinbuddyhq/bitcoin-buddy-core.git#$COMMIT"
+      - name: SHA-256
+        shell: bash
+        run: sha256sum out/bitcoin-buddy | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Temporary, read the binary with the NDK's llvm-readelf
+        run: |
+          url="https://github.com/bitcoinbuddyhq/bitcoin-buddy-core.git#$COMMIT"
+          ls -l out
+          curl -fsSL "https://raw.githubusercontent.com/bitcoinbuddyhq/bitcoin-buddy-core/$COMMIT/Dockerfile" >scratch.Dockerfile
+          cat >>scratch.Dockerfile <<'END'
+          FROM build AS inspect
+          RUN rustup show; rustc -vV; $NDK_BIN/clang --version; nproc
+          RUN $NDK_BIN/llvm-readelf --file-header --program-headers --dynamic --notes target/aarch64-linux-android/release/bitcoin-buddy
+          RUN strings target/aarch64-linux-android/release/bitcoin-buddy | grep -oE '^/(bb|usr/local/cargo|opt|rustc)/[^ ]*' | cut -d/ -f1-4 | sort | uniq -c | sort -rn | head -20
+          RUN grep -rh 'aws-lc\|warning=' target/aarch64-linux-android/release/build/aws-lc-sys-*/output | head -20
+          END
+          docker build --progress plain --file - "$url" <scratch.Dockerfile
