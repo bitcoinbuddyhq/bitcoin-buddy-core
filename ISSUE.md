@@ -366,3 +366,8 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`electrum_rpc.rs:132`](src/adapters/electrum_rpc.rs): The adapter counts any result of `addtransaction` as added. The spec names a txid or `false`, and Electrum 4.8.1 gives nothing else. Codex.
 - [`payout.rs:265`](src/application/payout.rs): The database reads a sent payout whose signed value is not a transaction, and the broadcast-again command then panics. An earlier build of `bitcoin-buddy dev --deposit-address` wrote such rows. Codex and CodeRabbit.
 - [`payout.rs:281`](src/application/payout.rs): BB checks that the wallet holds the earlier transaction, and then adds the payout that spends its change. When P2's replacement of the earlier one reaches the wallet between those two calls, BB adds a payout that cannot confirm, and a later payout can spend its change. P2 then pays those by hand. Electrum has no call that does both, and to take the payout out again BB would need `removelocaltx`, which no ADR allows. Major, and left as it is by choice. Codex.
+
+## PR 52
+
+- [`README.md:33`](README.md): `sha256sum` runs on a line of its own, so after a failed build it prints the SHA-256 of the last build in `out`. Codex and CodeRabbit.
+- [`README.md:29`](README.md): The build runs on any machine that can run linux/amd64 programs. An ARM64 Linux host with no emulation for them stops at the first `RUN`. Codex.
