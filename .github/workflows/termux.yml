@@ -21,7 +21,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      # The head of the pull request, not the merge commit.
       COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
       # `docker build` ignores the builder that `docker buildx use` selects.
       BUILDX_BUILDER: bb

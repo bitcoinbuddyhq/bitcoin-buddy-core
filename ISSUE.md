@@ -10,7 +10,9 @@ A settled item is removed. The others keep their numbers.
 
 Settle this before Code item `on-device-check`.
 
-The documented phone setup exposes Signal RPC on unauthenticated loopback TCP. Another app on P2's phone that can reach the port can receive messages from P2's personal account and send as P2. The phone setup needs an RPC channel that other apps cannot access. With the Electrum plugin on, such an app can also make BB pay from the inventory wallet, with an external sale to its own address and Pay now. [Messaging](docs/spec/messaging.md) · [ADR 0072](docs/adr/0072-the-bot-runs-as-p2s-own-signal-account.md) · [Android security guidance](https://developer.android.com/privacy-and-security/security-tips#ip-networking)
+The documented phone setup exposes Signal RPC on unauthenticated loopback TCP. Another app on P2's phone that can reach the port can receive messages from P2's personal account and send as P2. The phone setup needs an RPC channel that other apps cannot access. With the Electrum plugin on, such an app can also make BB pay from the inventory wallet, with an external sale to its own address and Pay now.
+
+signal-cli can serve its RPC on a Unix socket in place of TCP (`daemon --socket`). No run has shown whether BB in Termux can reach that socket from outside the Debian proot. [Messaging](docs/spec/messaging.md) · [ADR 0072](docs/adr/0072-the-bot-runs-as-p2s-own-signal-account.md) · [Android security guidance](https://developer.android.com/privacy-and-security/security-tips#ip-networking)
 
 ## 14. Does signal-cli keep message bodies out of stdout on P2's phone?
 
@@ -47,21 +49,6 @@ Not settled:
 
 - Whether a P1's message that no screen uses, such as `thanks`, stays out of the file too. That drops the write that keeps a message signal-cli no longer holds ([messaging](docs/spec/messaging.md)), so it needs an ADR.
 - Whether BB clears `bitcoin-buddy.db-wal` after each write. That costs a flush per write, and an open read, such as a backup's, can block it.
-
-## 18. Should BB move its Signal client to presage?
-
-Settle this before Code item `verifiable-build`. It would change that item's Termux target and the phone setup of `on-device-check`.
-
-[ADR-0003](docs/adr/0003-phone-stack.md) keeps signal-cli over [presage](https://github.com/whisperfish/presage). presage inside the BB binary needs no Java and no Debian proot, so it would also settle 15. An Android 14 arm64 emulator ran a Termux-free APK containing presage and BB v0.0.52, and BB replied to a fixture P1.
-
-Not settled:
-
-- Whether BB can use a presage store that keeps unrelated message bodies off disk and keeps protocol state and chat timers. presage saves each received message before BB sees it. A `save_message` that does nothing is the option to test.
-- Whether a backup's send carries the backup holder's disappearing-message timer.
-- Whether BB tells P2's Note to Self from P2's messages to friends, when both arrive as sent transcripts.
-- Whether, on P2's phone, BB links, sends a welcome to a Signal number, replies to a P1 known only by UUID, and recovers after screen-off idle or after Android stops it.
-- Whether BB can ship under the AGPL.
-- Whether BB pins a git commit. presage's April 2026 fix that tells a timer turned off from messages that expire immediately is on main, after 0.7.0.
 
 ## 19. Where is the BB binary published, and how is it signed?
 
