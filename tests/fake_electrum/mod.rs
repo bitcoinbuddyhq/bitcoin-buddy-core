@@ -96,6 +96,7 @@ impl Drop for Home {
 struct State {
     answers: HashMap<String, Answer>,
     statuses: HashMap<String, Answer>,
+    next_statuses: HashMap<String, Answer>,
     calls: Vec<Call>,
     is_stopping: bool,
 }
@@ -158,6 +159,11 @@ impl FakeElectrum {
         self.state().statuses.insert(txid.to_owned(), answer);
     }
 
+    /// The answer to the next `get_tx_status` of `txid` alone.
+    pub fn answers_next_status(&self, txid: &str, answer: Answer) {
+        self.state().next_statuses.insert(txid.to_owned(), answer);
+    }
+
     pub fn reports(&self, txid: &str, confirmations: u32) {
         self.state().reports(txid, confirmations);
     }
@@ -192,6 +198,9 @@ impl State {
 
     fn answer(&mut self, method: &str, params: &Value) -> Answer {
         let txid = params.get("txid").and_then(Value::as_str);
+        if let Some(status) = txid.and_then(|txid| self.next_statuses.remove(txid)) {
+            return status;
+        }
         if let Some(status) = txid.and_then(|txid| self.statuses.get(txid)) {
             return status.clone();
         }

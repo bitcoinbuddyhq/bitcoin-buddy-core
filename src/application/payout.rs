@@ -264,10 +264,18 @@ fn add_again(daemon: &impl ElectrumRpc, sent: &PayoutTransaction) -> AddAgain {
     let transaction = sent.signed.parse::<Transaction>();
     let transaction = transaction.expect("BB records only a whole transaction");
     for spent in transaction.spends() {
-        match daemon.confirmations(spent) {
+        let mut spent_is = daemon.confirmations(spent);
+        if spent_is == Confirmations::NotInWallet {
+            if !daemon.is_synchronized() {
+                return AddAgain::NoAnswer;
+            }
+            // The wallet may have learned of it between those two answers.
+            spent_is = daemon.confirmations(spent);
+        }
+        match spent_is {
             Confirmations::InWallet(_) => {}
-            Confirmations::NotInWallet if daemon.is_synchronized() => return AddAgain::LeftOut,
-            Confirmations::NotInWallet | Confirmations::NoAnswer => return AddAgain::NoAnswer,
+            Confirmations::NotInWallet => return AddAgain::LeftOut,
+            Confirmations::NoAnswer => return AddAgain::NoAnswer,
         }
     }
     let added = daemon.add_transaction(sent);

@@ -461,6 +461,15 @@ fn waits_for_an_answer_about(txids: &[&str], answer: Answer) {
 }
 
 #[test]
+fn a_batch_whose_deposit_the_wallet_learns_of_before_it_is_synchronized_is_added() {
+    let confirmed = Answer::Result(json!({ "confirmations": 1 }));
+    let (fake, mut desk) = with_the_purchase_sent_and_its_deposit(confirmed);
+    fake.answers_next_status(DEPOSIT_TXID, Answer::Error(NOT_IN_WALLET));
+    let asked = asked_when_the_next_batch_falls_due(&fake, &mut desk, TWO_WEEKS_LATER);
+    assert_eq!(told(asked), [add(FIRST), paytomany()]);
+}
+
+#[test]
 fn with_the_error_wallet_not_loaded_about_the_deposit_the_second_lot_s_batch_stays_due() {
     waits_for_an_answer_about(&[FIRST_TXID, DEPOSIT_TXID], Answer::Error(NOT_LOADED));
 }
