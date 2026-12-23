@@ -25,6 +25,8 @@ RUN rustup target add aarch64-linux-android
 COPY Cargo.toml Cargo.lock ./
 COPY src src
 COPY domain domain
+# rust-embed, which age uses, compiles in the time each file was unpacked unless this is set.
+ENV SOURCE_DATE_EPOCH=0
 RUN cargo build --release --locked --target aarch64-linux-android --package bitcoin-buddy
 
 FROM scratch

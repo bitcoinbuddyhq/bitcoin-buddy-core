@@ -38,3 +38,32 @@ jobs:
       - name: SHA-256
         shell: bash
         run: sha256sum out/bitcoin-buddy | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Temporary, compare builds with and without SOURCE_DATE_EPOCH
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/bitcoinbuddyhq/bitcoin-buddy-core/$COMMIT/Dockerfile" >scratch.Dockerfile
+          cat >compare.sh <<'END'
+          set -eu
+          bin=target/aarch64-linux-android/release/bitcoin-buddy
+          rebuild() {
+            rm -rf target /usr/local/cargo/registry/src
+            date +"$1 starts at %s"
+            cargo build --quiet --release --locked --target aarch64-linux-android --package bitcoin-buddy
+            cp $bin "/$1"
+          }
+          cp $bin /set1
+          rebuild set2
+          unset SOURCE_DATE_EPOCH
+          rebuild unset1
+          rebuild unset2
+          sha256sum /set1 /set2 /unset1 /unset2
+          for pair in "set1 set2" "unset1 unset2"; do
+            set -- $pair
+            echo "$1 and $2 differ in $(cmp -l "/$1" "/$2" | wc -l) bytes"
+            perl -e 'for (@ARGV) { open F, "<:raw", $_ or die; local $/; push @b, scalar <F> }
+              print length($b[0]), " ", length($b[1]), "\n";
+              for ($i = 0; $i < length $b[0]; $i += 8) { $x = substr $b[0], $i, 8; $y = substr $b[1], $i, 8;
+                next if $x eq $y; printf "0x%x %d %d\n", $i, unpack("Q<", $x), unpack("Q<", $y); last if ++$n == 60 }' "/$1" "/$2"
+          done
+          END
+          { echo 'FROM build AS compare'; echo "RUN <<'SH'"; cat compare.sh; echo SH; } >>scratch.Dockerfile
+          docker build --progress plain --file - "https://github.com/bitcoinbuddyhq/bitcoin-buddy-core.git#$COMMIT" <scratch.Dockerfile
