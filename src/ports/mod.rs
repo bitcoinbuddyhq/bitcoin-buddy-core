@@ -47,6 +47,13 @@ pub trait PriceOracle: Send + Sync {
 /// The Electrum RPC port. BB asks the local Electrum daemon through it inside the write of the
 /// message or command that needs the answer (ADR-0080).
 pub trait ElectrumRpc: Send + Sync {
+    /// Whether the daemon answers when BB asks for its version.
+    fn answers(&self) -> bool;
+
+    /// Whether the inventory wallet knows of each of its transactions. False also when the daemon
+    /// gives no answer or an error.
+    fn is_synchronized(&self) -> bool;
+
     /// A deposit address, or none when the daemon gives no answer or an error.
     fn deposit_address(&self) -> Option<MainnetAddress>;
 
@@ -63,6 +70,13 @@ pub trait ElectrumRpc: Send + Sync {
     /// again until the daemon reports a confirmation.
     fn broadcast(&self, transaction: &PayoutTransaction);
 
-    /// The confirmations of a transaction, or none when the daemon gives no answer.
-    fn confirmations(&self, txid: &str) -> Option<u32>;
+    fn confirmations(&self, txid: &str) -> Confirmations;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Confirmations {
+    InWallet(u32),
+    NotInWallet,
+    /// No answer, or an error other than that the transaction is not in the wallet.
+    NoAnswer,
 }

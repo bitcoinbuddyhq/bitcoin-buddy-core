@@ -85,6 +85,13 @@ impl FakeSignalCli {
         lock(&self.exchange).connections
     }
 
+    #[must_use]
+    pub fn p2_is_subscribed(&self) -> bool {
+        let exchange = lock(&self.exchange);
+        let mut subscriptions = exchange.subscriptions.iter();
+        subscriptions.any(|subscription| subscription.account == exchange.p2)
+    }
+
     /// Every `send` the fake has read, one entry per recipient, in the order read.
     #[must_use]
     pub fn sent(&self) -> Vec<Sent> {

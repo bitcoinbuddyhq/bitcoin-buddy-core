@@ -942,7 +942,7 @@ async fn bot_on(
     desk.p2("menu");
     let fake = FakeSignalCli::bind("tcp://127.0.0.1:0".parse()?, P2.parse()?).await?;
     let signal = SignalCli::connect(fake.url()).await?;
-    let bb = Bb::open(&desk.path())?.with_electrum_plugin(desk.daemon().clone());
+    let bb = Bb::open(&desk.path())?.with_electrum(desk.daemon().clone());
     tokio::spawn(bot::serve(signal, bb, clock.clone(), NoSpot));
     Ok(fake)
 }

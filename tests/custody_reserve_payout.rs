@@ -1,5 +1,6 @@
 #[expect(dead_code, reason = "these cases send no message")]
 mod case_desk;
+mod electrum_on;
 mod onboarded;
 mod sends;
 mod support;
@@ -11,6 +12,7 @@ use bitcoin_buddy::domain::lot::{
     CustodyReservePayout, ExternalSale, LotEvent, LotEventId, LotId, LotState, Sending,
 };
 use case_desk::Desk;
+use electrum_on::electrum_on;
 use rusqlite::Connection;
 
 const RESERVE_ADDRESS: &str = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
@@ -95,7 +97,7 @@ fn returns_and_acknowledges_its_batch(desk: &mut Desk) {
 
 fn with_the_plugin_on(desk: &Desk) -> Bb<FixtureDaemon> {
     let bb = Bb::open(&desk.path()).unwrap();
-    bb.with_electrum_plugin(FixtureDaemon::new(None))
+    electrum_on(bb, FixtureDaemon::new(None))
 }
 
 fn stops_bb_as_it_returns_the_payout(desk: &Desk) {
@@ -339,6 +341,7 @@ fn with_the_electrum_plugin_on_the_acknowledgement_returns_no_payout_and_the_ret
     let fee = Some(2_000.into());
     let acknowledged = plugin_on.acknowledge_payout(LotId(1), the_batch(&desk), fee, desk.now);
     plugin_on.payouts_due(desk.now).unwrap();
+    plugin_on.turn_off_electrum().unwrap();
     drop(plugin_on);
     let mut desk = desk.restart();
     let with_it_on = (acknowledged.unwrap().is_some(), how_many_returned(&desk));

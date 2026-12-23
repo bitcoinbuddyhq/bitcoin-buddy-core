@@ -1,5 +1,7 @@
 //! Sats, fiat, and rates. Only this module converts one into another or rounds.
 
+use alloc::format;
+use alloc::string::{String, ToString as _};
 use core::fmt;
 use core::iter::Sum;
 use core::num::{NonZeroU64, TryFromIntError};
@@ -35,6 +37,18 @@ impl Sats {
     #[must_use]
     pub const fn get(self) -> u128 {
         self.0
+    }
+
+    /// These sats in bitcoin, such as `0.0005`, with no 0 at the end of a fraction.
+    #[must_use]
+    pub fn in_bitcoin(self) -> String {
+        let sats_per_bitcoin = u128::from(SATS_PER_BITCOIN);
+        let (whole, fraction) = (self.0 / sats_per_bitcoin, self.0 % sats_per_bitcoin);
+        if fraction == 0 {
+            return whole.to_string();
+        }
+        let bitcoin = format!("{whole}.{fraction:08}");
+        bitcoin.trim_end_matches('0').into()
     }
 
     /// What is left after `spent`, negative when `spent` is more.

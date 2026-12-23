@@ -154,7 +154,7 @@ checksum = "32637268377fc7b10a8c6d51de3e7fba1ce5dd371a96e342b34e6078db558e7f"
 
 [[package]]
 name = "bitcoin-buddy"
-version = "0.0.143"
+version = "0.0.144"
 dependencies = [
  "age",
  "base64 0.22.1",
@@ -163,6 +163,7 @@ dependencies = [
  "jiff",
  "rusqlite",
  "serde_json",
+ "socket2",
  "tokio",
  "toml 0.9.12+spec-1.1.0",
  "ureq",

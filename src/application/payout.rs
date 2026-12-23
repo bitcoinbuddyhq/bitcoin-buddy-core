@@ -13,11 +13,11 @@ use super::purchase;
 use crate::adapters::sqlite::{Error, Write};
 use crate::domain::lot::{
     CustodyReservePayout, Lot, LotEvent, LotEventId, LotId, LotState, PayoutOutput,
-    PayoutTransaction, Time,
+    PayoutTransaction, SentPayout, Time,
 };
 use crate::domain::money::{Percent, Sats};
-use crate::domain::{MainnetAddress, P1Id};
-use crate::ports::ElectrumRpc;
+use crate::domain::{MainnetAddress, P1Id, Transaction};
+use crate::ports::{Confirmations, ElectrumRpc};
 
 /// What Pay now did.
 pub(super) enum PayNow {
@@ -41,6 +41,7 @@ impl PayNow {
 /// [`InWrite::committed`] to add and broadcast.
 pub(super) struct InWrite<'e, E> {
     daemon: &'e E,
+    plugin_is_on: bool,
     effects: Mutex<Effects>,
 }
 
@@ -51,11 +52,16 @@ struct Effects {
 }
 
 impl<'e, E: ElectrumRpc> InWrite<'e, E> {
-    pub(super) fn new(daemon: &'e E) -> Self {
+    pub(super) fn new(daemon: &'e E, plugin_is_on: bool) -> Self {
         Self {
             daemon,
+            plugin_is_on,
             effects: Mutex::default(),
         }
+    }
+
+    pub(super) fn while_on(&self) -> Option<&Self> {
+        self.plugin_is_on.then_some(self)
     }
 
     /// Step 3, once the write has committed. Returns the lot whose custody-reserve payout is due.
@@ -79,6 +85,14 @@ impl<'e, E: ElectrumRpc> InWrite<'e, E> {
 }
 
 impl<E: ElectrumRpc> ElectrumRpc for InWrite<'_, E> {
+    fn answers(&self) -> bool {
+        self.daemon.answers()
+    }
+
+    fn is_synchronized(&self) -> bool {
+        self.daemon.is_synchronized()
+    }
+
     fn deposit_address(&self) -> Option<MainnetAddress> {
         self.daemon.deposit_address()
     }
@@ -101,7 +115,7 @@ impl<E: ElectrumRpc> ElectrumRpc for InWrite<'_, E> {
         self.daemon.broadcast(transaction);
     }
 
-    fn confirmations(&self, txid: &str) -> Option<u32> {
+    fn confirmations(&self, txid: &str) -> Confirmations {
         self.daemon.confirmations(txid)
     }
 }
@@ -198,39 +212,74 @@ pub(super) fn make_custody_reserve_payout_if_due(
     Ok(Some(sats))
 }
 
-/// Step 1. Before the daemon signs, it adds every recorded payout transaction it does not report
-/// as confirmed, so two payouts never spend the same coins.
+/// Step 1. The adds come before the sign, so two payouts never spend the same coins.
 fn sign(
     write: &Write<'_>,
     daemon: &impl ElectrumRpc,
     outputs: &[PayoutOutput<'_>],
 ) -> Result<Option<PayoutTransaction>, Error> {
-    for transaction in unconfirmed(&write.lots()?, daemon) {
-        if daemon.add_transaction(transaction).is_none() {
+    for (_, payout) in sent_payouts(&write.lots()?) {
+        if let AddAgain::NoAnswer = add_again(daemon, payout.transaction) {
             return Ok(None);
         }
     }
     Ok(daemon.sign(outputs))
 }
 
-/// The broadcast-again command: step 3 again for each recorded payout transaction the daemon does
-/// not report as confirmed.
 pub(super) fn broadcast_again(lots: &[(LotId, Lot)], daemon: &impl ElectrumRpc) {
-    for transaction in unconfirmed(lots, daemon) {
-        add_and_broadcast(daemon, transaction);
+    for (_, payout) in sent_payouts(lots) {
+        match add_again(daemon, payout.transaction) {
+            AddAgain::Added | AddAgain::NoAnswer => daemon.broadcast(payout.transaction),
+            AddAgain::LeftOut => {}
+        }
     }
 }
 
-fn unconfirmed<'l>(
-    lots: &'l [(LotId, Lot)],
-    daemon: &impl ElectrumRpc,
-) -> Vec<&'l PayoutTransaction> {
-    let transactions = lots.iter().flat_map(|(_, lot)| lot.payout_transactions());
-    let unconfirmed = transactions.filter(|transaction| {
-        let confirmations = daemon.confirmations(&transaction.txid);
-        confirmations.is_none_or(|confirmations| confirmations == 0)
+/// In the order BB recorded them, because a payout can spend the change of another lot's.
+pub(super) fn sent_payouts(lots: &[(LotId, Lot)]) -> Vec<(LotId, SentPayout<'_>)> {
+    let sent = lots.iter().flat_map(|(id, lot)| {
+        let payouts = lot.sent_payouts();
+        payouts.map(|payout| (*id, payout))
     });
-    unconfirmed.collect()
+    let mut sent: Vec<_> = sent.collect();
+    sent.sort_by_key(|(_, payout)| payout.id);
+    sent
+}
+
+enum AddAgain {
+    Added,
+    NoAnswer,
+    LeftOut,
+}
+
+/// BB skips a transaction that spends from one the wallet has dropped, as after P2 replaces that
+/// one. Electrum would take it back, and a later payout could then spend its change, which does
+/// not exist. A wallet that is not synchronized may still learn of that one.
+fn add_again(daemon: &impl ElectrumRpc, sent: &PayoutTransaction) -> AddAgain {
+    match daemon.confirmations(&sent.txid) {
+        Confirmations::InWallet(1..) => return AddAgain::LeftOut,
+        Confirmations::InWallet(0) | Confirmations::NotInWallet => {}
+        Confirmations::NoAnswer => return AddAgain::NoAnswer,
+    }
+    let transaction = sent.signed.parse::<Transaction>();
+    let transaction = transaction.expect("BB records only a whole transaction");
+    for spent in transaction.spends() {
+        let mut spent_is = daemon.confirmations(spent);
+        if spent_is == Confirmations::NotInWallet {
+            if !daemon.is_synchronized() {
+                return AddAgain::NoAnswer;
+            }
+            // The wallet may have learned of it between those two answers.
+            spent_is = daemon.confirmations(spent);
+        }
+        match spent_is {
+            Confirmations::InWallet(_) => {}
+            Confirmations::NotInWallet => return AddAgain::LeftOut,
+            Confirmations::NoAnswer => return AddAgain::NoAnswer,
+        }
+    }
+    let added = daemon.add_transaction(sent);
+    added.map_or(AddAgain::NoAnswer, |()| AddAgain::Added)
 }
 
 fn add_and_broadcast(daemon: &impl ElectrumRpc, transaction: &PayoutTransaction) {

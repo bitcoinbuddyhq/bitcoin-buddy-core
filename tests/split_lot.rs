@@ -1,3 +1,4 @@
+mod electrum_on;
 mod onboarded;
 mod per_bitcoin;
 mod rate_png;
@@ -17,6 +18,7 @@ use bitcoin_buddy::domain::money::Fiat;
 use bitcoin_buddy::domain::pricing::NoSale;
 use bitcoin_buddy::domain::sale::SaleRef;
 use bitcoin_buddy::domain::{NewIntroduction, NewP1, P1Id, SendFile};
+use electrum_on::electrum_on;
 use onboarded::add_onboarded;
 use per_bitcoin::per_bitcoin as spot;
 use rate_png::rate_png;
@@ -233,7 +235,7 @@ fn caps_of_999_and_79001_do_not_record_a_lot() {
 fn refused_caps_ask_the_electrum_daemon_for_no_deposit_address() {
     let folder = Folder::fresh();
     let daemon = FixtureDaemon::new(Some(DEPOSIT_ADDRESS.parse().unwrap()));
-    let mut bb = open(&folder).with_electrum_plugin(daemon.clone());
+    let mut bb = electrum_on(open(&folder), daemon.clone());
     bb.record_lot(lot_with(caps(40_000, 39_999)), Time(0))
         .unwrap();
     assert_eq!(daemon.asks(), 0);

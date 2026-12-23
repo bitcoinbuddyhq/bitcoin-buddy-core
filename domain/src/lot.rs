@@ -228,6 +228,21 @@ pub struct PayoutTransaction {
     pub onchain_fee: Sats,
 }
 
+/// A payout that BB told the Electrum daemon to send.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SentPayout<'a> {
+    pub id: LotEventId,
+    pub kind: PayoutKind,
+    pub sats: Sats,
+    pub transaction: &'a PayoutTransaction,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PayoutKind {
+    Batch,
+    CustodyReserve,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LotState {
     Offered,
@@ -838,9 +853,27 @@ impl Lot {
         self.payouts.get(&id)
     }
 
-    /// The payout transaction of each sent payout, acknowledged or not, in append order.
-    pub fn payout_transactions(&self) -> impl Iterator<Item = &PayoutTransaction> {
-        self.payouts.values().filter_map(Payout::transaction)
+    /// Each sent payout, acknowledged or not, in append order.
+    pub fn sent_payouts(&self) -> impl Iterator<Item = SentPayout<'_>> {
+        let allocations = self.allocations_a_batch_pays();
+        self.payouts.iter().filter_map(move |(id, payout)| {
+            let (kind, sats) = match &payout.moves {
+                Moves::Allocations(paid) => {
+                    let sats = paid.iter().map(|allocation| allocations[allocation].0.sats);
+                    (PayoutKind::Batch, sats.sum())
+                }
+                Moves::CustodyReserve => (
+                    PayoutKind::CustodyReserve,
+                    self.custody_reserve_payout_sats(),
+                ),
+            };
+            payout.transaction().map(|transaction| SentPayout {
+                id: *id,
+                kind,
+                sats,
+                transaction,
+            })
+        })
     }
 
     /// Each sale allocation that a payout batch pays and that is in none, in the order the sales

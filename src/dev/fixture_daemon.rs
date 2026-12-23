@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use crate::domain::MainnetAddress;
 use crate::domain::lot::{PayoutOutput, PayoutTransaction};
 use crate::domain::money::Sats;
-use crate::ports::ElectrumRpc;
+use crate::ports::{Confirmations, ElectrumRpc};
 
 /// An Electrum daemon whose clones share its answers and what BB told it, so a BB that stops and
 /// starts again sees them. A held answer panics in BB's call, which is BB stopping there.
@@ -147,7 +147,22 @@ impl Fixture {
     }
 }
 
+fn signed(txid: &str) -> String {
+    let spent = "11".repeat(32);
+    let input = format!("{spent}000000002120{txid}ffffffff");
+    let output = "000000000000000000";
+    format!("0200000001{input}01{output}00000000")
+}
+
 impl ElectrumRpc for FixtureDaemon {
+    fn answers(&self) -> bool {
+        true
+    }
+
+    fn is_synchronized(&self) -> bool {
+        true
+    }
+
     fn deposit_address(&self) -> Option<MainnetAddress> {
         let mut fixture = self.fixture();
         fixture.asks += 1;
@@ -164,7 +179,7 @@ impl ElectrumRpc for FixtureDaemon {
         };
         match answer {
             SignAnswer::Signs { txid, onchain_fee } => Some(PayoutTransaction {
-                signed: format!("02000000{txid}"),
+                signed: signed(&txid),
                 txid,
                 onchain_fee,
             }),
@@ -196,8 +211,8 @@ impl ElectrumRpc for FixtureDaemon {
         assert!(!holds, "the fixture daemon holds its answer to a broadcast");
     }
 
-    fn confirmations(&self, txid: &str) -> Option<u32> {
+    fn confirmations(&self, txid: &str) -> Confirmations {
         let fixture = self.fixture();
-        Some(fixture.confirmations.get(txid).copied().unwrap_or(0))
+        Confirmations::InWallet(fixture.confirmations.get(txid).copied().unwrap_or(0))
     }
 }

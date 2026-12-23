@@ -17,6 +17,7 @@ pub mod sale;
 mod sender;
 mod signal_number;
 pub mod status;
+mod transaction;
 
 pub use address::{MainnetAddress, NotAMainnetAddress};
 pub use message::{Attachment, File, Message, SendFile};
@@ -27,3 +28,4 @@ pub use p1::{
 };
 pub use sender::Sender;
 pub use signal_number::{SignalNumber, SignalNumberError};
+pub use transaction::{NotATransaction, Transaction};

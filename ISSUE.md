@@ -341,19 +341,9 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 ## PR 47
 
-Code item `electrum-rpc` builds what these describe.
-
-- [`electrum-plugin.md:31`](docs/spec/electrum-plugin.md): The text on a start with no answer says each due payout stays due. A restored lot's payout is returned instead, as Payout send says. Codex.
-- [`electrum-plugin.md:145`](docs/spec/electrum-plugin.md): The case sends payouts in the order their lots were recorded, so it passes if BB adds transactions by lot and not in the order it recorded them. `payout.rs` goes by lot today. Codex.
-- [`payouts.md:17`](docs/spec/payouts.md): No case acknowledges a sent payout after P2 turns the plugin off, which omits the fee. Grok.
 - [`electrum-plugin.md:47`](docs/spec/electrum-plugin.md): When P2 replaces a payout with a transaction that spends only some of its coins, a later payout can spend the rest. If the replacement then disappears, only one of the two payouts can confirm. Electrum's own fee bump and cancel keep every coin. CodeRabbit.
-- [`electrum-plugin.md:3`](docs/spec/electrum-plugin.md): The opening line says P2 completes every payout by hand while the plugin is off, and leaves out a payout BB already sent. Grok.
-- [`electrum-plugin.md:153`](docs/spec/electrum-plugin.md): No case answers `get_tx_status` of a transaction that a payout spends from with an error other than `Transaction not in wallet.`, or with no answer. Gemini.
 - [`menu.md:2038`](docs/spec/menu.md): Turn off names a payout by its lot and sats, so it cannot tell two batches of the same sats on one lot apart. Codex and Grok.
-- [`menu.md:2044`](docs/spec/menu.md): The case sends its three payouts in lot order, so it passes if Turn off goes by lot and not in the order BB recorded them. Gemini.
-- [`menu.md:2030`](docs/spec/menu.md): No case turns the plugin off a second time while a sent payout is recorded. Gemini.
-- [`messaging.md:39`](docs/spec/messaging.md): The spec does not say which wins at the next development start, the saved setting or `--deposit-address`. Grok.
-- [`electrum-plugin.md:19`](docs/spec/electrum-plugin.md): Turn off asks about each sent payout in turn, with 5 seconds for each answer and no limit on the whole. A daemon that answers slowly keeps BB from other messages. CodeRabbit.
+- [`electrum-plugin.md:19`](docs/spec/electrum-plugin.md): BB waits up to 5 seconds for each answer, with no limit on the whole, and answers nobody meanwhile. Turn off stops at the first answer that does not come. The broadcast-again command, when BB starts and every hour, goes on to the next payout. One sent payout then takes 10 seconds, 5 for its confirmations and 5 for its broadcast. CodeRabbit.
 
 ## PR 48
 
@@ -380,3 +370,12 @@ Code item `electrum-rpc` builds what these describe.
 
 - [`review.sh:106`](.agents/skills/review-loop/review.sh): A name in `reviewers` that is not a known reviewer stops the round, but a reviewer already started runs on until it ends. Codex and Gemini.
 - [`discuss.md:1`](.agents/skills/review-loop/discuss.md): The prompt counts three reviewers, also while Grok is off. Codex.
+
+## PR 51
+
+- [`electrum_rpc.rs:44`](src/adapters/electrum_rpc.rs): The adapter does not compare the id of an answer with the id it sent. BB sends one request on each connection. Codex.
+- [`electrum_rpc.rs:74`](src/adapters/electrum_rpc.rs): The adapter reads until the daemon closes the connection, and ignores `Content-Length`. Electrum 4.8.1 closes it, because BB asks for that. Codex.
+- [`electrum_rpc.rs:121`](src/adapters/electrum_rpc.rs): The adapter takes a transaction in hex that has no signature, and one that pays other outputs than BB asked for. Electrum 4.8.1 is not known to answer with either. Codex.
+- [`electrum_rpc.rs:132`](src/adapters/electrum_rpc.rs): The adapter counts any result of `addtransaction` as added. The spec names a txid or `false`, and Electrum 4.8.1 gives nothing else. Codex.
+- [`payout.rs:265`](src/application/payout.rs): The database reads a sent payout whose signed value is not a transaction, and the broadcast-again command then panics. An earlier build of `bitcoin-buddy dev --deposit-address` wrote such rows. Codex and CodeRabbit.
+- [`payout.rs:281`](src/application/payout.rs): BB checks that the wallet holds the earlier transaction, and then adds the payout that spends its change. When P2's replacement of the earlier one reaches the wallet between those two calls, BB adds a payout that cannot confirm, and a later payout can spend its change. P2 then pays those by hand. Electrum has no call that does both, and to take the payout out again BB would need `removelocaltx`, which no ADR allows. Major, and left as it is by choice. Codex.

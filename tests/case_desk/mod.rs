@@ -2,9 +2,10 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use bitcoin_buddy::adapters::electrum_rpc::NoDaemon;
 use bitcoin_buddy::adapters::price_oracle::NoSpot;
 use bitcoin_buddy::adapters::sqlite::Database;
-use bitcoin_buddy::application::{AcceptanceOutcome, Bb, PluginOff, Request, SaleOutcome};
+use bitcoin_buddy::application::{AcceptanceOutcome, Bb, Request, SaleOutcome};
 use bitcoin_buddy::dev::{FakeClock, FixedSpot, FixtureDaemon, SignAnswer};
 use bitcoin_buddy::domain::currency::Currency;
 use bitcoin_buddy::domain::fiat_account::{FiatAccountId, FiatAccounts};
@@ -27,7 +28,7 @@ use crate::support::Folder;
 pub const P2: &str = "+910000000000";
 pub const WREN: &str = "+910000000011";
 
-pub struct Desk<E = PluginOff> {
+pub struct Desk<E = NoDaemon> {
     pub cases: Table,
     pub bb: Bb<E>,
     pub now: Time,
@@ -56,6 +57,20 @@ impl Desk {
         }
     }
 
+    pub fn with_electrum<D: ElectrumRpc>(self, daemon: D) -> Desk<D> {
+        Desk {
+            cases: self.cases,
+            bb: self.bb.with_electrum(daemon),
+            now: self.now,
+            daemon: None,
+            ran: self.ran,
+            sales: self.sales,
+            payouts: self.payouts,
+            lots: self.lots,
+            folder: self.folder,
+        }
+    }
+
     pub fn with_wren_on_the_pay_screen_of(given: &str) -> Self {
         let mut desk = Self::at(given);
         desk.p2("menu");
@@ -81,7 +96,8 @@ impl Desk<FixtureDaemon> {
         let deposit_address = text(&cases["address"][text(&root["deposit_address"])]);
         let daemon = FixtureDaemon::new(Some(deposit_address.parse().unwrap()));
         let bb = Bb::open(&database_file(&folder)).unwrap();
-        let bb = bb.with_electrum_plugin(daemon.clone());
+        let mut bb = bb.with_electrum(daemon.clone());
+        bb.turn_on_electrum().unwrap();
         let mut desk = Self::new(bb, Some(daemon), folder);
         desk.reach(given);
         desk
@@ -97,7 +113,7 @@ impl Desk<FixtureDaemon> {
         drop(self.bb);
         let bb = Bb::open(&database_file(&self.folder)).unwrap();
         Self {
-            bb: bb.with_electrum_plugin(daemon),
+            bb: bb.with_electrum(daemon),
             ..self
         }
     }

@@ -2,6 +2,7 @@
 
 mod backup;
 mod currency;
+mod electrum;
 mod menu;
 mod minimum_buy;
 mod outbound;
@@ -15,13 +16,14 @@ use std::path::Path;
 use std::slice;
 
 use crate::adapters::clock;
+use crate::adapters::electrum_rpc::NoDaemon;
 use crate::adapters::signal_cli::{Answer, MessageTimer, Reason};
 use crate::adapters::sqlite::{self, ActiveSender, AnnouncementResult, Database, SendId, Write};
 use crate::domain::currency::Currency;
 use crate::domain::fiat_account::{FiatAccountId, FiatAccounts};
 use crate::domain::lot::{
     CustodyMode, ExternalSale, Lot, LotEvent, LotEventId, LotId, LotState, Offering, PayoutOutput,
-    PayoutTransaction, Recorded, Screenshot, Time,
+    Recorded, Screenshot, Time,
 };
 use crate::domain::minimum_buy::DefaultMinimumBuy;
 use crate::domain::money::{Fiat, FiatPerBitcoin, Percent, Sats, SignedSats};
@@ -35,6 +37,7 @@ use crate::ports::{Clock, ElectrumRpc, PriceOracle};
 
 pub use backup::{BackUpNow, BackupHolder, BackupKey, NotABackupKey, OwnNumber, Reminder};
 pub use currency::DeskCurrencyOutcome;
+pub use electrum::{TurnedOff, UnconfirmedPayout};
 pub use minimum_buy::DefaultMinimumBuyOutcome;
 pub use outbound::{Due, Outbound};
 pub use restore::{NotRestored, restore};
@@ -46,41 +49,14 @@ const RETRY_AFTER_MILLIS: i64 = 60_000;
 const ONE_P1_AT_A_TIME_MILLIS: i64 = 15_000;
 const HOUR_MILLIS: i64 = 60 * 60 * 1000;
 
-/// The Electrum plugin off. It has no value, so a BB with the plugin off has no daemon to ask.
-#[derive(Debug)]
-pub enum PluginOff {}
-
-impl ElectrumRpc for PluginOff {
-    fn deposit_address(&self) -> Option<MainnetAddress> {
-        match *self {}
-    }
-
-    fn sign(&self, _: &[PayoutOutput<'_>]) -> Option<PayoutTransaction> {
-        match *self {}
-    }
-
-    fn add_transaction(&self, _: &PayoutTransaction) -> Option<()> {
-        match *self {}
-    }
-
-    fn broadcast(&self, _: &PayoutTransaction) {
-        match *self {}
-    }
-
-    fn confirmations(&self, _: &str) -> Option<u32> {
-        match *self {}
-    }
-}
-
 /// Seam tests and transports reach the menus only through [`Bb::receive`] and [`Bb::answer_read`].
 /// `E` is the Electrum daemon BB asks while the Electrum plugin is on.
 #[derive(Debug)]
-pub struct Bb<E = PluginOff> {
+pub struct Bb<E = NoDaemon> {
     database: Database,
     /// The file of the latest backup BB made, with its send. BB keeps it in memory only.
     backup_file: Option<(SendId, Attachment)>,
-    /// None while the Electrum plugin is off.
-    electrum: Option<E>,
+    electrum: E,
     /// When this BB last ran the payout clock. None at start.
     last_payout_clock: Option<Time>,
     /// Due payouts the daemon did not sign, with the time of the last attempt. Kept in memory.
@@ -119,7 +95,7 @@ pub struct Deposit {
 }
 
 impl Bb {
-    /// Open the database file, or create it, with the Electrum plugin off.
+    /// Open the database file, or create it.
     ///
     /// # Errors
     ///
@@ -129,19 +105,19 @@ impl Bb {
         Ok(Self {
             database,
             backup_file: None,
-            electrum: None,
+            electrum: NoDaemon,
             last_payout_clock: None,
             unsigned: BTreeMap::new(),
         })
     }
 
-    /// BB with the Electrum plugin on, asking `daemon`.
+    /// BB that asks `daemon` while the Electrum plugin is on.
     #[must_use]
-    pub fn with_electrum_plugin<D: ElectrumRpc>(self, daemon: D) -> Bb<D> {
+    pub fn with_electrum<D: ElectrumRpc>(self, daemon: D) -> Bb<D> {
         Bb {
             database: self.database,
             backup_file: self.backup_file,
-            electrum: Some(daemon),
+            electrum: daemon,
             last_payout_clock: self.last_payout_clock,
             unsigned: self.unsigned,
         }
@@ -243,13 +219,16 @@ impl<E: ElectrumRpc> Bb<E> {
         if !fiat_accounts_fit(&write, &recorded)? {
             return Ok(None);
         }
-        let deposit = match self.electrum.as_ref().map(ElectrumRpc::deposit_address) {
-            None => None,
-            Some(None) => return Ok(None),
-            Some(Some(address)) => Some(Deposit {
+        let deposit = if write.electrum_plugin_is_on()? {
+            let Some(address) = self.electrum.deposit_address() else {
+                return Ok(None);
+            };
+            Some(Deposit {
                 address,
                 net_sats: recorded.net_sats,
-            }),
+            })
+        } else {
+            None
         };
         let lot = record_lot(&mut write, recorded, now)?;
         write.commit()?;
@@ -301,7 +280,7 @@ impl<E: ElectrumRpc> Bb<E> {
     /// The write does not complete. No payout batch is then returned or sent.
     pub fn pay_now(&mut self, lot: LotId, now: Time) -> Result<Option<LotEventId>, sqlite::Error> {
         let paid = self.in_sending_write(now, |write, daemon| {
-            payout::pay_now(write, lot, daemon, now)
+            payout::pay_now(write, lot, daemon.while_on(), now)
         })?;
         Ok(paid.batch())
     }
@@ -323,7 +302,7 @@ impl<E: ElectrumRpc> Bb<E> {
         now: Time,
     ) -> Result<Option<LotEventId>, sqlite::Error> {
         let given = self.in_sending_write(now, |write, daemon| {
-            payout::give_reserve_address(write, lot, address, daemon, now)
+            payout::give_reserve_address(write, lot, address, daemon.while_on(), now)
         })?;
         Ok(given.map(|given| given.id))
     }
@@ -346,7 +325,7 @@ impl<E: ElectrumRpc> Bb<E> {
         now: Time,
     ) -> Result<Option<LotEventId>, sqlite::Error> {
         let acknowledged = self.in_sending_write(now, |write, daemon| {
-            payout::acknowledge(write, lot, payout, onchain_fee, daemon, now)
+            payout::acknowledge(write, lot, payout, onchain_fee, daemon.while_on(), now)
         })?;
         Ok(acknowledged.map(|acknowledged| acknowledged.id))
     }
@@ -417,12 +396,17 @@ impl<E: ElectrumRpc> Bb<E> {
         for (id, lot) in &lots {
             let due = lot.due_allocations(now);
             let earlier = lot.due_allocations(retry_through);
-            if let Some(PayoutRetry::Batch(unsigned)) = self.unsigned.get_mut(id) {
-                let unpaid = lot.unpaid_allocations();
-                unsigned.retain(|allocation, _| unpaid.contains_key(allocation));
-                if unsigned.is_empty() {
-                    self.unsigned.remove(id);
+            let still_unsigned = match self.unsigned.get_mut(id) {
+                Some(PayoutRetry::Batch(unsigned)) => {
+                    let unpaid = lot.unpaid_allocations();
+                    unsigned.retain(|allocation, _| unpaid.contains_key(allocation));
+                    !unsigned.is_empty()
                 }
+                Some(PayoutRetry::CustodyReserve(_)) => lot.is_custody_reserve_payout_due(),
+                None => true,
+            };
+            if !still_unsigned {
+                self.unsigned.remove(id);
             }
             let retry = self.unsigned.get(id);
             let falling_due = due.keys().any(|allocation| {
@@ -467,7 +451,7 @@ impl<E: ElectrumRpc> Bb<E> {
     ) -> Result<(), sqlite::Error> {
         let attempted: Vec<_> = due.keys().copied().collect();
         let made = self.in_sending_write(now, |write, daemon| {
-            payout::make_batch(write, id, lot, due, daemon, now)
+            payout::make_batch(write, id, lot, due, daemon.while_on(), now)
         })?;
         let mut unsigned = match self.unsigned.remove(&id) {
             Some(PayoutRetry::Batch(unsigned)) => unsigned,
@@ -486,24 +470,23 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(())
     }
 
-    /// The broadcast-again clock command. The daemon adds and broadcasts again each recorded payout
-    /// transaction it does not report as confirmed, acknowledged or not (ADR-0066). Returns when it
-    /// is next due, an hour after `now`, or None while the Electrum plugin is off.
+    /// The broadcast-again clock command. With the Electrum plugin on, the daemon adds and
+    /// broadcasts again each recorded payout transaction it does not report as confirmed,
+    /// acknowledged or not (ADR-0066). Returns when it is next due, an hour after `now`.
     ///
     /// # Errors
     ///
-    /// A lot ledger cannot be read.
-    pub fn broadcast_again(&self, now: Time) -> Result<Option<Time>, sqlite::Error> {
-        let Some(daemon) = &self.electrum else {
-            return Ok(None);
-        };
-        payout::broadcast_again(&self.database.lots()?, daemon);
-        Ok(Some(Time(now.0 + HOUR_MILLIS)))
+    /// The database cannot be read.
+    pub fn broadcast_again(&self, now: Time) -> Result<Time, sqlite::Error> {
+        if self.database.electrum_plugin_is_on()? {
+            payout::broadcast_again(&self.database.lots()?, &self.electrum);
+        }
+        Ok(Time(now.0 + HOUR_MILLIS))
     }
 
     fn send_custody_reserve_payout(&mut self, lot: LotId, now: Time) -> Result<(), sqlite::Error> {
         let made = self.in_sending_write(now, |write, daemon| {
-            payout::make_custody_reserve_payout_if_due(write, lot, daemon, now)
+            payout::make_custody_reserve_payout_if_due(write, lot, daemon.while_on(), now)
         })?;
         if made.is_some() {
             self.unsigned.remove(&lot);
@@ -518,13 +501,13 @@ impl<E: ElectrumRpc> Bb<E> {
     fn in_sending_write<T>(
         &mut self,
         now: Time,
-        act: impl FnOnce(&mut Write<'_>, Option<&InWrite<'_, E>>) -> Result<T, sqlite::Error>,
+        act: impl FnOnce(&mut Write<'_>, &InWrite<'_, E>) -> Result<T, sqlite::Error>,
     ) -> Result<T, sqlite::Error> {
-        let daemon = self.electrum.as_ref().map(InWrite::new);
         let mut write = self.database.write()?;
-        let done = act(&mut write, daemon.as_ref())?;
+        let daemon = InWrite::new(&self.electrum, write.electrum_plugin_is_on()?);
+        let done = act(&mut write, &daemon)?;
         write.commit()?;
-        if let Some(lot) = daemon.and_then(InWrite::committed) {
+        if let Some(lot) = daemon.committed() {
             self.send_custody_reserve_payout(lot, now)?;
         }
         Ok(done)
@@ -752,6 +735,41 @@ impl<E: ElectrumRpc> Bb<E> {
         let outcome = minimum_buy::set_default(&mut write, fiat, now)?;
         write.commit()?;
         Ok(outcome)
+    }
+
+    /// P2's turn-on-Electrum command. Returns whether the daemon answers, and the Electrum plugin
+    /// is on either way.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The plugin then stays as it was.
+    pub fn turn_on_electrum(&mut self) -> Result<bool, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let answers = electrum::turn_on(&mut write, &self.electrum)?;
+        write.commit()?;
+        Ok(answers)
+    }
+
+    /// With the Electrum plugin off, BB asks the daemon nothing.
+    ///
+    /// # Errors
+    ///
+    /// The database cannot be read.
+    pub fn electrum_is_on_with_no_answer(&self) -> Result<bool, sqlite::Error> {
+        Ok(self.database.electrum_plugin_is_on()? && !self.electrum.answers())
+    }
+
+    /// P2's turn-off-Electrum command. Before the Electrum plugin goes off, BB asks the daemon
+    /// which sent payouts are not confirmed.
+    ///
+    /// # Errors
+    ///
+    /// The write does not complete. The plugin then stays as it was.
+    pub fn turn_off_electrum(&mut self) -> Result<TurnedOff, sqlite::Error> {
+        let mut write = self.database.write()?;
+        let turned_off = electrum::turn_off(&mut write, &self.electrum)?;
+        write.commit()?;
+        Ok(turned_off)
     }
 
     /// P2's set-the-desk-currency command. Nothing is recorded once P2 has picked the desk
