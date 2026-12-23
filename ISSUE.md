@@ -43,7 +43,7 @@ Not settled:
 
 Settle this before Code item `on-device-check`, the first item that runs BB on P2's own account.
 
-The bot writes each message from P2 or a P1 who is not deactivated to the SQLite file, and BB removes it in the write that answers it ([messaging](docs/spec/messaging.md)). That removal overwrites the message in `bitcoin-buddy.db`, but `bitcoin-buddy.db-wal` keeps its text until SQLite reuses that space or BB closes the database. Android usually stops BB without closing it. A copy of BB's folder can then hold what a P1 wrote to P2 as a friend. The bot writes no message from any other sender.
+The bot writes each message from P2 or a P1 who is not deactivated to the SQLite file, and BB removes it in the write that answers it ([messaging](docs/spec/messaging.md)). That removal overwrites the message, but until BB closes the database, `bitcoin-buddy.db` can keep its text until a checkpoint moves that removal into it, and `bitcoin-buddy.db-wal` keeps it until SQLite reuses that space. Android usually stops BB without closing it. A copy of BB's folder can then hold what a P1 wrote to P2 as a friend. The bot writes no message from any other sender.
 
 Not settled:
 
