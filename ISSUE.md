@@ -240,7 +240,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 ## PR 31
 
-- [`payouts.md:73`](docs/spec/payouts.md): The spec sends retry-due-payouts every hour, and the bot has no hourly wake. With the plugin off nothing differs, because the bot wakes at the next due time. Code item `electrum-send` needs the hourly wake, for a payout the daemon did not sign. Codex.
 - [`lot.rs:569`](domain/src/lot.rs): Replaying a lot checks each sale allocation against every payout batch before it, so the work grows about with the cube of the batches. A lot with 100 batches takes 0.86 ms on a Mac. A set of the batched allocations, built once for each check, would stop that. Codex and CodeRabbit.
 
 ## PR 32
@@ -259,7 +258,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 ## PR 36
 
-- [`custody_reserve.rs:58`](src/application/menu/payouts/custody_reserve.rs): With the Electrum plugin on and every payout batch acknowledged, a custody-reserve payout that has its address still says `Acknowledge each payout batch of this lot first.`, though the lot owes none. With the plugin off, that payout is returned at once. Code item `electrum-send` builds that screen. Codex.
 - [`custody_reserve.rs:294`](src/application/menu/payouts/custody_reserve.rs): After a restart that turns the Electrum plugin on or off, a digit that repeats the reserve-address confirm keeps the line it showed about returning the payout. `1` checks again, so no payout is returned without that line. Gemini.
 
 ## PR 37
