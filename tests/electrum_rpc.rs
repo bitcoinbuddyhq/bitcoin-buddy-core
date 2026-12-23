@@ -593,3 +593,22 @@ async fn with_the_daemon_there_bitcoin_buddy_asks_for_its_version_and_writes_no_
         (vec![call("version", json!({}))], "")
     );
 }
+
+#[tokio::test]
+async fn bitcoin_buddy_asks_for_the_version_before_it_connects_to_signal_cli() {
+    let fake = FakeElectrum::start();
+    let desk = electrum_on(Desk::at("desk"), NoDaemon);
+    let nothing_listens = TcpListener::bind("127.0.0.1:0").unwrap().local_addr();
+    let mut bot = Command::new(env!("CARGO_BIN_EXE_bitcoin-buddy"));
+    bot.arg("--data").arg(desk.path().parent().unwrap());
+    bot.args([
+        "--signal-cli",
+        &format!("tcp://{}", nothing_listens.unwrap()),
+    ]);
+    bot.env("HOME", fake.home.path()).kill_on_drop(true);
+    let stopped = timeout(WAIT, bot.output()).await.unwrap().unwrap();
+    assert_eq!(
+        (stopped.status.success(), fake.asked()),
+        (false, vec![call("version", json!({}))])
+    );
+}

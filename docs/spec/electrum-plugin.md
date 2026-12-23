@@ -28,7 +28,7 @@ BB names no wallet and sends no wallet password in a call. Electrum then uses th
 
 A call has no answer when the daemon cannot be reached, when `~/.electrum/config` has no login, when the whole answer has not arrived within 5 seconds, or when the answer is not a JSON-RPC result or error.
 
-When BB starts with the plugin on, it asks for the daemon's `version`. With no answer, or an error, BB writes one line on stderr and starts with the plugin on. Each due payout that BB tells the daemon to send then stays due, as when the daemon signs nothing ([Payout send](#payout-send)).
+When BB starts with the plugin on, it asks for the daemon's `version` before it connects to signal-cli, so that the wait for the daemon does not move a sale expiry ([clock](clock.md#clock-driver)). With no answer, or an error, BB writes one line on stderr and starts with the plugin on. Each due payout that BB tells the daemon to send then stays due, as when the daemon signs nothing ([Payout send](#payout-send)).
 
 These are the Electrum 4.8.1 methods behind each call at the Electrum RPC port. Each is in [`commands.py`](https://github.com/spesmilo/electrum/blob/4.8.1/electrum/commands.py).
 
@@ -168,4 +168,4 @@ BB starts with the plugin on in its database.
 
 This runs with Code item `electrum-rpc` ([roadmap](../roadmap.md)).
 
-Given nothing on the Unix socket, `bitcoin-buddy` starts, writes `The Electrum daemon did not answer. The Electrum plugin stays on.` on stderr, and answers a `trade` from a P1 with the P1 menu. When the fake daemon in the seam above is there, it is asked for `version`, and BB writes no such line.
+Given nothing on the Unix socket, `bitcoin-buddy` starts, writes `The Electrum daemon did not answer. The Electrum plugin stays on.` on stderr, and answers a `trade` from a P1 with the P1 menu. When the fake daemon in the seam above is there, it is asked for `version`, and BB writes no such line. Standing alone, nothing listens at the signal-cli port. That daemon is asked for `version`, and then `bitcoin-buddy` stops with an error.

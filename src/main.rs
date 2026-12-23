@@ -179,10 +179,10 @@ async fn serve(
     bb: Bb<impl ElectrumRpc>,
     oracle: impl PriceOracle,
 ) -> Result<(), Box<dyn Error>> {
-    let signal = SignalCli::connect(url).await?;
     if bb.electrum_is_on_with_no_answer()? {
         eprintln!("{NO_ELECTRUM}");
     }
+    let signal = SignalCli::connect(url).await?;
     let Err(err) = bot::serve(signal, bb, SystemClock, oracle).await;
     Err(err.into())
 }
