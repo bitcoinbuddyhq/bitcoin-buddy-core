@@ -343,7 +343,7 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`electrum-plugin.md:47`](docs/spec/electrum-plugin.md): When P2 replaces a payout with a transaction that spends only some of its coins, a later payout can spend the rest. If the replacement then disappears, only one of the two payouts can confirm. Electrum's own fee bump and cancel keep every coin. CodeRabbit.
 - [`menu.md:2038`](docs/spec/menu.md): Turn off names a payout by its lot and sats, so it cannot tell two batches of the same sats on one lot apart. Codex and Grok.
-- [`electrum-plugin.md:19`](docs/spec/electrum-plugin.md): Turn off asks about each sent payout in turn, with 5 seconds for each answer and no limit on the whole. A daemon that answers slowly keeps BB from other messages. The broadcast-again command asks about each one too, when BB starts and every hour. CodeRabbit.
+- [`electrum-plugin.md:19`](docs/spec/electrum-plugin.md): BB waits up to 5 seconds for each answer, with no limit on the whole, and answers nobody meanwhile. Turn off stops at the first answer that does not come. The broadcast-again command, when BB starts and every hour, goes on to the next payout. One sent payout then takes 10 seconds, 5 for its confirmations and 5 for its broadcast. CodeRabbit.
 
 ## PR 48
 
@@ -370,3 +370,11 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`review.sh:106`](.agents/skills/review-loop/review.sh): A name in `reviewers` that is not a known reviewer stops the round, but a reviewer already started runs on until it ends. Codex and Gemini.
 - [`discuss.md:1`](.agents/skills/review-loop/discuss.md): The prompt counts three reviewers, also while Grok is off. Codex.
+
+## PR 51
+
+- [`electrum_rpc.rs:44`](src/adapters/electrum_rpc.rs): The adapter does not compare the id of an answer with the id it sent. BB sends one request on each connection. Codex.
+- [`electrum_rpc.rs:74`](src/adapters/electrum_rpc.rs): The adapter reads until the daemon closes the connection, and ignores `Content-Length`. Electrum 4.8.1 closes it, because BB asks for that. Codex.
+- [`electrum_rpc.rs:121`](src/adapters/electrum_rpc.rs): The adapter takes a transaction in hex that has no signature, and one that pays other outputs than BB asked for. Electrum 4.8.1 is not known to answer with either. Codex.
+- [`electrum_rpc.rs:132`](src/adapters/electrum_rpc.rs): The adapter counts any result of `addtransaction` as added. The spec names a txid or `false`, and Electrum 4.8.1 gives nothing else. Codex.
+- [`payout.rs:265`](src/application/payout.rs): The database reads a sent payout whose signed value is not a transaction, and the broadcast-again command then panics. An earlier build of `bitcoin-buddy dev --deposit-address` wrote such rows. Codex and CodeRabbit.
