@@ -23,7 +23,7 @@ CI runs this block, as written here, on every pull request and every push to `ma
 | `tests/support/` | A new folder for a seam test's database file, removed when the test ends. A `bitcoin-buddy` binary that a test runs gets one as its home folder. |
 | `tests/sends/` | For a seam test that calls `Bb` with no bot. It answers each queued send with a timestamp, as signal-cli would. |
 | `tests/onboarded/` | For a seam test that starts from a P1 who has finished onboarding. It adds that P1 and answers the five steps. |
-| `tests/rupee_desk/` | For a seam test that starts from a desk where P2 picked rupees. It opens that desk's database file. |
+| `tests/rupee_desk/` | For a seam test that starts from a desk where P2 picked rupees. It opens that desk's database file and sets the desk currency to rupees. |
 | `tests/wren/` | For a seam test that plays Wren, the worked self-custody P1. |
 | `tests/worked_lot/` | For a seam test that records the worked lot. |
 | `tests/per_bitcoin/` | For a seam test that states a fiat-per-bitcoin rate as a whole number. |

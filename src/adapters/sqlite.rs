@@ -35,7 +35,8 @@ pub(crate) use lot_event::{decode_file, encode_file};
 /// the send an `awaiting_screen` row, the `backup` row, or an `announcement_copy` row names is
 /// never a later one, and that backup, reminder, or copy waits only while `outbound` holds it.
 /// `secure_delete` overwrites a removed row, so a message BB answered leaves none of its text in
-/// the file.
+/// the database file. Its `-wal` file keeps that text until SQLite reuses the space or BB closes
+/// the database.
 const TABLES: &str = "
 PRAGMA journal_mode = WAL;
 PRAGMA secure_delete = ON;
