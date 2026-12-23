@@ -1,5 +1,3 @@
-//! P2 turns the Electrum plugin on and off.
-
 use super::payout::sent_payouts;
 use crate::adapters::sqlite::{Error, Write};
 use crate::domain::lot::{Lot, LotId, PayoutKind};
@@ -12,7 +10,7 @@ pub enum TurnedOff {
     /// Each sent payout with no confirmation, acknowledged or not, in the order BB recorded them.
     /// Empty when the plugin was already off.
     NotConfirmed(Vec<UnconfirmedPayout>),
-    /// The daemon gave no answer about one of them, so BB cannot tell which are confirmed.
+    /// The daemon gave no answer about one of them.
     CannotTell,
 }
 
@@ -23,13 +21,11 @@ pub struct UnconfirmedPayout {
     pub sats: Sats,
 }
 
-/// The plugin is on whether or not the daemon answers. Returns whether it did.
 pub(super) fn turn_on(write: &mut Write<'_>, daemon: &impl ElectrumRpc) -> Result<bool, Error> {
     write.set_electrum_plugin(true)?;
     Ok(daemon.answers())
 }
 
-/// The plugin is off whatever the daemon answers.
 pub(super) fn turn_off(
     write: &mut Write<'_>,
     daemon: &impl ElectrumRpc,
@@ -42,7 +38,6 @@ pub(super) fn turn_off(
     Ok(turned_off)
 }
 
-/// Asks the daemon about each sent payout, up to the first it gives no answer about.
 fn not_confirmed(lots: &[(LotId, Lot)], daemon: &impl ElectrumRpc) -> TurnedOff {
     let mut not_confirmed = vec![];
     for (lot, payout) in sent_payouts(lots) {

@@ -20,8 +20,7 @@ const SALE_EXPIRY_WAIT_MILLIS: i64 = 60_000;
 /// Give BB each message signal-cli delivers, run the offer-expiry, sale-expiry, payout, and backup
 /// clock commands, and send what the clock driver finds due.
 ///
-/// The broadcast-again command runs at start and every hour, and tells the daemon nothing while the
-/// Electrum plugin is off.
+/// The broadcast-again command runs at start and every hour.
 ///
 /// One send waits for signal-cli's answer at a time, and the bot reads on meanwhile. It runs
 /// until the connection or a write fails.

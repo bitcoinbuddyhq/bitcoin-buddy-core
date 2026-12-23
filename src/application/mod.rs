@@ -95,7 +95,7 @@ pub struct Deposit {
 }
 
 impl Bb {
-    /// Open the database file, or create it. BB then has no Electrum daemon to ask.
+    /// Open the database file, or create it.
     ///
     /// # Errors
     ///
@@ -467,8 +467,7 @@ impl<E: ElectrumRpc> Bb<E> {
 
     /// The broadcast-again clock command. With the Electrum plugin on, the daemon adds and
     /// broadcasts again each recorded payout transaction it does not report as confirmed,
-    /// acknowledged or not (ADR-0066). Returns when it is next due, an hour after `now`, also with
-    /// the plugin off, because P2 can turn it on before then.
+    /// acknowledged or not (ADR-0066). Returns when it is next due, an hour after `now`.
     ///
     /// # Errors
     ///
@@ -733,8 +732,8 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(outcome)
     }
 
-    /// P2's turn-on-Electrum command. It applies from BB's next call to the daemon. Returns whether
-    /// the daemon answers, and the Electrum plugin is on either way.
+    /// P2's turn-on-Electrum command. Returns whether the daemon answers, and the Electrum plugin
+    /// is on either way.
     ///
     /// # Errors
     ///
@@ -746,8 +745,7 @@ impl<E: ElectrumRpc> Bb<E> {
         Ok(answers)
     }
 
-    /// Whether the Electrum plugin is on and the daemon does not answer. BB asks this as it
-    /// starts. With the plugin off, it asks the daemon nothing.
+    /// With the Electrum plugin off, BB asks the daemon nothing.
     ///
     /// # Errors
     ///
@@ -757,7 +755,7 @@ impl<E: ElectrumRpc> Bb<E> {
     }
 
     /// P2's turn-off-Electrum command. Before the Electrum plugin goes off, BB asks the daemon
-    /// which sent payouts are not confirmed. BB then calls no daemon.
+    /// which sent payouts are not confirmed.
     ///
     /// # Errors
     ///

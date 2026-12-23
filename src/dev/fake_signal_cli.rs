@@ -85,8 +85,6 @@ impl FakeSignalCli {
         lock(&self.exchange).connections
     }
 
-    /// Whether a connection has subscribed to P2's messages. A message sent to P2 before that
-    /// reaches no one.
     #[must_use]
     pub fn p2_is_subscribed(&self) -> bool {
         let exchange = lock(&self.exchange);

@@ -24,7 +24,6 @@ const DEV_URL: &str = "tcp://127.0.0.1:8765";
 const DATA_FOLDER: &str = ".bitcoin-buddy";
 const DEV_DATA_FOLDER: &str = ".bitcoin-buddy-dev";
 const DATABASE: &str = "bitcoin-buddy.db";
-/// Electrum's default data directory.
 const ELECTRUM_FOLDER: &str = ".electrum";
 const P2: &str = "+910000000000";
 const ALREADY_RUNNING: &str = "BB is already running for this data directory.";
@@ -151,8 +150,6 @@ fn fixture_daemon(address: &str) -> Result<FixtureDaemon, String> {
     Ok(daemon)
 }
 
-/// `daemon` turns the Electrum plugin on. Without one, the plugin stays as P2 set it, and no daemon
-/// answers.
 async fn dev(
     oracle: impl PriceOracle,
     daemon: Option<FixtureDaemon>,

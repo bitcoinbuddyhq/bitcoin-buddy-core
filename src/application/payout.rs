@@ -41,8 +41,7 @@ impl PayNow {
 /// [`InWrite::committed`] to add and broadcast.
 pub(super) struct InWrite<'e, E> {
     daemon: &'e E,
-    /// Whether the Electrum plugin was on when the write started.
-    is_on: bool,
+    plugin_is_on: bool,
     effects: Mutex<Effects>,
 }
 
@@ -53,17 +52,16 @@ struct Effects {
 }
 
 impl<'e, E: ElectrumRpc> InWrite<'e, E> {
-    pub(super) fn new(daemon: &'e E, is_on: bool) -> Self {
+    pub(super) fn new(daemon: &'e E, plugin_is_on: bool) -> Self {
         Self {
             daemon,
-            is_on,
+            plugin_is_on,
             effects: Mutex::default(),
         }
     }
 
-    /// The daemon, or none while the Electrum plugin is off. Only Turn on asks the daemon then.
     pub(super) fn while_on(&self) -> Option<&Self> {
-        self.is_on.then_some(self)
+        self.plugin_is_on.then_some(self)
     }
 
     /// Step 3, once the write has committed. Returns the lot whose custody-reserve payout is due.
@@ -214,8 +212,7 @@ pub(super) fn make_custody_reserve_payout_if_due(
     Ok(Some(sats))
 }
 
-/// Step 1. Before the daemon signs, it adds every recorded payout transaction it does not report
-/// as confirmed, except the ones BB skips, so two payouts never spend the same coins.
+/// Step 1. The adds come before the sign, so two payouts never spend the same coins.
 fn sign(
     write: &Write<'_>,
     daemon: &impl ElectrumRpc,
@@ -229,8 +226,6 @@ fn sign(
     Ok(daemon.sign(outputs))
 }
 
-/// The broadcast-again command: step 3 again for each recorded payout transaction the daemon does
-/// not report as confirmed, except the ones BB skips.
 pub(super) fn broadcast_again(lots: &[(LotId, Lot)], daemon: &impl ElectrumRpc) {
     for (_, payout) in sent_payouts(lots) {
         match add_again(daemon, payout.transaction) {
@@ -240,8 +235,7 @@ pub(super) fn broadcast_again(lots: &[(LotId, Lot)], daemon: &impl ElectrumRpc) 
     }
 }
 
-/// Each sent payout of `lots`, in the order BB recorded them. A payout can spend the change of
-/// another lot's, so only this order adds each transaction after the ones it spends from.
+/// In the order BB recorded them, because a payout can spend the change of another lot's.
 pub(super) fn sent_payouts(lots: &[(LotId, Lot)]) -> Vec<(LotId, SentPayout<'_>)> {
     let sent = lots.iter().flat_map(|(id, lot)| {
         let payouts = lot.sent_payouts();
@@ -252,12 +246,9 @@ pub(super) fn sent_payouts(lots: &[(LotId, Lot)]) -> Vec<(LotId, SentPayout<'_>)
     sent
 }
 
-/// What the daemon answers when BB tells it to add a recorded transaction again.
 enum AddAgain {
     Added,
-    /// Also an error, and no answer to what BB asks before the add.
     NoAnswer,
-    /// BB did not tell it: the transaction is confirmed, or BB skips it.
     LeftOut,
 }
 

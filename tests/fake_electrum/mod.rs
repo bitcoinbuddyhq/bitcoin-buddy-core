@@ -1,5 +1,3 @@
-//! A fake Electrum 4.8.1 daemon at the wire, on a Unix socket in a seeded home folder.
-
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -14,27 +12,24 @@ use bitcoin_buddy::adapters::electrum_rpc::ElectrumDaemon;
 use bitcoin_buddy::domain::Transaction;
 use serde_json::{Value, json};
 
-/// The first payout transaction, and the deposit that it spends from.
 pub const FIRST: &str = "0200000000010111111111111111111111111111111111111111111111111111111111111111110000000000fdffffff0280bb000000000000160014751e76e8199196d454941c45d1b3a323f1433bd650c3000000000000160014311564348890e005880a9bc834aaa5884f1b593201010100000000";
 pub const FIRST_TXID: &str = "50c3a3f0ae043385c5b0e9514d4dbab67cdd01305fb489f7d48a4c28316144e4";
+pub const SECOND: &str = "02000000000101e4446131284c8ad4f789b45f3001dd7cb6ba4d4d51e9b0c5853304aef0a3c3500000000000fdffffff02204e000000000000160014e8df018c7e326cc253faac7e46cdc51e68542c429065000000000000160014751e76e8199196d454941c45d1b3a323f1433bd601010100000000";
+pub const SECOND_TXID: &str = "238c399aecb9153d0f2f66fe26879a37782b066e692a521d67c5790fd0d624c2";
 pub const DEPOSIT_TXID: &str = "1111111111111111111111111111111111111111111111111111111111111111";
 
 pub const UNSIGNED: &str = "cHNidP8fixture";
 pub const NOT_IN_WALLET: &str = "Transaction not in wallet.";
 pub const NOT_LOADED: &str = "wallet not loaded";
 
-/// More than the 5 seconds that BB waits for a whole answer.
 const LATE: Duration = Duration::from_secs(6);
 
-/// `user` and `fixture`, as HTTP Basic authentication.
 const LOGIN: &str = "Basic dXNlcjpmaXh0dXJl";
 
-/// What Electrum keeps in its `config`.
 pub fn login() -> Value {
     json!({ "rpcuser": "user", "rpcpassword": "fixture" })
 }
 
-/// A method and its params, as BB sent them.
 pub type Call = (String, Value);
 
 pub fn call(method: &str, params: Value) -> Call {
@@ -44,19 +39,14 @@ pub fn call(method: &str, params: Value) -> Call {
 #[derive(Clone, Debug)]
 pub enum Answer {
     Result(Value),
-    /// The message of a JSON-RPC error.
     Error(&'static str),
     HtmlPage,
-    /// The connection closes with no byte.
     Closes,
-    /// A result, 6 seconds late.
     Late(Value),
-    /// A result that starts at once and is whole after more than 6 seconds.
     Slow(Value),
 }
 
-/// A home folder with `.electrum/config` in it, removed when the test ends. A Unix socket's path is
-/// at most 104 bytes on macOS, so it is not in the target folder.
+/// A Unix socket's path is at most 104 bytes on macOS, so this is not in the target folder.
 #[derive(Debug)]
 pub struct Home(PathBuf);
 
@@ -91,7 +81,6 @@ impl Home {
         fs::write(self.config(), config.to_string()).unwrap();
     }
 
-    /// What BB asks through.
     pub fn daemon(&self) -> ElectrumDaemon {
         ElectrumDaemon::new(self.electrum())
     }
@@ -111,8 +100,6 @@ struct State {
     is_stopping: bool,
 }
 
-/// It takes only its login, records each call it takes, and answers each as the spec's seam says
-/// until a case sets another answer. It reports 0 confirmations for a transaction once it adds it.
 #[derive(Debug)]
 pub struct FakeElectrum {
     pub home: Home,
@@ -132,7 +119,6 @@ impl FakeElectrum {
         fake
     }
 
-    /// Nothing listens on the socket from now on. Its file stays, as when Electrum is killed.
     pub fn stops(&mut self) {
         if let Some(listens) = self.listens.take() {
             self.state().is_stopping = true;
@@ -160,17 +146,14 @@ impl FakeElectrum {
         self.home.daemon()
     }
 
-    /// The answer to each call of `method` from now on.
     pub fn answers(&self, method: &str, answer: Answer) {
         self.state().answers.insert(method.to_owned(), answer);
     }
 
-    /// Each method that a case gave an answer has its first one again.
     pub fn answers_as_at_first(&self) {
         self.state().answers.clear();
     }
 
-    /// The answer to each `get_tx_status` of `txid` from now on.
     pub fn answers_status(&self, txid: &str, answer: Answer) {
         self.state().statuses.insert(txid.to_owned(), answer);
     }
@@ -179,12 +162,10 @@ impl FakeElectrum {
         self.state().reports(txid, confirmations);
     }
 
-    /// Each call it has taken, in order.
     pub fn asked(&self) -> Vec<Call> {
         self.state().calls.clone()
     }
 
-    /// What BB asks while `act` runs.
     pub fn asked_during(&self, act: impl FnOnce()) -> Vec<Call> {
         let before = self.asked().len();
         act();

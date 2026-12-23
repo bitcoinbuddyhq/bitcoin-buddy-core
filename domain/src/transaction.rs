@@ -4,7 +4,6 @@ use core::str::FromStr;
 
 use sha2::{Digest, Sha256};
 
-/// What follows the version of a transaction that has witness data.
 const WITNESS_MARKER_AND_FLAG: [u8; 2] = [0, 1];
 const OUTPUT_INDEX_LEN: usize = 4;
 const SEQUENCE_LEN: usize = 4;
@@ -12,14 +11,13 @@ const SATS_LEN: usize = 8;
 
 /// What BB reads of a whole bitcoin transaction, with or without witness data.
 ///
-/// `FromStr` takes the transaction in hex, and is the only constructor. It checks no signature.
+/// `FromStr` takes the transaction in hex. It checks no signature.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Transaction {
     txid: String,
     spends: Vec<String>,
 }
 
-/// A text that is not a [`Transaction`], such as an unsigned one in base64, or one cut short.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NotATransaction;
 
@@ -92,8 +90,6 @@ impl FromStr for Transaction {
     }
 }
 
-/// The bytes not read yet. Each read gives none past the end, so a count that the bytes do not
-/// hold ends the read.
 struct Unread<'a>(&'a [u8]);
 
 impl Unread<'_> {
@@ -119,7 +115,6 @@ impl Unread<'_> {
         (least <= size).then_some(size)
     }
 
-    /// Skips a script or a witness item, which its length comes before.
     fn skip_sized(&mut self) -> Option<()> {
         let len = self.compact_size()?;
         self.skip(usize::try_from(len).ok()?)

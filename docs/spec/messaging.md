@@ -36,7 +36,7 @@ From Code item `check-price`, `bitcoin-buddy dev --spot` and a spot in fiat per 
 
 From Code item `price-oracle`, `bitcoin-buddy`, with or without `--signal-cli`, fetches spot from CoinDCX and Zebpay ([sale](sale.md#spot)). `bitcoin-buddy dev` never does.
 
-From Code item `deposit-address`, `bitcoin-buddy dev --deposit-address` and a mainnet address runs the bot with the Electrum plugin on, with a fixture daemon at the Electrum RPC port that gives that address. It can follow `--spot`. From Code item `electrum-rpc`, `--deposit-address` turns the plugin on at each start, whatever P2 set at Desk before. Without it, BB keeps what P2 set at Desk, and no daemon answers. `bitcoin-buddy dev` never reaches a real daemon.
+From Code item `deposit-address`, `bitcoin-buddy dev --deposit-address` and a mainnet address runs the bot with the Electrum plugin on, with a fixture daemon at the Electrum RPC port that gives that address. It can follow `--spot`. From Code item `electrum-rpc`, `--deposit-address` turns the plugin on at each start, whatever P2 set at Desk before. Without it, BB keeps the last setting, also one that `--deposit-address` made, and no daemon answers. `bitcoin-buddy dev` never reaches a real daemon.
 
 ## Seams
 

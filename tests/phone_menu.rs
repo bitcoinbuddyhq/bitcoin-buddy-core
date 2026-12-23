@@ -1,5 +1,4 @@
-//! Runs the Phone and Electrum on or off seam of Code item `electrum-rpc`: Phone's rows, Turn on,
-//! and what Turn off says of the payouts that BB sent.
+//! Runs the Phone and Electrum on or off seam of Code item `electrum-rpc`.
 
 #[expect(dead_code, reason = "these cases read no figures and play no P1")]
 mod case_desk;
@@ -22,7 +21,8 @@ use bitcoin_buddy::domain::lot::{ExternalSale, LotEventId, LotId, Payout, Sendin
 use bitcoin_buddy::domain::money::Sats;
 use case_desk::{Desk, P2};
 use fake_electrum::{
-    Answer, Call, FIRST, FIRST_TXID, FakeElectrum, NOT_IN_WALLET, NOT_LOADED, call,
+    Answer, Call, FIRST, FIRST_TXID, FakeElectrum, NOT_IN_WALLET, NOT_LOADED, SECOND, SECOND_TXID,
+    call,
 };
 use serde_json::json;
 use tokio::time::{sleep, timeout};
@@ -30,10 +30,6 @@ use tokio::time::{sleep, timeout};
 const XY2K: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 const AR0S: &str = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq";
 const RESERVE_ADDRESS: &str = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
-/// Spends the change of `FIRST`.
-const SECOND: &str = "02000000000101e4446131284c8ad4f789b45f3001dd7cb6ba4d4d51e9b0c5853304aef0a3c3500000000000fdffffff02204e000000000000160014e8df018c7e326cc253faac7e46cdc51e68542c429065000000000000160014751e76e8199196d454941c45d1b3a323f1433bd601010100000000";
-const SECOND_TXID: &str = "238c399aecb9153d0f2f66fe26879a37782b066e692a521d67c5790fd0d624c2";
-/// The first transaction of mainnet block 170, for a third payout.
 const THIRD: &str = "0100000001c997a5e56e104102fa209c6a852dd90660a20b2d9c352423edce25857fcd3704000000004847304402204e45e16932b8af514961a1d3a1a25fdf3f4f7732e9d624c6c61548ab5fb8cd410220181522ec8eca07de4860a4acdd12909d831cc56cbbac4622082221a8768d1d0901ffffffff0200ca9a3b00000000434104ae1a62fe09c5f51b13905f07f06b99a2f7159b2225f374cd378d71302fa28414e7aab37397f554a7df5f142c21c1b7303b8a0626f1baded5c72a704f7e6cd84cac00286bee0000000043410411db93e1dcdb8a016b49840f8c53bc1eb68a382e97b1482ecad7b148a6909a5cb2e0eaddfb84ccf9744464f82e160bfa9b8b64f9d4c03f999b8643f656b412a3ac00000000";
 
 const HOUR: i64 = 60 * 60 * 1000;
@@ -169,13 +165,11 @@ const TO_ELECTRUM: &str = "menu 6 4 4";
 
 type OnDesk = Desk<ElectrumDaemon>;
 
-/// The reply to the last of `texts`.
 fn shown(desk: &mut OnDesk, texts: &str) -> String {
     let replies = texts.split(' ').map(|text| desk.p2(text));
     replies.last().flatten().unwrap()
 }
 
-/// A desk on which P2 has not turned Electrum on, with a daemon that answers.
 fn with_electrum_off() -> (FakeElectrum, OnDesk) {
     let fake = FakeElectrum::start();
     let desk = desk_on(&fake);
@@ -191,8 +185,6 @@ fn starts_again(desk: &mut OnDesk, fake: &FakeElectrum) {
     desk.bb = bb.with_electrum(fake.daemon());
 }
 
-/// Electrum on, and the worked lot open with the P1's completed self-custody purchase of 50,000
-/// sats, not yet in a payout batch.
 fn with_the_purchase() -> (FakeElectrum, OnDesk) {
     let (fake, mut desk) = with_electrum_off();
     desk.runs(&[
@@ -209,14 +201,12 @@ fn pays_now(desk: &mut OnDesk, lot: LotId) -> LotEventId {
     desk.bb.pay_now(lot, desk.now).unwrap().unwrap()
 }
 
-/// That purchase's payout batch sent. The daemon reports 0 confirmations for it.
 fn with_the_batch_sent() -> (FakeElectrum, OnDesk, LotEventId) {
     let (fake, mut desk) = with_the_purchase();
     let batch = pays_now(&mut desk, LotId(1));
     (fake, desk, batch)
 }
 
-/// Records `lot` as the next one, with an external sale.
 fn records_lot(desk: &mut OnDesk, lot: LotId, fiat: u64, sats: u64, send: Sending) {
     desk.runs(&["record_later_lot"]);
     let sale = ExternalSale {
@@ -236,8 +226,6 @@ fn send_now(recipient: &str) -> Sending {
     }
 }
 
-/// That batch, then lot 2's batch of 20,000 sats, then lot 3's custody-reserve payout of 320,000
-/// sats, each sent. The daemon reports 0 confirmations for each.
 fn with_three_payouts_sent() -> (FakeElectrum, OnDesk) {
     let (fake, mut desk, _) = with_the_batch_sent();
     records_lot(&mut desk, LotId(2), 4_000, 20_000, send_now(AR0S));
@@ -471,7 +459,6 @@ fn a_clock_an_hour_after_turn_off_asks_the_daemon_nothing() {
     assert_eq!(asked, []);
 }
 
-/// The bot starts while Electrum is off, and P2's phone sends `1`.
 #[tokio::test]
 async fn an_hour_after_turn_on_the_bot_adds_and_broadcasts_the_sent_batch_again() {
     let (fake, mut desk, _) = with_the_batch_sent();
@@ -504,7 +491,6 @@ async fn an_hour_after_turn_on_the_bot_adds_and_broadcasts_the_sent_batch_again(
     );
 }
 
-/// What BB asked after its first `before` calls, once it has asked for `method`.
 async fn once_asked(fake: &FakeElectrum, before: usize, method: &str) -> Vec<Call> {
     let waits = async {
         while !fake.asked()[before..]

@@ -70,11 +70,9 @@ pub trait ElectrumRpc: Send + Sync {
     /// again until the daemon reports a confirmation.
     fn broadcast(&self, transaction: &PayoutTransaction);
 
-    /// The confirmations of a transaction in the inventory wallet.
     fn confirmations(&self, txid: &str) -> Confirmations;
 }
 
-/// What the Electrum daemon says of one transaction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Confirmations {
     InWallet(u32),

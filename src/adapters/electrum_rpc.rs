@@ -14,8 +14,7 @@ use crate::domain::money::Sats;
 use crate::domain::{MainnetAddress, Transaction};
 use crate::ports::{Confirmations, ElectrumRpc};
 
-/// For one call, from the connect to the end of the answer.
-const TIMEOUT: Duration = Duration::from_secs(5);
+const WHOLE_CALL_TIMEOUT: Duration = Duration::from_secs(5);
 /// An unsigned transaction carries each whole transaction it spends from.
 const LONGEST_ANSWER: u64 = 16 * 1024 * 1024;
 const NOT_IN_WALLET: &str = "Transaction not in wallet.";
@@ -28,10 +27,8 @@ pub struct ElectrumDaemon {
     folder: PathBuf,
 }
 
-/// Why a call has no result.
 enum NoResult {
     NoAnswer,
-    /// The message of the daemon's error.
     Error(String),
 }
 
@@ -55,7 +52,6 @@ impl ElectrumDaemon {
         result.ok_or(NoResult::NoAnswer)
     }
 
-    /// The daemon's whole answer. None when it is not JSON, or has not all come in time.
     fn post(&self, method: &str, params: &Value) -> Option<Value> {
         let login = self.login()?;
         // Electrum answers status 500 to a request with no id.
@@ -83,7 +79,6 @@ impl ElectrumDaemon {
         serde_json::from_slice(&answer[head_len + head_end.len()..]).ok()
     }
 
-    /// The login the daemon keeps for its callers, as HTTP Basic authentication sends it.
     fn login(&self) -> Option<String> {
         let config = fs::read(self.folder.join("config")).ok()?;
         let config: Value = serde_json::from_slice(&config).ok()?;
@@ -154,7 +149,6 @@ impl ElectrumRpc for ElectrumDaemon {
     }
 }
 
-/// The sats of a transaction's inputs less those of its outputs, from the daemon's `deserialize`.
 fn onchain_fee(transaction: &Value) -> Option<Sats> {
     let sats = |side: &str| {
         let each = transaction.get(side)?.as_array()?.iter();
@@ -165,7 +159,6 @@ fn onchain_fee(transaction: &Value) -> Option<Sats> {
     (outputs <= inputs).then(|| inputs - outputs)
 }
 
-/// One connection to the daemon, which ends at its deadline, also while the daemon still sends.
 struct Connection {
     stream: UnixStream,
     deadline: Instant,
@@ -175,9 +168,9 @@ impl Connection {
     /// [`UnixStream::connect`] takes no timeout, and waits for good on a daemon Android has frozen
     /// once enough other connections wait there.
     fn open(socket: &Path) -> io::Result<Self> {
-        let deadline = Instant::now() + TIMEOUT;
+        let deadline = Instant::now() + WHOLE_CALL_TIMEOUT;
         let connecting = Socket::new(Domain::UNIX, Type::STREAM, None)?;
-        connecting.connect_timeout(&SockAddr::unix(socket)?, TIMEOUT)?;
+        connecting.connect_timeout(&SockAddr::unix(socket)?, WHOLE_CALL_TIMEOUT)?;
         Ok(Self {
             stream: OwnedFd::from(connecting).into(),
             deadline,
@@ -212,7 +205,6 @@ impl Write for Connection {
     }
 }
 
-/// No daemon. It gives no answer to anything.
 #[derive(Clone, Copy, Debug)]
 pub struct NoDaemon;
 

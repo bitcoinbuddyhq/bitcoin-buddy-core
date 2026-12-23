@@ -13,7 +13,6 @@ impl Write<'_> {
         electrum_plugin_is_on(&self.transaction)
     }
 
-    /// No backup falls due for this, because the daemon is on this phone.
     pub(crate) fn set_electrum_plugin(&mut self, is_on: bool) -> Result<(), Error> {
         self.transaction.execute(
             "INSERT INTO electrum_plugin (id, is_on) VALUES (1, ?1)
@@ -24,7 +23,6 @@ impl Write<'_> {
     }
 }
 
-/// Off until P2 turns it on.
 fn electrum_plugin_is_on(connection: &Connection) -> Result<bool, Error> {
     let is_on = connection.query_row("SELECT is_on FROM electrum_plugin", (), |row| row.get(0));
     Ok(is_on.optional()?.unwrap_or(false))

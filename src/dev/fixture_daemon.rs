@@ -147,8 +147,6 @@ impl Fixture {
     }
 }
 
-/// A whole transaction in hex that no wallet made. It spends from one other transaction, and holds
-/// `txid` where a signature goes, so each one differs. Its own txid is not `txid`.
 fn signed(txid: &str) -> String {
     let spent = "11".repeat(32);
     let input = format!("{spent}000000002120{txid}ffffffff");

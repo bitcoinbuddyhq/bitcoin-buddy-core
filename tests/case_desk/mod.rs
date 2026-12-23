@@ -57,7 +57,6 @@ impl Desk {
         }
     }
 
-    /// The same desk, asking `daemon` once the Electrum plugin is on.
     pub fn with_electrum<D: ElectrumRpc>(self, daemon: D) -> Desk<D> {
         Desk {
             cases: self.cases,
