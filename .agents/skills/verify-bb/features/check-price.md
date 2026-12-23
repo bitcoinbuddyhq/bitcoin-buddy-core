@@ -4,7 +4,7 @@ A P1 opens Check bitcoin price from the P1 menu and sees spot, their price at th
 
 ## Sub-features
 
-- `price-spot`: with a spot, the three lines, then the P1 menu.
+- `price-spot`: with a spot, the four lines, then the P1 menu.
 - `price-none`: with no spot, `There is no price now.`.
 
 ## How to get to it (user POV)

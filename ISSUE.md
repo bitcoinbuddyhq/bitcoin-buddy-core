@@ -43,7 +43,7 @@ Not settled:
 
 Settle this before Code item `on-device-check`, the first item that runs BB on P2's own account.
 
-The bot writes each message from P2 or a P1 who is not deactivated to the SQLite file, and BB removes it in the write that answers it ([messaging](docs/spec/messaging.md)). That removal overwrites the message in `bitcoin-buddy.db`, but `bitcoin-buddy.db-wal` keeps its text until SQLite reuses that space or BB closes the database. Android usually stops BB without closing it. A copy of BB's folder can then hold what a P1 wrote to P2 as a friend. The bot writes no message from any other sender.
+The bot writes each message from P2 or a P1 who is not deactivated to the SQLite file, and BB removes it in the write that answers it ([messaging](docs/spec/messaging.md)). That removal overwrites the message, but until BB closes the database, `bitcoin-buddy.db` can keep its text until a checkpoint moves that removal into it, and `bitcoin-buddy.db-wal` keeps it until SQLite reuses that space. Android usually stops BB without closing it. A copy of BB's folder can then hold what a P1 wrote to P2 as a friend. The bot writes no message from any other sender.
 
 Not settled:
 
@@ -209,8 +209,6 @@ BB also answers the messages it had already read before any new one. A write tha
 - [`pricing.rs:48`](domain/src/pricing.rs): After the phone's clock is set back, BB takes a kept spot as fresh until the clock is 5 minutes past the time it was fetched, however long that takes. [`price_oracle.rs:53`](src/adapters/price_oracle.rs) reads the age of a CoinDCX trade the same way. Codex.
 - [`sqlite.rs:61`](src/adapters/sqlite.rs): The database ignores case only for ASCII letters, so it takes both `Zoë` and `ZOË`. [P1](docs/spec/p1.md) says it refuses the second. The menus do refuse it. Gemini and Codex.
 - [`sqlite.rs:303`](src/adapters/sqlite.rs): `lot_event` has no index on its lot, and with the Electrum plugin off the bot reads every lot on each pass of its loop. With 100 lots and 5,100 events, one read took 18 ms, and 6 ms with an index. All three.
-- [`sqlite.rs:29`](src/adapters/sqlite.rs): The comment says that an answered message leaves no text in the file. The `-wal` file can still hold it, as 16 says. Claude.
-- [`inventory.md:9`](docs/spec/inventory.md): The spec gives a fallback for a lot recorded event with no net sats. The decoder refuses that event, and `AGENTS.md` allows no such fallback. Claude.
 - [`__init__.py`](src/bitcoin_buddy/__init__.py): A leftover Python file that nothing uses. Gemini.
 
 ## Checked and dropped
@@ -228,9 +226,9 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 ## PR 16
 
 - [`SKILL.md:11`](.agents/skills/review-loop/SKILL.md): The loop runs `review.sh` from the pull request's own checkout, with the user's GitHub login, so on someone else's branch it runs their script. Fix this before the loop runs on an outside contributor's pull request. CodeRabbit, which rated it major.
-- [`review.sh:66`](.agents/skills/review-loop/review.sh): Cursor and Antigravity run a checkout's hooks outside any sandbox, so their read-only reviews still run them. Antigravity also starts the checkout's MCP servers. Codex and Gemini.
-- [`review.sh:171`](.agents/skills/review-loop/review.sh): CodeRabbit posts its result as a commit status when it cannot create a check run. `coderabbit` reads only check runs, so it waits and exits 5. Codex.
-- [`review.sh:197`](.agents/skills/review-loop/review.sh): `coderabbit` saves a request before it posts it, so a stop between the two leaves the request unsent, and the next run waits and exits 5. Codex and CodeRabbit.
+- [`review.sh:72`](.agents/skills/review-loop/review.sh): Cursor and Antigravity run a checkout's hooks outside any sandbox, so their read-only reviews still run them. Antigravity also starts the checkout's MCP servers. Codex and Gemini.
+- [`review.sh:186`](.agents/skills/review-loop/review.sh): CodeRabbit posts its result as a commit status when it cannot create a check run. `coderabbit` reads only check runs, so it waits and exits 5. Codex.
+- [`review.sh:212`](.agents/skills/review-loop/review.sh): `coderabbit` saves a request before it posts it, so a stop between the two leaves the request unsent, and the next run waits and exits 5. Codex and CodeRabbit.
 
 ## PR 19
 
@@ -242,7 +240,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 ## PR 31
 
-- [`payouts.md:73`](docs/spec/payouts.md): The spec sends retry-due-payouts every hour, and the bot has no hourly wake. With the plugin off nothing differs, because the bot wakes at the next due time. Code item `electrum-send` needs the hourly wake, for a payout the daemon did not sign. Codex.
 - [`lot.rs:569`](domain/src/lot.rs): Replaying a lot checks each sale allocation against every payout batch before it, so the work grows about with the cube of the batches. A lot with 100 batches takes 0.86 ms on a Mac. A set of the batched allocations, built once for each check, would stop that. Codex and CodeRabbit.
 
 ## PR 32
@@ -258,11 +255,9 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 ## PR 34
 
 - [`findings.jq:15`](.agents/skills/review-loop/findings.jq): In a CodeRabbit thread with no badge line, a badge quoted as code, such as `_🟠 Major_`, sets the severity before a later marker does. No thread seen so far lacks its badge line. Codex.
-- [`review.sh:72`](.agents/skills/review-loop/review.sh): The PR 16 notes on `review.sh` cite lines 66, 171, and 197. That code is now at lines 72, 181, and 207. Grok.
 
 ## PR 36
 
-- [`custody_reserve.rs:58`](src/application/menu/payouts/custody_reserve.rs): With the Electrum plugin on and every payout batch acknowledged, a custody-reserve payout that has its address still says `Acknowledge each payout batch of this lot first.`, though the lot owes none. With the plugin off, that payout is returned at once. Code item `electrum-send` builds that screen. Codex.
 - [`custody_reserve.rs:294`](src/application/menu/payouts/custody_reserve.rs): After a restart that turns the Electrum plugin on or off, a digit that repeats the reserve-address confirm keeps the line it showed about returning the payout. `1` checks again, so no payout is returned without that line. Gemini.
 
 ## PR 37
@@ -283,7 +278,6 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 ## PR 38
 
 - [`mod.rs:186`](tests/case_desk/mod.rs): A `payout batch due` act with no `at` runs Pay now, then reads the last unacknowledged batch, so a second Pay now that returns no batch still records and keeps the first batch's id. No case runs Pay now twice. Codex.
-- [`sale.md:219`](docs/spec/sale.md): The locked-lot seam states a trailing buy volume, premium, and price that BB never computes with only that lot, because pricing stops at the lot not being open. The seam needs an open later lot to show them, or should drop them. Codex.
 - [`lock_lot_menu.rs:143`](tests/lock_lot_menu.rs): No case has two locked lots, so none checks that Archive lists them in the order the lots were recorded. Codex.
 
 ## PR 40
@@ -298,12 +292,7 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`price_oracle.rs:173`](tests/price_oracle.rs): The fake Kraken gives its ask, bid, and latest trade one value, so no case fails if BB reads the ask or the bid. Codex.
 - [`clock.rs:41`](src/adapters/clock.rs): A `TZ` set in Termux overrides the zone Android names, so dates follow `TZ` and not the phone's calendar. Codex.
 - [`dollar_desk.rs:353`](tests/dollar_desk.rs): No dollar case prices a buy after more than $1,000 of trailing buy volume, so none pins the −0.5% band. Codex.
-- [`clock.md:7`](docs/spec/clock.md): The spec says every time in the specs is India Standard Time, but the dollar-desk purchase case gives UTC times. The code and its test follow the UTC label. Codex and Grok.
 - [`price_oracle.rs:455`](tests/price_oracle.rs): A Coinbase quote of 80,000.5 gives the same price whether BB rounds spot before or after the premium. A quote of 80,007.50 would tell them apart. Codex and Grok.
-
-## PR 41
-
-- [`external-sale.md:46`](.agents/skills/verify-bb/features/external-sale.md): The guide says a lot closed at a loss still offers `6. Acquisition fee` and returns its payout batch. A lot closed by send later returns no payout batch, and the screen drops that row once the fee is entered. Codex.
 
 ## PR 42
 
@@ -313,12 +302,10 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`inventory.rs:138`](src/application/menu/inventory.rs): A Pay now sent from a lot screen drawn before its batch fell due, which the daemon does not sign, replies `Use Pay now to try again.` above a screen with no Pay now. The clock still sends that batch every hour. Codex and CodeRabbit.
 - [`fixture_daemon.rs:171`](src/dev/fixture_daemon.rs): `SignAnswer::Holds` stops BB before the fixture signs, so the restart case cannot show that a transaction signed but not recorded is never broadcast. Codex.
 - [`command_sequences.rs:543`](tests/command_sequences.rs): The plugin-on runner takes every panic as the fixture's stop, so a BB panic that changes nothing passes the invariants. CodeRabbit.
-- [`README.md:35`](.agents/skills/verify-bb/features/README.md): The guide says the dev fixture daemon keeps no log. It keeps one, which the dev terminal does not show. CodeRabbit.
 
 ## PR 45
 
 - [`mark_paid.rs:89`](tests/mark_paid.rs): The file opens its desk through `rupee_desk::open` and reads the events through its own `database_file`, so two places name `bitcoin-buddy.db`. A change to one alone makes the assertion read an empty database. Codex.
-- [`README.md:26`](tests/README.md): The `tests/rupee_desk/` row says the helper opens the desk's database file. It also sets the desk currency to rupees. Codex.
 
 ## PR 46
 
@@ -334,29 +321,20 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 ## PR 48
 
-- [`p1.md:71`](docs/spec/p1.md): The spec says P2 gets an announcement's result once. BB queues it once, and P2 can get it twice when BB stops before it reads signal-cli's answer, as [messaging](docs/spec/messaging.md) says of every send. Codex.
 - [`payout.rs:165`](src/application/payout.rs): With the plugin on, a P1 is told that the sats are sent when the daemon signs the batch. When the daemon then rejects the broadcast, the network has no such transaction until an hourly broadcast succeeds. Codex.
-- [`sale.md:91`](docs/spec/sale.md): Oversized request says BB reports the sats that the maximum available buys. When that amount is the maximum buy, BB names the maximum buy and no sats, as [menu](docs/spec/menu.md) says. Codex.
-- [`check-price.md:7`](.agents/skills/verify-bb/features/check-price.md): `price-spot` says the reply has three lines. It has four. Grok.
 - [`purchase.rs:33`](src/application/purchase.rs): Sayings follow the times at which P2 confirmed. When the phone's clock goes back between two confirmations for one P1, both messages end with the first saying. Codex.
 - [`bot.rs:89`](src/bot.rs): When P2 deactivates a P1 while signal-cli reads back the file of that P1's announcement copy, the copy still leaves. The bot does not ask BB again before it posts a send whose file is ready. The result counts that copy as neither sent nor failed. Codex.
 - [`purchase.rs:91`](src/application/purchase.rs): The receipt of a self-custody P1 says a message comes when the sats are sent. A P1 whom P2 deactivates before then gets none, as [payouts](docs/spec/payouts.md) says. Codex.
-- [`messaging.md:140`](docs/spec/messaging.md): The refused announcement file's exact reply leaves out the blank line before `0. Go back`. Codex.
-- [`currency.md:194`](docs/spec/currency.md): `1001` on a dollar desk has a blank line before its rows, and the case says the rows are on the lines below. Gemini.
-- [`SKILL.md:62`](.agents/skills/verify-bb/SKILL.md): The list of tables leaves out `announcement_copy`. Gemini.
-- [`dollar_desk.rs:415`](tests/dollar_desk.rs): The comment on `purchases_row_of_100_confirmed_at` is above another test. Gemini.
 
 ## PR 49
 
 - [`expire_sale.rs:680`](tests/expire_sale.rs): The restart case waits until the I've paid is recorded before it stops BB, so no case starts BB with an I've paid that was read and not answered. Codex.
 - [`bot.rs:78`](src/bot.rs): No case fails when the `select!` polls the clock before the Signal connection. An I've paid that arrives in the instant the 24 hours end would then lose its sale. Codex.
 - [`bot.rs:57`](src/bot.rs): After the first minute, BB makes no backup and releases no send while events keep arriving with no gap, even from a sender it does not answer. CodeRabbit.
-- [`clock.md:21`](docs/spec/clock.md): The spec says an I've paid that reached BB in time holds the sale, and does not say that the cutoff is BB's look for a waiting message. CodeRabbit.
 
 ## PR 50
 
 - [`review.sh:106`](.agents/skills/review-loop/review.sh): A name in `reviewers` that is not a known reviewer stops the round, but a reviewer already started runs on until it ends. Codex and Gemini.
-- [`discuss.md:1`](.agents/skills/review-loop/discuss.md): The prompt counts three reviewers, also while Grok is off. Codex.
 
 ## PR 51
 
@@ -366,8 +344,3 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`electrum_rpc.rs:132`](src/adapters/electrum_rpc.rs): The adapter counts any result of `addtransaction` as added. The spec names a txid or `false`, and Electrum 4.8.1 gives nothing else. Codex.
 - [`payout.rs:265`](src/application/payout.rs): The database reads a sent payout whose signed value is not a transaction, and the broadcast-again command then panics. An earlier build of `bitcoin-buddy dev --deposit-address` wrote such rows. Codex and CodeRabbit.
 - [`payout.rs:281`](src/application/payout.rs): BB checks that the wallet holds the earlier transaction, and then adds the payout that spends its change. When P2's replacement of the earlier one reaches the wallet between those two calls, BB adds a payout that cannot confirm, and a later payout can spend its change. P2 then pays those by hand. Electrum has no call that does both, and to take the payout out again BB would need `removelocaltx`, which no ADR allows. Major, and left as it is by choice. Codex.
-
-## PR 52
-
-- [`README.md:33`](README.md): `sha256sum` runs on a line of its own, so after a failed build it prints the SHA-256 of the last build in `out`. Codex and CodeRabbit.
-- [`README.md:29`](README.md): The build runs on any machine that can run linux/amd64 programs. An ARM64 Linux host with no emulation for them stops at the first `RUN`. Codex.

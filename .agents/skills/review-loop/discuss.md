@@ -1,8 +1,8 @@
-You and two other reviewers reviewed this pull request. Claude, who wrote it, checked each finding from all of you and gave each a verdict. Say whether each verdict is right. You only read.
+You and other reviewers reviewed this pull request. Claude, who wrote it, checked each finding from all of you and gave each a verdict. Say whether each verdict is right. You only read.
 
 Read these files in the round's folder named below:
 
-- `codex.md`, `grok.md`, and `gemini.md`: the three reviews. One or two may be missing.
+- `codex.md`, `grok.md`, and `gemini.md`: the reviews. One or two may be missing.
 - `diff.patch`: the change. The checkout is at its last commit.
 - `exchange-<n>/verdicts.tsv`: the verdicts, one row each: id, severity, verdict, and reason. The folder with the highest number holds the ones to answer now. An id such as `codex-1-2` is finding 2 of the Codex review of round 1.
 - `codex.md`, `grok.md`, and `gemini.md` in the earlier `exchange-<n>` folders: what each of you answered before. Claude's reason now may answer it.

@@ -26,11 +26,10 @@ curl -fsSL https://raw.githubusercontent.com/bitcoinbuddyhq/bitcoin-buddy-core/m
 
 ## Rebuild the Termux binary
 
-Two builds of one commit give the same SHA-256, on any machine ([ADR-0079](docs/adr/0079-publish-a-termux-binary-anyone-can-rebuild.md)). With Docker Engine 28.5 or later, and the full hash of a commit in place of `<commit>`, run:
+Two builds of one commit give the same SHA-256, on any machine that can run linux/amd64 programs ([ADR-0079](docs/adr/0079-publish-a-termux-binary-anyone-can-rebuild.md)). An ARM64 Linux host needs emulation for them. With Docker Engine 28.5 or later, and the full hash of a commit in place of `<commit>`, run:
 
 ```sh
-docker build --output out "https://github.com/bitcoinbuddyhq/bitcoin-buddy-core.git#<commit>"
-sha256sum out/bitcoin-buddy
+docker build --output out "https://github.com/bitcoinbuddyhq/bitcoin-buddy-core.git#<commit>" && sha256sum out/bitcoin-buddy
 ```
 
 The [`Dockerfile`](Dockerfile) pins the compiler and the Android NDK. No binary is published yet, so compare your SHA-256 with another build of that commit.

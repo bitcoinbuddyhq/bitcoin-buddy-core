@@ -412,8 +412,6 @@ fn other_amount_1001_is_above_the_maximum_buy_of_1000_dollars() {
     assert_eq!(shown.as_deref(), Some(ABOVE_THE_MAXIMUM_BUY));
 }
 
-/// Wren's purchase of $100 at $84,000 per bitcoin, its fiat confirmed at `confirmed`, then her
-/// Purchases row with the phone's clock 5 hours behind UTC.
 #[test]
 fn a_purchase_complete_message_on_500_dollars_says_501_dollars_more_drops_the_premium_to_3_5_percent()
  {
@@ -443,6 +441,8 @@ fn a_purchase_complete_message_on_500_dollars_says_501_dollars_more_drops_the_pr
     );
 }
 
+/// Wren's purchase of $100 at $84,000 per bitcoin, its fiat confirmed at `confirmed`, then her
+/// Purchases row with the phone's clock 5 hours behind UTC.
 fn purchases_row_of_100_confirmed_at(confirmed: i64) -> Option<String> {
     let (_folder, mut bb, oracle) = wren_on_the_p1_main_menu();
     let wren = WREN.parse().unwrap();
