@@ -134,6 +134,39 @@ Not settled:
 
 - Whether BB refuses the entry that would make the payout that small, or the lot owes no custody-reserve payout below 546 sats.
 
+## 37. Does BB offer a P1 a sale that the lot cannot take?
+
+**Review severity** Medium
+
+Settle this before Code item `publish-binary`.
+
+For a split lot, `send_offers` checks only that a fiat account takes the P1's default trade amount ([`mod.rs:1095`](src/application/mod.rs)), and an account with no cap takes any amount. For a slot lot, it lists every free payment slot with no check ([`mod.rs:1089`](src/application/mod.rs)). Acceptance also checks the lot's purchase cost and sats ([`lot.rs:730`](domain/src/lot.rs)). So a P1 can get an offer that the lot cannot take, and BB refuses the acceptance with `The fiat or the sats do not fit.` The offer also replaces one that the P1 held on an earlier lot. On v0.0.143, a Rs. 10,000 split lot sent a Rs. 25,000 offer. On v0.0.146, a slot lot of 100,000 sats with a base price below its acquisition price offered a Rs. 8,000 payment slot for 108,843 sats.
+
+Proposal: BB prices the offer first, leaves out a default trade amount or payment slot that the lot cannot take for those sats, and sends no offer when nothing is left. [Offer](docs/spec/offer.md) and [Fiat account](docs/spec/fiat-account.md) need a sentence for that.
+
+## 38. Do spaced announcements and offers hold back a P1's later messages?
+
+**Review severity** High
+
+Settle this before Code item `publish-binary`.
+
+BB sends only the oldest queued message of each recipient ([`outbound.rs:49`](src/application/outbound.rs)). It holds announcements and offers so that they fall due 15 seconds apart ([`mod.rs:1221`](src/application/mod.rs), [`mod.rs:1103`](src/application/mod.rs)), and a held one blocks everything queued behind it. Both of these were reproduced on v0.0.143 with 20 P1s:
+
+- P2 announced, then cancelled the sale of the 20th P1, who was on the pay screen. `I cancelled your sale of Rs. 10,000. Do not pay it.` reached them 284 seconds later, so they could pay a cancelled sale in that time.
+- P2 recorded an offered lot while the 20th P1 was on Buy's price screen. BB makes the held offer that P1's screen at once, and skips their digits until it leaves, so their `1` opened no sale and got no reply.
+
+Proposal: BB queues each spaced copy when its time comes, so that a held send only means "try again later". [Messaging](docs/spec/messaging.md) needs a line first. Not prototyped.
+
+## 39. Do the tests check who gets each reply?
+
+**Review severity** Medium
+
+Settle this before Code item `publish-binary`.
+
+Many test helpers keep the body of what BB sends and drop the recipient, such as `send` in [`p1.rs:132`](tests/p1.rs). On v0.0.143, BB was changed to send every reply to a P1 to a stranger's number, and the 138 tests in `price_sale`, `p1`, `onboarding`, `p1_menu`, `check_price`, and `purchases` still passed.
+
+Proposal: one shared helper that returns each send with its recipient, so that a test asserts who got what, including that nothing was sent.
+
 # After the phone check
 
 Gemini, Codex, and one unnamed model each reviewed the whole repository, between v0.0.122 and v0.0.125. Claude checked their findings against v0.0.128. This section holds the conclusions, with Claude's severities. Nothing here starts before Code item `on-device-check` is done.
@@ -149,14 +182,16 @@ Settle this before Code item `publish-binary`, the first item after the phone ch
 Each of these was reproduced against a fake signal-cli:
 
 - After a backup, the bot reads the backup holder's chat timer, and sends nothing until signal-cli answers ([`bot.rs:80`](src/bot.rs)). That read has no time limit. While it has no answer, BB replies to no one until it restarts. The read of an outgoing send's file has no time limit either.
+- BB sets no time limit on signal-cli's answer to a send or to `subscribeReceive` ([`bot.rs:65`](src/bot.rs), [`signal_cli.rs:202`](src/adapters/signal_cli.rs)). With one send unanswered, BB sent nothing more. With `subscribeReceive` unanswered, BB stayed up and did nothing. It printed nothing either way, and the restart loop acts only when BB exits ([`install.sh:156`](scripts/install.sh)).
+- The restart loop and `bb stop` send TERM and never KILL ([`install.sh:163`](scripts/install.sh), [`install.sh:188`](scripts/install.sh)). With `bb` run on a Mac against stubs, a signal-cli that ignored TERM left the loop waiting for its port, and `bb stop` failed.
 - The bot reads an announcement's file before it posts the announcement, and does not look at the queue again ([`bot.rs:69`](src/bot.rs)). A P1 whom P2 deactivates during that read still gets the announcement.
 - An answer with no error counts as accepted, even with no timestamp ([`signal_cli.rs:473`](src/adapters/signal_cli.rs)). [Menu](docs/spec/menu.md) asks for a timestamp. In the same way, a file read that returns no data sends an empty file. That last case was read in the code, not run.
 
-Proposal: give both reads a time limit, check that a send is still queued just before posting it, and take an answer only with its timestamp or its data.
+Proposal: give every wait on signal-cli a time limit, send KILL to a signal-cli that TERM does not stop, check that a send is still queued just before posting it, and take an answer only with its timestamp or its data.
 
 Not settled:
 
-- What BB does with a send whose file read runs out of time: try it again, or drop it.
+- What BB does with a send whose file read or answer runs out of time: try it again, or drop it. With no answer, signal-cli may have sent it.
 
 ## 30. What does restore check before it installs a backup?
 
