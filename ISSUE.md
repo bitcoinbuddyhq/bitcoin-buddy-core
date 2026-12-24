@@ -165,7 +165,7 @@ Settle this before Code item `publish-binary`.
 
 Many test helpers keep the body of what BB sends and drop the recipient, such as `send` in [`p1.rs:132`](tests/p1.rs). On v0.0.143, BB was changed to send every reply to a P1 to a stranger's number, and the 138 tests in `price_sale`, `p1`, `onboarding`, `p1_menu`, `check_price`, and `purchases` still passed.
 
-Proposal: one shared helper that asserts exactly one send, addressed to the sender.
+Proposal: one shared helper that returns each send with its recipient, so that a test asserts who got what, including that nothing was sent.
 
 # After the phone check
 
@@ -384,4 +384,3 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 
 - [`ISSUE.md:143`](ISSUE.md): Entry 37 names only lots without payment slots. BB also offers a slot lot's free payment slots without checking that the lot takes their sats. Gemini.
 - [`ISSUE.md:153`](ISSUE.md): Entry 38 says held sends reach P1s 15 seconds apart. BB only makes them due 15 seconds apart, and a network retry changes when they arrive. Codex.
-- [`ISSUE.md:168`](ISSUE.md): Entry 39 proposes a helper that asserts exactly one send, which would fail a test that expects no reply. Codex and CodeRabbit.
