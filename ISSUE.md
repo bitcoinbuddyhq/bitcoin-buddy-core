@@ -140,9 +140,9 @@ Not settled:
 
 Settle this before Code item `publish-binary`.
 
-On a lot without payment slots, `send_offers` checks only that a fiat account takes the P1's default trade amount ([`mod.rs:1095`](src/application/mod.rs)), and an account with no cap takes any amount. Acceptance also checks the lot's purchase cost and sats ([`lot.rs:730`](domain/src/lot.rs)). So a P1 can get an offer larger than the lot, and `1` on it answers `The fiat or the sats do not fit.` The offer also replaces one that the P1 held on an earlier lot. On v0.0.143, a Rs. 10,000 lot sent a Rs. 25,000 offer.
+For a split lot, `send_offers` checks only that a fiat account takes the P1's default trade amount ([`mod.rs:1095`](src/application/mod.rs)), and an account with no cap takes any amount. For a slot lot, it lists every free payment slot with no check ([`mod.rs:1089`](src/application/mod.rs)). Acceptance also checks the lot's purchase cost and sats ([`lot.rs:730`](domain/src/lot.rs)). So a P1 can get an offer that the lot cannot take, and BB refuses the acceptance with `The fiat or the sats do not fit.` The offer also replaces one that the P1 held on an earlier lot. On v0.0.143, a Rs. 10,000 split lot sent a Rs. 25,000 offer. On v0.0.146, a slot lot of 100,000 sats with a base price below its acquisition price offered a Rs. 8,000 payment slot for 108,843 sats.
 
-Proposal: BB prices the offer first, and sends none when the lot does not take that fiat for those sats. [Offer](docs/spec/offer.md) needs a sentence for that.
+Proposal: BB prices the offer first, leaves out a default trade amount or payment slot that the lot cannot take for those sats, and sends no offer when nothing is left. [Offer](docs/spec/offer.md) and [Fiat account](docs/spec/fiat-account.md) need a sentence for that.
 
 ## 38. Do spaced announcements and offers hold back a P1's later messages?
 
@@ -150,7 +150,7 @@ Proposal: BB prices the offer first, and sends none when the lot does not take t
 
 Settle this before Code item `publish-binary`.
 
-BB sends only the oldest queued message of each recipient ([`outbound.rs:49`](src/application/outbound.rs)). It holds announcements and offers so that they reach P1s 15 seconds apart ([`mod.rs:1221`](src/application/mod.rs), [`mod.rs:1103`](src/application/mod.rs)), and a held one blocks everything queued behind it. Both of these were reproduced on v0.0.143 with 20 P1s:
+BB sends only the oldest queued message of each recipient ([`outbound.rs:49`](src/application/outbound.rs)). It holds announcements and offers so that they fall due 15 seconds apart ([`mod.rs:1221`](src/application/mod.rs), [`mod.rs:1103`](src/application/mod.rs)), and a held one blocks everything queued behind it. Both of these were reproduced on v0.0.143 with 20 P1s:
 
 - P2 announced, then cancelled the sale of the 20th P1, who was on the pay screen. `I cancelled your sale of Rs. 10,000. Do not pay it.` reached them 284 seconds later, so they could pay a cancelled sale in that time.
 - P2 recorded an offered lot while the 20th P1 was on Buy's price screen. BB makes the held offer that P1's screen at once, and skips their digits until it leaves, so their `1` opened no sale and got no reply.
@@ -379,8 +379,3 @@ Minor findings that a review left on a pull request. [`review-loop`](.agents/ski
 - [`electrum_rpc.rs:132`](src/adapters/electrum_rpc.rs): The adapter counts any result of `addtransaction` as added. The spec names a txid or `false`, and Electrum 4.8.1 gives nothing else. Codex.
 - [`payout.rs:265`](src/application/payout.rs): The database reads a sent payout whose signed value is not a transaction, and the broadcast-again command then panics. An earlier build of `bitcoin-buddy dev --deposit-address` wrote such rows. Codex and CodeRabbit.
 - [`payout.rs:281`](src/application/payout.rs): BB checks that the wallet holds the earlier transaction, and then adds the payout that spends its change. When P2's replacement of the earlier one reaches the wallet between those two calls, BB adds a payout that cannot confirm, and a later payout can spend its change. P2 then pays those by hand. Electrum has no call that does both, and to take the payout out again BB would need `removelocaltx`, which no ADR allows. Major, and left as it is by choice. Codex.
-
-## PR 54
-
-- [`ISSUE.md:143`](ISSUE.md): Entry 37 names only lots without payment slots. BB also offers a slot lot's free payment slots without checking that the lot takes their sats. Gemini.
-- [`ISSUE.md:153`](ISSUE.md): Entry 38 says held sends reach P1s 15 seconds apart. BB only makes them due 15 seconds apart, and a network retry changes when they arrive. Codex.
